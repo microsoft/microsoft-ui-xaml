@@ -44,12 +44,20 @@ HRESULT DirectUI::IconSourceElement::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::IconSourceElement::get_IconSource(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IIconSource** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::IconSourceElement_IconSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::IconSourceElement::put_IconSource(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IIconSource* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::IconSourceElement_IconSource, pValue));
+    });
+
 }
 
 // Events.
@@ -79,6 +87,8 @@ HRESULT DirectUI::IconSourceElementFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Factory methods.
 IFACEMETHODIMP DirectUI::IconSourceElementFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IIconSourceElement** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -99,12 +109,16 @@ IFACEMETHODIMP DirectUI::IconSourceElementFactory::CreateInstance(_In_opt_ IInsp
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::IconSourceElementFactory::get_IconSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconSourceElement_IconSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconSourceElement_IconSource, ppValue));
+    });
 }
 
 // Attached properties.

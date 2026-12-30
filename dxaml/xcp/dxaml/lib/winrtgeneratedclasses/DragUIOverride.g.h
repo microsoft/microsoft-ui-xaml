@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DragUIOverride_GUID "a1fcdb3c-2a9e-488a-a3e6-3ac7db0e1cfa"

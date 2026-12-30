@@ -43,21 +43,37 @@ HRESULT DirectUI::PointKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::PointKeyFrame::get_KeyTime(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointKeyFrame_KeyTime, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointKeyFrame::put_KeyTime(ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointKeyFrame_KeyTime, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointKeyFrame::get_Value(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointKeyFrame_Value, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointKeyFrame::put_Value(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointKeyFrame_Value, value));
+    });
+
 }
 
 // Events.
@@ -87,6 +103,8 @@ HRESULT DirectUI::PointKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::PointKeyFrameFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IPointKeyFrame** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -107,16 +125,23 @@ IFACEMETHODIMP DirectUI::PointKeyFrameFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PointKeyFrameFactory::get_ValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointKeyFrame_Value, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointKeyFrame_Value, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PointKeyFrameFactory::get_KeyTimeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointKeyFrame_KeyTime, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointKeyFrame_KeyTime, ppValue));
+    });
 }
 
 // Attached properties.

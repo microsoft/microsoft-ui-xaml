@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "WriteableBitmap.g.h"
 
 using namespace DirectUI;
@@ -253,6 +254,9 @@ PixelBuffer::QueryInterfaceImpl(_In_ REFIID riid, _Out_ void** ppObject)
 IFACEMETHODIMP
 PixelBuffer::get_Capacity(_Out_ UINT32 *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCEXPECT(m_pWriteableBitmap);
@@ -263,6 +267,8 @@ PixelBuffer::get_Capacity(_Out_ UINT32 *pValue)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -276,6 +282,9 @@ Cleanup:
 IFACEMETHODIMP
 PixelBuffer::get_Length(_Out_ UINT32 *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCEXPECT(m_pWriteableBitmap);
@@ -286,6 +295,8 @@ PixelBuffer::get_Length(_Out_ UINT32 *pValue)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -300,6 +311,9 @@ Cleanup:
 IFACEMETHODIMP
 PixelBuffer::put_Length(_In_ UINT32 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCEXPECT(m_pWriteableBitmap);
@@ -315,6 +329,8 @@ PixelBuffer::put_Length(_In_ UINT32 value)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -327,6 +343,9 @@ Cleanup:
 IFACEMETHODIMP
 PixelBuffer::Buffer(_Outptr_ BYTE **ppBuffer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCPTR(ppBuffer);
@@ -342,6 +361,8 @@ PixelBuffer::Buffer(_Outptr_ BYTE **ppBuffer)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------

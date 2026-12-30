@@ -44,12 +44,20 @@ HRESULT DirectUI::SplineDoubleKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::SplineDoubleKeyFrame::get_KeySpline(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IKeySpline** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplineDoubleKeyFrame_KeySpline, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplineDoubleKeyFrame::put_KeySpline(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IKeySpline* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplineDoubleKeyFrame_KeySpline, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::SplineDoubleKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SplineDoubleKeyFrameFactory::get_KeySplineProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplineDoubleKeyFrame_KeySpline, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplineDoubleKeyFrame_KeySpline, ppValue));
+    });
 }
 
 // Attached properties.

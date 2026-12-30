@@ -43,7 +43,11 @@ HRESULT DirectUI::CommandBarTemplateSettings::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_ContentHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_ContentHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_ContentHeight(DOUBLE value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_ContentHeight(D
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_EffectiveOverflowButtonVisibility(_Out_ ABI::Microsoft::UI::Xaml::Visibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_EffectiveOverflowButtonVisibility, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_EffectiveOverflowButtonVisibility(ABI::Microsoft::UI::Xaml::Visibility value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_EffectiveOverfl
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_NegativeOverflowContentHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_NegativeOverflowContentHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_NegativeOverflowContentHeight(DOUBLE value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_NegativeOverflo
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentClipRect(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentClipRect, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentClipRect(ABI::Windows::Foundation::Rect value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentCompactYTranslation(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentCompactYTranslation, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentCompactYTranslation(DOUBLE value)
 {
@@ -88,7 +108,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentHeight(DOUBLE value)
 {
@@ -97,7 +121,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentHiddenYTranslation(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentHiddenYTranslation, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentHiddenYTranslation(DOUBLE value)
 {
@@ -106,7 +134,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentHorizontalOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentHorizontalOffset(DOUBLE value)
 {
@@ -115,7 +147,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentMaxHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentMaxHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentMaxHeight(DOUBLE value)
 {
@@ -124,7 +160,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentMaxWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentMaxWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentMaxWidth(DOUBLE value)
 {
@@ -133,7 +173,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentMinimalYTranslation(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentMinimalYTranslation, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentMinimalYTranslation(DOUBLE value)
 {
@@ -142,7 +186,11 @@ _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContent
 }
 IFACEMETHODIMP DirectUI::CommandBarTemplateSettings::get_OverflowContentMinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBarTemplateSettings_OverflowContentMinWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarTemplateSettings::put_OverflowContentMinWidth(DOUBLE value)
 {

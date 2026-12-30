@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBase.g.h"
 #include "ListViewBaseItem.g.h"
 #include "AutomationPeer.g.h"
@@ -848,6 +849,9 @@ UINT ListViewBase::DragItemsCount()
 IFACEMETHODIMP ListViewBase::OnDragEnter(
     _In_ xaml::IDragEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN dropCausesReorder = FALSE;
 
     IFCPTR_RETURN(pArgs);
@@ -878,12 +882,17 @@ IFACEMETHODIMP ListViewBase::OnDragEnter(
     IFC_RETURN(AutomationPeer::RaiseEventIfListener(this, xaml_automation_peers::AutomationEvents_DragEnter));
 
     return S_OK;
+
+    });
 }
 
 // Called when the user drags out of this ListViewBase.
 IFACEMETHODIMP ListViewBase::OnDragLeave(
     _In_ xaml::IDragEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN dropCausesReorder = FALSE;
 
@@ -911,6 +920,8 @@ IFACEMETHODIMP ListViewBase::OnDragLeave(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Processes a drag over event at the given position (relative to the panel).
@@ -1060,6 +1071,9 @@ _Check_return_ HRESULT ListViewBase::ProcessDragOverAt(
 IFACEMETHODIMP ListViewBase::OnDragOver(
     _In_ xaml::IDragEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isHandled = FALSE;
 
     IFCPTR_RETURN(pArgs);
@@ -1108,12 +1122,17 @@ IFACEMETHODIMP ListViewBase::OnDragOver(
     }
 
     return S_OK;
+
+    });
 }
 
 // Called when the user drops onto this ListViewBase.
 IFACEMETHODIMP ListViewBase::OnDrop(
     _In_ xaml::IDragEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -1162,6 +1181,8 @@ IFACEMETHODIMP ListViewBase::OnDrop(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Cancels the current drag/drop operation.
@@ -2692,6 +2713,9 @@ _Check_return_ IFACEMETHODIMP ListViewBase::OverrideContainerArrangeBounds(
     wf::Rect suggestedBounds,
     _Out_ wf::Rect* newBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // by default, we use the suggested bounds
     *newBounds = suggestedBounds;
 
@@ -2712,4 +2736,6 @@ _Check_return_ IFACEMETHODIMP ListViewBase::OverrideContainerArrangeBounds(
     }
 
     return S_OK;
+
+    });
 }

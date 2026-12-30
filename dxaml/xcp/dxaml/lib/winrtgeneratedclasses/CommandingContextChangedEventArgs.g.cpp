@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CommandingContextChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -49,12 +50,16 @@ HRESULT DirectUI::CommandingContextChangedEventArgs::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::CommandingContextChangedEventArgs::get_CommandTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pCommandTarget.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandingContextChangedEventArgs::put_CommandTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
@@ -66,12 +71,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CommandingContextChangedEventArgs::get_ListCommandTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pListCommandTarget.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandingContextChangedEventArgs::put_ListCommandTarget(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl* pValue)
 {

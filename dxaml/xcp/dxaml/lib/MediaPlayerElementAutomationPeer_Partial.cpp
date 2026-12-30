@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MediaPlayerElementAutomationPeer.g.h"
 #include "MediaPlayerElement.g.h"
 #include "Panel.g.h"
@@ -48,12 +49,20 @@ _Check_return_ HRESULT MediaPlayerElementAutomationPeerFactory::CreateInstanceWi
 
 IFACEMETHODIMP MediaPlayerElementAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MediaPlayerElement")).CopyTo(returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP MediaPlayerElementAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xaml_automation_peers::AutomationControlType controlType = xaml_automation_peers::AutomationControlType_Custom;
     IFC_RETURN(GetAutomationControlType(&controlType));
 
@@ -65,4 +74,6 @@ IFACEMETHODIMP MediaPlayerElementAutomationPeer::GetLocalizedControlTypeCore(_Ou
 
     IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_AP_MEDIAPLAYERELEMENT, returnValue));
     return S_OK;
+
+    });
 }

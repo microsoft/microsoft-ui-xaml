@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ToggleSwitchTemplateSettings_GUID "eb2d4ff5-d111-4301-a691-6eb7538dfc79"

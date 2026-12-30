@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __VectorChangedEventArgs_GUID "646d77ad-48ff-4399-ae68-895933e8c6ff"

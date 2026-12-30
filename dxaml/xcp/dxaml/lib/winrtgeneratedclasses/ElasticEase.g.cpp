@@ -43,21 +43,37 @@ HRESULT DirectUI::ElasticEase::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // Properties.
 IFACEMETHODIMP DirectUI::ElasticEase::get_Oscillations(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ElasticEase_Oscillations, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElasticEase::put_Oscillations(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ElasticEase_Oscillations, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElasticEase::get_Springiness(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ElasticEase_Springiness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElasticEase::put_Springiness(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ElasticEase_Springiness, value));
+    });
+
 }
 
 // Events.
@@ -85,11 +101,17 @@ HRESULT DirectUI::ElasticEaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ElasticEaseFactory::get_OscillationsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ElasticEase_Oscillations, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ElasticEase_Oscillations, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ElasticEaseFactory::get_SpringinessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ElasticEase_Springiness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ElasticEase_Springiness, ppValue));
+    });
 }
 
 // Attached properties.

@@ -43,12 +43,20 @@ HRESULT DirectUI::ToggleMenuFlyoutItemGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemGenerated::get_IsChecked(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemGenerated::put_IsChecked(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, value));
+    });
+
 }
 
 // Events.
@@ -78,6 +86,8 @@ HRESULT DirectUI::ToggleMenuFlyoutItemFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -98,12 +108,16 @@ IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::CreateInstance(_In_opt_ II
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemFactory::get_IsCheckedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleMenuFlyoutItem_IsChecked, ppValue));
+    });
 }
 
 // Attached properties.

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ExternalObjectReference_GUID "dc678962-0653-4c92-92cd-95943d593900"

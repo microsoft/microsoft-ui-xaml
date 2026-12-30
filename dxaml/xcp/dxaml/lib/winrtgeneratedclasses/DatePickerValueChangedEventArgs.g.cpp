@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DatePickerValueChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::DatePickerValueChangedEventArgsGenerated::QueryInterfaceImpl(_
 // Properties.
 IFACEMETHODIMP DirectUI::DatePickerValueChangedEventArgsGenerated::get_OldDate(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_oldDate, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DatePickerValueChangedEventArgsGenerated::put_OldDate(ABI::Windows::Foundation::DateTime value)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DatePickerValueChangedEventArgsGenerated::get_NewDate(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_newDate, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DatePickerValueChangedEventArgsGenerated::put_NewDate(ABI::Windows::Foundation::DateTime value)
 {

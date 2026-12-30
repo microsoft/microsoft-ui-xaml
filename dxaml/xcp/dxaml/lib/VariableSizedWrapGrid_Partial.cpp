@@ -18,6 +18,7 @@
 //      Both classes are nested inside the VariableSizedWrapGrid class
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VariableSizedWrapGrid.g.h"
 #include "PropertyMetadata.g.h"
 #include "WrapGrid.g.h"
@@ -161,6 +162,9 @@ IFACEMETHODIMP VariableSizedWrapGrid::MeasureOverride(
                 wf::Size availableSize,
                 _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
     OrientedSize maximumSize;
@@ -227,6 +231,8 @@ Cleanup:
     m_pColumnSpans = NULL;
 
     RRETURN(hr);
+
+    });
 }
 
 // This method creare Occupancy Map, layout children and find Occupied size
@@ -338,6 +344,9 @@ IFACEMETHODIMP VariableSizedWrapGrid::ArrangeOverride(
                     wf::Size finalSize,
                     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XUINT32 itemCount = 0;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren = NULL;
@@ -441,6 +450,8 @@ IFACEMETHODIMP VariableSizedWrapGrid::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // for a given UIElement, this method returns ColumnSpan and RowSpan

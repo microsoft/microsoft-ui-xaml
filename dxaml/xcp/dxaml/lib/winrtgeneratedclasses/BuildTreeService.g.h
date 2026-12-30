@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BuildTreeService_GUID "a481f777-ad39-4511-9b1a-ae140530d030"

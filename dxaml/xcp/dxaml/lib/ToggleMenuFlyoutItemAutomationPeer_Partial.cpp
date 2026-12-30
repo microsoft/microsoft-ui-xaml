@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToggleMenuFlyoutItemAutomationPeer.g.h"
 #include "ToggleMenuFlyoutItem.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -49,6 +50,9 @@ Cleanup:
 
 IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -66,30 +70,45 @@ IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_auto
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ToggleMenuFlyoutItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     *returnValue = xaml_automation_peers::AutomationControlType_MenuItem;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ToggleMenuFlyoutItemAutomationPeerGenerated::GetAcceleratorKeyCore(returnValue));
 
     if (!*returnValue)
@@ -105,6 +124,8 @@ IFACEMETHODIMP ToggleMenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ H
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::ToggleMenuFlyoutItemAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* returnValue)

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ManipulationStartingRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::ManipulationStartingRoutedEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Mode(_Out_ ABI::Microsoft::UI::Xaml::Input::ManipulationModes* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Mode(_Out_ ABI
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Mode(ABI::Microsoft::UI::Xaml::Input::ManipulationModes value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -82,9 +89,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Mode(ABI::Micr
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Container(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -100,9 +111,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Container(_Out
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Container(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -116,9 +131,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Container(_In_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Pivot(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::IManipulationPivot** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -134,9 +153,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Pivot(_Outptr_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Pivot(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IManipulationPivot* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -150,9 +173,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Pivot(_In_opt_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -168,9 +195,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::get_Handled(_Out_ 
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -184,6 +215,8 @@ IFACEMETHODIMP DirectUI::ManipulationStartingRoutedEventArgs::put_Handled(BOOLEA
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

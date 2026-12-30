@@ -43,12 +43,20 @@ HRESULT DirectUI::EasingFunctionBaseGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::EasingFunctionBaseGenerated::get_EasingMode(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::EasingMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EasingFunctionBase_EasingMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EasingFunctionBaseGenerated::put_EasingMode(ABI::Microsoft::UI::Xaml::Media::Animation::EasingMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EasingFunctionBase_EasingMode, value));
+    });
+
 }
 
 // Events.
@@ -56,6 +64,8 @@ IFACEMETHODIMP DirectUI::EasingFunctionBaseGenerated::put_EasingMode(ABI::Micros
 // Methods.
 IFACEMETHODIMP DirectUI::EasingFunctionBaseGenerated::Ease(DOUBLE normalizedTime, _Out_ DOUBLE* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -72,6 +82,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "EasingFunctionBase_Ease", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::EasingFunctionBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -99,7 +111,10 @@ HRESULT DirectUI::EasingFunctionBaseFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Dependency properties.
 IFACEMETHODIMP DirectUI::EasingFunctionBaseFactory::get_EasingModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingFunctionBase_EasingMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingFunctionBase_EasingMode, ppValue));
+    });
 }
 
 // Attached properties.

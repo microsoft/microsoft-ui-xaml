@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ManipulationPivot_GUID "b38574e9-ef01-4695-ad24-028bf9da6fe9"

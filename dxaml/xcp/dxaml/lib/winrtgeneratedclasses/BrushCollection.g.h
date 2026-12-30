@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BrushCollection_GUID "7aa6f6b1-8357-4496-907e-1e44e9f5b419"

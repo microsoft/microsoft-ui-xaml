@@ -49,165 +49,309 @@ HRESULT DirectUI::ContentDialogGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_CloseButtonCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::ICommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_CloseButtonCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Input::ICommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_CloseButtonCommandParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonCommandParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_CloseButtonCommandParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonCommandParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_CloseButtonStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_CloseButtonStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_CloseButtonText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_CloseButtonText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_CloseButtonText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_DefaultButton(_Out_ ABI::Microsoft::UI::Xaml::Controls::ContentDialogButton* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_DefaultButton, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_DefaultButton(ABI::Microsoft::UI::Xaml::Controls::ContentDialogButton value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_DefaultButton, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_FullSizeDesired(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_FullSizeDesired, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_FullSizeDesired(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_FullSizeDesired, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_IsPrimaryButtonEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_IsPrimaryButtonEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_IsPrimaryButtonEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_IsPrimaryButtonEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_IsSecondaryButtonEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_IsSecondaryButtonEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_IsSecondaryButtonEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_IsSecondaryButtonEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_PrimaryButtonCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::ICommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_PrimaryButtonCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Input::ICommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_PrimaryButtonCommandParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonCommandParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_PrimaryButtonCommandParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonCommandParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_PrimaryButtonStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_PrimaryButtonStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_PrimaryButtonText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_PrimaryButtonText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_PrimaryButtonText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_SecondaryButtonCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::ICommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_SecondaryButtonCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Input::ICommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_SecondaryButtonCommandParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonCommandParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_SecondaryButtonCommandParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonCommandParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_SecondaryButtonStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_SecondaryButtonStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_SecondaryButtonText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_SecondaryButtonText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_SecondaryButtonText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_Title(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_Title, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_Title(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_Title, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::get_TitleTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ContentDialog_TitleTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::put_TitleTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ContentDialog_TitleTemplate, pValue));
+    });
+
 }
 
 // Events.
@@ -233,6 +377,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_CloseButtonClick(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CloseButtonClickEventSourceType* pEventSource = nullptr;
 
@@ -245,10 +391,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_CloseButtonClick(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_CloseButtonClick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CloseButtonClickEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>*)tToken.value;
@@ -265,6 +414,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_CloseButtonClick(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::GetClosedEventSourceNoRef(_Outptr_ ClosedEventSourceType** ppEventSource)
 {
@@ -288,6 +438,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Closed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
 
@@ -300,10 +452,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Closed(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Closed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosedEventArgs*>*)tToken.value;
@@ -320,6 +475,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Closed(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::GetClosingEventSourceNoRef(_Outptr_ ClosingEventSourceType** ppEventSource)
 {
@@ -343,6 +499,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Closing(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
 
@@ -355,10 +513,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Closing(_In_ ABI::Windows::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Closing(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogClosingEventArgs*>*)tToken.value;
@@ -375,6 +536,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Closing(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource)
 {
@@ -398,6 +560,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Opened(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogOpenedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
 
@@ -410,10 +574,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_Opened(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Opened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogOpenedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogOpenedEventArgs*>*)tToken.value;
@@ -430,6 +597,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_Opened(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::GetPrimaryButtonClickEventSourceNoRef(_Outptr_ PrimaryButtonClickEventSourceType** ppEventSource)
 {
@@ -453,6 +621,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_PrimaryButtonClick(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PrimaryButtonClickEventSourceType* pEventSource = nullptr;
 
@@ -465,10 +635,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_PrimaryButtonClick(_In_ ABI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_PrimaryButtonClick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PrimaryButtonClickEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>*)tToken.value;
@@ -485,6 +658,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_PrimaryButtonClick(Event
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::GetSecondaryButtonClickEventSourceNoRef(_Outptr_ SecondaryButtonClickEventSourceType** ppEventSource)
 {
@@ -508,6 +682,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_SecondaryButtonClick(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SecondaryButtonClickEventSourceType* pEventSource = nullptr;
 
@@ -520,10 +696,13 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::add_SecondaryButtonClick(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_SecondaryButtonClick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SecondaryButtonClickEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ContentDialog*, ABI::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs*>*)tToken.value;
@@ -540,11 +719,14 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::remove_SecondaryButtonClick(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pBackgroundElementPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pButton1HostPart;
@@ -562,7 +744,7 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::OnApplyTemplate()
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pSecondaryButtonPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pTitlePart;
 
-    IFC(DirectUI::ContentControl::OnApplyTemplate());
+    IFC(ContentControl::OnApplyTemplate());
 
     // First try to resolve all parts.
     IFC(GetTemplateChild(Microsoft::WRL::Wrappers::HStringReference(L"BackgroundElement").Get(), &pBackgroundElementPart));
@@ -600,9 +782,12 @@ IFACEMETHODIMP DirectUI::ContentDialogGenerated::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::Hide()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -618,9 +803,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialog_Hide", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -637,9 +826,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialog_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::ShowAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -656,9 +849,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialog_ShowAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogGenerated::ShowAsyncWithPlacement(ABI::Microsoft::UI::Xaml::Controls::ContentDialogPlacement placement, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -675,6 +872,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialog_ShowAsyncWithPlacement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ContentDialogGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -928,6 +1127,8 @@ HRESULT DirectUI::ContentDialogFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::ContentDialogFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IContentDialog** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -948,80 +1149,135 @@ IFACEMETHODIMP DirectUI::ContentDialogFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_TitleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_Title, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_Title, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_TitleTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_TitleTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_TitleTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_FullSizeDesiredProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_FullSizeDesired, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_FullSizeDesired, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_PrimaryButtonTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_SecondaryButtonTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_CloseButtonTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_PrimaryButtonCommandProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonCommand, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonCommand, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_SecondaryButtonCommandProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonCommand, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonCommand, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_CloseButtonCommandProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonCommand, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonCommand, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_PrimaryButtonCommandParameterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonCommandParameter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonCommandParameter, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_SecondaryButtonCommandParameterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonCommandParameter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonCommandParameter, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_CloseButtonCommandParameterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonCommandParameter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonCommandParameter, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_IsPrimaryButtonEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_IsPrimaryButtonEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_IsPrimaryButtonEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_IsSecondaryButtonEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_IsSecondaryButtonEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_IsSecondaryButtonEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_PrimaryButtonStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_PrimaryButtonStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_SecondaryButtonStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_SecondaryButtonStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_CloseButtonStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_CloseButtonStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ContentDialogFactory::get_DefaultButtonProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_DefaultButton, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ContentDialog_DefaultButton, ppValue));
+    });
 }
 
 // Attached properties.

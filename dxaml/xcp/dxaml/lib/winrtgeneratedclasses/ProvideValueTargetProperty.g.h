@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ProvideValueTargetProperty_GUID "13337e47-68e0-404f-848a-3b5cf375242b"

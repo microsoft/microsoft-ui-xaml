@@ -6,6 +6,7 @@
 //      LiveShapingList). See VectorCollectionView_Shaping.cpp.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VectorCollectionView_ShapingInternal.h"
 
 using namespace DirectUI;
@@ -322,23 +323,38 @@ bool VectorCollectionView::IsSortDirtyAfterSourceChange(wfc::CollectionChange ch
 
 IFACEMETHODIMP VectorCollectionView::get_CanChangeLiveSorting(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CanChangeLiveFiltering(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CanChangeLiveGrouping(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 namespace
@@ -356,44 +372,74 @@ namespace
 
 IFACEMETHODIMP VectorCollectionView::get_IsLiveSorting(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(BoxIsLive(m_isLiveSorting, ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::put_IsLiveSorting(_In_opt_ wf::IReference<bool>* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SetIsLive(&m_isLiveSorting, pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_IsLiveFiltering(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(BoxIsLive(m_isLiveFiltering, ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::put_IsLiveFiltering(_In_opt_ wf::IReference<bool>* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SetIsLive(&m_isLiveFiltering, pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_IsLiveGrouping(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(BoxIsLive(m_isLiveGrouping, ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::put_IsLiveGrouping(_In_opt_ wf::IReference<bool>* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SetIsLive(&m_isLiveGrouping, pValue));
     return S_OK;
+
+    });
 }
 
 // Null is rejected, as in WPF's ListCollectionView.
@@ -475,29 +521,44 @@ void VectorCollectionView::OnReferenceTrackerWalk(INT walkType)
 
 IFACEMETHODIMP VectorCollectionView::get_LiveSortingProperties(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(EnsureLiveShapingProperties());
     IFC_RETURN(m_spLiveSortingProperties.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_LiveFilteringProperties(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(EnsureLiveShapingProperties());
     IFC_RETURN(m_spLiveFilteringProperties.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_LiveGroupingProperties(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(EnsureLiveShapingProperties());
     IFC_RETURN(m_spLiveGroupingProperties.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 // WPF: OnLivePropertyListChanged. The collections can outlive the view, so they reach it weakly.

@@ -70,15 +70,25 @@ HRESULT DirectUI::ItemsControlGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_DisplayMemberPath(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_DisplayMemberPath, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_DisplayMemberPath(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_DisplayMemberPath, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_GroupStyle(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::GroupStyle*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -86,19 +96,33 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_GroupStyle(_Outptr_result_ma
     IFC(static_cast<ItemsControl*>(this)->get_GroupStyleImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_GroupStyleSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_GroupStyleSelector, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_GroupStyleSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_GroupStyleSelector, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_IsGrouping(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_IsGrouping, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::put_IsGrouping(BOOLEAN value)
 {
@@ -115,6 +139,8 @@ _Check_return_ HRESULT DirectUI::ItemsControlGenerated::put_IsItemsHostInvalid(B
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerGenerator(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -122,37 +148,67 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerGenerator(_Outp
     IFC(static_cast<ItemsControl*>(this)->get_ItemContainerGeneratorImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemContainerStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerStyleSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemContainerStyleSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemContainerTransitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerTransitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemContainerTransitions(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemContainerTransitions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_Items(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_Items, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::get_ItemsHost(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IPanel** ppValue)
 {
@@ -164,15 +220,25 @@ _Check_return_ HRESULT DirectUI::ItemsControlGenerated::put_ItemsHost(_In_opt_ A
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemsPanel(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemsPanel, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemsPanel(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemsPanel, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemsPanelRoot(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IPanel** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -180,36 +246,64 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemsPanelRoot(_Outptr_resul
     IFC(static_cast<ItemsControl*>(this)->get_ItemsPanelRootImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemsSource(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemsSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemsSource(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemsSource, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_ItemTemplateSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemTemplateSelector, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_ItemTemplateSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsControl_ItemTemplateSelector, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_SelectedContainer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -217,9 +311,13 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::get_SelectedContainer(_Outptr_re
     IFC(static_cast<ItemsControl*>(this)->get_SelectedContainerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_SelectedContainer(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -227,6 +325,8 @@ IFACEMETHODIMP DirectUI::ItemsControlGenerated::put_SelectedContainer(_In_opt_ A
     IFC(static_cast<ItemsControl*>(this)->put_SelectedContainerImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -234,6 +334,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::ClearContainerForItemOverride(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -249,6 +351,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_ClearContainerForItemOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::ClearContainerForItemOverrideProtected(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pItem)
@@ -274,6 +378,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::ConfigureSelectedContainer(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pContainer)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -289,9 +395,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_ConfigureSelectedContainer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::ContainerFromIndex(INT index, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -308,9 +418,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_ContainerFromIndex", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::ContainerFromItem(_In_opt_ IInspectable* pItem, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -327,9 +441,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_ContainerFromItem", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::GetContainerForItemOverride(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -346,6 +464,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_GetContainerForItemOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::GetContainerForItemOverrideProtected(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
@@ -371,6 +491,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::GroupFromHeader(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pHeader, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -388,9 +510,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_GroupFromHeader", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::GroupHeaderContainerFromItemContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pItemContainer, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -408,9 +534,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_GroupHeaderContainerFromItemContainer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::HeaderFromGroup(_In_ IInspectable* pGroup, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -428,9 +558,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_HeaderFromGroup", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::HeaderFromIndex(INT index, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -447,9 +581,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_HeaderFromIndex", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::IndexFromContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Out_ INT* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -467,9 +605,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_IndexFromContainer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::IndexFromHeader(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pHeader, BOOLEAN excludeHiddenEmptyGroups, _Out_ INT* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -487,9 +629,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_IndexFromHeader", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::IsCompatible(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pCandidate, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -507,9 +653,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_IsCompatible", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::IsItemItsOwnContainerOverride(_In_opt_ IInspectable* pItem, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -526,6 +676,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_IsItemItsOwnContainerOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::IsItemItsOwnContainerOverrideProtected(_In_opt_ IInspectable* pItem, _Out_ BOOLEAN* pReturnValue)
@@ -551,6 +703,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::ItemFromContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -568,9 +722,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_ItemFromContainer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnGroupStyleSelectorChanged(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector* pOldGroupStyleSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector* pNewGroupStyleSelector)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -586,6 +744,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnGroupStyleSelectorChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnGroupStyleSelectorChangedProtected(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector* pOldGroupStyleSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector* pNewGroupStyleSelector)
@@ -611,6 +771,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnItemContainerStyleChanged(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pOldItemContainerStyle, _In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pNewItemContainerStyle)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -626,6 +788,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnItemContainerStyleChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnItemContainerStyleChangedProtected(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pOldItemContainerStyle, _In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pNewItemContainerStyle)
@@ -651,6 +815,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnItemContainerStyleSelectorChanged(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pOldItemContainerStyleSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pNewItemContainerStyleSelector)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -666,6 +832,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnItemContainerStyleSelectorChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnItemContainerStyleSelectorChangedProtected(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pOldItemContainerStyleSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pNewItemContainerStyleSelector)
@@ -691,6 +859,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnItemsChanged(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -706,6 +876,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnItemsChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnItemsChangedProtected(_In_ IInspectable* pE)
@@ -731,6 +903,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnItemTemplateChanged(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pOldItemTemplate, _In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pNewItemTemplate)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -746,6 +920,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnItemTemplateChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnItemTemplateChangedProtected(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pOldItemTemplate, _In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pNewItemTemplate)
@@ -771,6 +947,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::OnItemTemplateSelectorChanged(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pOldItemTemplateSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pNewItemTemplateSelector)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -786,6 +964,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_OnItemTemplateSelectorChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::OnItemTemplateSelectorChangedProtected(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pOldItemTemplateSelector, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pNewItemTemplateSelector)
@@ -811,6 +991,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::PrepareContainerForItemOverride(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -826,6 +1008,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_PrepareContainerForItemOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ItemsControlGenerated::PrepareContainerForItemOverrideProtected(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pItem)
@@ -851,6 +1035,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::PrepareForItemRecycling(_In_opt_ IInspectable* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -866,9 +1052,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_PrepareForItemRecycling", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlGenerated::StopRecycling()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -884,6 +1074,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemsControl_StopRecycling", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ItemsControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -909,6 +1101,8 @@ HRESULT DirectUI::ItemsControlFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::ItemsControlFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -929,52 +1123,83 @@ IFACEMETHODIMP DirectUI::ItemsControlFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemsSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemsSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemsSource, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemTemplateSelectorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemTemplateSelector, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemTemplateSelector, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemsPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemsPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemsPanel, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_DisplayMemberPathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_DisplayMemberPath, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_DisplayMemberPath, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemContainerStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemContainerStyleSelectorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_ItemContainerTransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerTransitions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_ItemContainerTransitions, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_GroupStyleSelectorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_GroupStyleSelector, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_GroupStyleSelector, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsGroupingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsGrouping, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsControl_IsGrouping, ppValue));
+    });
 }
 
 // Attached properties.
@@ -984,6 +1209,8 @@ IFACEMETHODIMP DirectUI::ItemsControlFactory::get_IsGroupingProperty(_Out_ ABI::
 // Static methods.
 IFACEMETHODIMP DirectUI::ItemsControlFactory::GetItemsOwner(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1000,9 +1227,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ItemsControl_GetItemsOwner", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsControlFactory::ItemsControlFromItemContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1019,6 +1250,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ItemsControl_ItemsControlFromItemContainer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

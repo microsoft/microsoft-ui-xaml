@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CarouselPanel.g.h"
 #include "ListViewBase.g.h"
 #include "ComboBox.g.h"
@@ -87,6 +88,9 @@ IFACEMETHODIMP CarouselPanel::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wf::Rect rcChild = {0, 0, arrangeSize.Width, arrangeSize.Height};
     DOUBLE previousChildSize = 0.0;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
@@ -201,6 +205,8 @@ IFACEMETHODIMP CarouselPanel::ArrangeOverride(
     *returnValue = arrangeSize;
 
     return S_OK;
+
+    });
 }
 
 // Arrange all realized items which are not part of ordered list out of viewable area.
@@ -259,6 +265,9 @@ IFACEMETHODIMP CarouselPanel::MeasureOverride(
     // The desired size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wf::Size stackDesiredSize = {};
     wf::Size layoutSlotSize = availableSize;
     DOUBLE firstItemOffset = 0.0;       // Offset of the top of the first child relative to the top of the viewport.
@@ -495,6 +504,8 @@ IFACEMETHODIMP CarouselPanel::MeasureOverride(
     *returnValue = stackDesiredSize;
 
     return S_OK;
+
+    });
 }
 
 // Generates items for buffer before or after viewport.

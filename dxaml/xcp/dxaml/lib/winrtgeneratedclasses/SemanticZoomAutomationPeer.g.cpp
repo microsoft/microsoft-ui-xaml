@@ -47,6 +47,8 @@ HRESULT DirectUI::SemanticZoomAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::SemanticZoomAutomationPeerGenerated::get_ToggleState(_Out_ ABI::Microsoft::UI::Xaml::Automation::ToggleState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +56,8 @@ IFACEMETHODIMP DirectUI::SemanticZoomAutomationPeerGenerated::get_ToggleState(_O
     IFC(static_cast<SemanticZoomAutomationPeer*>(this)->get_ToggleStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -61,6 +65,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::SemanticZoomAutomationPeerGenerated::Toggle()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,6 +82,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SemanticZoomAutomationPeer_Toggle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SemanticZoomAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -97,12 +105,15 @@ HRESULT DirectUI::SemanticZoomAutomationPeerFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::SemanticZoomAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::ISemanticZoomAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

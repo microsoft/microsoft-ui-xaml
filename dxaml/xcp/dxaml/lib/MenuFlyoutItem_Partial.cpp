@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MenuFlyoutItem.g.h"
 #include "PointerRoutedEventArgs.g.h"
 #include "AutomationPeer.g.h"
@@ -49,6 +50,9 @@ Cleanup:
 IFACEMETHODIMP
 MenuFlyoutItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemGenerated::OnApplyTemplate());
 
     ctl::ComPtr<xaml_controls::ITextBlock> keyboardAcceleratorTextBlock;
@@ -64,6 +68,8 @@ MenuFlyoutItem::OnApplyTemplate()
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 // PointerPressed event handler.
@@ -71,6 +77,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -101,6 +110,8 @@ MenuFlyoutItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
@@ -108,6 +119,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -139,6 +153,8 @@ MenuFlyoutItem::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -299,6 +315,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnPointerEntered(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<MenuFlyoutPresenter> spParentPresenter;
 
     IFC_RETURN(MenuFlyoutItemGenerated::OnPointerEntered(pArgs));
@@ -326,6 +345,8 @@ MenuFlyoutItem::OnPointerEntered(
 
     IFC_RETURN(UpdateVisualState());
     return S_OK;
+
+    });
 }
 
 // PointerExited event handler.
@@ -333,6 +354,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnPointerExited(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(MenuFlyoutItemGenerated::OnPointerExited(pArgs));
@@ -345,6 +369,8 @@ MenuFlyoutItem::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerCaptureLost event handler.
@@ -352,6 +378,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(MenuFlyoutItemGenerated::OnPointerCaptureLost(pArgs));
@@ -364,6 +393,8 @@ MenuFlyoutItem::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the IsEnabled property changes.
@@ -393,6 +424,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(MenuFlyoutItemGenerated::OnGotFocus(pArgs));
@@ -401,6 +435,8 @@ MenuFlyoutItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
@@ -408,6 +444,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(MenuFlyoutItemGenerated::OnLostFocus(pArgs));
@@ -423,6 +462,8 @@ MenuFlyoutItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // KeyDown event handler.
@@ -430,6 +471,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -448,6 +492,8 @@ MenuFlyoutItem::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // KeyUp event handler.
@@ -455,6 +501,9 @@ IFACEMETHODIMP
 MenuFlyoutItem::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -472,6 +521,8 @@ MenuFlyoutItem::OnKeyUp(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handle the custom property changed event and call the OnPropertyChanged2 methods.
@@ -809,6 +860,9 @@ Cleanup:
 // Create MenuFlyoutItemAutomationPeer to represent the MenuFlyoutItem.
 IFACEMETHODIMP MenuFlyoutItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IMenuFlyoutItemAutomationPeer> spMenuFlyoutItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IMenuFlyoutItemAutomationPeerFactory> spMenuFlyoutItemAPFactory;
@@ -826,6 +880,8 @@ IFACEMETHODIMP MenuFlyoutItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_p
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

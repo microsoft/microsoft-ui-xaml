@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "VirtualizingPanel.g.h"
 #include "IItemLookupPanel.g.h"

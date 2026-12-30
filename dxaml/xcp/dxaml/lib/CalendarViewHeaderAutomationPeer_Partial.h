@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -10,7 +11,13 @@ namespace DirectUI
     PARTIAL_CLASS(CalendarViewHeaderAutomationPeer)
     {
     public:
-        IFACEMETHOD(GetNameCore)(_Out_ HSTRING* returnValue) override { return m_name.CopyTo(returnValue); }
+        IFACEMETHOD(GetNameCore)(_Out_ HSTRING* returnValue) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return m_name.CopyTo(returnValue);
+
+    });
+}
         void Initialize(
             _In_ wrl_wrappers::HString&& name,
             _In_ int month,

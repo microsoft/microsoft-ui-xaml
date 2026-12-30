@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __SemanticZoomLocation_GUID "0c15333e-3fb2-4a64-8511-2a225f0fcca7"

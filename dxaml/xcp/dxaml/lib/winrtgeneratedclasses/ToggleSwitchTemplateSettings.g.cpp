@@ -43,7 +43,11 @@ HRESULT DirectUI::ToggleSwitchTemplateSettings::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_CurtainCurrentToOffOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_CurtainCurrentToOffOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainCurrentToOffOffset(DOUBLE value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainCurren
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_CurtainCurrentToOnOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_CurtainCurrentToOnOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainCurrentToOnOffset(DOUBLE value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainCurren
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_CurtainOffToOnOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_CurtainOffToOnOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainOffToOnOffset(DOUBLE value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainOffToO
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_CurtainOnToOffOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_CurtainOnToOffOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainOnToOffOffset(DOUBLE value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_CurtainOnToOf
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_KnobCurrentToOffOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_KnobCurrentToOffOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobCurrentToOffOffset(DOUBLE value)
 {
@@ -88,7 +108,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobCurrentTo
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_KnobCurrentToOnOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_KnobCurrentToOnOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobCurrentToOnOffset(DOUBLE value)
 {
@@ -97,7 +121,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobCurrentTo
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_KnobOffToOnOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_KnobOffToOnOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobOffToOnOffset(DOUBLE value)
 {
@@ -106,7 +134,11 @@ _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobOffToOnOf
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchTemplateSettings::get_KnobOnToOffOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitchTemplateSettings_KnobOnToOffOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchTemplateSettings::put_KnobOnToOffOffset(DOUBLE value)
 {

@@ -43,12 +43,20 @@ HRESULT DirectUI::StandardUICommandGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::StandardUICommandGenerated::get_Kind(_Out_ ABI::Microsoft::UI::Xaml::Input::StandardUICommandKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::StandardUICommand_Kind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::StandardUICommandGenerated::put_Kind(ABI::Microsoft::UI::Xaml::Input::StandardUICommandKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::StandardUICommand_Kind, value));
+    });
+
 }
 
 // Events.
@@ -78,6 +86,8 @@ HRESULT DirectUI::StandardUICommandFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Factory methods.
 IFACEMETHODIMP DirectUI::StandardUICommandFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IStandardUICommand** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -98,15 +108,19 @@ IFACEMETHODIMP DirectUI::StandardUICommandFactory::CreateInstance(_In_opt_ IInsp
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 IFACEMETHODIMP DirectUI::StandardUICommandFactory::CreateInstanceWithKind(ABI::Microsoft::UI::Xaml::Input::StandardUICommandKind kind, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IStandardUICommand** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithKindImpl(kind, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
@@ -117,6 +131,8 @@ Cleanup:
 // Static properties.
 IFACEMETHODIMP DirectUI::StandardUICommandFactory::get_KindProperty(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -124,6 +140,8 @@ IFACEMETHODIMP DirectUI::StandardUICommandFactory::get_KindProperty(_Outptr_resu
     IFC(get_KindPropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

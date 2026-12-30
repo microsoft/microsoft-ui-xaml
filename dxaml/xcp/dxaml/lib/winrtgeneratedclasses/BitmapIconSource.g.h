@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "IconSource.g.h"
 
@@ -23,10 +24,34 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IBitmapIconSource, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_ShowAsMonochrome)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowAsMonochrome(pValue); }
-        IFACEMETHOD(put_ShowAsMonochrome)(BOOLEAN value) override { return This()->put_ShowAsMonochrome(value); }
-        IFACEMETHOD(get_UriSource)(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue) override { return This()->get_UriSource(ppValue); }
-        IFACEMETHOD(put_UriSource)(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue) override { return This()->put_UriSource(pValue); }
+        IFACEMETHOD(get_ShowAsMonochrome)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_ShowAsMonochrome(pValue);
+            });
+        }
+        IFACEMETHOD(put_ShowAsMonochrome)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_ShowAsMonochrome(value);
+            });
+        }
+        IFACEMETHOD(get_UriSource)(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_UriSource(ppValue);
+            });
+        }
+        IFACEMETHOD(put_UriSource)(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_UriSource(pValue);
+            });
+        }
     };
 }
 #pragma endregion

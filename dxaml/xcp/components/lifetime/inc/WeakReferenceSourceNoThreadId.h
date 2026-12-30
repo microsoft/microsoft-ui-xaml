@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -26,7 +27,12 @@ namespace ctl
         : public ctl::iunknown_forwarder_base<IWeakReferenceSource, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(GetWeakReference)(_COM_Outptr_ IWeakReference** weakReference) final { return This()->GetWeakReference(weakReference); }
+        IFACEMETHOD(GetWeakReference)(_COM_Outptr_ IWeakReference** weakReference) final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->GetWeakReference(weakReference);
+    });
+}
     };
 
     template<typename impl_type>
@@ -36,13 +42,48 @@ namespace ctl
         impl_type* This() { return this->template This_helper<impl_type>(); }
 
         // IReferenceTracker methods
-        IFACEMETHOD(ConnectFromTrackerSource)() final { return This()->ConnectFromTrackerSource(); }
-        IFACEMETHOD(DisconnectFromTrackerSource)() final { return This()->DisconnectFromTrackerSource(); }
-        IFACEMETHOD(FindTrackerTargets)(_In_::IFindReferenceTargetsCallback *callback) final { return This()->FindTrackerTargets(callback); }
-        IFACEMETHOD(GetReferenceTrackerManager)(_Out_::IReferenceTrackerManager **value) final { return This()->GetReferenceTrackerManager(value); }
-        IFACEMETHOD(AddRefFromTrackerSource)() final { return This()->AddRefFromTrackerSource(); }
-        IFACEMETHOD(ReleaseFromTrackerSource)() final { return This()->ReleaseFromTrackerSource(); }
-        IFACEMETHOD(PegFromTrackerSource)() final { return This()->PegFromTrackerSource(); }
+        IFACEMETHOD(ConnectFromTrackerSource)() final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->ConnectFromTrackerSource();
+    });
+}
+        IFACEMETHOD(DisconnectFromTrackerSource)() final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->DisconnectFromTrackerSource();
+    });
+}
+        IFACEMETHOD(FindTrackerTargets)(_In_::IFindReferenceTargetsCallback *callback) final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->FindTrackerTargets(callback);
+    });
+}
+        IFACEMETHOD(GetReferenceTrackerManager)(_Out_::IReferenceTrackerManager **value) final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->GetReferenceTrackerManager(value);
+    });
+}
+        IFACEMETHOD(AddRefFromTrackerSource)() final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->AddRefFromTrackerSource();
+    });
+}
+        IFACEMETHOD(ReleaseFromTrackerSource)() final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->ReleaseFromTrackerSource();
+    });
+}
+        IFACEMETHOD(PegFromTrackerSource)() final {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->PegFromTrackerSource();
+    });
+}
 
         // IReferenceTrackerInternal methods
         void PrepareForReferenceWalking() final { return This()->PrepareForReferenceWalking(); }
@@ -94,24 +135,44 @@ namespace ctl
         impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(CreateTrackerHandle)(_Out_ ::TrackerHandle *returnValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return This()->CreateTrackerHandle(returnValue);
-        }
+
+    });
+}
         IFACEMETHOD(DeleteTrackerHandle)(_In_ ::TrackerHandle handle) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return This()->DeleteTrackerHandle(handle);
-        }
+
+    });
+}
         IFACEMETHOD(SetTrackerValue)(
             ::TrackerHandle handle,
             IUnknown *value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return This()->SetTrackerValue(handle, value);
-        }
+
+    });
+}
         IFACEMETHOD_(BOOLEAN, TryGetSafeTrackerValue)(
             ::TrackerHandle handle,
             IUnknown **returnValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> BOOLEAN
+    {
+
             return This()->TryGetSafeTrackerValue(handle, returnValue);
-        }
+
+    });
+}
     };
 #pragma endregion
 

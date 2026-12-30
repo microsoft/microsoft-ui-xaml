@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SplitMenuFlyoutItem.g.h"
 #include "SplitMenuFlyoutItemAutomationPeer.g.h"
 #include "AutomationPeer.g.h"
@@ -69,6 +70,9 @@ SplitMenuFlyoutItem::DisconnectFrameworkPeerCore()
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Unhook old event handlers if they exist
     IFC_RETURN(UnhookTemplate());
 
@@ -166,6 +170,8 @@ SplitMenuFlyoutItem::OnApplyTemplate()
     IFC_RETURN(m_menuHelper->OnApplyTemplate());
     IFC_RETURN(UpdateVisualState(FALSE));
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -295,15 +301,23 @@ SplitMenuFlyoutItem::UnhookTemplate()
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SplitMenuFlyoutItemGenerated::OnPointerEntered(args));
     IFC_RETURN(UpdateParentOwner(nullptr /*parentMenuFlyoutPresenter*/));
     // Don't open submenu here - let button-specific handlers control this
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SplitMenuFlyoutItemGenerated::OnPointerExited(args));
 
     bool parentIsSubMenu = false;
@@ -317,11 +331,16 @@ SplitMenuFlyoutItem::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* a
 
     IFC_RETURN(m_menuHelper->OnPointerExited(args, parentIsSubMenu));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnGotFocus(_In_ xaml::IRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SplitMenuFlyoutItemGenerated::OnGotFocus(args));
     
     // When the SplitMenuFlyoutItem receives focus via keyboard, 
@@ -350,19 +369,29 @@ SplitMenuFlyoutItem::OnGotFocus(_In_ xaml::IRoutedEventArgs* args)
     m_focusComingFromUpwardNavigation = false;
     IFC_RETURN(m_menuHelper->OnGotFocus(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnLostFocus(_In_ xaml::IRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SplitMenuFlyoutItemGenerated::OnLostFocus(args));
     IFC_RETURN(m_menuHelper->OnLostFocus(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = false;
     wsy::VirtualKey key = wsy::VirtualKey_None;
@@ -419,11 +448,16 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 SplitMenuFlyoutItem::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = false;
     wsy::VirtualKey key = wsy::VirtualKey_None;
@@ -475,6 +509,8 @@ SplitMenuFlyoutItem::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -697,12 +733,17 @@ Cleanup:
 // Create SplitMenuFlyoutItemAutomationPeer to represent the SplitMenuFlyoutItem.
 IFACEMETHODIMP SplitMenuFlyoutItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *ppAutomationPeer = nullptr;
     ctl::ComPtr<SplitMenuFlyoutItemAutomationPeer> spAutomationPeer;
     IFC_RETURN(ActivationAPI::ActivateAutomationInstance(KnownTypeIndex::SplitMenuFlyoutItemAutomationPeer, GetHandle(), spAutomationPeer.GetAddressOf()));
     IFC_RETURN(spAutomationPeer->put_Owner(this));
     *ppAutomationPeer = spAutomationPeer.Detach();
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

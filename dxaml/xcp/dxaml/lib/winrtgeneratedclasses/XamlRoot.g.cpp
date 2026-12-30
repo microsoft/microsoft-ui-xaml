@@ -56,6 +56,8 @@ HRESULT DirectUI::XamlRootGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::XamlRootGenerated::get_Content(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -63,6 +65,8 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::get_Content(_Outptr_result_maybenull
     IFC(static_cast<XamlRoot*>(this)->get_ContentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::XamlRootGenerated::get_ContentIsland(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IContentIsland** ppValue)
 {
@@ -96,6 +100,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlRootGenerated::get_IsHostVisible(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -103,6 +109,8 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::get_IsHostVisible(_Out_ BOOLEAN* pVa
     IFC(static_cast<XamlRoot*>(this)->get_IsHostVisibleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::XamlRootGenerated::get_IsInputActive(_Out_ BOOLEAN* pValue)
 {
@@ -116,6 +124,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlRootGenerated::get_RasterizationScale(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -123,9 +133,13 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::get_RasterizationScale(_Out_ DOUBLE*
     IFC(static_cast<XamlRoot*>(this)->get_RasterizationScaleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlRootGenerated::get_Size(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -133,6 +147,8 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::get_Size(_Out_ ABI::Windows::Foundat
     IFC(static_cast<XamlRoot*>(this)->get_SizeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlRootGenerated::EventAddPreValidation(_In_ void* const pValue, EventRegistrationToken* const ptToken) const
@@ -149,6 +165,8 @@ Cleanup:
 // Events.
 IFACEMETHODIMP DirectUI::XamlRootGenerated::add_Changed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::XamlRoot*, ABI::Microsoft::UI::Xaml::XamlRootChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChangedEventSourceType* pEventSource = nullptr;
 
@@ -161,10 +179,13 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::add_Changed(_In_ ABI::Windows::Found
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::XamlRootGenerated::remove_Changed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::XamlRoot*, ABI::Microsoft::UI::Xaml::XamlRootChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::XamlRoot*, ABI::Microsoft::UI::Xaml::XamlRootChangedEventArgs*>*)tToken.value;
@@ -176,6 +197,7 @@ IFACEMETHODIMP DirectUI::XamlRootGenerated::remove_Changed(EventRegistrationToke
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::XamlRootGenerated::add_InputActivationChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::XamlRoot*, ABI::Microsoft::UI::Xaml::XamlRootChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {

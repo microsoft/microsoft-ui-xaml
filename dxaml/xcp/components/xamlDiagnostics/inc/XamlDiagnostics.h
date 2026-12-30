@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -172,7 +173,12 @@ public:
         _In_ RenderTargetBitmapOptions options,
         _In_ unsigned int maxPixelWidth,
         _In_ unsigned int maxPixelHeight,
-        _Outptr_ IBitmapData** ppBitmapData) override {return E_NOTIMPL; }
+        _Outptr_ IBitmapData** ppBitmapData) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+return E_NOTIMPL;
+    });
+}
 
     // IVisualTreeService3 Interface
 

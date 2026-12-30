@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __StaggerFunctionBase_GUID "30470b6b-646c-408b-9c73-230fabb14272"

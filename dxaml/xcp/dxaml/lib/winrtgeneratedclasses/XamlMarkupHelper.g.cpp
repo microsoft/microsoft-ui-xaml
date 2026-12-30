@@ -40,6 +40,8 @@ HRESULT DirectUI::XamlMarkupHelperFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlMarkupHelperFactory::UnloadObject(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -54,6 +56,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlMarkupHelper_UnloadObject", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

@@ -43,21 +43,37 @@ HRESULT DirectUI::KeySpline::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void**
 // Properties.
 IFACEMETHODIMP DirectUI::KeySpline::get_ControlPoint1(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeySpline_ControlPoint1, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeySpline::put_ControlPoint1(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeySpline_ControlPoint1, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeySpline::get_ControlPoint2(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeySpline_ControlPoint2, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeySpline::put_ControlPoint2(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeySpline_ControlPoint2, value));
+    });
+
 }
 
 // Events.

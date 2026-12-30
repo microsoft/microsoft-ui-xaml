@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __LaunchActivatedEventArgs_GUID "a15ac525-cb6c-37f1-927d-b32bcf43eaaa"

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
@@ -28,27 +29,81 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IGroupDescription, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override { return This()->get_CustomSort(ppValue); }
-        IFACEMETHOD(put_CustomSort)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue) override { return This()->put_CustomSort(pValue); }
-        IFACEMETHOD(get_GroupNames)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>** ppValue) override { return This()->get_GroupNames(ppValue); }
-        IFACEMETHOD(get_SortDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>** ppValue) override { return This()->get_SortDescriptions(ppValue); }
-        IFACEMETHOD(GroupNameFromItem)(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult) override { return This()->GroupNameFromItem(pItem, level, culture, ppResult); }
-        IFACEMETHOD(NamesMatch)(_In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ BOOLEAN* pResult) override { return This()->NamesMatch(pGroupName, pItemName, pResult); }
+        IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_CustomSort(ppValue);
+            });
+        }
+        IFACEMETHOD(put_CustomSort)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_CustomSort(pValue);
+            });
+        }
+        IFACEMETHOD(get_GroupNames)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_GroupNames(ppValue);
+            });
+        }
+        IFACEMETHOD(get_SortDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SortDescriptions(ppValue);
+            });
+        }
+        IFACEMETHOD(GroupNameFromItem)(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->GroupNameFromItem(pItem, level, culture, ppResult);
+            });
+        }
+        IFACEMETHOD(NamesMatch)(_In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ BOOLEAN* pResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->NamesMatch(pGroupName, pItemName, pResult);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionProtected, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionProtected, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(OnPropertyChanged)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventArgs* pE) override { return This()->OnPropertyChanged(pE); }
+        IFACEMETHOD(OnPropertyChanged)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventArgs* pE) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->OnPropertyChanged(pE);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionOverrides, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IGroupDescriptionOverrides, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(GroupNameFromItemCore)(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult) override { return This()->GroupNameFromItemCore(pItem, level, culture, ppResult); }
-        IFACEMETHOD(NamesMatchCore)(_In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ BOOLEAN* pResult) override { return This()->NamesMatchCore(pGroupName, pItemName, pResult); }
+        IFACEMETHOD(GroupNameFromItemCore)(_In_opt_ IInspectable* pItem, INT level, _In_opt_ HSTRING culture, _Outptr_ IInspectable** ppResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->GroupNameFromItemCore(pItem, level, culture, ppResult);
+            });
+        }
+        IFACEMETHOD(NamesMatchCore)(_In_opt_ IInspectable* pGroupName, _In_opt_ IInspectable* pItemName, _Out_ BOOLEAN* pResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->NamesMatchCore(pGroupName, pItemName, pResult);
+            });
+        }
     };
 }
 #endif

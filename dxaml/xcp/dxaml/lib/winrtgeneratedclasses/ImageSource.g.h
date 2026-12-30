@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ImageSource_GUID "ebd5cce4-4881-4837-9555-a0ee51333e7d"

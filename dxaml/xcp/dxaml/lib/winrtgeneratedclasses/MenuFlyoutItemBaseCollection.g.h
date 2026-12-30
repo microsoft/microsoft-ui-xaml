@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __MenuFlyoutItemBaseCollection_GUID "dc3758f8-50c1-4dae-a8aa-590fe0c5f059"

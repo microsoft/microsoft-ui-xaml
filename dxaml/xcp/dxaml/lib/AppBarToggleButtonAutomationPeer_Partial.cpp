@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarToggleButtonAutomationPeer.g.h"
 #include "AppBarToggleButton.g.h"
 #include "AppBarButtonHelpers.h"
@@ -61,16 +62,24 @@ AppBarToggleButtonAutomationPeer::~AppBarToggleButtonAutomationPeer()
 
 IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"AppBarToggleButton")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Note: We are calling FrameworkElementAutomationPeer::GetNameCore here, rather than going through
     // any of our own immediate superclasses, to avoid the logic in ButtonBaseAutomationPeer that will
     // substitute Content for the automation name if the latter is unset -- we want to either get back
@@ -86,15 +95,25 @@ IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetNameCore(_Out_ HSTRING* retu
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_AP_APPBAR_TOGGLEBUTTON, returnValue);
+
+    });
 }
 
 IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarToggleButtonAutomationPeerGenerated::GetAcceleratorKeyCore(returnValue));
 
     if (!*returnValue)
@@ -108,10 +127,15 @@ IFACEMETHODIMP AppBarToggleButtonAutomationPeer::GetAcceleratorKeyCore(_Out_ HST
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarToggleButtonAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = FALSE;
 
     ctl::ComPtr<AppBarToggleButton> owner;
@@ -130,6 +154,8 @@ IFACEMETHODIMP AppBarToggleButtonAutomationPeer::IsKeyboardFocusableCore(_Out_ B
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT AppBarToggleButtonAutomationPeer::ToggleImpl()

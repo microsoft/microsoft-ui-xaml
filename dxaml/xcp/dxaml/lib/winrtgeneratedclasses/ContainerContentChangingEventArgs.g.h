@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ContainerContentChangingEventArgs_GUID "0d8167a7-2068-4f26-8c4e-0ba30b29f895"

@@ -43,14 +43,22 @@ HRESULT DirectUI::ScalarTransitionGenerated::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::ScalarTransitionGenerated::get_Duration(_Out_ ABI::Windows::Foundation::TimeSpan* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     *pValue = SimpleProperty::Property::id<KnownPropertyIndex::ScalarTransition_Duration>::Get(GetHandle());
     return S_OK;
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScalarTransitionGenerated::put_Duration(ABI::Windows::Foundation::TimeSpan value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     SimpleProperty::Property::id<KnownPropertyIndex::ScalarTransition_Duration>::Set(GetHandle(), value);
     return S_OK;
+    });
+
 }
 
 // Events.
@@ -76,6 +84,8 @@ HRESULT DirectUI::ScalarTransitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Factory methods.
 IFACEMETHODIMP DirectUI::ScalarTransitionFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IScalarTransition** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -96,6 +106,7 @@ IFACEMETHODIMP DirectUI::ScalarTransitionFactory::CreateInstance(_In_opt_ IInspe
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

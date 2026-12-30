@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __WrappingLayoutStrategy_GUID "34e2aa1d-0d8f-4a10-a3dd-ea7541c4cf94"

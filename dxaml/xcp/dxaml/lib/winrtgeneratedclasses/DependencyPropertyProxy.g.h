@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DependencyPropertyProxy_GUID "ecb57fd7-7fb8-4b60-acea-5d28d1399d76"

@@ -58,30 +58,54 @@ HRESULT DirectUI::BrushGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::BrushGenerated::get_Opacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Brush_Opacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BrushGenerated::put_Opacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Brush_Opacity, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BrushGenerated::get_RelativeTransform(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ITransform** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Brush_RelativeTransform, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BrushGenerated::put_RelativeTransform(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ITransform* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"RelativeTransform"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Brush_RelativeTransform, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BrushGenerated::get_Transform(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ITransform** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Brush_Transform, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BrushGenerated::put_Transform(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ITransform* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"Transform"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Brush_Transform, pValue));
+    });
+
 }
 
 // Events.
@@ -89,6 +113,8 @@ IFACEMETHODIMP DirectUI::BrushGenerated::put_Transform(_In_opt_ ABI::Microsoft::
 // Methods.
 IFACEMETHODIMP DirectUI::BrushGenerated::PopulatePropertyInfoOverride(_In_ HSTRING propertyName, _In_ ABI::Microsoft::UI::Composition::IAnimationPropertyInfo* pAnimationPropertyInfo)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -105,6 +131,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Brush_PopulatePropertyInfoOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::BrushGenerated::PopulatePropertyInfoOverrideProtected(_In_ HSTRING propertyName, _In_ ABI::Microsoft::UI::Composition::IAnimationPropertyInfo* pAnimationPropertyInfo)
@@ -192,6 +220,8 @@ HRESULT DirectUI::BrushFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Factory methods.
 IFACEMETHODIMP DirectUI::BrushFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -212,20 +242,30 @@ IFACEMETHODIMP DirectUI::BrushFactory::CreateInstance(_In_opt_ IInspectable* pOu
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::BrushFactory::get_OpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_Opacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_Opacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BrushFactory::get_TransformProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_Transform, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_Transform, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BrushFactory::get_RelativeTransformProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_RelativeTransform, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Brush_RelativeTransform, ppValue));
+    });
 }
 
 // Attached properties.

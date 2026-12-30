@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "TextControlPasteEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::TextControlPasteEventArgs::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::TextControlPasteEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::TextControlPasteEventArgs::get_Handled(_Out_ BOOLEAN* p
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextControlPasteEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -78,6 +85,8 @@ IFACEMETHODIMP DirectUI::TextControlPasteEventArgs::put_Handled(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

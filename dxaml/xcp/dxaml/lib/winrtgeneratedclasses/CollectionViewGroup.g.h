@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CollectionViewGroup_GUID "d0133ca0-2b26-41cc-b566-5fae3a65aa65"

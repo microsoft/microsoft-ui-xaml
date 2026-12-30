@@ -63,7 +63,11 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ThemeShadowGenerated::get_Receivers(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::UIElement*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ThemeShadow_Receivers, ppValue));
+    });
+
 }
 
 // Events.
@@ -93,6 +97,8 @@ HRESULT DirectUI::ThemeShadowFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Factory methods.
 IFACEMETHODIMP DirectUI::ThemeShadowFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IThemeShadow** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -113,6 +119,7 @@ IFACEMETHODIMP DirectUI::ThemeShadowFactory::CreateInstance(_In_opt_ IInspectabl
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -123,6 +130,8 @@ IFACEMETHODIMP DirectUI::ThemeShadowFactory::CreateInstance(_In_opt_ IInspectabl
 // Static properties.
 IFACEMETHODIMP DirectUI::ThemeShadowFactory::get_IsDropShadowMode(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -130,6 +139,8 @@ IFACEMETHODIMP DirectUI::ThemeShadowFactory::get_IsDropShadowMode(_Out_ BOOLEAN*
     IFC(get_IsDropShadowModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

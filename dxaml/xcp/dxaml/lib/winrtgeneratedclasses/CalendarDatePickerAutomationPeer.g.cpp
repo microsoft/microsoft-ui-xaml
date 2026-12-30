@@ -51,6 +51,8 @@ HRESULT DirectUI::CalendarDatePickerAutomationPeerGenerated::QueryInterfaceImpl(
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -58,9 +60,13 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::get_IsReadOn
     IFC(static_cast<CalendarDatePickerAutomationPeer*>(this)->get_IsReadOnlyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::get_Value(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -68,6 +74,8 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::get_Value(_O
     IFC(static_cast<CalendarDatePickerAutomationPeer*>(this)->get_ValueImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -75,6 +83,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -90,9 +100,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarDatePickerAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerGenerated::SetValue(_In_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -108,6 +122,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarDatePickerAutomationPeer_SetValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::CalendarDatePickerAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -129,12 +145,15 @@ HRESULT DirectUI::CalendarDatePickerAutomationPeerFactory::QueryInterfaceImpl(_I
 // Factory methods.
 IFACEMETHODIMP DirectUI::CalendarDatePickerAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::ICalendarDatePickerAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

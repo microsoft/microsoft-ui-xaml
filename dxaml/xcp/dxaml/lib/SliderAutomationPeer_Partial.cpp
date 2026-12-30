@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SliderAutomationPeer.g.h"
 #include "Slider.g.h"
 
@@ -58,29 +59,47 @@ SliderAutomationPeer::~SliderAutomationPeer()
 
 IFACEMETHODIMP SliderAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"Slider")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SliderAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Slider;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP SliderAutomationPeer::GetClickablePointCore(_Out_ wf::Point* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     pReturnValue->X = static_cast<FLOAT>(DoubleUtil::NaN);
     pReturnValue->Y = static_cast<FLOAT>(DoubleUtil::NaN);
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP SliderAutomationPeer::GetOrientationCore(_Out_ xaml_automation_peers::AutomationOrientation* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::IUIElement* pOwner = NULL;
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
@@ -101,6 +120,8 @@ IFACEMETHODIMP SliderAutomationPeer::GetOrientationCore(_Out_ xaml_automation_pe
 Cleanup:
     ReleaseInterface(pOwner);
     RRETURN(hr);
+
+    });
 }
 
 

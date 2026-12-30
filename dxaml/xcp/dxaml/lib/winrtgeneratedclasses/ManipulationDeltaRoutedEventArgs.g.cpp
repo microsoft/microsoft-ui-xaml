@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ManipulationDeltaRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::ManipulationDeltaRoutedEventArgsGenerated::CreateCorePeer(
 // Properties.
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Container(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Containe
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Position(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -84,9 +91,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Position
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_IsInertial(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -102,9 +113,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_IsInerti
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Delta(_Out_ ABI::Microsoft::UI::Input::ManipulationDelta* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -112,9 +127,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Delta(_O
     IFC(static_cast<ManipulationDeltaRoutedEventArgs*>(this)->get_DeltaImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Cumulative(_Out_ ABI::Microsoft::UI::Input::ManipulationDelta* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -122,9 +141,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Cumulati
     IFC(static_cast<ManipulationDeltaRoutedEventArgs*>(this)->get_CumulativeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Velocities(_Out_ ABI::Microsoft::UI::Input::ManipulationVelocities* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -132,9 +155,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Velociti
     IFC(static_cast<ManipulationDeltaRoutedEventArgs*>(this)->get_VelocitiesImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -150,9 +177,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_Handled(
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -166,9 +197,13 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::put_Handled(
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_PointerDeviceType(_Out_ ABI::Microsoft::UI::Input::PointerDeviceType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -184,11 +219,15 @@ IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::get_PointerD
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ManipulationDeltaRoutedEventArgsGenerated::Complete()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -209,6 +248,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ManipulationDeltaRoutedEventArgs_Complete", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

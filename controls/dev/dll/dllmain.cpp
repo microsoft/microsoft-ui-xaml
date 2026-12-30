@@ -226,7 +226,8 @@ int32_t __stdcall MuxcActivationHandler(
     }
 
     return hr;
-}
+
+    }
 
 } // anonymous namespace
 
@@ -349,7 +350,8 @@ __control_entrypoint(DllExport)
 HRESULT __stdcall DllCanUnloadNow()
 {
     return WINRT_CanUnloadNow();
-}
+
+    }
 
 // Needed to clear our list of dependency properties between XAML initializations.
 STDAPI_(void) DeinitializeMUXC()

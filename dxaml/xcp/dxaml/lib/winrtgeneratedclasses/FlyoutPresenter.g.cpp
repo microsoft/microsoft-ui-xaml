@@ -43,12 +43,20 @@ HRESULT DirectUI::FlyoutPresenterGenerated::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::FlyoutPresenterGenerated::get_IsDefaultShadowEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutPresenter_IsDefaultShadowEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutPresenterGenerated::put_IsDefaultShadowEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutPresenter_IsDefaultShadowEnabled, value));
+    });
+
 }
 
 // Events.
@@ -78,6 +86,8 @@ HRESULT DirectUI::FlyoutPresenterFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::FlyoutPresenterFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IFlyoutPresenter** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -98,12 +108,16 @@ IFACEMETHODIMP DirectUI::FlyoutPresenterFactory::CreateInstance(_In_opt_ IInspec
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FlyoutPresenterFactory::get_IsDefaultShadowEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutPresenter_IsDefaultShadowEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutPresenter_IsDefaultShadowEnabled, ppValue));
+    });
 }
 
 // Attached properties.

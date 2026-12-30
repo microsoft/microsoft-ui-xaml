@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemsControlAutomationPeer.g.h"
 #include "ItemsControl.g.h"
 #include "ScrollViewer.g.h"
@@ -121,6 +122,9 @@ void ItemsControlAutomationPeer::ClearCacheCollectionUnsafe(
 
 IFACEMETHODIMP ItemsControlAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::IUIElement* pOwner = NULL;
     xaml::IDependencyObject* pOwnerDO = NULL;
@@ -192,10 +196,15 @@ Cleanup:
     ReleaseInterface(pScrollPeer);
     ReleaseInterface(psp);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemsControlAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAPChildren = NULL;
 
@@ -209,6 +218,8 @@ IFACEMETHODIMP ItemsControlAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector
 Cleanup:
     ReleaseInterface(pAPChildren);
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemsControlAutomationPeer::PeerIdentitySet::TryAdd(_In_ IUnknown* peer, _Out_ bool& added)

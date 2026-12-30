@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBaseAutomationPeer.g.h"
 #include "ListViewBase.g.h"
 #include "ItemsControl.g.h"
@@ -58,6 +59,9 @@ ListViewBaseAutomationPeer::~ListViewBaseAutomationPeer()
 
 IFACEMETHODIMP ListViewBaseAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -92,10 +96,15 @@ IFACEMETHODIMP ListViewBaseAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_DropTarget)
@@ -110,11 +119,16 @@ IFACEMETHODIMP ListViewBaseAutomationPeer::GetPatternCore(_In_ xaml_automation_p
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP ListViewBaseAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spOwnerUie;
     ctl::ComPtr<IListViewBase> spOwnerLvb;
@@ -142,6 +156,8 @@ IFACEMETHODIMP ListViewBaseAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* return
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // IDropTargetProvider -----------------------------------------------------------------------------------------------------------

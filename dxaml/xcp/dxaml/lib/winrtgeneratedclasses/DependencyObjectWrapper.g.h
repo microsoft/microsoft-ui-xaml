@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DependencyObjectWrapper_GUID "947f3d39-ebc5-405f-b405-6b1a92c1e73f"

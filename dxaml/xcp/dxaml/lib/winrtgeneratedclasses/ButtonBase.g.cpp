@@ -43,34 +43,62 @@ HRESULT DirectUI::ButtonBaseGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::get_ClickMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ClickMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ButtonBase_ClickMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::put_ClickMode(ABI::Microsoft::UI::Xaml::Controls::ClickMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ButtonBase_ClickMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::get_Command(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::ICommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ButtonBase_Command, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::put_Command(_In_opt_ ABI::Microsoft::UI::Xaml::Input::ICommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ButtonBase_Command, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::get_CommandParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ButtonBase_CommandParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::put_CommandParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ButtonBase_CommandParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::get_IsPointerOver(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ButtonBase_IsPointerOver, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ButtonBaseGenerated::put_IsPointerOver(BOOLEAN value)
 {
@@ -79,7 +107,11 @@ _Check_return_ HRESULT DirectUI::ButtonBaseGenerated::put_IsPointerOver(BOOLEAN 
 }
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::get_IsPressed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ButtonBase_IsPressed, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ButtonBaseGenerated::put_IsPressed(BOOLEAN value)
 {
@@ -110,6 +142,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::add_Click(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
 
@@ -122,10 +156,13 @@ IFACEMETHODIMP DirectUI::ButtonBaseGenerated::add_Click(_In_ ABI::Microsoft::UI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ButtonBaseGenerated::remove_Click(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -142,6 +179,7 @@ IFACEMETHODIMP DirectUI::ButtonBaseGenerated::remove_Click(EventRegistrationToke
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -227,6 +265,8 @@ HRESULT DirectUI::ButtonBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IButtonBase** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -247,28 +287,44 @@ IFACEMETHODIMP DirectUI::ButtonBaseFactory::CreateInstance(_In_opt_ IInspectable
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::get_ClickModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_ClickMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_ClickMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::get_IsPointerOverProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_IsPointerOver, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_IsPointerOver, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::get_IsPressedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_IsPressed, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_IsPressed, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::get_CommandProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_Command, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_Command, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ButtonBaseFactory::get_CommandParameterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_CommandParameter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ButtonBase_CommandParameter, ppValue));
+    });
 }
 
 // Attached properties.

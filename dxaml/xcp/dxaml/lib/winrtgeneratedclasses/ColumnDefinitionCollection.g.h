@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ColumnDefinitionCollection_GUID "4a83c97d-4e54-456d-a921-82b57d317445"

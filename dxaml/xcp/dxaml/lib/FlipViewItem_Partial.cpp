@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FlipViewItem.g.h"
 #include "FlipViewItemAutomationPeer.g.h"
 #include "Selector.g.h"
@@ -28,6 +29,9 @@ FlipViewItem::~FlipViewItem()
 // Create FlipViewItemAutomationPeer to represent the FlipViewItem.
 IFACEMETHODIMP FlipViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IFlipViewItemAutomationPeer> spFlipViewItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IFlipViewItemAutomationPeerFactory> spFlipViewItemAPFactory;
@@ -45,6 +49,8 @@ IFACEMETHODIMP FlipViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the control got focus.
@@ -52,6 +58,9 @@ IFACEMETHODIMP
 FlipViewItem::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -67,6 +76,8 @@ FlipViewItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
@@ -74,6 +85,9 @@ IFACEMETHODIMP
 FlipViewItem::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -89,6 +103,8 @@ FlipViewItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when we got or lost focus
@@ -129,6 +145,9 @@ IFACEMETHODIMP
 FlipViewItem::OnKeyDown(
 _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN handled = FALSE;
     ctl::ComPtr<Selector> spParentSelector;
 
@@ -235,12 +254,17 @@ _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 
 IFACEMETHODIMP FlipViewItem::OnPointerCanceled(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(FlipViewItemGenerated::OnPointerCanceled(pArgs));
@@ -248,11 +272,16 @@ IFACEMETHODIMP FlipViewItem::OnPointerCanceled(
 Cleanup:
     m_isPressed = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlipViewItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(FlipViewItemGenerated::OnPointerCaptureLost(pArgs));
@@ -260,12 +289,17 @@ IFACEMETHODIMP FlipViewItem::OnPointerCaptureLost(
 Cleanup:
     m_isPressed = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
 IFACEMETHODIMP FlipViewItem::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
     ctl::ComPtr<Selector> spParentSelector;
@@ -282,12 +316,17 @@ IFACEMETHODIMP FlipViewItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP FlipViewItem::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -317,6 +356,8 @@ IFACEMETHODIMP FlipViewItem::OnPointerReleased(
 Cleanup:
     m_isPressed = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT FlipViewItem::SetParentSelector(

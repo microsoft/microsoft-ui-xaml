@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridViewHeaderItem.g.h"
 #include "GridViewHeaderItemAutomationPeer.g.h"
 
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 // Create GridViewHeaderItemAutomationPeer to represent the GridViewHeaderItem.
 IFACEMETHODIMP GridViewHeaderItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IGridViewHeaderItemAutomationPeer> spGridViewHeaderItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IGridViewHeaderItemAutomationPeerFactory> spGridViewHeaderItemAPFactory;
@@ -31,4 +35,6 @@ IFACEMETHODIMP GridViewHeaderItem::OnCreateAutomationPeer(_Outptr_ xaml_automati
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

@@ -45,12 +45,16 @@ HRESULT DirectUI::InputValidationError::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::InputValidationError::get_ErrorMessage(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_pErrorMessage.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::InputValidationError::put_ErrorMessage(_In_opt_ HSTRING value)
 {
@@ -88,12 +92,15 @@ HRESULT DirectUI::InputValidationErrorFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::InputValidationErrorFactory::CreateInstance(_In_ HSTRING errorMessage, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationError** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(errorMessage, "errorMessage");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(errorMessage, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

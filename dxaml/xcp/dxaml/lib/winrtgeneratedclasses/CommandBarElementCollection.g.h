@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CommandBarElementCollection_GUID "054a1b31-5c5c-40e5-914c-072e92198657"

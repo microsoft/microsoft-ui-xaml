@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarSeparator.g.h"
 #include "CommandBar.g.h"
 
@@ -30,6 +31,9 @@ Cleanup:
 // IsCompact property
 IFACEMETHODIMP AppBarSeparator::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(AppBarSeparatorGenerated::OnApplyTemplate());
 
@@ -38,6 +42,8 @@ IFACEMETHODIMP AppBarSeparator::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Sets the visual state to "Compact" or "FullSize" based on the value

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __VisualTransitionCollection_GUID "c1f47036-b831-436c-9935-a1d325c1eca8"

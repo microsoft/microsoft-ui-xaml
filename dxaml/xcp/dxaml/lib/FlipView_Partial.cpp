@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FlipView.g.h"
 #include "ScrollViewer.g.h"
 #include "ButtonBase.g.h"
@@ -538,6 +539,9 @@ _Check_return_ HRESULT FlipView::OnScrollViewerViewChanged(_In_ IInspectable* pS
 IFACEMETHODIMP
     FlipView::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wrl_wrappers::HString strAutomationName;
     ctl::ComPtr<IButtonBase> spPreviousButtonHorizontalPart;
@@ -634,6 +638,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -651,6 +657,9 @@ IFACEMETHODIMP
     FlipView::OnPointerWheelChanged(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -746,12 +755,17 @@ IFACEMETHODIMP
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
     FlipView::OnPointerEntered(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -775,12 +789,17 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
     FlipView::OnPointerMoved(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -800,6 +819,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -807,6 +828,9 @@ IFACEMETHODIMP
     _In_ IInspectable* item,
     _Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // Require containers be of type IFlipViewItem
@@ -815,6 +839,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Creates or identifies the element that is used to display the given item.
@@ -822,6 +848,9 @@ IFACEMETHODIMP
     FlipView::GetContainerForItemOverride(
     _Outptr_ xaml::IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<FlipViewItem> spFlipViewItem;
 
@@ -832,6 +861,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -1039,6 +1070,9 @@ IFACEMETHODIMP
     _In_ xaml::IDependencyObject* element,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DependencyObject *pElement = static_cast<DependencyObject*>(element);
     FlipViewItem *pFlipViewItem = NULL;
@@ -1063,11 +1097,16 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Create FlipViewAutomationPeer to represent the FlipView.
 IFACEMETHODIMP FlipView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IFlipViewAutomationPeer> spFlipViewAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IFlipViewAutomationPeerFactory> spFlipViewAPFactory;
@@ -1085,6 +1124,8 @@ IFACEMETHODIMP FlipView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -1380,6 +1421,9 @@ IFACEMETHODIMP
     wf::Size availableSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     DOUBLE height = 0;
     DOUBLE width = 0;
     wf::Rect rootRect = {};
@@ -1409,11 +1453,16 @@ IFACEMETHODIMP
     IFC_RETURN(FlipViewGenerated::MeasureOverride(availableSize, returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 FlipView::ArrangeOverride(wf::Size arrangeSize, _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_inArrange = true;
     auto scopeExit = wil::scope_exit([&]
     {
@@ -1423,12 +1472,17 @@ FlipView::ArrangeOverride(wf::Size arrangeSize, _Out_ wf::Size* returnValue)
     IFC_RETURN(FlipViewGenerated::ArrangeOverride(arrangeSize, returnValue));
 
     return S_OK;
+
+    });
 }
 
 // GotFocus event handler.
 IFACEMETHODIMP FlipView::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::FocusState focusState = xaml::FocusState_Unfocused;
     BOOLEAN hasFocus = FALSE;
@@ -1507,12 +1561,17 @@ IFACEMETHODIMP FlipView::OnGotFocus(
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // GotFocus event handler.
 IFACEMETHODIMP FlipView::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -1543,11 +1602,16 @@ IFACEMETHODIMP FlipView::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlipView::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(FlipViewGenerated::OnPointerCaptureLost(pArgs));
@@ -1555,11 +1619,16 @@ IFACEMETHODIMP FlipView::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlipView::OnPointerCanceled(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(FlipViewGenerated::OnPointerCanceled(pArgs));
@@ -1568,6 +1637,8 @@ IFACEMETHODIMP FlipView::OnPointerCanceled(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT FlipView::HandlePointerLostOrCanceled(

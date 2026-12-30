@@ -44,7 +44,11 @@ HRESULT DirectUI::ListViewItemGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewItemGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IListViewItemTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItem_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ListViewItemGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IListViewItemTemplateSettings* pValue)
 {
@@ -75,6 +79,8 @@ HRESULT DirectUI::ListViewItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::ListViewItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IListViewItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -95,6 +101,7 @@ IFACEMETHODIMP DirectUI::ListViewItemFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

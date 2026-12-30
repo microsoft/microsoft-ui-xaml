@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListView.g.h"
 #include "ListViewAutomationPeer.g.h"
 #include "ListViewItem.g.h"
@@ -18,6 +19,9 @@ ListView::ListView()
 // Create ListViewAutomationPeer to represent the ListView.
 IFACEMETHODIMP ListView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IListViewAutomationPeer> spListViewAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IListViewAutomationPeerFactory> spListViewAPFactory;
@@ -35,6 +39,8 @@ IFACEMETHODIMP ListView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Determines if the specified item is (or is eligible to be) its own container.
@@ -42,6 +48,9 @@ IFACEMETHODIMP ListView::IsItemItsOwnContainerOverride(
     _In_ IInspectable* item, 
     _Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     IFCPTR(returnValue);
@@ -50,12 +59,17 @@ IFACEMETHODIMP ListView::IsItemItsOwnContainerOverride(
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Creates or identifies the element that is used to display the given item.
 IFACEMETHODIMP ListView::GetContainerForItemOverride(
     _Outptr_ IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ListViewItem> spItem;
     
@@ -68,6 +82,8 @@ IFACEMETHODIMP ListView::GetContainerForItemOverride(
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 

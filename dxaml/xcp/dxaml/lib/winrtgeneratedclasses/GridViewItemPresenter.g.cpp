@@ -44,87 +44,161 @@ HRESULT DirectUI::GridViewItemPresenterGenerated::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_CheckBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_CheckBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_CheckHintBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckHintBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_CheckHintBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckHintBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_CheckSelectingBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckSelectingBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_CheckSelectingBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_CheckSelectingBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_ContentMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_ContentMargin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_ContentMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_ContentMargin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_DisabledOpacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DisabledOpacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_DisabledOpacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DisabledOpacity, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_DragBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_DragBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_DragForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_DragForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_DragOpacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragOpacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_DragOpacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_DragOpacity, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_FocusBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_FocusBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_FocusBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_FocusBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresenterHorizontalContentAlignment(_Out_ ABI::Microsoft::UI::Xaml::HorizontalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -132,9 +206,13 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->get_GridViewItemPresenterHorizontalContentAlignmentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresenterHorizontalContentAlignment(ABI::Microsoft::UI::Xaml::HorizontalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -142,9 +220,13 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->put_GridViewItemPresenterHorizontalContentAlignmentImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresenterPadding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -152,9 +234,13 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->get_GridViewItemPresenterPaddingImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresenterPadding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -162,9 +248,13 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->put_GridViewItemPresenterPaddingImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresenterVerticalContentAlignment(_Out_ ABI::Microsoft::UI::Xaml::VerticalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -172,9 +262,13 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->get_GridViewItemPresenterVerticalContentAlignmentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresenterVerticalContentAlignment(ABI::Microsoft::UI::Xaml::VerticalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -182,96 +276,178 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_GridViewItemPresent
     IFC(static_cast<GridViewItemPresenter*>(this)->put_GridViewItemPresenterVerticalContentAlignmentImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_PlaceholderBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PlaceholderBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_PlaceholderBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PlaceholderBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_PointerOverBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_PointerOverBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_PointerOverBackgroundMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackgroundMargin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_PointerOverBackgroundMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackgroundMargin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_ReorderHintOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_ReorderHintOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_ReorderHintOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_ReorderHintOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectedBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectedBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectedBorderThickness(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedBorderThickness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectedBorderThickness(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedBorderThickness, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectedForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectedForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectedPointerOverBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectedPointerOverBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectedPointerOverBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectedPointerOverBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::get_SelectionCheckMarkVisualEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterGenerated::put_SelectionCheckMarkVisualEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled, value));
+    });
+
 }
 
 // Events.
@@ -301,6 +477,8 @@ HRESULT DirectUI::GridViewItemPresenterFactory::QueryInterfaceImpl(_In_ REFIID i
 // Factory methods.
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IGridViewItemPresenter** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -321,96 +499,163 @@ IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::CreateInstance(_In_opt_ I
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectionCheckMarkVisualEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_CheckHintBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckHintBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckHintBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_CheckSelectingBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckSelectingBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckSelectingBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_CheckBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_CheckBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_DragBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_DragForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_FocusBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_FocusBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_FocusBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_PlaceholderBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PlaceholderBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PlaceholderBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_PointerOverBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectedBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectedForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectedPointerOverBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectedPointerOverBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_SelectedBorderThicknessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedBorderThickness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_SelectedBorderThickness, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_DisabledOpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DisabledOpacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DisabledOpacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_DragOpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragOpacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_DragOpacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_ReorderHintOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_ReorderHintOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_ReorderHintOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_GridViewItemPresenterHorizontalContentAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterHorizontalContentAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterHorizontalContentAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_GridViewItemPresenterVerticalContentAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterVerticalContentAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterVerticalContentAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_GridViewItemPresenterPaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterPadding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_GridViewItemPresenterPadding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_PointerOverBackgroundMarginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackgroundMargin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_PointerOverBackgroundMargin, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridViewItemPresenterFactory::get_ContentMarginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_ContentMargin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GridViewItemPresenter_ContentMargin, ppValue));
+    });
 }
 
 // Attached properties.

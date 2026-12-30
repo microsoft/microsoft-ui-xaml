@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichTextBlockOverflow.g.h"
 #include "RichTextBlockOverflowAutomationPeer.g.h"
 #include "TextPointer.g.h"
@@ -45,6 +46,9 @@ DirectUI::RichTextBlockOverflow::OnCreateAutomationPeer(
     _Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IRichTextBlockOverflowAutomationPeer* pRichTextBlockOverflowAutomationPeer = NULL;
     xaml_automation_peers::IRichTextBlockOverflowAutomationPeerFactory* pRichTextBlockOverflowAPFactory = NULL;
@@ -66,6 +70,8 @@ Cleanup:
     ReleaseInterface(pActivationFactory);
     ReleaseInterface(inner);
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::RichTextBlockOverflow::get_ContentSourceImpl(

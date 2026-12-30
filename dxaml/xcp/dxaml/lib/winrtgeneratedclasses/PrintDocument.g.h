@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PrintDocument_GUID "00f4014b-5d4a-4f4c-b5d3-dc9cd6163fa6"

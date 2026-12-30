@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SwapChainPanel.g.h"
 #include <RootScale.h>
 #include "Dispatcher.h"
@@ -66,6 +67,9 @@ _Check_return_ HRESULT SwapChainPanel::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 IFACEMETHODIMP
 SwapChainPanel::SetSwapChainHandle(_In_opt_ HANDLE swapChainHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -74,6 +78,8 @@ SwapChainPanel::SetSwapChainHandle(_In_opt_ HANDLE swapChainHandle)
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 
@@ -87,6 +93,9 @@ Cleanup:
 IFACEMETHODIMP
 SwapChainPanel::SetSwapChain(_In_opt_ IDXGISwapChain* pSwapChain)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IUnknown *pSwapChainIUnknown = NULL;
@@ -115,6 +124,8 @@ Cleanup:
     ReleaseInterface(pSwapChain1);
 
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBoxAutomationPeer.g.h"
 #include "ComboBox.g.h"
 #include "ComboBoxItemDataAutomationPeer.g.h"
@@ -59,6 +60,9 @@ ComboBoxAutomationPeer::~ComboBoxAutomationPeer()
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> spOwner;
     IFC_RETURN(get_Owner(&spOwner));
     IFCPTR_RETURN(spOwner);
@@ -98,10 +102,15 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetPatternCore(_In_ xaml_automation_peers
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isOpened = FALSE;
     ctl::ComPtr<wfc::IVector<xaml_automation_peers::AutomationPeer*>> apChildren;
     ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> peer;
@@ -169,20 +178,30 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
 
     *ppReturnValue = apChildren.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ComboBox")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ComboBoxAutomationPeerGenerated::GetNameCore(returnValue));
@@ -217,17 +236,27 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetAutomationControlTypeCore(
     _Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_ComboBox;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ComboBoxAutomationPeerGenerated::GetHelpTextCore(returnValue));
 
     // If the HelpText property wasn't explicitly set on this AP and no item is selected,
@@ -251,6 +280,8 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValu
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ComboBoxAutomationPeer::get_IsReadOnlyImpl(_Out_ BOOLEAN* pValue)

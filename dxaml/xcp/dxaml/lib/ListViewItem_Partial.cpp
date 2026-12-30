@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewItem.g.h"
 #include "ListViewItemAutomationPeer.g.h"
 #include "ListViewItemTemplateSettings.g.h"
@@ -13,6 +14,9 @@ using namespace DirectUISynonyms;
 // Create ListViewItemAutomationPeer to represent the ListViewItem.
 IFACEMETHODIMP ListViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IListViewItemAutomationPeer> spListViewItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IListViewItemAutomationPeerFactory> spListViewItemAPFactory;
@@ -30,6 +34,8 @@ IFACEMETHODIMP ListViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Sets up instances that are expected on this type.

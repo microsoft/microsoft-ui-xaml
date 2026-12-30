@@ -939,7 +939,12 @@ ItemsControl::ClearGroupContainerForGroup(
     _In_ xaml::IDependencyObject* pContainer,
     _In_opt_ xaml_data::ICollectionViewGroup* pItem )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(S_OK);
+
+    });
 }
 
 // For certain situations (such as drag/drop), the host may hang onto a container for an extended
@@ -950,17 +955,27 @@ ItemsControl::CanRecycleContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pCanRecycleContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pCanRecycleContainer = TRUE;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ItemsControl::SuggestContainerForContainerFromItemLookup(
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // itemscontrol has no clue
     *ppContainer = nullptr;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
@@ -1730,6 +1745,9 @@ IFACEMETHODIMP
     ItemsControl::get_Items(
     _Outptr_ wfc::IObservableVector<IInspectable*>** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pValue);
 
@@ -1746,12 +1764,17 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ItemsControl::get_View(
     _Outptr_ wfc::IVector<IInspectable*>** ppView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spObservableVector;
 
@@ -1761,12 +1784,17 @@ ItemsControl::get_View(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ItemsControl::get_CollectionView(
     _Outptr_ ICollectionView** ppCollectionView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spSource;
     ctl::ComPtr<ICollectionView> spResult;
@@ -1779,6 +1807,8 @@ ItemsControl::get_CollectionView(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemsControl::get_GroupStyleImpl(_Outptr_ wfc::IObservableVector<xaml_controls::GroupStyle*>** pValue)
@@ -1869,6 +1899,9 @@ ItemsControl::GetHeaderForGroup(
     _In_ IInspectable* pGroup,
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IDependencyObject> spContainer;
     ctl::ComPtr<IContentControl> spContentControl;
@@ -1889,6 +1922,8 @@ ItemsControl::GetHeaderForGroup(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -1896,6 +1931,9 @@ ItemsControl::PrepareItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XamlTelemetry::PrepareContainerBegin(pContainer ? static_cast<DependencyObject*>(pContainer)->GetHandle() : nullptr, GetHandle());
 
     HRESULT hr = S_OK;
@@ -1929,6 +1967,8 @@ ItemsControl::PrepareItemContainer(
 Cleanup:
     XamlTelemetry::PrepareContainerEnd(pContainer ? static_cast<DependencyObject*>(pContainer)->GetHandle() : nullptr, GetHandle());
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -1936,6 +1976,9 @@ ItemsControl::ClearContainerForItem(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IGroupItem> spGroupItem;
 
@@ -1961,6 +2004,8 @@ ItemsControl::ClearContainerForItem(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -1968,6 +2013,9 @@ ItemsControl::IsHostForItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pIsHost)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IItemsControl> spItemsControl;
     BOOLEAN hasParent = FALSE;
@@ -2018,6 +2066,8 @@ ItemsControl::IsHostForItemContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Basically gets the Item From the Container, the Container could be the Item Itself.
@@ -2054,6 +2104,9 @@ ItemsControl::GetGroupStyle(
     _In_ UINT level,
     _Out_ IGroupStyle** ppGroupStyle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IGroupStyleSelector> spGroupStyleSelector;
     ctl::ComPtr<IGroupStyle> spGroupStyle;
@@ -2087,6 +2140,8 @@ ItemsControl::GetGroupStyle(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_
@@ -2110,7 +2165,12 @@ Cleanup:
 _Check_return_ IFACEMETHODIMP
 ItemsControl::SetIsGrouping(_In_ BOOLEAN isGrouping)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(put_IsGrouping(isGrouping));
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -2118,6 +2178,9 @@ ItemsControl::PrepareGroupContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ xaml_data::ICollectionViewGroup* pGroup)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // todo: should not have spContentControl necessarily. See cr feedback
     HRESULT hr = S_OK;
     ctl::ComPtr<IContentControl> spContentControl;
@@ -2178,6 +2241,8 @@ ItemsControl::PrepareGroupContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
@@ -2610,6 +2675,9 @@ Cleanup:
 IFACEMETHODIMP
     ItemsControl::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_tpItems)
@@ -2622,6 +2690,8 @@ IFACEMETHODIMP
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 // Applies ItemContainerStyle to the given container and item, if appropriate.

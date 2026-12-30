@@ -49,7 +49,11 @@ HRESULT DirectUI::MenuFlyoutGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_Items(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_Items, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutGenerated::put_Items(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>* pValue)
 {
@@ -58,15 +62,25 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutGenerated::put_Items(_In_opt_ ABI::Wi
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_MenuFlyoutPresenterStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::put_MenuFlyoutPresenterStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_ParentMenu(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenu** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -74,9 +88,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::get_ParentMenu(_Outptr_result_mayb
     IFC(static_cast<MenuFlyout*>(this)->get_ParentMenuImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::put_ParentMenu(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMenu* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -84,6 +102,8 @@ IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::put_ParentMenu(_In_opt_ ABI::Micro
     IFC(static_cast<MenuFlyout*>(this)->put_ParentMenuImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -91,6 +111,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::Close()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -106,9 +128,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MenuFlyout_Close", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutGenerated::ShowAt(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pTargetElement, ABI::Windows::Foundation::Point point)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -124,6 +150,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MenuFlyout_ShowAt", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::MenuFlyoutFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -149,6 +177,8 @@ HRESULT DirectUI::MenuFlyoutFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -169,13 +199,17 @@ IFACEMETHODIMP DirectUI::MenuFlyoutFactory::CreateInstance(_In_opt_ IInspectable
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::MenuFlyoutFactory::get_MenuFlyoutPresenterStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle, ppValue));
+    });
 }
 
 // Attached properties.

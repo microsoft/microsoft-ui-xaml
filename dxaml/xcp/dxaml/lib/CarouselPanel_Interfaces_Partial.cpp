@@ -5,6 +5,7 @@
 //      CarouselPanel partial definition for interface methods and methods same as VitualizingStackPanel.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CarouselPanel.g.h"
 #include "ScrollViewer.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -149,6 +150,9 @@ _Check_return_ HRESULT CarouselPanel::MouseWheelUpImpl()
 IFACEMETHODIMP
 CarouselPanel::MouseWheelUp(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE offset = 0.0;
     wf::Size size;
@@ -159,6 +163,8 @@ CarouselPanel::MouseWheelUp(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one mousewheel click to the bottom.
@@ -173,6 +179,9 @@ _Check_return_ HRESULT CarouselPanel::MouseWheelDownImpl()
 IFACEMETHODIMP
 CarouselPanel::MouseWheelDown(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE offset = 0.0;
     wf::Size size;
@@ -183,6 +192,8 @@ CarouselPanel::MouseWheelDown(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one mousewheel click to the left.
@@ -197,6 +208,9 @@ _Check_return_ HRESULT CarouselPanel::MouseWheelLeftImpl()
 IFACEMETHODIMP
 CarouselPanel::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE offset = 0.0;
     wf::Size size;
@@ -207,6 +221,8 @@ CarouselPanel::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one mousewheel click to the right.
@@ -221,6 +237,9 @@ _Check_return_ HRESULT CarouselPanel::MouseWheelRightImpl()
 IFACEMETHODIMP
 CarouselPanel::MouseWheelRight(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE offset = 0.0;
     wf::Size size;
@@ -231,6 +250,8 @@ CarouselPanel::MouseWheelRight(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Set the HorizontalOffset to the passed value.
@@ -658,6 +679,9 @@ Cleanup:
 IFACEMETHODIMP
 CarouselPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -673,6 +697,8 @@ CarouselPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectab
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -686,6 +712,9 @@ Cleanup:
 IFACEMETHODIMP
 CarouselPanel::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -701,6 +730,8 @@ CarouselPanel::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -714,6 +745,9 @@ Cleanup:
 IFACEMETHODIMP
 CarouselPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -729,6 +763,8 @@ CarouselPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -742,6 +778,9 @@ Cleanup:
 IFACEMETHODIMP
 CarouselPanel::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -757,6 +796,8 @@ CarouselPanel::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -1282,6 +1323,9 @@ Cleanup:
 IFACEMETHODIMP
 CarouselPanel::OnCleanUpVirtualizedItem(_In_ xaml_controls::ICleanUpVirtualizedItemEventArgs* e)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     //TODO CSP Fixup
@@ -1292,6 +1336,8 @@ CarouselPanel::OnCleanUpVirtualizedItem(_In_ xaml_controls::ICleanUpVirtualizedI
 
 //Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_
@@ -1319,6 +1365,9 @@ IFACEMETHODIMP CarouselPanel::OnItemsChanged(
     _In_ IInspectable* sender,
     _In_ xaml_primitives::IItemsChangedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN resetMaximumDesiredSize = FALSE;
 
     IFC_RETURN(CarouselPanelGenerated::OnItemsChanged(sender, args));
@@ -1363,12 +1412,17 @@ IFACEMETHODIMP CarouselPanel::OnItemsChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 // Called when the UI collection of children is cleared by the base Panel class.
 IFACEMETHODIMP
 CarouselPanel::OnClearChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(CarouselPanelGenerated::OnClearChildren());
     m_tpRealizedChildren.Clear();
@@ -1379,6 +1433,8 @@ CarouselPanel::OnClearChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Returns the extent in logical units in the stacking direction.

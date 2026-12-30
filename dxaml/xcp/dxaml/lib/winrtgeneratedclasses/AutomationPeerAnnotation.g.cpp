@@ -44,21 +44,37 @@ HRESULT DirectUI::AutomationPeerAnnotation::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotation::get_Peer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutomationPeerAnnotation_Peer, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotation::put_Peer(_In_opt_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutomationPeerAnnotation_Peer, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotation::get_Type(_Out_ ABI::Microsoft::UI::Xaml::Automation::AnnotationType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutomationPeerAnnotation_Type, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotation::put_Type(ABI::Microsoft::UI::Xaml::Automation::AnnotationType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutomationPeerAnnotation_Type, value));
+    });
+
 }
 
 // Events.
@@ -88,31 +104,43 @@ HRESULT DirectUI::AutomationPeerAnnotationFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotationFactory::CreateInstance(ABI::Microsoft::UI::Xaml::Automation::AnnotationType type, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeerAnnotation** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(type, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotationFactory::CreateWithPeerParameter(ABI::Microsoft::UI::Xaml::Automation::AnnotationType type, _In_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer* pPeer, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeerAnnotation** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pPeer, "peer");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateWithPeerParameterImpl(type, pPeer, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotationFactory::get_TypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationPeerAnnotation_Type, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationPeerAnnotation_Type, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutomationPeerAnnotationFactory::get_PeerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationPeerAnnotation_Peer, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationPeerAnnotation_Peer, ppValue));
+    });
 }
 
 // Attached properties.

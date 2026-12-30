@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -419,8 +420,13 @@ namespace DirectUI
             _In_ HSTRING language,
             _Outptr_ IInspectable **returnValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_NOTIMPL;
-        }
+
+    });
+}
 
     protected:
         HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override

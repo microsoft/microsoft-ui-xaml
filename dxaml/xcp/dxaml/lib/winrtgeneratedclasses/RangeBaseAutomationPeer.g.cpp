@@ -47,6 +47,8 @@ HRESULT DirectUI::RangeBaseAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,9 +56,13 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_IsReadOnly(_Out_ 
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_IsReadOnlyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_LargeChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -64,9 +70,13 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_LargeChange(_Out_
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_LargeChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Maximum(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -74,9 +84,13 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Maximum(_Out_ DOU
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_MaximumImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Minimum(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -84,9 +98,13 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Minimum(_Out_ DOU
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_MinimumImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_SmallChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -94,9 +112,13 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_SmallChange(_Out_
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_SmallChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Value(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -104,6 +126,8 @@ IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::get_Value(_Out_ DOUBL
     IFC(static_cast<RangeBaseAutomationPeer*>(this)->get_ValueImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -111,6 +135,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerGenerated::SetValue(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -126,6 +152,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RangeBaseAutomationPeer_SetValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::RangeBaseAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -147,12 +175,15 @@ HRESULT DirectUI::RangeBaseAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID
 // Factory methods.
 IFACEMETHODIMP DirectUI::RangeBaseAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IRangeBase* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IRangeBaseAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

@@ -317,6 +317,8 @@ HRESULT DirectUI::GroupDescriptionFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Factory methods.
 IFACEMETHODIMP DirectUI::GroupDescriptionFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IGroupDescription** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     if (!Feature_ExperimentalApi::IsEnabled()) IFC_RETURN(E_NOTIMPL);
 
 #if DBG
@@ -338,6 +340,7 @@ IFACEMETHODIMP DirectUI::GroupDescriptionFactory::CreateInstance(_In_opt_ IInspe
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

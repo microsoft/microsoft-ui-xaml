@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -27,20 +28,35 @@ namespace DirectUI
         // wf::IAsyncOperation<DataPackageOperation> forwarders
         IFACEMETHOD(put_Completed)(_In_ RaiseDragDropEventAsyncOperationCompletedHandler *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  RaiseDragDropEventAsyncOperationCompletedHandler **ppCompletedHandler) override
         {
-            return __super::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::GetOnComplete(ppCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(GetResults) (
             _Inout_ wadt::DataPackageOperation *result) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *result = m_result;
             return S_OK;
-        }
+
+    });
+}
 
         STDMETHOD(RuntimeClassInitialize)(
             _In_ DragDropMessageType type,
@@ -48,6 +64,9 @@ namespace DirectUI
             _In_ mui::DragDrop::IDragInfo* dragInfo,
             _In_opt_ mui::DragDrop::IDragUIOverride* dragUI)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             auto id = z_ulUniqueAsyncActionId;
 
             InterlockedIncrement(&z_ulUniqueAsyncActionId);
@@ -60,7 +79,9 @@ namespace DirectUI
             m_spDropTarget = target;
 
             return S_OK;
-        }
+
+    });
+}
 
         _Check_return_ HRESULT SetupCustomDragVisual();
 
@@ -98,12 +119,20 @@ namespace DirectUI
 
         IFACEMETHOD(DeferralAdded)()
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             m_deferralCount++;
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHOD(DeferralCompleted)()
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ASSERT(m_deferralCount > 0);
             // if m_wasDeferred == false, it means that the deferral has been completed
             // before OnRaiseDragDropCompleted was called, which means that this
@@ -117,7 +146,9 @@ namespace DirectUI
                 IFC_RETURN(OnStart());
             }
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHOD(SetAcceptedOperation)(_In_ IInspectable* source,
                                           _In_ wadt::DataPackageOperation acceptedOperation);

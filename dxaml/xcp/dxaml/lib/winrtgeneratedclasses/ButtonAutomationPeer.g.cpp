@@ -51,6 +51,8 @@ HRESULT DirectUI::ButtonAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Methods.
 IFACEMETHODIMP DirectUI::ButtonAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ButtonAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -87,12 +91,15 @@ HRESULT DirectUI::ButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::ButtonAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IButton* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IButtonAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

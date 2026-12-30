@@ -90,6 +90,8 @@ HRESULT DirectUI::DxamlCoreTestHooksFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Static methods.
 IFACEMETHODIMP DirectUI::DxamlCoreTestHooksFactory::GetForCurrentThread(_Outptr_ ABI::Microsoft::UI::Xaml::IDxamlCoreTestHooks** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -105,9 +107,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "DxamlCoreTestHooks_GetForCurrentThread", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DxamlCoreTestHooksFactory::PerformProcessWideLeakDetection(INT threshold)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -122,6 +128,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "DxamlCoreTestHooks_PerformProcessWideLeakDetection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

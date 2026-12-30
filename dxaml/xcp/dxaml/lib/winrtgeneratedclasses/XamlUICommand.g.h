@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlUICommand_GUID "78459458-687e-45d3-b3aa-6e4706934bb7"

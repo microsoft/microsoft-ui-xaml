@@ -48,6 +48,8 @@ HRESULT DirectUI::CalendarViewBaseItemAutomationPeerGenerated::QueryInterfaceImp
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Column(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -55,9 +57,13 @@ IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Column
     IFC(static_cast<CalendarViewBaseItemAutomationPeer*>(this)->get_ColumnImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_ColumnSpan(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -65,9 +71,13 @@ IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Column
     IFC(static_cast<CalendarViewBaseItemAutomationPeer*>(this)->get_ColumnSpanImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_ContainingGrid(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -75,9 +85,13 @@ IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Contai
     IFC(static_cast<CalendarViewBaseItemAutomationPeer*>(this)->get_ContainingGridImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Row(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -85,9 +99,13 @@ IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_Row(_O
     IFC(static_cast<CalendarViewBaseItemAutomationPeer*>(this)->get_RowImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_RowSpan(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -95,6 +113,8 @@ IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::get_RowSpa
     IFC(static_cast<CalendarViewBaseItemAutomationPeer*>(this)->get_RowSpanImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -102,6 +122,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarViewBaseItemAutomationPeerGenerated::ScrollIntoView()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -117,6 +139,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewBaseItemAutomationPeer_ScrollIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

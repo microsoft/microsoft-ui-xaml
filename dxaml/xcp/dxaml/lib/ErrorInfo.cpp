@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ErrorInfo.h"
     
 // not currently published
@@ -264,9 +265,14 @@ public:
 
     IFACEMETHOD(GetStackBackTrace)(ULONG maxFramesToCapture, UINT_PTR stackBackTrace[], ULONG* framesCaptured) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *framesCaptured = 0;
         return S_OK;
-    }
+
+    });
+}
 };
 
 _Check_return_ HRESULT ErrorInfo::CreateRestrictedErrorInfo(HRESULT hrErrorCode, _In_ const xstring_ptr& strRestrictedDescription)

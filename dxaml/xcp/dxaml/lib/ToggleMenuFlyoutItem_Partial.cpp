@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToggleMenuFlyoutItem.g.h"
 #include "ToggleMenuFlyoutItemAutomationPeer.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -189,6 +190,9 @@ Cleanup:
 // Create ToggleMenuFlyoutItemAutomationPeer to represent the ToggleMenuFlyoutItem.
 IFACEMETHODIMP ToggleMenuFlyoutItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IToggleMenuFlyoutItemAutomationPeer> spToggleMenuFlyoutItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IToggleMenuFlyoutItemAutomationPeerFactory> spToggleMenuFlyoutItemAPFactory;
@@ -206,4 +210,6 @@ IFACEMETHODIMP ToggleMenuFlyoutItem::OnCreateAutomationPeer(_Outptr_ xaml_automa
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

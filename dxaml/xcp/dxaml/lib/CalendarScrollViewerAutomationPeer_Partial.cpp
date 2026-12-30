@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarScrollViewerAutomationPeer.g.h"
 #include "CalendarView.g.h"
 #include "CalendarViewGeneratorHost.h"
@@ -14,14 +15,22 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP CalendarScrollViewerAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"CalendarScrollViewer")).CopyTo(pReturnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarScrollViewerAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
 
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -84,4 +93,6 @@ IFACEMETHODIMP CalendarScrollViewerAutomationPeer::GetChildrenCore(_Outptr_ wfc:
     }
 
     return S_OK;
+
+    });
 }

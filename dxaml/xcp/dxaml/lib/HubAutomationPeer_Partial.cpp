@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "HubAutomationPeer.g.h"
 #include "Hub.g.h"
 #include "Panel.g.h"
@@ -57,6 +58,9 @@ Cleanup:
 IFACEMETHODIMP HubAutomationPeer::GetChildrenCore(
     _Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<IUIElement> spOwner;
@@ -88,10 +92,15 @@ IFACEMETHODIMP HubAutomationPeer::GetChildrenCore(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(ppReturnValue);
@@ -127,10 +136,15 @@ IFACEMETHODIMP HubAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::Pat
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -164,11 +178,16 @@ IFACEMETHODIMP HubAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP HubAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
 
@@ -176,14 +195,21 @@ IFACEMETHODIMP HubAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Group;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

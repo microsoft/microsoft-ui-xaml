@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include <precomp.h>
+#include "XamlTelemetry.h"
 #include <ComObject.h>
 #include <DependencyObjectAbstractionHelpers.h>
 #include <UIElement.h>
@@ -30,6 +31,9 @@ DefaultFocusChildrenIterator::CreateInstance(
 _Check_return_ IFACEMETHODIMP
 DefaultFocusChildrenIterator::get_Current(_Outptr_ xaml::IDependencyObject** current)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *current = nullptr;
     IFC_RETURN(CheckThread());
     if (m_index < GetCount())
@@ -41,20 +45,30 @@ DefaultFocusChildrenIterator::get_Current(_Outptr_ xaml::IDependencyObject** cur
         IFC_RETURN(E_BOUNDS);
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 DefaultFocusChildrenIterator::get_HasCurrent(_Out_ BOOLEAN *hasCurrent)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *hasCurrent = false;
     IFC_RETURN(CheckThread());
     *hasCurrent = m_index < GetCount();
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 DefaultFocusChildrenIterator::MoveNext(_Out_ BOOLEAN *hasCurrent)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *hasCurrent = false;
     IFC_RETURN(CheckThread());
     ++m_index;
@@ -68,6 +82,8 @@ DefaultFocusChildrenIterator::MoveNext(_Out_ BOOLEAN *hasCurrent)
         m_index = count;
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

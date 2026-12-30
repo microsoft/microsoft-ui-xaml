@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -118,8 +119,13 @@ namespace DirectUI
 
         STDMETHOD(RuntimeClassInitialize)()
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return this->put_Id(s_ulUniqueAsyncActionId++);
-        }
+
+    });
+}
 
         _Check_return_ HRESULT InitializeAsyncWorkers(
             _In_ std::function<HRESULT(TChildAsyncInterface**)> runChildAsyncWorkerFunc,
@@ -176,13 +182,23 @@ namespace DirectUI
 
         IFACEMETHOD(put_Completed)(_In_ TParentComplete *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_ TParentComplete **ppCompletedHandler) override
         {
-            return __super::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::GetOnComplete(ppCompletedHandler);
+
+    });
+}
 
         _Check_return_ HRESULT OnStart() override
         {
@@ -268,9 +284,14 @@ namespace DirectUI
     public:
         IFACEMETHOD(GetResults)() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             // Consider: return an error if the operation hasn't completed yet.
             RRETURN(S_OK);
-        };
+
+    });
+};
 
     private:
         // Called from the completed handler of the child async operation.
@@ -380,10 +401,15 @@ namespace DirectUI
         IFACEMETHOD(GetResults)(
             typename DependentAsyncWorkerBase<TPARENT_ASYNC_WORKER_TRAITS, TCHILD_ASYNC_WORKER_TRAITS>::TParentCompleteResult* results) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             // Consider: return an error if the operation hasn't completed yet.
             *results = TPARENT_ASYNC_WORKER_TRAITS::copy_from_storage(m_parentResults);
             RRETURN(S_OK);
-        };
+
+    });
+};
 
     private:
         // Called from the completed handler of the child async operation.
@@ -498,11 +524,16 @@ namespace DirectUI
 
         STDMETHOD(RuntimeClassInitialize)(TParentAsyncWorkerBase* pParentAsyncWorker)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ASSERT(pParentAsyncWorker);
 
             m_spParentAsyncWorker = static_cast<TParentAsyncWorker*>(pParentAsyncWorker);
             RRETURN(S_OK);
-        }
+
+    });
+}
 
         // Called when the child async worker completes.
         // We call back into the parent async worker to let it know.
@@ -510,6 +541,9 @@ namespace DirectUI
             _In_ TChildAsyncInterface* asyncInfo,
             _In_ wf::AsyncStatus status) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             ASSERT(m_spParentAsyncWorker);
@@ -523,7 +557,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     private:
 

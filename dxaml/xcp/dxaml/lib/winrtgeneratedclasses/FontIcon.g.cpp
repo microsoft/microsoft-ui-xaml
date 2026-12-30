@@ -44,66 +44,122 @@ HRESULT DirectUI::FontIcon::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** 
 // Properties.
 IFACEMETHODIMP DirectUI::FontIcon::get_FontFamily(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontFamily, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_FontFamily(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IFontFamily* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontFamily, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_FontSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_FontSize(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontSize, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_FontStyle(_Out_ ABI::Windows::UI::Text::FontStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_FontStyle(ABI::Windows::UI::Text::FontStyle value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontStyle, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_FontWeight(_Out_ ABI::Windows::UI::Text::FontWeight* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontWeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_FontWeight(ABI::Windows::UI::Text::FontWeight value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_FontWeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_Glyph(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_Glyph, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_Glyph(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_Glyph, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_IsTextScaleFactorEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_IsTextScaleFactorEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_IsTextScaleFactorEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_IsTextScaleFactorEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::get_MirroredWhenRightToLeft(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FontIcon_MirroredWhenRightToLeft, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FontIcon::put_MirroredWhenRightToLeft(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FontIcon_MirroredWhenRightToLeft, value));
+    });
+
 }
 
 // Events.
@@ -133,6 +189,8 @@ HRESULT DirectUI::FontIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Factory methods.
 IFACEMETHODIMP DirectUI::FontIconFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IFontIcon** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -153,36 +211,58 @@ IFACEMETHODIMP DirectUI::FontIconFactory::CreateInstance(_In_opt_ IInspectable* 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FontIconFactory::get_GlyphProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_Glyph, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_Glyph, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_FontSizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontSize, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontSize, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_FontFamilyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontFamily, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontFamily, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_FontWeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontWeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontWeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_FontStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_FontStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_IsTextScaleFactorEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_IsTextScaleFactorEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_IsTextScaleFactorEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FontIconFactory::get_MirroredWhenRightToLeftProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_MirroredWhenRightToLeft, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FontIcon_MirroredWhenRightToLeft, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VirtualizingStackPanel.g.h"
 #include "PropertyMetadata.g.h"
 #include "ListViewBase.g.h"
@@ -682,6 +683,9 @@ VirtualizingStackPanel::MeasureOverride(
     // The desired size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_controls::IItemsControl> spItemsControl;
 
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
@@ -1117,6 +1121,8 @@ VirtualizingStackPanel::MeasureOverride(
     *returnValue = stackDesiredSize;
 
     return S_OK;
+
+    });
 }
 
 // Provides the behavior for the Arrange pass of layout.  Classes
@@ -1128,6 +1134,9 @@ IFACEMETHODIMP VirtualizingStackPanel::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
     wf::Rect rcChild = {0, 0, arrangeSize.Width, arrangeSize.Height};
@@ -1405,6 +1414,8 @@ IFACEMETHODIMP VirtualizingStackPanel::ArrangeOverride(
     *returnValue = arrangeSize;
 
     return S_OK;
+
+    });
 }
 
 // Immediately cleans up any containers that have gone offscreen.  Called by MeasureOverride.

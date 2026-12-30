@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SelectorItemAutomationPeer_partial.h"
 #include "SelectorItem.g.h"
 #include "SelectorAutomationPeer.g.h"
@@ -64,6 +65,9 @@ SelectorItemAutomationPeer::~SelectorItemAutomationPeer()
 
 IFACEMETHODIMP SelectorItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> spPatternProvider;
 
     IFCPTR_RETURN(ppReturnValue);
@@ -103,6 +107,8 @@ IFACEMETHODIMP SelectorItemAutomationPeer::GetPatternCore(_In_ xaml_automation_p
     IFC_RETURN(spPatternProvider.MoveTo(ppReturnValue));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT SelectorItemAutomationPeer::SelectImpl()

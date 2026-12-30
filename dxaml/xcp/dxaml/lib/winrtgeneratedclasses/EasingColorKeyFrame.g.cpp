@@ -44,12 +44,20 @@ HRESULT DirectUI::EasingColorKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::EasingColorKeyFrame::get_EasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EasingColorKeyFrame_EasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EasingColorKeyFrame::put_EasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EasingColorKeyFrame_EasingFunction, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::EasingColorKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Dependency properties.
 IFACEMETHODIMP DirectUI::EasingColorKeyFrameFactory::get_EasingFunctionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingColorKeyFrame_EasingFunction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingColorKeyFrame_EasingFunction, ppValue));
+    });
 }
 
 // Attached properties.

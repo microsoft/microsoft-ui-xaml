@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ManipulationCompletedRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::ManipulationCompletedRoutedEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Container(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Container(_Ou
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Position(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -84,9 +91,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Position(_Out
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_IsInertial(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -102,9 +113,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_IsInertial(_O
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Cumulative(_Out_ ABI::Microsoft::UI::Input::ManipulationDelta* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -112,9 +127,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Cumulative(_O
     IFC(static_cast<ManipulationCompletedRoutedEventArgs*>(this)->get_CumulativeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Velocities(_Out_ ABI::Microsoft::UI::Input::ManipulationVelocities* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -122,9 +141,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Velocities(_O
     IFC(static_cast<ManipulationCompletedRoutedEventArgs*>(this)->get_VelocitiesImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -140,9 +163,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_Handled(_Out_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -156,9 +183,13 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::put_Handled(BOOLE
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_PointerDeviceType(_Out_ ABI::Microsoft::UI::Input::PointerDeviceType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -174,6 +205,8 @@ IFACEMETHODIMP DirectUI::ManipulationCompletedRoutedEventArgs::get_PointerDevice
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

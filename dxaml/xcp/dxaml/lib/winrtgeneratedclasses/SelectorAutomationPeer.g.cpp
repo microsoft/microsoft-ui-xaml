@@ -48,6 +48,8 @@ HRESULT DirectUI::SelectorAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::SelectorAutomationPeerGenerated::get_CanSelectMultiple(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -55,9 +57,13 @@ IFACEMETHODIMP DirectUI::SelectorAutomationPeerGenerated::get_CanSelectMultiple(
     IFC(static_cast<SelectorAutomationPeer*>(this)->get_CanSelectMultipleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SelectorAutomationPeerGenerated::get_IsSelectionRequired(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -65,6 +71,8 @@ IFACEMETHODIMP DirectUI::SelectorAutomationPeerGenerated::get_IsSelectionRequire
     IFC(static_cast<SelectorAutomationPeer*>(this)->get_IsSelectionRequiredImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -72,6 +80,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::SelectorAutomationPeerGenerated::GetSelection(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -88,6 +98,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SelectorAutomationPeer_GetSelection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SelectorAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -109,12 +121,15 @@ HRESULT DirectUI::SelectorAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::SelectorAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelector* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::ISelectorAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

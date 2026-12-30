@@ -43,21 +43,37 @@ HRESULT DirectUI::Run::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObj
 // Properties.
 IFACEMETHODIMP DirectUI::Run::get_FlowDirection(_Out_ ABI::Microsoft::UI::Xaml::FlowDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Run_FlowDirection, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Run::put_FlowDirection(ABI::Microsoft::UI::Xaml::FlowDirection value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Run_FlowDirection, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Run::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Run_Text, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Run::put_Text(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Run_Text, value));
+    });
+
 }
 
 // Events.
@@ -86,7 +102,10 @@ HRESULT DirectUI::RunFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 
 IFACEMETHODIMP DirectUI::RunFactory::get_FlowDirectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Run_FlowDirection, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Run_FlowDirection, ppValue));
+    });
 }
 
 // Attached properties.

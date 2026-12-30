@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ItemInvokeAdapter_GUID "265ea9b0-af30-4fc6-bdf7-01fc9127e793"

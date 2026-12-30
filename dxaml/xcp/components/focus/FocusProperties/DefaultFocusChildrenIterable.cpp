@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include <precomp.h>
+#include "XamlTelemetry.h"
 #include <ComObject.h>
 #include "DefaultFocusChildrenIterable.h"
 #include "DefaultFocusChildrenIterator.h"
@@ -22,9 +23,14 @@ DefaultFocusChildrenIterable::CreateInstance(_In_ xaml::IDependencyObject* paren
 _Check_return_ IFACEMETHODIMP
 DefaultFocusChildrenIterable::First(_Outptr_ wfc::IIterator<xaml::DependencyObject*> **first)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
     IFC_RETURN(DefaultFocusChildrenIterator::CreateInstance(m_parent.Get(), first));
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

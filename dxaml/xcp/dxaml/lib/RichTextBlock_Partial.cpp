@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichTextBlock.g.h"
 #include "RichTextBlockAutomationPeer.g.h"
 #include "TextPointer.g.h"
@@ -44,6 +45,9 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichTextBlock::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IRichTextBlockAutomationPeer> spRichTextBlockAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IRichTextBlockAutomationPeerFactory> spRichTextBlockAPFactory;
@@ -61,6 +65,8 @@ IFACEMETHODIMP DirectUI::RichTextBlock::OnCreateAutomationPeer(_Outptr_ xaml_aut
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::RichTextBlock::get_ContentStartImpl(
@@ -289,6 +295,9 @@ Cleanup:
 IFACEMETHODIMP
 DirectUI::RichTextBlock::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
 
@@ -300,6 +309,8 @@ DirectUI::RichTextBlock::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT RichTextBlock::OnContextMenuOpeningHandler(_In_ CDependencyObject* const pNativeRichTextBlock, _In_ XFLOAT cursorLeft, _In_ XFLOAT cursorTop, _Out_ bool& handled)

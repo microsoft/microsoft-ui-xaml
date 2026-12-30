@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -52,8 +53,13 @@ namespace ctl
     public:
         IFACEMETHODIMP Close() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return S_OK;
-        }
+
+    });
+}
 
         BEGIN_INTERFACE_MAP(BaseActivationFactory, SupportErrorInfo)
             INTERFACE_ENTRY(BaseActivationFactory, wf::IClosable)
@@ -112,7 +118,12 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base<IActivationFactory, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHODIMP ActivateInstance(_Outptr_ IInspectable** ppInstance) override { return This()->ActivateInstance(ppInstance); }
+        IFACEMETHODIMP ActivateInstance(_Outptr_ IInspectable** ppInstance) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return This()->ActivateInstance(ppInstance);
+    });
+}
     };
 #pragma endregion
     class __declspec(novtable) TypedActivationFactoryBase
@@ -144,8 +155,13 @@ namespace ctl
         // IActivationFactory interface
         STDMETHODIMP ActivateInstance(_Outptr_ IInspectable **instance)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return ActivateInstanceImpl(instance);
-        }
+
+    });
+}
 
         virtual STDMETHODIMP ActivateInstanceImpl(_Outptr_ IInspectable **instance) = 0;
     };
@@ -159,10 +175,15 @@ namespace ctl
         // IActivationFactory interface
         STDMETHODIMP ActivateInstanceImpl(_Outptr_ IInspectable **instance) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckActivationAllowed());
             IFC_RETURN(ComObject<T>::CreateInstance(instance));
             return S_OK;
-        }
+
+    });
+}
     };
 
     class AbstractActivationFactory
@@ -192,8 +213,13 @@ namespace ctl
     public:
         STDMETHODIMP ActivateInstance(_Outptr_ IInspectable **)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_NOTIMPL;
-        }
+
+    });
+}
 
     protected:
         KnownTypeIndex GetTypeIndex() const override;

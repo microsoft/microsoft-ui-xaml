@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RangeBase.g.h"
 #include "RangeBaseAutomationPeer.g.h"
 #include "RangeBaseValueChangedEventArgs.g.h"
@@ -10,6 +11,9 @@ using namespace DirectUI;
 
 IFACEMETHODIMP RangeBase::put_Minimum(_In_ DOUBLE value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(EnsureValidDoubleValue(value));
@@ -17,10 +21,15 @@ IFACEMETHODIMP RangeBase::put_Minimum(_In_ DOUBLE value)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RangeBase::put_Maximum(_In_ DOUBLE value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(EnsureValidDoubleValue(value));
@@ -28,10 +37,15 @@ IFACEMETHODIMP RangeBase::put_Maximum(_In_ DOUBLE value)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP RangeBase::put_Value(_In_ DOUBLE value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(EnsureValidDoubleValue(value));
@@ -39,10 +53,15 @@ IFACEMETHODIMP RangeBase::put_Value(_In_ DOUBLE value)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP RangeBase::put_SmallChange(_In_ DOUBLE value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(EnsureValidDoubleValue(value));
@@ -50,10 +69,15 @@ IFACEMETHODIMP RangeBase::put_SmallChange(_In_ DOUBLE value)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RangeBase::put_LargeChange(_In_ DOUBLE value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(EnsureValidDoubleValue(value));
@@ -61,6 +85,8 @@ IFACEMETHODIMP RangeBase::put_LargeChange(_In_ DOUBLE value)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT RangeBase::GetDefaultValue2(
@@ -191,6 +217,9 @@ Cleanup:
 // Create RangeBaseAutomationPeer to represent the RangeBase.
 IFACEMETHODIMP RangeBase::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IRangeBaseAutomationPeer* pRangeBaseAutomationPeer = NULL;
     xaml_automation_peers::IRangeBaseAutomationPeerFactory* pRangeBaseAPFactory = NULL;
@@ -212,6 +241,8 @@ Cleanup:
     ReleaseInterface(pActivationFactory);
     ReleaseInterface(inner);
     RRETURN(hr);
+
+    });
 }
 
 // Makes sure the DOUBLE value is not Double.NaN, Double.PositiveInfinity, or Double.NegativeInfinity.

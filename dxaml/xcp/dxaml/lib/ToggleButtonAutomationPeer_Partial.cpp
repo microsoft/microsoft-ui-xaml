@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToggleButtonAutomationPeer.g.h"
 #include "ToggleButton.g.h"
 
@@ -58,6 +59,9 @@ ToggleButtonAutomationPeer::~ToggleButtonAutomationPeer()
 
 IFACEMETHODIMP ToggleButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Toggle)
@@ -72,22 +76,34 @@ IFACEMETHODIMP ToggleButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_p
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleButtonAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ToggleButton")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleButtonAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Button;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT ToggleButtonAutomationPeer::ToggleImpl()

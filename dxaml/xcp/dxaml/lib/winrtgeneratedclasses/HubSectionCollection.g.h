@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __HubSectionCollection_GUID "3df2d721-6551-47aa-8447-43da41afa38b"

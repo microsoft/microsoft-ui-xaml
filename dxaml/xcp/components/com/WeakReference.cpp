@@ -2,11 +2,15 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "WeakReferenceImpl.h"
 
 IFACEMETHODIMP
 ctl::Details::WeakReferenceImpl::Resolve(_In_ REFIID iid, _Outptr_opt_ IInspectable **objectReference)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ComBase *pSourceRef = NULL;
 
     *objectReference = NULL;
@@ -45,4 +49,6 @@ ctl::Details::WeakReferenceImpl::Resolve(_In_ REFIID iid, _Outptr_opt_ IInspecta
     InterlockedDecrement(&m_cSourceRef);
 
     return S_OK;
+
+    });
 }

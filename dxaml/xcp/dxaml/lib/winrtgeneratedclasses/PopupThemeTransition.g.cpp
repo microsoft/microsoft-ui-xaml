@@ -43,21 +43,37 @@ HRESULT DirectUI::PopupThemeTransitionGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::PopupThemeTransitionGenerated::get_FromHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PopupThemeTransition_FromHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopupThemeTransitionGenerated::put_FromHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PopupThemeTransition_FromHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopupThemeTransitionGenerated::get_FromVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PopupThemeTransition_FromVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopupThemeTransitionGenerated::put_FromVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PopupThemeTransition_FromVerticalOffset, value));
+    });
+
 }
 
 // Events.
@@ -85,11 +101,17 @@ HRESULT DirectUI::PopupThemeTransitionFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PopupThemeTransitionFactory::get_FromHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopupThemeTransition_FromHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopupThemeTransition_FromHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PopupThemeTransitionFactory::get_FromVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopupThemeTransition_FromVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopupThemeTransition_FromVerticalOffset, ppValue));
+    });
 }
 
 // Attached properties.

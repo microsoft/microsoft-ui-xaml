@@ -69,6 +69,8 @@ HRESULT DirectUI::GroupItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Factory methods.
 IFACEMETHODIMP DirectUI::GroupItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IGroupItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -89,6 +91,7 @@ IFACEMETHODIMP DirectUI::GroupItemFactory::CreateInstance(_In_opt_ IInspectable*
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

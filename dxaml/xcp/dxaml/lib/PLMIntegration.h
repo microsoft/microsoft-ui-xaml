@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -165,6 +166,9 @@ namespace PLM
             /* [in] */ REFIID riid,
             /* [iid_is][out] */ _Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             
             if (IID_IMarshal == riid)
@@ -182,18 +186,30 @@ namespace PLM
                 return m_pUnkFTM->QueryInterface(riid, ppvObject);
             }
 
-            return ctl::implements_inspectable<TWrapped>::QueryInterface(riid, ppvObject);
-        }
+            return implements_inspectable::QueryInterface(riid, ppvObject);
+
+    });
+}
         
         ULONG STDMETHODCALLTYPE AddRef() override
         {
-            return ctl::implements_inspectable<TWrapped>::AddRef();
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
+            return implements_inspectable::AddRef();
+
+    });
+}
         
         ULONG STDMETHODCALLTYPE Release() override
         {
-            return ctl::implements_inspectable<TWrapped>::Release();
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
+            return implements_inspectable::Release();
+
+    });
+}
         
         // IInspectable
         
@@ -201,20 +217,35 @@ namespace PLM
             /* [out] */ __RPC__out ULONG *iidCount,
             /* [size_is][size_is][out] */ __RPC__deref_out_ecount_full_opt(*iidCount) IID **iids) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pWrapped->GetIids(iidCount, iids);
-        }
+
+    });
+}
         
         HRESULT STDMETHODCALLTYPE GetRuntimeClassName( 
             /* [out] */ __RPC__out HSTRING *className) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pWrapped->GetRuntimeClassName(className);
-        }
+
+    });
+}
         
         HRESULT STDMETHODCALLTYPE GetTrustLevel( 
             /* [out] */ __RPC__out TrustLevel *trustLevel) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pWrapped->GetTrustLevel(trustLevel);
-        }
+
+    });
+}
 
     protected:
         Wrapper(_In_ TWrapped* pWrapped) :
@@ -292,8 +323,13 @@ namespace PLM
         /* [propget] */ HRESULT STDMETHODCALLTYPE get_Deadline( 
             /* [out][retval] */ __RPC__out wf::DateTime *value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return GetWrapped()->get_Deadline(value);
-        }
+
+    });
+}
 
     private:
         PLMHandler* m_pHandler;

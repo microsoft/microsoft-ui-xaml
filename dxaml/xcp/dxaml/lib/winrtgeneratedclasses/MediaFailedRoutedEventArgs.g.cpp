@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "MediaFailedRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::MediaFailedRoutedEventArgs::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::MediaFailedRoutedEventArgs::get_ErrorTrace(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_errorTrace.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

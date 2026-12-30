@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichTextBlockCommandHandler.h"
 #include "TextSelectionManager.h"
 #include "localizedResource.h"
@@ -37,6 +38,9 @@ RichTextBlockCommandHandler::~RichTextBlockCommandHandler()
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT STDMETHODCALLTYPE RichTextBlockCommandHandler::Invoke(_In_opt_ wup::IUICommand *pCommand)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XINT32 id;
 
     IFC_RETURN(GetCommandId(pCommand, &id));
@@ -61,6 +65,8 @@ _Check_return_ HRESULT STDMETHODCALLTYPE RichTextBlockCommandHandler::Invoke(_In
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -73,6 +79,9 @@ _Check_return_ HRESULT STDMETHODCALLTYPE RichTextBlockCommandHandler::Invoke(
     _In_ wf::IAsyncOperation<wup::IUICommand*> *pAsyncOperation,
     _In_ wf::AsyncStatus status)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     Microsoft::WRL::ComPtr<wup::IUICommand> spInvokedCommand;
 
     if (m_pRichTextBlock->GetSelectionManager() != NULL)
@@ -88,4 +97,6 @@ _Check_return_ HRESULT STDMETHODCALLTYPE RichTextBlockCommandHandler::Invoke(
     }
 
     return S_OK;
+
+    });
 }

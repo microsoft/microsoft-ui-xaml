@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DeferredElement_GUID "dfb84602-dd75-4ca3-bbe1-1823d4b244b4"

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PopupAutomationPeer.g.h"
 #include "Popup.g.h"
 #include "localizedResource.h"
@@ -21,6 +22,9 @@ PopupAutomationPeer::~PopupAutomationPeer()
 
 IFACEMETHODIMP PopupAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> spOwner;
 
     IFCPTR_RETURN(ppReturnValue);
@@ -51,20 +55,30 @@ IFACEMETHODIMP PopupAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::P
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PopupAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"Popup")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PopupAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wrl_wrappers::HString strAutomationName;
     IFCPTR(returnValue);
@@ -79,16 +93,23 @@ IFACEMETHODIMP PopupAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PopupAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Window;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::PopupAutomationPeer::get_IsModalImpl(_Out_ BOOLEAN* pValue)

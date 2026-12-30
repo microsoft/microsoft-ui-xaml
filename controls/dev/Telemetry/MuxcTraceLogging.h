@@ -15,6 +15,7 @@
 #pragma warning(disable: 6387 6553 26400 26401 26409 26439)
 #include <wil/TraceLogging.h>
 #pragma warning(pop)
+#include "..\..\..\dxaml\xcp\components\base\inc\WinUIAbiTrace.h"
 
 // Keywords
 #define KEYWORD_ITEMSREPEATER      0x0000000000000001
@@ -146,6 +147,23 @@ class XamlTelemetry final : public TelemetryBase
     IMPLEMENT_TELEMETRY_CLASS(XamlTelemetry, XamlTelemetryLogging);
 
 public:
+
+    DEFINE_TRACELOGGING_EVENT_PARAM10(AbiCall,
+        bool, IsStart,
+        uint64_t, ObjectPointer,
+        PCSTR, MethodName,
+        GUID, InvocationId,
+        GUID, ParentInvocationId,
+        uint32_t, HR,
+        uint64_t, CallerAddress,
+        bool, CallCompleted,
+        ULONG, CorrelationStatus,
+        bool, IsHResult,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+    DEFINE_TRACELOGGING_EVENT_PARAM1(AbiCallCorrelationFailure,
+        ULONG, Status,
+        TraceLoggingLevel(WINEVENT_LEVEL_ERROR));
 
     // Calling into a public API
     DEFINE_TRACELOGGING_EVENT_PARAM4(PublicApiCall,

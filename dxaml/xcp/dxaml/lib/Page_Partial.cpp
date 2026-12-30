@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Page.g.h"
 #include "AppBar.g.h"
 #include "JoltClasses.h"
@@ -577,6 +578,9 @@ Page::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IUIElement> spChild;
 
@@ -603,6 +607,8 @@ Page::MeasureOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -610,6 +616,9 @@ Page::ArrangeOverride(
     wf::Size arrangeSize,
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<xaml::IUIElement> spChild;
@@ -632,6 +641,8 @@ Cleanup:
     pReturnValue->Height = arrangeSize.Height;
 
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Page::AppBarClosedSizeChanged()

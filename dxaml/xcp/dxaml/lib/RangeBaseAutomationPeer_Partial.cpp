@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RangeBaseAutomationPeer.g.h"
 #include "RangeBase.g.h"
 #include "AutomationProperties.h"
@@ -64,6 +65,9 @@ RangeBaseAutomationPeer::~RangeBaseAutomationPeer()
 
 IFACEMETHODIMP RangeBaseAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_RangeValue)
@@ -78,6 +82,8 @@ IFACEMETHODIMP RangeBaseAutomationPeer::GetPatternCore(_In_ xaml_automation_peer
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT RangeBaseAutomationPeer::SetValueImpl(_In_ DOUBLE value)

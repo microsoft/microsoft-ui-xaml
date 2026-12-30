@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GroupItem.g.h"
 #include "GroupItemAutomationPeer.g.h"
 #include "ListViewBase.g.h"
@@ -134,6 +135,9 @@ GroupItem::SetHeaderContentReference(_In_opt_ IControl* pHeaderContent)
 IFACEMETHODIMP
 GroupItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IDependencyObject> spElementItemsControlAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spHeaderControlAsDO;
     ctl::ComPtr<IControl> spHeaderControl;
@@ -167,6 +171,8 @@ GroupItem::OnApplyTemplate()
     }
 
     return S_OK;
+
+    });
 }
 
 // determines if this element should be transitioned using the passed in transition
@@ -174,6 +180,9 @@ IFACEMETHODIMP GroupItem::GetCurrentTransitionContext(
     _In_ INT layoutTickId,
     _Out_ ThemeTransitionContext* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
 
     *pReturnValue = ThemeTransitionContext::None;
@@ -195,6 +204,8 @@ IFACEMETHODIMP GroupItem::GetCurrentTransitionContext(
     //}
 
     return S_OK;
+
+    });
 }
 
 
@@ -202,13 +213,21 @@ IFACEMETHODIMP GroupItem::GetCurrentTransitionContext(
 IFACEMETHODIMP GroupItem::IsCollectionMutatingFast(
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = FALSE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP GroupItem::GetDropOffsetToRoot(
     _Out_ wf::Point* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IListViewBase> spParentListViewBase;
 
     IFCPTR_RETURN(pReturnValue);
@@ -222,6 +241,8 @@ IFACEMETHODIMP GroupItem::GetDropOffsetToRoot(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_
@@ -388,6 +409,9 @@ GroupItem::ClearContainerForItem(_In_ IInspectable* pGroupItem)
 // Create GroupItemAutomationPeer to represent the GroupItem.
 IFACEMETHODIMP GroupItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_automation_peers::IGroupItemAutomationPeer> spGroupItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IGroupItemAutomationPeerFactory> spGroupItemAPFactory;
     ctl::ComPtr<IActivationFactory> spActivationFactory;
@@ -403,6 +427,8 @@ IFACEMETHODIMP GroupItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers:
     IFC_RETURN(spGroupItemAutomationPeer.CopyTo(ppAutomationPeer));
 
     return S_OK;
+
+    });
 }
 
 // Call ChangeSelectorItemsVisualState on our ItemsControl template part.
@@ -565,6 +591,9 @@ _Check_return_ HRESULT GroupItem::FocusHeader(_In_ xaml::FocusState focusState, 
 IFACEMETHODIMP GroupItem::OnGotFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
     xaml::FocusState focusState = xaml::FocusState_Programmatic;
@@ -587,12 +616,17 @@ IFACEMETHODIMP GroupItem::OnGotFocus(
     IFC_RETURN(FocusChanged(hasFocus, focusState));
 
     return S_OK;
+
+    });
 }
 
 // Called when the GroupItem loses focus.
 IFACEMETHODIMP GroupItem::OnLostFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
     xaml::FocusState focusState = xaml::FocusState_Unfocused;
@@ -615,6 +649,8 @@ IFACEMETHODIMP GroupItem::OnLostFocus(
     IFC_RETURN(FocusChanged(hasFocus, focusState));
 
     return S_OK;
+
+    });
 }
 
 // Update our parent ListView when group focus changes so it can manage
@@ -717,6 +753,9 @@ IFACEMETHODIMP GroupItem::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(GroupItemGenerated::ArrangeOverride(arrangeSize, returnValue));
 
     if (m_tpItemsControl)
@@ -732,6 +771,8 @@ IFACEMETHODIMP GroupItem::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 void GroupItem::SetGenerator(

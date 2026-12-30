@@ -59,6 +59,8 @@ HRESULT DirectUI::ParserServiceProviderGenerated::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_BaseUri(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -66,9 +68,13 @@ IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_BaseUri(_Outptr_res
     IFC(static_cast<ParserServiceProvider*>(this)->get_BaseUriImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_RootObject(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -76,9 +82,13 @@ IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_RootObject(_Outptr_
     IFC(static_cast<ParserServiceProvider*>(this)->get_RootObjectImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_TargetObject(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -86,9 +96,13 @@ IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_TargetObject(_Outpt
     IFC(static_cast<ParserServiceProvider*>(this)->get_TargetObjectImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_TargetProperty(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -96,6 +110,8 @@ IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::get_TargetProperty(_Out
     IFC(static_cast<ParserServiceProvider*>(this)->get_TargetPropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -103,6 +119,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::GetService(ABI::Windows::UI::Xaml::Interop::TypeName type, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -118,9 +136,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ParserServiceProvider_GetService", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParserServiceProviderGenerated::Resolve(_In_ HSTRING qualifiedTypeName, _Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -137,6 +159,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ParserServiceProvider_Resolve", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

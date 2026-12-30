@@ -43,12 +43,16 @@ HRESULT DirectUI::ItemsChangedEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ItemsChangedEventArgs::get_Action(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_action, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsChangedEventArgs::put_Action(INT value)
 {
@@ -60,12 +64,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsChangedEventArgs::get_ItemCount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_itemCount, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsChangedEventArgs::put_ItemCount(INT value)
 {
@@ -77,12 +85,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsChangedEventArgs::get_ItemUICount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_itemUICount, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsChangedEventArgs::put_ItemUICount(INT value)
 {
@@ -94,12 +106,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsChangedEventArgs::get_OldPosition(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::GeneratorPosition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_oldPosition, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsChangedEventArgs::put_OldPosition(ABI::Microsoft::UI::Xaml::Controls::Primitives::GeneratorPosition value)
 {
@@ -111,12 +127,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemsChangedEventArgs::get_Position(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::GeneratorPosition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_position, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemsChangedEventArgs::put_Position(ABI::Microsoft::UI::Xaml::Controls::Primitives::GeneratorPosition value)
 {

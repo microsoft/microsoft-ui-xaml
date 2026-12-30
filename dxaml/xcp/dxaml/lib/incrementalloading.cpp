@@ -6,6 +6,7 @@
 //      incremental loading functionality.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "incrementalloading.h"
 #include "ListViewBase.g.h"
 #include "ListViewBaseItem.g.h"
@@ -52,6 +53,9 @@ IFACEMETHODIMP IncrementalLoadAsyncCompleteHandler::Invoke(
     _In_ wf::IAsyncOperation<LoadMoreItemsResult>* asyncInfo,
     _In_ wf::AsyncStatus status)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     LoadMoreItemsResult result;
 
@@ -73,6 +77,8 @@ IFACEMETHODIMP IncrementalLoadAsyncCompleteHandler::Invoke(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 void IncrementalLoadAsyncCompleteHandler::SetChainedAsyncOperation(
@@ -101,8 +107,13 @@ LoadMoreItemsOperation::Init(_In_ ListViewBase* pOwner, _In_ BOOLEAN isDataProce
 STDMETHODIMP LoadMoreItemsOperation::GetResults(
     _Inout_ LoadMoreItemsResult *results)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     results->Count = m_count;
     RRETURN(S_OK);
+
+    });
 }
 
 HRESULT LoadMoreItemsOperation::OnStart()

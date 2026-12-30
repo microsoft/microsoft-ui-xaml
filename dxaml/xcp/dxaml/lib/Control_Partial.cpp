@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Control.g.h"
 #include "ToolTipService.g.h"
 #include "Rectangle.g.h"
@@ -49,6 +50,9 @@ Cleanup:
 
 IFACEMETHODIMP Control::get_DefaultStyleKey(_Outptr_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wxaml_interop::TypeName typeName = {};
 
@@ -65,12 +69,19 @@ IFACEMETHODIMP Control::get_DefaultStyleKey(_Outptr_ IInspectable** ppValue)
 Cleanup:
     DELETE_STRING(typeName.Name);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP Control::put_DefaultStyleKey(_In_ IInspectable* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_fHasCustomDefaultStyleKey = TRUE;
     RRETURN(ControlGenerated::put_DefaultStyleKey(pValue));
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -1052,6 +1063,9 @@ Cleanup:
 IFACEMETHODIMP
 Control::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IDependencyObject> spFocusVisualWhiteDO;
     ctl::ComPtr<xaml::IDependencyObject> spFocusVisualBlackDO;
@@ -1075,6 +1089,8 @@ Control::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Control::LayoutRoundRectangleStrokeThickness(
@@ -1246,6 +1262,9 @@ Control::add_IsEnabledChanged(
     _In_ IDependencyPropertyChangedEventHandler* pValue,
     _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CIsEnabledChangedEventSource* pEventSourceNoRef = nullptr;
 
@@ -1256,12 +1275,17 @@ Control::add_IsEnabledChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 Control::remove_IsEnabledChanged(
     EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CIsEnabledChangedEventSource* pEventSourceNoRef = nullptr;
     IDependencyPropertyChangedEventHandler* pValue = reinterpret_cast<IDependencyPropertyChangedEventHandler*>(tToken.value);
@@ -1273,6 +1297,8 @@ Control::remove_IsEnabledChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Control::GetValue(

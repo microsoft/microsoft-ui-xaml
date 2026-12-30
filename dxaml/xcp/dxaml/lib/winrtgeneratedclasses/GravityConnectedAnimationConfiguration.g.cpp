@@ -43,6 +43,8 @@ HRESULT DirectUI::GravityConnectedAnimationConfigurationGenerated::QueryInterfac
 // Properties.
 IFACEMETHODIMP DirectUI::GravityConnectedAnimationConfigurationGenerated::get_IsShadowEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,15 +52,21 @@ IFACEMETHODIMP DirectUI::GravityConnectedAnimationConfigurationGenerated::get_Is
     IFC(static_cast<GravityConnectedAnimationConfiguration*>(this)->get_IsShadowEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GravityConnectedAnimationConfigurationGenerated::put_IsShadowEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<GravityConnectedAnimationConfiguration*>(this)->put_IsShadowEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -84,6 +92,8 @@ HRESULT DirectUI::GravityConnectedAnimationConfigurationFactory::QueryInterfaceI
 // Factory methods.
 IFACEMETHODIMP DirectUI::GravityConnectedAnimationConfigurationFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IGravityConnectedAnimationConfiguration** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -92,6 +102,7 @@ IFACEMETHODIMP DirectUI::GravityConnectedAnimationConfigurationFactory::CreateIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::GravityConnectedAnimationConfiguration,ABI::Microsoft::UI::Xaml::Media::Animation::IGravityConnectedAnimationConfiguration>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

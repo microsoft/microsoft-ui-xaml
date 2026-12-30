@@ -61,12 +61,20 @@ _Check_return_ HRESULT DirectUI::RectangleGeometry::put_RadiusY(DOUBLE value)
 }
 IFACEMETHODIMP DirectUI::RectangleGeometry::get_Rect(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RectangleGeometry_Rect, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectangleGeometry::put_Rect(ABI::Windows::Foundation::Rect value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RectangleGeometry_Rect, value));
+    });
+
 }
 
 // Events.
@@ -94,7 +102,10 @@ HRESULT DirectUI::RectangleGeometryFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RectangleGeometryFactory::get_RectProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RectangleGeometry_Rect, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RectangleGeometry_Rect, ppValue));
+    });
 }
 
 

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Deployment_GUID "b06d7542-2c18-4c8b-b3b6-9f7e89c91c05"

@@ -111,12 +111,15 @@ HRESULT DirectUI::SortDescriptionFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::SortDescriptionFactory::CreateInstanceWithPropertyNameAndDirection(_In_opt_ HSTRING propertyName, ABI::Microsoft::UI::Xaml::Data::CollectionViewSortDirection direction, _Outptr_ ABI::Microsoft::UI::Xaml::Data::ISortDescription** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithPropertyNameAndDirectionImpl(propertyName, direction, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

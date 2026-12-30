@@ -43,29 +43,41 @@ HRESULT DirectUI::WindowSizeChangedEventArgs::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::WindowSizeChangedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_handled, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::WindowSizeChangedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_handled));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::WindowSizeChangedEventArgs::get_Size(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_size, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::WindowSizeChangedEventArgs::put_Size(ABI::Windows::Foundation::Size value)
 {

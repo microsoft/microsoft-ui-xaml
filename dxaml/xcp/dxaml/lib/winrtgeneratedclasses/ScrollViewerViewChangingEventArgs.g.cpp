@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ScrollViewerViewChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::ScrollViewerViewChangingEventArgs::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::ScrollViewerViewChangingEventArgs::get_NextView(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pNextView.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerViewChangingEventArgs::put_NextView(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView* pValue)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ScrollViewerViewChangingEventArgs::get_FinalView(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pFinalView.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerViewChangingEventArgs::put_FinalView(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView* pValue)
 {
@@ -81,12 +90,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ScrollViewerViewChangingEventArgs::get_IsInertial(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_isInertial, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerViewChangingEventArgs::put_IsInertial(BOOLEAN value)
 {

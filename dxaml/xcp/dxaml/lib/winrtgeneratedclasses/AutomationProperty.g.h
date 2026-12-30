@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AutomationProperty_GUID "c0c4be74-7bae-47da-af62-f8382e1ff437"

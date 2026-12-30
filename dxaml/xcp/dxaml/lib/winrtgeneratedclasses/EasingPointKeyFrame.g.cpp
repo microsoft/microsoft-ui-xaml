@@ -44,12 +44,20 @@ HRESULT DirectUI::EasingPointKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::EasingPointKeyFrame::get_EasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EasingPointKeyFrame_EasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EasingPointKeyFrame::put_EasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EasingPointKeyFrame_EasingFunction, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::EasingPointKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Dependency properties.
 IFACEMETHODIMP DirectUI::EasingPointKeyFrameFactory::get_EasingFunctionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingPointKeyFrame_EasingFunction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EasingPointKeyFrame_EasingFunction, ppValue));
+    });
 }
 
 // Attached properties.

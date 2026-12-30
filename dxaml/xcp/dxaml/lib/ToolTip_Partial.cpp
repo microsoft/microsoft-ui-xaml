@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToolTip.g.h"
 #include "ToolTipAutomationPeer.g.h"
 #include "Popup.g.h"
@@ -252,6 +253,9 @@ Cleanup:
 // Create ToolTipAutomationPeer to represent the ToolTip.
 IFACEMETHODIMP ToolTip::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<ToolTipAutomationPeer> spAutomationPeer;
@@ -261,6 +265,8 @@ IFACEMETHODIMP ToolTip::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::I
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ToolTip::OnIsOpenChanged(
@@ -414,6 +420,9 @@ Cleanup:
 // Apply a template to the ToolTip.
 IFACEMETHODIMP ToolTip::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IDependencyObject> spChild;
     ctl::ComPtr<IFrameworkElement> spChildAsFE;
     INT childCount = 0;
@@ -513,6 +522,8 @@ IFACEMETHODIMP ToolTip::OnApplyTemplate()
     IFC_RETURN(GoToState(FALSE, L"Opened", &bIgnored));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ToolTip::SetPlacementOverrides(

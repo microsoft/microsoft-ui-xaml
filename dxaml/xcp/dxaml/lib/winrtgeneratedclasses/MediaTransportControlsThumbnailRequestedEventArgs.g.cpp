@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "MediaTransportControlsThumbnailRequestedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -49,6 +50,8 @@ HRESULT DirectUI::MediaTransportControlsThumbnailRequestedEventArgsGenerated::Qu
 // Methods.
 IFACEMETHODIMP DirectUI::MediaTransportControlsThumbnailRequestedEventArgsGenerated::SetThumbnailImage(_In_ ABI::Windows::Storage::Streams::IInputStream* pSource)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -63,9 +66,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MediaTransportControlsThumbnailRequestedEventArgs_SetThumbnailImage", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsThumbnailRequestedEventArgsGenerated::GetDeferral(_Outptr_ ABI::Windows::Foundation::IDeferral** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -81,6 +88,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MediaTransportControlsThumbnailRequestedEventArgs_GetDeferral", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

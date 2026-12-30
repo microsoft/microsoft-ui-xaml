@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "ContentControl.g.h"
 #include "ITransitionContextProvider.g.h"

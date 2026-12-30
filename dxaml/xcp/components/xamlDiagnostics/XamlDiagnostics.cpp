@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "XamlDiagnostics.h"
 #include <cerrno>
 #include <cwchar>
@@ -275,6 +276,9 @@ XamlDiagnostics::GetEnums(
     _Out_ unsigned int* pCount,
     _Deref_post_opt_count_(*pCount) EnumType** ppEnums)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppEnums);
     *ppEnums = nullptr;
@@ -313,6 +317,8 @@ XamlDiagnostics::GetEnums(
     *ppEnums = result.RealizeAndDetach();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -321,6 +327,9 @@ XamlDiagnostics::CreateInstance(
     _In_opt_ BSTR valueStr,
     _Out_ InstanceHandle* pInstanceHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     RETURN_HR_IF_NULL(E_INVALIDARG, pInstanceHandle);
     *pInstanceHandle = 0;
@@ -331,6 +340,8 @@ XamlDiagnostics::CreateInstance(
     RETURN_IF_FAILED(RegisterInstance(result.Get(), pInstanceHandle));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -341,6 +352,9 @@ XamlDiagnostics::GetPropertyValuesChain(
     _Out_ unsigned int* pPropertyCount,
     _Deref_post_opt_count_(*pPropertyCount) PropertyChainValue** ppPropertyValues)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     RETURN_HR_IF_NULL(E_INVALIDARG, ppPropertyValues);
     *ppPropertyValues = nullptr;
@@ -372,6 +386,8 @@ XamlDiagnostics::GetPropertyValuesChain(
     *ppPropertyValues = Realize(std::move(values), pPropertyCount);
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -380,6 +396,9 @@ XamlDiagnostics::SetProperty(
     _In_ InstanceHandle valueHandle,
     _In_ unsigned int propertyIndex)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     RuntimeProperty prop(propertyIndex);
     if (instanceHandle == RenderingSwitch &&
@@ -414,6 +433,8 @@ XamlDiagnostics::SetProperty(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -421,6 +442,9 @@ XamlDiagnostics::ClearProperty(
     _In_ InstanceHandle instanceHandle,
     _In_ unsigned int propertyIndex)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     RuntimeProperty prop(propertyIndex);
@@ -437,6 +461,8 @@ XamlDiagnostics::ClearProperty(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -444,6 +470,9 @@ XamlDiagnostics::GetCollectionCount(
     _In_ InstanceHandle instanceHandle,
     _Out_ unsigned int* pCollectionSize)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     RETURN_HR_IF_NULL(E_INVALIDARG, pCollectionSize);
     *pCollectionSize = 0;
@@ -467,6 +496,8 @@ XamlDiagnostics::GetCollectionCount(
     *pCollectionSize = size;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -476,6 +507,9 @@ XamlDiagnostics::GetCollectionElements(
     _Inout_ unsigned int* pElementCount,
     _Deref_post_opt_count_(*pElementCount) CollectionElementValue** ppElementValues)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppElementValues);
     *ppElementValues = nullptr;
@@ -532,6 +566,8 @@ XamlDiagnostics::GetCollectionElements(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -540,6 +576,9 @@ XamlDiagnostics::AddChild(
     _In_ InstanceHandle childHandle,
     _In_ unsigned int index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     std::shared_ptr<RuntimeCollection> collection;
@@ -565,6 +604,8 @@ XamlDiagnostics::AddChild(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -572,6 +613,9 @@ XamlDiagnostics::RemoveChild(
     _In_ InstanceHandle collectionHandle,
     _In_ unsigned int index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     std::shared_ptr<RuntimeCollection> collection;
@@ -595,12 +639,17 @@ XamlDiagnostics::RemoveChild(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::ClearChildren(
     _In_ InstanceHandle collectionHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     std::shared_ptr<RuntimeCollection> foundCollection;
@@ -619,6 +668,8 @@ XamlDiagnostics::ClearChildren(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -627,6 +678,9 @@ XamlDiagnostics::GetPropertyIndex(
     _In_ LPCWSTR propertyName,
     _Out_ unsigned int* pPropertyIndex)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     std::shared_ptr<RuntimeObject> foundObject;
@@ -636,6 +690,8 @@ XamlDiagnostics::GetPropertyIndex(
 
     RETURN_IF_FAILED(m_spDiagInterop->GetPropertyIndex(foundObject->GetBackingObject().Get(), propertyName, pPropertyIndex));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -644,6 +700,9 @@ XamlDiagnostics::GetProperty(
     _In_ unsigned int propertyIndex,
     _Out_ InstanceHandle* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(pValue);
     *pValue = 0;
@@ -669,12 +728,17 @@ XamlDiagnostics::GetProperty(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::GetDispatcher(
     _Outptr_ IInspectable** ppDispatcher)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppDispatcher);
     *ppDispatcher = nullptr;
@@ -683,19 +747,29 @@ XamlDiagnostics::GetDispatcher(
         return E_FAIL;
 
     return m_spDispatcher.CopyTo(ppDispatcher);
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::GetUiLayer(
     _Outptr_ IInspectable** ppLayer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return GetUiLayerForXamlRoot(0u, ppLayer);
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::GetApplication(
     _Outptr_ IInspectable** ppApplication)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppApplication);
     *ppApplication = nullptr;
@@ -705,6 +779,8 @@ XamlDiagnostics::GetApplication(
     *ppApplication = spApplication.Detach();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -712,6 +788,9 @@ XamlDiagnostics::GetIInspectableFromHandle(
     _In_ InstanceHandle instanceHandle,
     _Outptr_ IInspectable** ppInstance)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     IFCPTR_RETURN(ppInstance);
@@ -733,6 +812,8 @@ XamlDiagnostics::GetIInspectableFromHandle(
     }
 
     return E_NOTFOUND;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -740,6 +821,9 @@ XamlDiagnostics::TryGetExistingElementVisual(
     _In_ InstanceHandle element,
     _Outptr_result_maybenull_ IInspectable** visual)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(visual);
     *visual = nullptr;
@@ -776,6 +860,8 @@ XamlDiagnostics::TryGetExistingElementVisual(
         }
     }
     return S_OK;
+
+    });
 }
 
 bool XamlDiagnostics::TryFindObjectFromHandle(InstanceHandle handle, std::shared_ptr<Diagnostics::RuntimeObject>& object)
@@ -832,10 +918,15 @@ XamlDiagnostics::GetHandleFromIInspectable(
     _In_ IInspectable* inspectable,
     _Out_ InstanceHandle* handle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     auto foundObj = GetObjectFromInspectable(inspectable);
     *handle = foundObj->GetHandle();
     return S_OK;
+
+    });
 }
 
 std::shared_ptr<RuntimeObject> XamlDiagnostics::GetObjectFromInspectable(_In_ IInspectable* inspectable, std::shared_ptr<RuntimeObject> optionalParent)
@@ -857,7 +948,12 @@ XamlDiagnostics::HitTest(
     _Out_ unsigned int* pCount,
     _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return HitTestForXamlRoot(0u, rect, pCount, ppInstanceHandles);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -865,6 +961,9 @@ XamlDiagnostics::RegisterInstance(
     _In_ IInspectable* pInstance,
     _Out_ InstanceHandle* pInstanceHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(pInstanceHandle);
     *pInstanceHandle = 0;
@@ -873,12 +972,17 @@ XamlDiagnostics::RegisterInstance(
     *pInstanceHandle = GetRuntimeObject(pInstance)->GetHandle();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::GetInitializationData(
     _Out_ BSTR *pInitializationData)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(pInitializationData);
 
@@ -886,6 +990,8 @@ XamlDiagnostics::GetInitializationData(
     wil::unique_bstr bstrInitializationData = wil::make_bstr_nothrow(initializationData.data());
     *pInitializationData = bstrInitializationData.release();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -893,6 +999,9 @@ XamlDiagnostics::GetUiLayerForXamlRoot(
     _In_ InstanceHandle instanceHandle,
     _Outptr_ IInspectable** ppLayer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppLayer);
     *ppLayer = nullptr;
@@ -926,6 +1035,8 @@ XamlDiagnostics::GetUiLayerForXamlRoot(
 
     *ppLayer = spDO.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP 
@@ -935,6 +1046,9 @@ XamlDiagnostics::HitTestForXamlRoot(
     _Out_ unsigned int* pCount,
     _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(ppInstanceHandles);
     *ppInstanceHandles = nullptr;
@@ -977,6 +1091,8 @@ XamlDiagnostics::HitTestForXamlRoot(
         });
 
     return S_OK;
+
+    });
 }
 
 HRESULT

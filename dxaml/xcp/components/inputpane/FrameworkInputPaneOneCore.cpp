@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include "corep.h"
 #include <DXamlServices.h>
@@ -42,6 +43,9 @@ IFACEMETHODIMP FrameworkInputPaneOneCore::OnFrameworkInputPaneVisibilityChanged(
     _In_ boolean ensureFocusedElementInView,
     _In_ boolean notifyEditFocusLostOnHiding)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_rcInputPane.left = static_cast<LONG>(rcInputPane.X);
     m_rcInputPane.right = static_cast<LONG>(rcInputPane.X + rcInputPane.Width);
     m_rcInputPane.top = static_cast<LONG>(rcInputPane.Y);
@@ -83,19 +87,29 @@ IFACEMETHODIMP FrameworkInputPaneOneCore::OnFrameworkInputPaneVisibilityChanged(
 
     m_bVisible = isVisible;
     return S_OK;
+
+    });
 }
 
 
 IFACEMETHODIMP FrameworkInputPaneOneCore::Advise(_In_ IUnknown *pWindow, _In_ IFrameworkInputPaneHandler *pHandler, _Out_ DWORD *pdwCookie)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(pWindow);
     UNREFERENCED_PARAMETER(pHandler);
     UNREFERENCED_PARAMETER(pdwCookie);
     return E_NOTIMPL;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkInputPaneOneCore::AdviseInternal(_In_ XHANDLE hWindow, _In_ CFrameworkInputPaneHandler *pHandler, _Out_ DWORD *pdwCookie)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     auto scopeGuard = wil::scope_exit([&]()
@@ -127,20 +141,30 @@ IFACEMETHODIMP FrameworkInputPaneOneCore::AdviseInternal(_In_ XHANDLE hWindow, _
     IFC_RETURN(InputPaneFramework_RegisterListener(m_inputPane.Get(), this));
     
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkInputPaneOneCore::AdviseWithHWND(_In_ HWND hwnd, _In_ IFrameworkInputPaneHandler *pHandler, _Out_ DWORD *pdwCookie)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // In the windows version of this class, AdviseWithHWND is only called from within Advise. As we dont use HWND's on the phone side for this, this should never be called.
     UNREFERENCED_PARAMETER(hwnd);
     UNREFERENCED_PARAMETER(pHandler);
     UNREFERENCED_PARAMETER(pdwCookie);
 
     return E_NOTIMPL;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkInputPaneOneCore::Unadvise(_In_ DWORD dwCookie)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(dwCookie);
     if (m_inputPane)
     {
@@ -148,9 +172,16 @@ IFACEMETHODIMP FrameworkInputPaneOneCore::Unadvise(_In_ DWORD dwCookie)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkInputPaneOneCore::Location(_Out_ RECT *prcInputPaneScreenLocation)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }

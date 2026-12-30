@@ -43,21 +43,37 @@ HRESULT DirectUI::ManipulationPivotGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::ManipulationPivotGenerated::get_Center(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ManipulationPivot_Center, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationPivotGenerated::put_Center(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ManipulationPivot_Center, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationPivotGenerated::get_Radius(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ManipulationPivot_Radius, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationPivotGenerated::put_Radius(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ManipulationPivot_Radius, value));
+    });
+
 }
 
 // Events.
@@ -83,12 +99,15 @@ HRESULT DirectUI::ManipulationPivotFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Factory methods.
 IFACEMETHODIMP DirectUI::ManipulationPivotFactory::CreateInstanceWithCenterAndRadius(ABI::Windows::Foundation::Point center, DOUBLE radius, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IManipulationPivot** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithCenterAndRadiusImpl(center, radius, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

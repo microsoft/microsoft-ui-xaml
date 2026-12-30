@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ComboBoxTemplateSettings_GUID "39993b65-1c2a-45e3-b7ab-a4e7ddadd6aa"

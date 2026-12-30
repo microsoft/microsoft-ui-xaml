@@ -50,16 +50,28 @@ HRESULT DirectUI::CommandBarGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_CommandBarOverflowPresenterStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_CommandBarOverflowPresenterStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::put_CommandBarOverflowPresenterStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CommandBar_CommandBarOverflowPresenterStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_CommandBarTemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ICommandBarTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_CommandBarTemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CommandBarGenerated::put_CommandBarTemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ICommandBarTemplateSettings* pValue)
 {
@@ -68,33 +80,59 @@ _Check_return_ HRESULT DirectUI::CommandBarGenerated::put_CommandBarTemplateSett
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_DefaultLabelPosition(_Out_ ABI::Microsoft::UI::Xaml::Controls::CommandBarDefaultLabelPosition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_DefaultLabelPosition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::put_DefaultLabelPosition(ABI::Microsoft::UI::Xaml::Controls::CommandBarDefaultLabelPosition value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CommandBar_DefaultLabelPosition, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_IsDynamicOverflowEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_IsDynamicOverflowEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::put_IsDynamicOverflowEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CommandBar_IsDynamicOverflowEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_OverflowButtonVisibility(_Out_ ABI::Microsoft::UI::Xaml::Controls::CommandBarOverflowButtonVisibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_OverflowButtonVisibility, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::put_OverflowButtonVisibility(ABI::Microsoft::UI::Xaml::Controls::CommandBarOverflowButtonVisibility value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CommandBar_OverflowButtonVisibility, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_ParentMenu(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenu** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -102,9 +140,13 @@ IFACEMETHODIMP DirectUI::CommandBarGenerated::get_ParentMenu(_Outptr_result_mayb
     IFC(static_cast<CommandBar*>(this)->get_ParentMenuImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::put_ParentMenu(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMenu* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -112,14 +154,24 @@ IFACEMETHODIMP DirectUI::CommandBarGenerated::put_ParentMenu(_In_opt_ ABI::Micro
     IFC(static_cast<CommandBar*>(this)->put_ParentMenuImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_PrimaryCommands(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::ICommandBarElement*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_PrimaryCommands, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::get_SecondaryCommands(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::ICommandBarElement*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandBar_SecondaryCommands, ppValue));
+    });
+
 }
 
 // Events.
@@ -145,6 +197,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CommandBarGenerated::add_DynamicOverflowItemsChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandBar*, ABI::Microsoft::UI::Xaml::Controls::DynamicOverflowItemsChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DynamicOverflowItemsChangingEventSourceType* pEventSource = nullptr;
 
@@ -157,10 +211,13 @@ IFACEMETHODIMP DirectUI::CommandBarGenerated::add_DynamicOverflowItemsChanging(_
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CommandBarGenerated::remove_DynamicOverflowItemsChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DynamicOverflowItemsChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandBar*, ABI::Microsoft::UI::Xaml::Controls::DynamicOverflowItemsChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandBar*, ABI::Microsoft::UI::Xaml::Controls::DynamicOverflowItemsChangingEventArgs*>*)tToken.value;
@@ -177,16 +234,19 @@ IFACEMETHODIMP DirectUI::CommandBarGenerated::remove_DynamicOverflowItemsChangin
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::CommandBarGenerated::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pPrimaryItemsControlPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pSecondaryItemsControlPart;
 
-    IFC(DirectUI::AppBar::OnApplyTemplate());
+    IFC(AppBar::OnApplyTemplate());
 
     // First try to resolve all parts.
     IFC(GetTemplateChild(Microsoft::WRL::Wrappers::HStringReference(L"PrimaryItemsControl").Get(), &pPrimaryItemsControlPart));
@@ -198,9 +258,12 @@ IFACEMETHODIMP DirectUI::CommandBarGenerated::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 IFACEMETHODIMP DirectUI::CommandBarGenerated::Close()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -216,6 +279,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CommandBar_Close", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::CommandBarGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -303,6 +368,8 @@ HRESULT DirectUI::CommandBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::CommandBarFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICommandBar** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -323,33 +390,52 @@ IFACEMETHODIMP DirectUI::CommandBarFactory::CreateInstance(_In_opt_ IInspectable
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_PrimaryCommandsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_PrimaryCommands, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_PrimaryCommands, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_SecondaryCommandsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_SecondaryCommands, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_SecondaryCommands, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_CommandBarOverflowPresenterStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_CommandBarOverflowPresenterStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_CommandBarOverflowPresenterStyle, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_DefaultLabelPositionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_DefaultLabelPosition, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_DefaultLabelPosition, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_OverflowButtonVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_OverflowButtonVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_OverflowButtonVisibility, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CommandBarFactory::get_IsDynamicOverflowEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_IsDynamicOverflowEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandBar_IsDynamicOverflowEnabled, ppValue));
+    });
 }
 
 // Attached properties.
@@ -359,6 +445,8 @@ IFACEMETHODIMP DirectUI::CommandBarFactory::get_IsDynamicOverflowEnabledProperty
 // Static methods.
 IFACEMETHODIMP DirectUI::CommandBarFactory::GetCurrentBottomCommandBar(_In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICommandBar** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -375,6 +463,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "CommandBar_GetCurrentBottomCommandBar", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

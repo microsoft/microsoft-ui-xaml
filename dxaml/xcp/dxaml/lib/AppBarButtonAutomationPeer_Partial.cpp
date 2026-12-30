@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarButtonAutomationPeer.g.h"
 #include "AppBarButton.g.h"
 #include "AppBarButtonHelpers.h"
@@ -62,6 +63,9 @@ AppBarButtonAutomationPeer::~AppBarButtonAutomationPeer()
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *ppReturnValue = nullptr;
 
     ctl::ComPtr<AppBarButton> owner;
@@ -83,20 +87,30 @@ IFACEMETHODIMP AppBarButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_p
         IFC_RETURN(AppBarButtonAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"AppBarButton")).CopyTo(returnValue));
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = nullptr;
 
     ctl::ComPtr<AppBarButton> owner;
@@ -129,15 +143,25 @@ IFACEMETHODIMP AppBarButtonAutomationPeer::GetNameCore(_Out_ HSTRING* returnValu
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_AP_APPBAR_BUTTON, returnValue);
+
+    });
 }
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonAutomationPeerGenerated::GetAcceleratorKeyCore(returnValue));
 
     if (!*returnValue)
@@ -151,10 +175,15 @@ IFACEMETHODIMP AppBarButtonAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* 
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = FALSE;
 
     ctl::ComPtr<AppBarButton> owner;
@@ -173,6 +202,8 @@ IFACEMETHODIMP AppBarButtonAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN
     }
 
     return S_OK;
+
+    });
 }
 
 // IExpandCollapseProvider

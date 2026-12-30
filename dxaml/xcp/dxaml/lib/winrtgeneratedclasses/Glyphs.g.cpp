@@ -44,93 +44,173 @@ HRESULT DirectUI::Glyphs::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** pp
 // Properties.
 IFACEMETHODIMP DirectUI::Glyphs::get_ColorFontPaletteIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_ColorFontPaletteIndex, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_ColorFontPaletteIndex(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_ColorFontPaletteIndex, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_Fill(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_Fill, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_Fill(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_Fill, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_FontRenderingEmSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_FontRenderingEmSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_FontRenderingEmSize(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_FontRenderingEmSize, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_FontUri(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_FontUri, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_FontUri(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_FontUri, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_Indices(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_Indices, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_Indices(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_Indices, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_IsColorFontEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_IsColorFontEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_IsColorFontEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_IsColorFontEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_OriginX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_OriginX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_OriginX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_OriginX, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_OriginY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_OriginY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_OriginY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_OriginY, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_StyleSimulations(_Out_ ABI::Microsoft::UI::Xaml::Media::StyleSimulations* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_StyleSimulations, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_StyleSimulations(ABI::Microsoft::UI::Xaml::Media::StyleSimulations value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_StyleSimulations, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::get_UnicodeString(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Glyphs_UnicodeString, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Glyphs::put_UnicodeString(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Glyphs_UnicodeString, value));
+    });
+
 }
 
 // Events.
@@ -176,43 +256,73 @@ HRESULT DirectUI::GlyphsFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_UnicodeStringProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_UnicodeString, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_UnicodeString, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_IndicesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_Indices, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_Indices, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_FontUriProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_FontUri, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_FontUri, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_StyleSimulationsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_StyleSimulations, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_StyleSimulations, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_FontRenderingEmSizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_FontRenderingEmSize, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_FontRenderingEmSize, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_OriginXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_OriginX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_OriginX, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_OriginYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_OriginY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_OriginY, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_FillProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_Fill, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_Fill, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_IsColorFontEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_IsColorFontEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_IsColorFontEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GlyphsFactory::get_ColorFontPaletteIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_ColorFontPaletteIndex, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Glyphs_ColorFontPaletteIndex, ppValue));
+    });
 }
 
 // Attached properties.

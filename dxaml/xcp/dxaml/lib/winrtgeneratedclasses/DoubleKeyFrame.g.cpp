@@ -43,21 +43,37 @@ HRESULT DirectUI::DoubleKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::DoubleKeyFrame::get_KeyTime(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleKeyFrame_KeyTime, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleKeyFrame::put_KeyTime(ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleKeyFrame_KeyTime, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleKeyFrame::get_Value(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleKeyFrame_Value, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleKeyFrame::put_Value(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleKeyFrame_Value, value));
+    });
+
 }
 
 // Events.
@@ -87,6 +103,8 @@ HRESULT DirectUI::DoubleKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::DoubleKeyFrameFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IDoubleKeyFrame** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -107,16 +125,23 @@ IFACEMETHODIMP DirectUI::DoubleKeyFrameFactory::CreateInstance(_In_opt_ IInspect
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::DoubleKeyFrameFactory::get_ValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleKeyFrame_Value, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleKeyFrame_Value, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DoubleKeyFrameFactory::get_KeyTimeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleKeyFrame_KeyTime, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleKeyFrame_KeyTime, ppValue));
+    });
 }
 
 // Attached properties.

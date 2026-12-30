@@ -47,6 +47,8 @@ HRESULT DirectUI::AppBarButtonAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::AppBarButtonAutomationPeerGenerated::get_ExpandCollapseState(_Out_ ABI::Microsoft::UI::Xaml::Automation::ExpandCollapseState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +56,8 @@ IFACEMETHODIMP DirectUI::AppBarButtonAutomationPeerGenerated::get_ExpandCollapse
     IFC(static_cast<AppBarButtonAutomationPeer*>(this)->get_ExpandCollapseStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -61,6 +65,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::AppBarButtonAutomationPeerGenerated::Collapse()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,9 +82,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBarButtonAutomationPeer_Collapse", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarButtonAutomationPeerGenerated::Expand()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -94,6 +104,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBarButtonAutomationPeer_Expand", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::AppBarButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -115,12 +127,15 @@ HRESULT DirectUI::AppBarButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::AppBarButtonAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IAppBarButton* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAppBarButtonAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

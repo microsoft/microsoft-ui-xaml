@@ -43,23 +43,33 @@ HRESULT DirectUI::BringIntoViewOptionsGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_AnimationDesired(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_animationDesired, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_AnimationDesired(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_animationDesired));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_HorizontalAlignmentRatio(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -67,18 +77,26 @@ IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_HorizontalAlignmentR
     IFC(static_cast<BringIntoViewOptions*>(this)->get_HorizontalAlignmentRatioImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_HorizontalAlignmentRatio(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<BringIntoViewOptions*>(this)->put_HorizontalAlignmentRatioImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_HorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -86,35 +104,51 @@ IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_HorizontalOffset(_Ou
     IFC(static_cast<BringIntoViewOptions*>(this)->get_HorizontalOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_HorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<BringIntoViewOptions*>(this)->put_HorizontalOffsetImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_TargetRect(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Rect>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_targetRect.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_TargetRect(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Rect>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     SetPtrValue(m_targetRect, pValue);
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_VerticalAlignmentRatio(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -122,18 +156,26 @@ IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_VerticalAlignmentRat
     IFC(static_cast<BringIntoViewOptions*>(this)->get_VerticalAlignmentRatioImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_VerticalAlignmentRatio(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<BringIntoViewOptions*>(this)->put_VerticalAlignmentRatioImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_VerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -141,15 +183,21 @@ IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::get_VerticalOffset(_Out_
     IFC(static_cast<BringIntoViewOptions*>(this)->get_VerticalOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BringIntoViewOptionsGenerated::put_VerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<BringIntoViewOptions*>(this)->put_VerticalOffsetImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.

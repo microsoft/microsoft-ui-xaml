@@ -5,6 +5,7 @@
 //      Represents a Seek Slider Automation Peer used in MTC.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "localizedResource.h"
 #include "SeekSliderAutomationPeer.g.h"
 #include "Slider.g.h"
@@ -88,6 +89,9 @@ SeekSliderAutomationPeer::~SeekSliderAutomationPeer()
 
 IFACEMETHODIMP SeekSliderAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Value)
@@ -101,11 +105,18 @@ IFACEMETHODIMP SeekSliderAutomationPeer::GetPatternCore(_In_ xaml_automation_pee
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SeekSliderAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SeekSliderAutomationPeer")).CopyTo(returnValue));
+
+    });
 }
 
 _Check_return_ HRESULT SeekSliderAutomationPeer::get_ValueImpl(_Out_ HSTRING* pValue)

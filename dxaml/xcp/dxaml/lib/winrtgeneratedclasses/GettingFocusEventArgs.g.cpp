@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "GettingFocusEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::GettingFocusEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_OldFocusedElement(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_OldFocusedElement(_Outptr_re
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_NewFocusedElement(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -80,9 +87,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_NewFocusedElement(_Outptr_re
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_NewFocusedElement(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -96,9 +107,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_NewFocusedElement(_In_opt_ A
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_FocusState(_Out_ ABI::Microsoft::UI::Xaml::FocusState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -114,9 +129,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_FocusState(_Out_ ABI::Micros
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Direction(_Out_ ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -132,9 +151,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Direction(_Out_ ABI::Microso
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -150,9 +173,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Handled(_Out_ BOOLEAN* pValu
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -166,9 +193,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_Handled(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_InputDevice(_Out_ ABI::Microsoft::UI::Xaml::Input::FocusInputDeviceKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -184,9 +215,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_InputDevice(_Out_ ABI::Micro
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Cancel(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -202,9 +237,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_Cancel(_Out_ BOOLEAN* pValue
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_Cancel(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -218,9 +257,13 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::put_Cancel(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_CorrelationId(_Out_ GUID* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -236,11 +279,15 @@ IFACEMETHODIMP DirectUI::GettingFocusEventArgs::get_CorrelationId(_Out_ GUID* pV
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::TryCancel(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -256,9 +303,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "GettingFocusEventArgs_TryCancel", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GettingFocusEventArgs::TrySetNewFocusedElement(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -275,6 +326,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "GettingFocusEventArgs_TrySetNewFocusedElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

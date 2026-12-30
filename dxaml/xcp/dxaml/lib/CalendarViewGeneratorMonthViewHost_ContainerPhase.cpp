@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarViewGeneratorMonthViewHost.h"
 #include "CalendarView.g.h"
 #include "CalendarViewItem.g.h"
@@ -145,14 +146,24 @@ Cleanup:
 
 IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::get_IsRegisteredForCallbacks(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pValue = m_isRegisteredForCallbacks;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::put_IsRegisteredForCallbacks(_In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_isRegisteredForCallbacks = value;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorMonthViewHost::IsBuildTreeSuspended(_Out_ BOOLEAN* pReturnValue)
@@ -165,6 +176,9 @@ _Check_return_ HRESULT CalendarViewGeneratorMonthViewHost::IsBuildTreeSuspended(
 // the async version of doWork that is being called by NWDrawTree
 IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::BuildTree(_Out_ BOOLEAN* pWorkLeft)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     INT timeElapsedInMS = 0;
     ctl::ComPtr<BudgetManager> spBudget;
@@ -214,12 +228,17 @@ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::BuildTree(_Out_ BOOLEAN* pWor
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::RaiseContainerContentChangingOnRecycle(
     _In_ xaml::IUIElement* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<xaml_controls::ICalendarViewDayItemChangingEventArgs> spArgs;
@@ -278,6 +297,8 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::RaiseContainer
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -662,6 +683,9 @@ Cleanup:
 
 IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::ShutDownDeferredWork()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<IItemContainerMapping> spMapping;
@@ -697,6 +721,8 @@ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::ShutDownDeferredWork()
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorMonthViewHost::RegisterWorkFromCICArgs(

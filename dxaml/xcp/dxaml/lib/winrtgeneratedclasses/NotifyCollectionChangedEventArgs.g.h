@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __NotifyCollectionChangedEventArgs_GUID "8daf9e4f-2d86-498d-a56f-5379ffe47b54"

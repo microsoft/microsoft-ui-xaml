@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "TextBoxTextChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::TextBoxTextChangingEventArgs::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::TextBoxTextChangingEventArgs::get_IsContentChanging(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_isContentChanging, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextBoxTextChangingEventArgs::put_IsContentChanging(BOOLEAN value)
 {

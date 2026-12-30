@@ -44,37 +44,53 @@ HRESULT DirectUI::ElementFactoryRecycleArgs::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgs::get_Element(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pElement.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgs::put_Element(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     SetPtrValue(m_pElement, pValue);
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgs::get_Parent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pParent.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgs::put_Parent(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     SetPtrValue(m_pParent, pValue);
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -100,6 +116,8 @@ HRESULT DirectUI::ElementFactoryRecycleArgsFactory::QueryInterfaceImpl(_In_ REFI
 // Factory methods.
 IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgsFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IElementFactoryRecycleArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -108,6 +126,7 @@ IFACEMETHODIMP DirectUI::ElementFactoryRecycleArgsFactory::CreateInstance(_In_op
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::ElementFactoryRecycleArgs,ABI::Microsoft::UI::Xaml::IElementFactoryRecycleArgs>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

@@ -43,12 +43,20 @@ HRESULT DirectUI::FadeInThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::FadeInThemeAnimationGenerated::get_TargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FadeInThemeAnimation_TargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FadeInThemeAnimationGenerated::put_TargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FadeInThemeAnimation_TargetName, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::FadeInThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FadeInThemeAnimationFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FadeInThemeAnimation_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FadeInThemeAnimation_TargetName, ppValue));
+    });
 }
 
 // Attached properties.

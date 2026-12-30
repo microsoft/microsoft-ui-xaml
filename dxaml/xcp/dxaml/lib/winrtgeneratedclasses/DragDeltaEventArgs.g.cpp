@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DragDeltaEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::DragDeltaEventArgsGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::DragDeltaEventArgsGenerated::get_HorizontalChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::DragDeltaEventArgsGenerated::get_HorizontalChange(_Out_
     IFC(static_cast<DragDeltaEventArgs*>(this)->get_HorizontalChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragDeltaEventArgsGenerated::put_HorizontalChange(DOUBLE value)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragDeltaEventArgsGenerated::get_VerticalChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::DragDeltaEventArgsGenerated::get_VerticalChange(_Out_ D
     IFC(static_cast<DragDeltaEventArgs*>(this)->get_VerticalChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragDeltaEventArgsGenerated::put_VerticalChange(DOUBLE value)
 {
@@ -105,12 +114,15 @@ HRESULT DirectUI::DragDeltaEventArgsFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::DragDeltaEventArgsFactory::CreateInstanceWithHorizontalChangeAndVerticalChange(DOUBLE horizontalChange, DOUBLE verticalChange, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragDeltaEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithHorizontalChangeAndVerticalChangeImpl(horizontalChange, verticalChange, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

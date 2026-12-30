@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "PaginateEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::PaginateEventArgsGenerated::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::PaginateEventArgsGenerated::get_PrintTaskOptions(_Outptr_result_maybenull_ ABI::Windows::Graphics::Printing::IPrintTaskOptionsCore** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -58,6 +61,8 @@ IFACEMETHODIMP DirectUI::PaginateEventArgsGenerated::get_PrintTaskOptions(_Outpt
     IFC(static_cast<PaginateEventArgs*>(this)->get_PrintTaskOptionsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PaginateEventArgsGenerated::put_PrintTaskOptions(_In_opt_ ABI::Windows::Graphics::Printing::IPrintTaskOptionsCore* pValue)
 {
@@ -70,6 +75,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PaginateEventArgsGenerated::get_CurrentPreviewPageNumber(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -77,6 +84,8 @@ IFACEMETHODIMP DirectUI::PaginateEventArgsGenerated::get_CurrentPreviewPageNumbe
     IFC(static_cast<PaginateEventArgs*>(this)->get_CurrentPreviewPageNumberImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PaginateEventArgsGenerated::put_CurrentPreviewPageNumber(INT value)
 {

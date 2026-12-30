@@ -43,7 +43,11 @@ HRESULT DirectUI::AppBarTemplateSettings::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_ClipRect(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_ClipRect, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_ClipRect(ABI::Windows::Foundation::Rect value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_ClipRect(ABI::Windo
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_CompactRootMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_CompactRootMargin, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_CompactRootMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_CompactRootMargin(A
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_CompactVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_CompactVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_CompactVerticalDelta(DOUBLE value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_CompactVerticalDelt
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_HiddenRootMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_HiddenRootMargin, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_HiddenRootMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_HiddenRootMargin(AB
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_HiddenVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_HiddenVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_HiddenVerticalDelta(DOUBLE value)
 {
@@ -88,7 +108,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_HiddenVerticalDelta
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_MinimalRootMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_MinimalRootMargin, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_MinimalRootMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
@@ -97,7 +121,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_MinimalRootMargin(A
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_MinimalVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_MinimalVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_MinimalVerticalDelta(DOUBLE value)
 {
@@ -106,7 +134,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_MinimalVerticalDelt
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_NegativeCompactVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_NegativeCompactVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_NegativeCompactVerticalDelta(DOUBLE value)
 {
@@ -115,7 +147,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_NegativeCompactVert
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_NegativeHiddenVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_NegativeHiddenVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_NegativeHiddenVerticalDelta(DOUBLE value)
 {
@@ -124,7 +160,11 @@ _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_NegativeHiddenVerti
 }
 IFACEMETHODIMP DirectUI::AppBarTemplateSettings::get_NegativeMinimalVerticalDelta(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarTemplateSettings_NegativeMinimalVerticalDelta, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarTemplateSettings::put_NegativeMinimalVerticalDelta(DOUBLE value)
 {

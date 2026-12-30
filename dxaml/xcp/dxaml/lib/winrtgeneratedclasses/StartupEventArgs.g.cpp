@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "StartupEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 

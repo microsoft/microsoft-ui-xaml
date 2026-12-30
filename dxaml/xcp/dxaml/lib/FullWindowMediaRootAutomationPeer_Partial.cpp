@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FullWindowMediaRootAutomationPeer.g.h"
 #include "FullWindowMediaRoot.g.h"
 #include "FullWindowMediaRootAutomationPeer_Partial.h"
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP FullWindowMediaRootAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> spOwner;
 
     IFCPTR_RETURN(ppReturnValue);
@@ -26,24 +30,36 @@ IFACEMETHODIMP FullWindowMediaRootAutomationPeer::GetPatternCore(_In_ xaml_autom
     }
     else
     {
-        IFC_RETURN(__super::GetPatternCore(patternInterface, ppReturnValue));
+        IFC_RETURN(FullWindowMediaRootAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FullWindowMediaRootAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(returnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"FullWindowMedia")).CopyTo(returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FullWindowMediaRootAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Window;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT FullWindowMediaRootAutomationPeer::get_IsModalImpl(_Out_ BOOLEAN* pValue)

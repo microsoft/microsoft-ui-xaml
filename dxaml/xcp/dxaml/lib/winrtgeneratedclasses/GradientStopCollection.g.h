@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __GradientStopCollection_GUID "9c0dbdd3-45c2-4dd0-9346-ef6ce2e1a327"

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "BindingBase.g.h"
 #include "ISupportInitialize.g.h"

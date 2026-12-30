@@ -43,20 +43,28 @@ HRESULT DirectUI::WindowEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::WindowEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_handled, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::WindowEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_handled));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.

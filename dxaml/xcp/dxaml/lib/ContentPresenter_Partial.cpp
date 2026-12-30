@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ContentPresenter.g.h"
 #include "FrameworkElementAutomationPeer.g.h"
 #include "FaceplateContentPresenterAutomationPeer.g.h"
@@ -195,6 +196,9 @@ Cleanup:
 // Create FaceplateContentPresenterAutomationPeer to represent the ContentPresenter when used as Faceplate for ComboBox.
 IFACEMETHODIMP ContentPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
    HRESULT hr = S_OK;
 
    IFCPTR(ppAutomationPeer);
@@ -210,4 +214,6 @@ IFACEMETHODIMP ContentPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automation
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

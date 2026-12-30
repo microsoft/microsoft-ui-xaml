@@ -70,6 +70,8 @@ HRESULT DirectUI::LayoutTransitionElementUtilitiesFactory::QueryInterfaceImpl(_I
 // Static methods.
 IFACEMETHODIMP DirectUI::LayoutTransitionElementUtilitiesFactory::CreateLayoutTransitionElement(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pSource, _In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pParent, _Outptr_ ABI::Microsoft::UI::Xaml::IUIElement** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -86,9 +88,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LayoutTransitionElementUtilities_CreateLayoutTransitionElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::LayoutTransitionElementUtilitiesFactory::DestroyLayoutTransitionElement(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pSource, _In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pParent, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pLayoutTransitionElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -104,6 +110,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LayoutTransitionElementUtilities_DestroyLayoutTransitionElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

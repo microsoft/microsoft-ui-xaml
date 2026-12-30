@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FlyoutShowOptions_GUID "29fd3b8c-df98-437d-9761-8f1d3904739e"

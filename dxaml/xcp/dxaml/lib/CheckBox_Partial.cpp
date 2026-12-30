@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CheckBox.g.h"
 #include "CheckBoxAutomationPeer.g.h"
 #include "KeyboardNavigation.h"
@@ -73,9 +74,12 @@ Cleanup:
 
 IFACEMETHODIMP CheckBox::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IDependencyObject> checkGlyph;
 
-    IFC_RETURN(__super::OnApplyTemplate());
+    IFC_RETURN(CheckBoxGenerated::OnApplyTemplate());
 
     // If HighContrastAdjustment property hasn't been set for CheckGlyph set the initial value to None to avoid BackPlate drawing over CheckBox rectangle.
     // VSO: 10073971
@@ -97,11 +101,16 @@ IFACEMETHODIMP CheckBox::OnApplyTemplate()
     }
 
     return S_OK;
+
+    });
 }
 
 // Create CheckBoxAutomationPeer to represent the CheckBox.
 IFACEMETHODIMP CheckBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::ICheckBoxAutomationPeer> spCheckBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::ICheckBoxAutomationPeerFactory> spCheckBoxAPFactory;
@@ -119,6 +128,8 @@ IFACEMETHODIMP CheckBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Change to the correct visual state for the CheckBox.

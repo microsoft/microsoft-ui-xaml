@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ScrollItemAdapter_GUID "cc08bb80-0563-46b5-a869-d43fb90fa4da"

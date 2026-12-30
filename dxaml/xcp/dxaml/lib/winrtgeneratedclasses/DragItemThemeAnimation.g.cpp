@@ -43,12 +43,20 @@ HRESULT DirectUI::DragItemThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::DragItemThemeAnimationGenerated::get_TargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DragItemThemeAnimation_TargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragItemThemeAnimationGenerated::put_TargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DragItemThemeAnimation_TargetName, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::DragItemThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::DragItemThemeAnimationFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragItemThemeAnimation_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragItemThemeAnimation_TargetName, ppValue));
+    });
 }
 
 // Attached properties.

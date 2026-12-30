@@ -43,12 +43,20 @@ HRESULT DirectUI::PaneThemeTransitionGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::PaneThemeTransitionGenerated::get_Edge(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::EdgeTransitionLocation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PaneThemeTransition_Edge, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PaneThemeTransitionGenerated::put_Edge(ABI::Microsoft::UI::Xaml::Controls::Primitives::EdgeTransitionLocation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PaneThemeTransition_Edge, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::PaneThemeTransitionFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PaneThemeTransitionFactory::get_EdgeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PaneThemeTransition_Edge, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PaneThemeTransition_Edge, ppValue));
+    });
 }
 
 // Attached properties.

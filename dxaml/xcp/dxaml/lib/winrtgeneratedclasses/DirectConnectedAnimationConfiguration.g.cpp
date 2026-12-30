@@ -65,6 +65,8 @@ HRESULT DirectUI::DirectConnectedAnimationConfigurationFactory::QueryInterfaceIm
 // Factory methods.
 IFACEMETHODIMP DirectUI::DirectConnectedAnimationConfigurationFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IDirectConnectedAnimationConfiguration** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -73,6 +75,7 @@ IFACEMETHODIMP DirectUI::DirectConnectedAnimationConfigurationFactory::CreateIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::DirectConnectedAnimationConfiguration,ABI::Microsoft::UI::Xaml::Media::Animation::IDirectConnectedAnimationConfiguration>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ReversedVector.h"
 
 // Helper class for representing vectorchanged event args
@@ -21,14 +22,24 @@ public:
     // IVectorChangedEventArgs
     IFACEMETHOD(get_CollectionChange)(_In_ wfc::CollectionChange *pChange) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *pChange = _change;
         return S_OK;
-    }
+
+    });
+}
     IFACEMETHOD(get_Index)(_Out_ unsigned int *pIndex) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *pIndex = _index;
         return S_OK;
-    }
+
+    });
+}
 
 private:
     wfc::CollectionChange _change;

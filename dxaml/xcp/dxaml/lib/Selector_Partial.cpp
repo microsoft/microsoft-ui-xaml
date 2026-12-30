@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Selector.g.h"
 #include "SelectorAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -112,6 +113,9 @@ Cleanup:
 IFACEMETHODIMP
     Selector::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IDependencyObject> spElementScrollViewerAsDO;
     ctl::ComPtr<xaml_controls::IScrollViewer> spElementScrollViewer;
@@ -129,6 +133,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Selector::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
@@ -188,6 +194,9 @@ Cleanup:
 IFACEMETHODIMP Selector::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -224,6 +233,8 @@ IFACEMETHODIMP Selector::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Selector::OnSelectedValueChanged(
@@ -1438,6 +1449,9 @@ IFACEMETHODIMP
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<ISelectorItem> spSelectorItem;
@@ -1512,6 +1526,8 @@ IFACEMETHODIMP
 Cleanup:
     AllowSelectionReentrancy();
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -1519,6 +1535,9 @@ IFACEMETHODIMP
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ISelectorItem> spSelectorItem;
     ctl::ComPtr<xaml::IDependencyObject> spStoredItem;
@@ -1546,6 +1565,8 @@ IFACEMETHODIMP
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when a SelectorItem is clicked

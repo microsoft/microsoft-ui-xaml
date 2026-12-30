@@ -44,16 +44,28 @@ HRESULT DirectUI::Geometry::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** 
 // Properties.
 IFACEMETHODIMP DirectUI::Geometry::get_Bounds(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Geometry_Bounds, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Geometry::get_Transform(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ITransform** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Geometry_Transform, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Geometry::put_Transform(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ITransform* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Geometry_Transform, pValue));
+    });
+
 }
 
 // Events.
@@ -85,7 +97,10 @@ HRESULT DirectUI::GeometryFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GeometryFactory::get_TransformProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Geometry_Transform, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Geometry_Transform, ppValue));
+    });
 }
 
 
@@ -94,6 +109,8 @@ IFACEMETHODIMP DirectUI::GeometryFactory::get_TransformProperty(_Out_ ABI::Micro
 // Static properties.
 IFACEMETHODIMP DirectUI::GeometryFactory::get_Empty(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IGeometry** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -101,9 +118,13 @@ IFACEMETHODIMP DirectUI::GeometryFactory::get_Empty(_Outptr_result_maybenull_ AB
     IFC(get_EmptyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::GeometryFactory::get_StandardFlatteningTolerance(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -111,6 +132,8 @@ IFACEMETHODIMP DirectUI::GeometryFactory::get_StandardFlatteningTolerance(_Out_ 
     IFC(get_StandardFlatteningToleranceImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

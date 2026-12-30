@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "NavigatingCancelEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,29 +48,41 @@ HRESULT DirectUI::NavigatingCancelEventArgs::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::get_Cancel(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_cancel, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::put_Cancel(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_cancel));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::get_NavigationMode(_Out_ ABI::Microsoft::UI::Xaml::Navigation::NavigationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_navigationMode, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NavigatingCancelEventArgs::put_NavigationMode(ABI::Microsoft::UI::Xaml::Navigation::NavigationMode value)
 {
@@ -81,12 +94,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::get_SourcePageType(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_sourcePageType.Get(), pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NavigatingCancelEventArgs::put_SourcePageType(ABI::Windows::UI::Xaml::Interop::TypeName value)
 {
@@ -98,12 +115,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::get_Parameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pParameter.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NavigatingCancelEventArgs::put_Parameter(_In_opt_ IInspectable* pValue)
 {
@@ -115,12 +136,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NavigatingCancelEventArgs::get_NavigationTransitionInfo(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pNavigationTransitionInfo.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NavigatingCancelEventArgs::put_NavigationTransitionInfo(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo* pValue)
 {

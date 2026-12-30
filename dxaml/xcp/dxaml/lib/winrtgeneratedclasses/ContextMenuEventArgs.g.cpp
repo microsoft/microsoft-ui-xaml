@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ContextMenuEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::ContextMenuEventArgsGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_Handled(_Out_ BOOLEA
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -78,9 +85,13 @@ IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::put_Handled(BOOLEAN valu
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_CursorLeft(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -96,6 +107,8 @@ IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_CursorLeft(_Out_ DOU
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContextMenuEventArgsGenerated::put_CursorLeft(DOUBLE value)
 {
@@ -115,6 +128,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_CursorTop(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -130,6 +145,8 @@ IFACEMETHODIMP DirectUI::ContextMenuEventArgsGenerated::get_CursorTop(_Out_ DOUB
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContextMenuEventArgsGenerated::put_CursorTop(DOUBLE value)
 {

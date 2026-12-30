@@ -61,43 +61,79 @@ HRESULT DirectUI::FlyoutBaseGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_AllowFocusOnInteraction(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_AllowFocusOnInteraction(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_AllowFocusWhenDisabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AllowFocusWhenDisabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_AllowFocusWhenDisabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AllowFocusWhenDisabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_AreOpenCloseAnimationsEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AreOpenCloseAnimationsEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_AreOpenCloseAnimationsEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_AreOpenCloseAnimationsEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_ElementSoundMode(_Out_ ABI::Microsoft::UI::Xaml::ElementSoundMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ElementSoundMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_ElementSoundMode(ABI::Microsoft::UI::Xaml::ElementSoundMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ElementSoundMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_InputDevicePrefersPrimaryCommands(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_InputDevicePrefersPrimaryCommands, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::put_InputDevicePrefersPrimaryCommands(BOOLEAN value)
 {
@@ -106,6 +142,8 @@ _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::put_InputDevicePrefersPrim
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsConstrainedToRootBounds(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -113,9 +151,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsConstrainedToRootBounds(_Out
     IFC(static_cast<FlyoutBase*>(this)->get_IsConstrainedToRootBoundsImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsLightDismissOverlayEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -123,9 +165,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsLightDismissOverlayEnabled(_
     IFC(static_cast<FlyoutBase*>(this)->get_IsLightDismissOverlayEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_IsLightDismissOverlayEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -133,9 +179,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_IsLightDismissOverlayEnabled(B
     IFC(static_cast<FlyoutBase*>(this)->put_IsLightDismissOverlayEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -143,51 +193,93 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_IsOpen(_Out_ BOOLEAN* pValue)
     IFC(static_cast<FlyoutBase*>(this)->get_IsOpenImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_OverlayInputPassThroughElement(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_OverlayInputPassThroughElement, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_OverlayInputPassThroughElement(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_OverlayInputPassThroughElement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_Placement(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutPlacementMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_Placement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_Placement(ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutPlacementMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_Placement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_ShouldConstrainToRootBounds(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ShouldConstrainToRootBounds, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_ShouldConstrainToRootBounds(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ShouldConstrainToRootBounds, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_ShowMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutShowMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ShowMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_ShowMode(ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutShowMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_ShowMode, value));
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FlyoutBaseGenerated::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue)
 {
@@ -200,7 +292,11 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FlyoutBaseGenerated::put_Syst
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_Target(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IFrameworkElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlyoutBase_Target, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::put_Target(_In_opt_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pValue)
 {
@@ -209,6 +305,8 @@ _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::put_Target(_In_opt_ ABI::M
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_UsePickerFlyoutTheme(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -216,9 +314,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_UsePickerFlyoutTheme(_Out_ BOO
     IFC(static_cast<FlyoutBase*>(this)->get_UsePickerFlyoutThemeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_UsePickerFlyoutTheme(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -226,9 +328,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_UsePickerFlyoutTheme(BOOLEAN v
     IFC(static_cast<FlyoutBase*>(this)->put_UsePickerFlyoutThemeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_XamlRoot(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IXamlRoot** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -236,9 +342,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::get_XamlRoot(_Outptr_result_mayben
     IFC(static_cast<FlyoutBase*>(this)->get_XamlRootImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_XamlRoot(_In_opt_ ABI::Microsoft::UI::Xaml::IXamlRoot* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -246,6 +356,8 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::put_XamlRoot(_In_opt_ ABI::Microso
     IFC(static_cast<FlyoutBase*>(this)->put_XamlRootImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -271,6 +383,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Closed(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
 
@@ -283,10 +397,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Closed(_In_ ABI::Windows::Foun
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Closed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -303,6 +420,7 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Closed(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::GetClosingEventSourceNoRef(_Outptr_ ClosingEventSourceType** ppEventSource)
 {
@@ -326,6 +444,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Closing(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase*, ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBaseClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
 
@@ -338,10 +458,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Closing(_In_ ABI::Windows::Fou
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Closing(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase*, ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBaseClosingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase*, ABI::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBaseClosingEventArgs*>*)tToken.value;
@@ -358,6 +481,7 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Closing(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource)
 {
@@ -381,6 +505,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Opened(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
 
@@ -393,10 +519,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Opened(_In_ ABI::Windows::Foun
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Opened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -413,6 +542,7 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Opened(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::GetOpeningEventSourceNoRef(_Outptr_ OpeningEventSourceType** ppEventSource)
 {
@@ -436,6 +566,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Opening(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpeningEventSourceType* pEventSource = nullptr;
 
@@ -448,10 +580,13 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::add_Opening(_In_ ABI::Windows::Fou
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Opening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpeningEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -468,11 +603,14 @@ IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::remove_Opening(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::CreatePresenter(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IControl** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -489,6 +627,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_CreatePresenter", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::CreatePresenterProtected(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IControl** ppReturnValue)
@@ -514,6 +654,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::Hide()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -529,9 +671,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_Hide", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::OnProcessKeyboardAccelerators(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -547,6 +693,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_OnProcessKeyboardAccelerators", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::FlyoutBaseGenerated::OnProcessKeyboardAcceleratorsProtected(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
@@ -572,6 +720,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::PlaceFlyoutForDateTimePicker(ABI::Windows::Foundation::Point point)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -587,9 +737,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_PlaceFlyoutForDateTimePicker", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::ShowAt(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pPlacementTarget)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -605,9 +759,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_ShowAt", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::ShowAtWithOptions(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pPlacementTarget, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutShowOptions* pShowOptions)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -623,9 +781,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_ShowAtWithOptions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseGenerated::TryInvokeKeyboardAccelerator(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -641,6 +803,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlyoutBase_TryInvokeKeyboardAccelerator", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::FlyoutBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -670,6 +834,8 @@ HRESULT DirectUI::FlyoutBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -690,57 +856,94 @@ IFACEMETHODIMP DirectUI::FlyoutBaseFactory::CreateInstance(_In_opt_ IInspectable
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_PlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_Placement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_Placement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_AllowFocusOnInteractionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AllowFocusOnInteraction, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_LightDismissOverlayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_AllowFocusWhenDisabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AllowFocusWhenDisabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AllowFocusWhenDisabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_ShowModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ShowMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ShowMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_InputDevicePrefersPrimaryCommandsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_InputDevicePrefersPrimaryCommands, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_InputDevicePrefersPrimaryCommands, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_AreOpenCloseAnimationsEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AreOpenCloseAnimationsEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AreOpenCloseAnimationsEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_ShouldConstrainToRootBoundsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ShouldConstrainToRootBounds, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ShouldConstrainToRootBounds, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_SystemBackdropProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_SystemBackdrop, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_SystemBackdrop, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_ElementSoundModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ElementSoundMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_ElementSoundMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_OverlayInputPassThroughElementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_OverlayInputPassThroughElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_OverlayInputPassThroughElement, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_IsOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_IsOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_IsOpen, ppValue));
+    });
 }
 
 // Attached properties.
@@ -757,23 +960,34 @@ _Check_return_ HRESULT DirectUI::FlyoutBaseFactory::SetAttachedFlyoutStatic(_In_
 
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_AttachedFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AttachedFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlyoutBase_AttachedFlyout, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::GetAttachedFlyout(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
-    RRETURN(GetAttachedFlyoutStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAttachedFlyoutStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::SetAttachedFlyout(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue)
 {
-    RRETURN(SetAttachedFlyoutStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAttachedFlyoutStatic(pElement, pValue));
+    });
 }
 
 // Static properties.
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_TargetProperty(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -781,11 +995,15 @@ IFACEMETHODIMP DirectUI::FlyoutBaseFactory::get_TargetProperty(_Outptr_result_ma
     IFC(get_TargetPropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::FlyoutBaseFactory::ShowAttachedFlyout(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pFlyoutOwner)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -800,6 +1018,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FlyoutBase_ShowAttachedFlyout", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

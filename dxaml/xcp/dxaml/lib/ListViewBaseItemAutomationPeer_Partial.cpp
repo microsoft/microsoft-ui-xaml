@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBaseItemAutomationPeer.g.h"
 #include "localizedResource.h"
 
@@ -10,8 +11,13 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP ListViewBaseItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_ListItem;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseItemAutomationPeer::ShouldSupportInvokePattern(
@@ -63,6 +69,9 @@ _Check_return_ HRESULT ListViewBaseItemAutomationPeer::ShouldSupportInvokePatter
 
 IFACEMETHODIMP ListViewBaseItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isDragEnabled = FALSE;
     ctl::ComPtr<ListViewBase> spListView;
@@ -114,6 +123,8 @@ IFACEMETHODIMP ListViewBaseItemAutomationPeer::GetPatternCore(_In_ xaml_automati
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // IDragProvider -----------------------------------------------------------------------------------------------------------------

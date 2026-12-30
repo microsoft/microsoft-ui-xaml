@@ -64,6 +64,9 @@ Cleanup:
 IFACEMETHODIMP
 Frame::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IDependencyObject> spNextIDependencyObject;
     ctl::ComPtr<xaml::IDependencyObject> spPreviousIDependencyObject;
@@ -115,6 +118,8 @@ Frame::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

@@ -48,11 +48,19 @@ HRESULT DirectUI::ItemAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::ItemAutomationPeerGenerated::get_Item(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemAutomationPeer_Item, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemAutomationPeerGenerated::get_ItemsControlAutomationPeer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Automation::Peers::IItemsControlAutomationPeer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemAutomationPeer_ItemsControlAutomationPeer, ppValue));
+    });
+
 }
 
 // Events.
@@ -60,6 +68,8 @@ IFACEMETHODIMP DirectUI::ItemAutomationPeerGenerated::get_ItemsControlAutomation
 // Methods.
 IFACEMETHODIMP DirectUI::ItemAutomationPeerGenerated::Realize()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -75,6 +85,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemAutomationPeer_Realize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ItemAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -96,6 +108,8 @@ HRESULT DirectUI::ItemAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::ItemAutomationPeerFactory::CreateInstanceWithParentAndItem(_In_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::Automation::Peers::IItemsControlAutomationPeer* pParent, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IItemAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pItem, "item");
     ARG_NOTNULL(pParent, "parent");
@@ -103,6 +117,7 @@ IFACEMETHODIMP DirectUI::ItemAutomationPeerFactory::CreateInstanceWithParentAndI
     IFC(CreateInstanceWithParentAndItemImpl(pItem, pParent, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

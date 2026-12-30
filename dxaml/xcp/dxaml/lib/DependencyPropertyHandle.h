@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -68,7 +69,8 @@ namespace DirectUI
                 ownerType,
                 pDefaultMetadata,
                 ppProperty));
-        }
+
+    }
 
         IFACEMETHOD(RegisterAttached)(
             _In_ HSTRING hName,
@@ -77,13 +79,18 @@ namespace DirectUI
             _In_opt_ xaml::IPropertyMetadata* pDefaultMetadata,
             _Outptr_ xaml::IDependencyProperty** ppProperty) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(RegisterAttachedStatic(
                 hName,
                 propertyType,
                 ownerType,
                 pDefaultMetadata,
                 ppProperty));
-        }
+
+    });
+}
 
         static _Check_return_ HRESULT RegisterStatic(
             _In_ HSTRING hName,

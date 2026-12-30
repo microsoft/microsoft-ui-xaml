@@ -59,6 +59,8 @@ HRESULT DirectUI::DataTemplateSelectorGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Methods.
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::GetElement(_In_ ABI::Microsoft::UI::Xaml::IElementFactoryGetArgs* pArgs, _Outptr_ ABI::Microsoft::UI::Xaml::IUIElement** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -75,9 +77,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplateSelector_GetElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::RecycleElement(_In_ ABI::Microsoft::UI::Xaml::IElementFactoryRecycleArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -92,9 +98,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplateSelector_RecycleElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplate(_In_opt_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelectorOverrides* pVirtuals = NULL;
 
@@ -113,10 +123,14 @@ IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplate(_In_opt_ 
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplateCore(_In_opt_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -133,9 +147,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplateSelector_SelectTemplate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplateForItem(_In_opt_ IInspectable* pItem, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelectorOverrides* pVirtuals = NULL;
 
@@ -154,10 +172,14 @@ IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplateForItem(_I
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::DataTemplateSelectorGenerated::SelectTemplateForItemCore(_In_opt_ IInspectable* pItem, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -173,6 +195,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplateSelector_SelectTemplateForItem", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::DataTemplateSelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -194,6 +218,8 @@ HRESULT DirectUI::DataTemplateSelectorFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::DataTemplateSelectorFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -202,6 +228,7 @@ IFACEMETHODIMP DirectUI::DataTemplateSelectorFactory::CreateInstance(_In_opt_ II
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::DataTemplateSelector,ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

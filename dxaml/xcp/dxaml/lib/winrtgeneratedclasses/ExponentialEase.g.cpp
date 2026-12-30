@@ -43,12 +43,20 @@ HRESULT DirectUI::ExponentialEase::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::ExponentialEase::get_Exponent(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ExponentialEase_Exponent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ExponentialEase::put_Exponent(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ExponentialEase_Exponent, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::ExponentialEaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ExponentialEaseFactory::get_ExponentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ExponentialEase_Exponent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ExponentialEase_Exponent, ppValue));
+    });
 }
 
 // Attached properties.

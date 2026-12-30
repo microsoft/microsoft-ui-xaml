@@ -43,102 +43,190 @@ HRESULT DirectUI::SplitOpenThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ClosedLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ClosedLength(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ClosedTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ClosedTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ClosedTargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ClosedTargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTargetName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ContentTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ContentTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ContentTargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ContentTargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTargetName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ContentTranslationDirection(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationDirection, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ContentTranslationDirection(ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationDirection, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_ContentTranslationOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_ContentTranslationOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_OffsetFromCenter(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OffsetFromCenter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_OffsetFromCenter(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OffsetFromCenter, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_OpenedLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_OpenedLength(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_OpenedTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_OpenedTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::get_OpenedTargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationGenerated::put_OpenedTargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTargetName, value));
+    });
+
 }
 
 // Events.
@@ -166,47 +254,80 @@ HRESULT DirectUI::SplitOpenThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_OpenedTargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_OpenedTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ClosedTargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ClosedTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ContentTargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ContentTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_OpenedLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OpenedLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ClosedLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ClosedLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_OffsetFromCenterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OffsetFromCenter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_OffsetFromCenter, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ContentTranslationDirectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationDirection, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationDirection, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitOpenThemeAnimationFactory::get_ContentTranslationOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitOpenThemeAnimation_ContentTranslationOffset, ppValue));
+    });
 }
 
 // Attached properties.

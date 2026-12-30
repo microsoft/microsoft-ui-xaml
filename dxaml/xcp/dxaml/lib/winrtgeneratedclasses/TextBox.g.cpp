@@ -74,136 +74,256 @@ HRESULT DirectUI::TextBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_AcceptsReturn(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_AcceptsReturn, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_AcceptsReturn(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_AcceptsReturn, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_CanPasteClipboardContent(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_CanPasteClipboardContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_CanRedo(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_CanRedo, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_CanUndo(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_CanUndo, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_CharacterCasing(_Out_ ABI::Microsoft::UI::Xaml::Controls::CharacterCasing* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_CharacterCasing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_CharacterCasing(ABI::Microsoft::UI::Xaml::Controls::CharacterCasing value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_CharacterCasing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_DesiredCandidateWindowAlignment(_Out_ ABI::Microsoft::UI::Xaml::Controls::CandidateWindowAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_DesiredCandidateWindowAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_DesiredCandidateWindowAlignment(ABI::Microsoft::UI::Xaml::Controls::CandidateWindowAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_DesiredCandidateWindowAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_ErrorTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_ErrorTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_ErrorTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_ErrorTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_HasValidationErrors(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_HasValidationErrors, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_HorizontalTextAlignment(_Out_ ABI::Microsoft::UI::Xaml::TextAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_HorizontalTextAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_HorizontalTextAlignment(ABI::Microsoft::UI::Xaml::TextAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_HorizontalTextAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_InputScope(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::IInputScope** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_InputScope, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_InputScope(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IInputScope* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_InputScope, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_InputValidationKind(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_InputValidationKind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_InputValidationKind(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_InputValidationKind, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_InputValidationMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_InputValidationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_InputValidationMode(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_InputValidationMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsColorFontEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_IsColorFontEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsColorFontEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsColorFontEnabled, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::get_IsCoreDesktopPopupMenuEnabled(_Out_ BOOLEAN* pValue)
 {
@@ -215,6 +335,8 @@ _Check_return_ HRESULT DirectUI::TextBoxGenerated::put_IsCoreDesktopPopupMenuEna
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsDesktopPopupMenuEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -222,9 +344,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsDesktopPopupMenuEnabled(_Out_ B
     IFC(static_cast<TextBox*>(this)->get_IsDesktopPopupMenuEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsDesktopPopupMenuEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -232,203 +358,381 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsDesktopPopupMenuEnabled(BOOLEAN
     IFC(static_cast<TextBox*>(this)->put_IsDesktopPopupMenuEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_IsReadOnly, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsReadOnly(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsReadOnly, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsSpellCheckEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_IsSpellCheckEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsSpellCheckEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsSpellCheckEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsTelemetryCollectionEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_IsTelemetryCollectionEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsTelemetryCollectionEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsTelemetryCollectionEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_IsTextPredictionEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_IsTextPredictionEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_IsTextPredictionEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_IsTextPredictionEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_MaxLength(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_MaxLength(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_MaxLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PlaceholderForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_PlaceholderForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_PlaceholderForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_PlaceholderForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_PlaceholderText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PreventEditFocusLoss(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_PreventEditFocusLoss, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_PreventEditFocusLoss(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_PreventEditFocusLoss, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_PreventKeyboardDisplayOnProgrammaticFocus(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_PreventKeyboardDisplayOnProgrammaticFocus(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_ProofingMenuFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_ProofingMenuFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectedText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectedText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectedText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectedText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectionFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectionFlyout(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionFlyout, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectionHighlightColor(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionHighlightColor, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectionHighlightColor(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionHighlightColor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectionHighlightColorWhenNotFocused(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectionHighlightColorWhenNotFocused(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionHighlightColorWhenNotFocused, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectionLength(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectionLength(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_SelectionStart(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionStart, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_SelectionStart(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_SelectionStart, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_Text, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_Text(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_Text, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_TextAlignment(_Out_ ABI::Microsoft::UI::Xaml::TextAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_TextAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_TextAlignment(ABI::Microsoft::UI::Xaml::TextAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_TextAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_TextReadingOrder(_Out_ ABI::Microsoft::UI::Xaml::TextReadingOrder* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_TextReadingOrder, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_TextReadingOrder(ABI::Microsoft::UI::Xaml::TextReadingOrder value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_TextReadingOrder, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_TextWrapping(_Out_ ABI::Microsoft::UI::Xaml::TextWrapping* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_TextWrapping, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_TextWrapping(ABI::Microsoft::UI::Xaml::TextWrapping value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_TextWrapping, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_ValidationCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_ValidationCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_ValidationCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_ValidationCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_ValidationContext(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_ValidationContext, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::put_ValidationContext(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextBox_ValidationContext, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::get_ValidationErrors(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::InputValidationError*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextBox_ValidationErrors, ppValue));
+    });
+
 }
 
 // Events.
@@ -454,6 +758,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_BeforeTextChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxBeforeTextChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BeforeTextChangingEventSourceType* pEventSource = nullptr;
 
@@ -466,10 +772,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_BeforeTextChanging(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_BeforeTextChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BeforeTextChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxBeforeTextChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxBeforeTextChangingEventArgs*>*)tToken.value;
@@ -486,6 +795,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_BeforeTextChanging(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetCandidateWindowBoundsChangedEventSourceNoRef(_Outptr_ CandidateWindowBoundsChangedEventSourceType** ppEventSource)
 {
@@ -509,6 +819,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CandidateWindowBoundsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CandidateWindowBoundsChangedEventSourceType* pEventSource = nullptr;
 
@@ -521,10 +833,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CandidateWindowBoundsChanged(_In_
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CandidateWindowBoundsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CandidateWindowBoundsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>*)tToken.value;
@@ -541,6 +856,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CandidateWindowBoundsChanged(E
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetContextMenuOpeningEventSourceNoRef(_Outptr_ ContextMenuOpeningEventSourceType** ppEventSource)
 {
@@ -564,6 +880,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_ContextMenuOpening(_In_ ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
 
@@ -576,10 +894,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_ContextMenuOpening(_In_ ABI::Micr
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_ContextMenuOpening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler*)tToken.value;
@@ -596,6 +917,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_ContextMenuOpening(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetCopyingToClipboardEventSourceNoRef(_Outptr_ CopyingToClipboardEventSourceType** ppEventSource)
 {
@@ -619,6 +941,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CopyingToClipboard(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CopyingToClipboardEventSourceType* pEventSource = nullptr;
 
@@ -631,10 +955,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CopyingToClipboard(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CopyingToClipboard(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CopyingToClipboardEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>*)tToken.value;
@@ -651,6 +978,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CopyingToClipboard(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetCuttingToClipboardEventSourceNoRef(_Outptr_ CuttingToClipboardEventSourceType** ppEventSource)
 {
@@ -674,6 +1002,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CuttingToClipboard(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CuttingToClipboardEventSourceType* pEventSource = nullptr;
 
@@ -686,10 +1016,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_CuttingToClipboard(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CuttingToClipboard(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CuttingToClipboardEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>*)tToken.value;
@@ -706,6 +1039,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_CuttingToClipboard(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetHasValidationErrorsChangedEventSourceNoRef(_Outptr_ HasValidationErrorsChangedEventSourceType** ppEventSource)
@@ -730,6 +1064,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_HasValidationErrorsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
 
@@ -742,10 +1078,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_HasValidationErrorsChanged(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_HasValidationErrorsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>*)tToken.value;
@@ -762,6 +1101,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_HasValidationErrorsChanged(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetPasteEventSourceNoRef(_Outptr_ PasteEventSourceType** ppEventSource)
@@ -786,6 +1126,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
 
@@ -798,10 +1140,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI::Xa
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_Paste(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler*)tToken.value;
@@ -818,6 +1163,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_Paste(EventRegistrationToken t
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetSelectionChangedEventSourceNoRef(_Outptr_ SelectionChangedEventSourceType** ppEventSource)
 {
@@ -841,6 +1187,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_SelectionChanged(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangedEventSourceType* pEventSource = nullptr;
 
@@ -853,10 +1201,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_SelectionChanged(_In_ ABI::Micros
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_SelectionChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -873,6 +1224,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_SelectionChanged(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetSelectionChangingEventSourceNoRef(_Outptr_ SelectionChangingEventSourceType** ppEventSource)
 {
@@ -896,6 +1248,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_SelectionChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxSelectionChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangingEventSourceType* pEventSource = nullptr;
 
@@ -908,10 +1262,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_SelectionChanging(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_SelectionChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxSelectionChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxSelectionChangingEventArgs*>*)tToken.value;
@@ -928,6 +1285,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_SelectionChanging(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetTextChangedEventSourceNoRef(_Outptr_ TextChangedEventSourceType** ppEventSource)
 {
@@ -951,6 +1309,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextChanged(_In_ ABI::Microsoft::UI::Xaml::Controls::ITextChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
 
@@ -963,10 +1323,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextChanged(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ITextChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ITextChangedEventHandler*)tToken.value;
@@ -983,6 +1346,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextChanged(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetTextChangingEventSourceNoRef(_Outptr_ TextChangingEventSourceType** ppEventSource)
 {
@@ -1006,6 +1370,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxTextChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangingEventSourceType* pEventSource = nullptr;
 
@@ -1018,10 +1384,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextChanging(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxTextChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextBoxTextChangingEventArgs*>*)tToken.value;
@@ -1038,6 +1407,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextChanging(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetTextCompositionChangedEventSourceNoRef(_Outptr_ TextCompositionChangedEventSourceType** ppEventSource)
 {
@@ -1061,6 +1431,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionChangedEventSourceType* pEventSource = nullptr;
 
@@ -1073,10 +1445,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionChanged(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>*)tToken.value;
@@ -1093,6 +1468,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionChanged(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetTextCompositionEndedEventSourceNoRef(_Outptr_ TextCompositionEndedEventSourceType** ppEventSource)
 {
@@ -1116,6 +1492,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionEnded(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionEndedEventSourceType* pEventSource = nullptr;
 
@@ -1128,10 +1506,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionEnded(_In_ ABI::Wi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionEnded(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionEndedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>*)tToken.value;
@@ -1148,6 +1529,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionEnded(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetTextCompositionStartedEventSourceNoRef(_Outptr_ TextCompositionStartedEventSourceType** ppEventSource)
 {
@@ -1171,6 +1553,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionStarted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionStartedEventSourceType* pEventSource = nullptr;
 
@@ -1183,10 +1567,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_TextCompositionStarted(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionStartedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TextBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>*)tToken.value;
@@ -1203,6 +1590,7 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_TextCompositionStarted(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::TextBoxGenerated::GetValidationErrorEventSourceNoRef(_Outptr_ ValidationErrorEventSourceType** ppEventSource)
@@ -1227,6 +1615,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::add_ValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
 
@@ -1239,10 +1629,13 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::add_ValidationError(_In_ ABI::Windows
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_ValidationError(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>*)tToken.value;
@@ -1259,12 +1652,15 @@ IFACEMETHODIMP DirectUI::TextBoxGenerated::remove_ValidationError(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 
 // Methods.
 IFACEMETHODIMP DirectUI::TextBoxGenerated::ClearUndoRedoHistory()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1280,9 +1676,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_ClearUndoRedoHistory", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::CopySelectionToClipboard()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1298,9 +1698,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_CopySelectionToClipboard", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::CutSelectionToClipboard()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1316,9 +1720,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_CutSelectionToClipboard", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::ForceEditFocusLoss()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1334,9 +1742,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_ForceEditFocusLoss", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::GetLinguisticAlternativesAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Foundation::Collections::IVectorView<HSTRING>*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1353,9 +1765,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_GetLinguisticAlternativesAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::GetRectFromCharacterIndex(INT charIndex, BOOLEAN trailingEdge, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1382,9 +1798,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_GetRectFromCharacterIndex", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::PasteFromClipboard()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1400,9 +1820,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_PasteFromClipboard", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::Redo()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1418,9 +1842,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_Redo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::Select(INT start, INT length)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1444,9 +1872,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_Select", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::SelectAll()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1468,9 +1900,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_SelectAll", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextBoxGenerated::Undo()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1486,6 +1922,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextBox_Undo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::TextBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -1517,6 +1955,8 @@ HRESULT DirectUI::TextBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Factory methods.
 IFACEMETHODIMP DirectUI::TextBoxFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ITextBox** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -1537,124 +1977,209 @@ IFACEMETHODIMP DirectUI::TextBoxFactory::CreateInstance(_In_opt_ IInspectable* p
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_TextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Text, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Text, ppValue));
+    });
 }
 
 
 
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_MaxLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MaxLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MaxLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_IsReadOnlyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsReadOnly, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsReadOnly, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_AcceptsReturnProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_AcceptsReturn, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_AcceptsReturn, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_TextAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_TextWrappingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextWrapping, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextWrapping, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_IsSpellCheckEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsSpellCheckEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsSpellCheckEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_IsTextPredictionEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsTextPredictionEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsTextPredictionEnabled, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_InputScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_InputScope, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_InputScope, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_SelectionHighlightColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionHighlightColor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionHighlightColor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_PreventKeyboardDisplayOnProgrammaticFocusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_IsColorFontEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsColorFontEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_IsColorFontEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_DesiredCandidateWindowAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_DesiredCandidateWindowAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_DesiredCandidateWindowAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_TextReadingOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextReadingOrder, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_TextReadingOrder, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_SelectionHighlightColorWhenNotFocusedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HorizontalTextAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HorizontalTextAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HorizontalTextAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_CharacterCasingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CharacterCasing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CharacterCasing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_PlaceholderForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PlaceholderForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_PlaceholderForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_CanPasteClipboardContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanPasteClipboardContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanPasteClipboardContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_CanUndoProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanUndo, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanUndo, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_CanRedoProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanRedo, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_CanRedo, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_SelectionFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_ProofingMenuFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_ProofingMenuFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_ProofingMenuFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_HeaderPlacement, ppValue));
+    });
 }
 
 

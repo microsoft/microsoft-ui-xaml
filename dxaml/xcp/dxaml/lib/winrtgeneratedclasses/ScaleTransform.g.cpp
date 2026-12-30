@@ -43,12 +43,20 @@ HRESULT DirectUI::ScaleTransform::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::ScaleTransform::get_CenterX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_CenterX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::put_CenterX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_CenterX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScaleTransform::get_CenterXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::ScaleTransform::put_CenterXAnimation(_In_opt_ I
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::get_CenterY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_CenterY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::put_CenterY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_CenterY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScaleTransform::get_CenterYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -77,12 +93,20 @@ _Check_return_ HRESULT DirectUI::ScaleTransform::put_CenterYAnimation(_In_opt_ I
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::get_ScaleX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_ScaleX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::put_ScaleX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_ScaleX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScaleTransform::get_ScaleXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -94,12 +118,20 @@ _Check_return_ HRESULT DirectUI::ScaleTransform::put_ScaleXAnimation(_In_opt_ II
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::get_ScaleY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_ScaleY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScaleTransform::put_ScaleY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScaleTransform_ScaleY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScaleTransform::get_ScaleYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -135,22 +167,34 @@ HRESULT DirectUI::ScaleTransformFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ScaleTransformFactory::get_CenterXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_CenterX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_CenterX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScaleTransformFactory::get_CenterYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_CenterY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_CenterY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScaleTransformFactory::get_ScaleXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_ScaleX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_ScaleX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScaleTransformFactory::get_ScaleYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_ScaleY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScaleTransform_ScaleY, ppValue));
+    });
 }
 
 

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "AccessKeyDisplayRequestedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::AccessKeyDisplayRequestedEventArgs::QueryInterfaceImpl(_In_ RE
 // Properties.
 IFACEMETHODIMP DirectUI::AccessKeyDisplayRequestedEventArgs::get_PressedKeys(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::AccessKeyDisplayRequestedEventArgs::get_PressedKeys(_Ou
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AccessKeyDisplayRequestedEventArgs::put_PressedKeys(_In_opt_ HSTRING value)
 {

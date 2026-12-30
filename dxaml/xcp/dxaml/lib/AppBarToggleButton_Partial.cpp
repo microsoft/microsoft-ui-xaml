@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarToggleButton.g.h"
 #include "AppBarToggleButtonAutomationPeer.g.h"
 #include "AppBarToggleButtonTemplateSettings.g.h"
@@ -131,17 +132,27 @@ HRESULT AppBarToggleButton::OnPropertyChanged2(_In_ const PropertyChangedParams&
 // IsCompact property
 IFACEMETHODIMP AppBarToggleButton::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonHelpers::OnBeforeApplyTemplate<AppBarToggleButton>(this));
     IFC_RETURN(AppBarToggleButtonGenerated::OnApplyTemplate());
     IFC_RETURN(AppBarButtonHelpers::OnApplyTemplate<AppBarToggleButton>(this));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarToggleButton::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarToggleButtonGenerated::OnPointerEntered(args));
     IFC_RETURN(AppBarButtonHelpers::CloseSubMenusOnPointerEntered<AppBarToggleButton>(this, nullptr));
     return S_OK;
+
+    });
 }
 
 // Sets the visual state to "Compact" or "FullSize" based on the value
@@ -223,6 +234,9 @@ _Check_return_
 // Create AppBarToggleButtonAutomationPeer to represent the AppBarToggleButton.
 IFACEMETHODIMP AppBarToggleButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IAppBarToggleButtonAutomationPeer> spAppBarToggleButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IAppBarToggleButtonAutomationPeerFactory> spAppBarToggleButtonAPFactory;
@@ -240,6 +254,8 @@ IFACEMETHODIMP AppBarToggleButton::OnCreateAutomationPeer(_Outptr_ xaml_automati
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

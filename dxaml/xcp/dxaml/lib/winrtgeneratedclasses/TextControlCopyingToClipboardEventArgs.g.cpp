@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "TextControlCopyingToClipboardEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::TextControlCopyingToClipboardEventArgs::QueryInterfaceImpl(_In
 // Properties.
 IFACEMETHODIMP DirectUI::TextControlCopyingToClipboardEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::TextControlCopyingToClipboardEventArgs::get_Handled(_Ou
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextControlCopyingToClipboardEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -78,6 +85,8 @@ IFACEMETHODIMP DirectUI::TextControlCopyingToClipboardEventArgs::put_Handled(BOO
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

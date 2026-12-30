@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Button.g.h"
 #include "ButtonAutomationPeer.g.h"
 
@@ -92,6 +93,9 @@ Cleanup:
 // Create ButtonAutomationPeer to represent the button.
 IFACEMETHODIMP Button::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IButtonAutomationPeer> spButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IButtonAutomationPeerFactory> spButtonAPFactory;
@@ -109,27 +113,44 @@ IFACEMETHODIMP Button::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IA
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP Button::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_suppressFlyoutOpening = false;
     IFC_RETURN(ButtonBase::OnPointerCanceled(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Button::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_suppressFlyoutOpening = false;
     IFC_RETURN(ButtonBase::OnPointerCaptureLost(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Button::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_suppressFlyoutOpening = false;
     IFC_RETURN(ButtonBase::OnPointerExited(args));
     return S_OK;
+
+    });
 }
 
 // In case if Button has set Flyout property, get associated Flyout and open it next to this Button.

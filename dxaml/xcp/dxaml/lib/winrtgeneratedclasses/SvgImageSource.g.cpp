@@ -43,30 +43,54 @@ HRESULT DirectUI::SvgImageSourceGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::get_RasterizePixelHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_RasterizePixelHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::put_RasterizePixelHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_RasterizePixelHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::get_RasterizePixelWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_RasterizePixelWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::put_RasterizePixelWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_RasterizePixelWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::get_UriSource(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_UriSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::put_UriSource(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SvgImageSource_UriSource, pValue));
+    });
+
 }
 
 // Events.
@@ -92,6 +116,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::add_Opened(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceOpenedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
 
@@ -104,10 +130,13 @@ IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::add_Opened(_In_ ABI::Windows::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::remove_Opened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceOpenedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceOpenedEventArgs*>*)tToken.value;
@@ -124,6 +153,7 @@ IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::remove_Opened(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::SvgImageSourceGenerated::GetOpenFailedEventSourceNoRef(_Outptr_ OpenFailedEventSourceType** ppEventSource)
 {
@@ -147,6 +177,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::add_OpenFailed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceFailedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenFailedEventSourceType* pEventSource = nullptr;
 
@@ -159,10 +191,13 @@ IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::add_OpenFailed(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::remove_OpenFailed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenFailedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceFailedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource*, ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceFailedEventArgs*>*)tToken.value;
@@ -179,11 +214,14 @@ IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::remove_OpenFailed(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::SvgImageSourceGenerated::SetSourceAsync(_In_ ABI::Windows::Storage::Streams::IRandomAccessStream* pStreamSource, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceLoadStatus>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -201,6 +239,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SvgImageSource_SetSourceAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SvgImageSourceFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -226,6 +266,8 @@ HRESULT DirectUI::SvgImageSourceFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::SvgImageSourceFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::ISvgImageSource** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -246,29 +288,42 @@ IFACEMETHODIMP DirectUI::SvgImageSourceFactory::CreateInstance(_In_opt_ IInspect
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceFactory::CreateInstanceWithUriSource(_In_ ABI::Windows::Foundation::IUriRuntimeClass* pUriSource, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::ISvgImageSource** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pUriSource, "uriSource");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithUriSourceImpl(pUriSource, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SvgImageSourceFactory::get_UriSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_UriSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_UriSource, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceFactory::get_RasterizePixelWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_RasterizePixelWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_RasterizePixelWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SvgImageSourceFactory::get_RasterizePixelHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_RasterizePixelHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SvgImageSource_RasterizePixelHeight, ppValue));
+    });
 }
 
 // Attached properties.

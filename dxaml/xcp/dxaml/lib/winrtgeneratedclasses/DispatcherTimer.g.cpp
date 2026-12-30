@@ -43,15 +43,25 @@ HRESULT DirectUI::DispatcherTimerGenerated::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::get_Interval(_Out_ ABI::Windows::Foundation::TimeSpan* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DispatcherTimer_Interval, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::put_Interval(ABI::Windows::Foundation::TimeSpan value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DispatcherTimer_Interval, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::get_IsEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -59,6 +69,8 @@ IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::get_IsEnabled(_Out_ BOOLEAN* 
     IFC(static_cast<DispatcherTimer*>(this)->get_IsEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -84,6 +96,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::add_Tick(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TickEventSourceType* pEventSource = nullptr;
 
@@ -96,10 +110,13 @@ IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::add_Tick(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::remove_Tick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TickEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -116,11 +133,14 @@ IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::remove_Tick(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::Start()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -136,9 +156,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DispatcherTimer_Start", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DispatcherTimerGenerated::Stop()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -154,6 +178,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DispatcherTimer_Stop", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::DispatcherTimerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -175,6 +201,8 @@ HRESULT DirectUI::DispatcherTimerFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::DispatcherTimerFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IDispatcherTimer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -195,6 +223,7 @@ IFACEMETHODIMP DirectUI::DispatcherTimerFactory::CreateInstance(_In_opt_ IInspec
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

@@ -51,7 +51,11 @@ HRESULT DirectUI::LoadedImageSurfaceGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::get_DecodedPhysicalSize(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LoadedImageSurface_DecodedPhysicalSize, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LoadedImageSurfaceGenerated::put_DecodedPhysicalSize(ABI::Windows::Foundation::Size value)
 {
@@ -60,7 +64,11 @@ _Check_return_ HRESULT DirectUI::LoadedImageSurfaceGenerated::put_DecodedPhysica
 }
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::get_DecodedSize(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LoadedImageSurface_DecodedSize, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LoadedImageSurfaceGenerated::put_DecodedSize(ABI::Windows::Foundation::Size value)
 {
@@ -69,7 +77,11 @@ _Check_return_ HRESULT DirectUI::LoadedImageSurfaceGenerated::put_DecodedSize(AB
 }
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::get_NaturalSize(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LoadedImageSurface_NaturalSize, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LoadedImageSurfaceGenerated::put_NaturalSize(ABI::Windows::Foundation::Size value)
 {
@@ -100,6 +112,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::add_LoadCompleted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::LoadedImageSurface*, ABI::Microsoft::UI::Xaml::Media::LoadedImageSourceLoadCompletedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LoadCompletedEventSourceType* pEventSource = nullptr;
 
@@ -112,10 +126,13 @@ IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::add_LoadCompleted(_In_ ABI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::remove_LoadCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LoadCompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::LoadedImageSurface*, ABI::Microsoft::UI::Xaml::Media::LoadedImageSourceLoadCompletedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::LoadedImageSurface*, ABI::Microsoft::UI::Xaml::Media::LoadedImageSourceLoadCompletedEventArgs*>*)tToken.value;
@@ -132,6 +149,7 @@ IFACEMETHODIMP DirectUI::LoadedImageSurfaceGenerated::remove_LoadCompleted(Event
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -166,6 +184,8 @@ HRESULT DirectUI::LoadedImageSurfaceFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Static methods.
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceFactory::StartLoadFromUriWithSize(_In_ ABI::Windows::Foundation::IUriRuntimeClass* pUri, ABI::Windows::Foundation::Size desiredMaxSize, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ILoadedImageSurface** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -182,9 +202,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LoadedImageSurface_StartLoadFromUriWithSize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceFactory::StartLoadFromUri(_In_ ABI::Windows::Foundation::IUriRuntimeClass* pUri, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ILoadedImageSurface** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -201,9 +225,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LoadedImageSurface_StartLoadFromUri", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceFactory::StartLoadFromStreamWithSize(_In_ ABI::Windows::Storage::Streams::IRandomAccessStream* pStream, ABI::Windows::Foundation::Size desiredMaxSize, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ILoadedImageSurface** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -220,9 +248,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LoadedImageSurface_StartLoadFromStreamWithSize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::LoadedImageSurfaceFactory::StartLoadFromStream(_In_ ABI::Windows::Storage::Streams::IRandomAccessStream* pStream, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ILoadedImageSurface** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -239,6 +271,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "LoadedImageSurface_StartLoadFromStream", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

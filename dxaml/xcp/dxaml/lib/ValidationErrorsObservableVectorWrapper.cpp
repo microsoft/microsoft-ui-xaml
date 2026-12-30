@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ValidationErrorsObservableVectorWrapper.h"
 #include "VectorChangedEventArgs.g.h"
 #include <windowscollections.h>
@@ -77,13 +78,23 @@ IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::add_VectorChanged(
     _In_ wfc::VectorChangedEventHandler<IInspectable *> *handler,
     _Out_ EventRegistrationToken *token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_vectorChangedHandlers.AddHandler(handler, token);
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::remove_VectorChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
    return m_vectorChangedHandlers.RemoveHandler(token);
+
+    });
 }
 
 void ValidationErrorsObservableVectorWrapper::SetVector(_In_ ValidationErrorsCollection* vector)
@@ -119,69 +130,124 @@ _Check_return_ HRESULT ValidationErrorsObservableVectorWrapper::RaiseVectorChang
 // IVector
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::GetAt(unsigned index, _COM_Outptr_ IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wrl::ComPtr<xaml_controls::IInputValidationError> error;
     IFC_RETURN(m_vector->GetAt(index, &error));
     *item = error.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_vector->get_Size(size);
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::GetView(_COM_Outptr_ wfc::IVectorView<IInspectable *>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return MakeCopy(m_vector.Get())->GetView(view);
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::IndexOf(_In_ IInspectable * value, _Out_ unsigned *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wrl::ComPtr<xaml_controls::IInputValidationError> error;
     IFC_RETURN(value->QueryInterface(error.ReleaseAndGetAddressOf()));
     return m_vector->IndexOf(error.Get(), index, found);
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::SetAt(unsigned index, _In_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wrl::ComPtr<xaml_controls::IInputValidationError> error;
     IFC_RETURN(item->QueryInterface(error.ReleaseAndGetAddressOf()));
     return m_vector->SetAt(index, error.Get());
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::InsertAt(unsigned index, _In_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wrl::ComPtr<xaml_controls::IInputValidationError> error;
     IFC_RETURN(item->QueryInterface(error.ReleaseAndGetAddressOf()));
     return m_vector->InsertAt(index, error.Get());
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::RemoveAt(unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_vector->RemoveAt(index);
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::Append(_In_ IInspectable * item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wrl::ComPtr<xaml_controls::IInputValidationError> error;
     IFC_RETURN(item->QueryInterface(error.ReleaseAndGetAddressOf()));
     return m_vector->Append(error.Get());
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_vector->RemoveAtEnd();
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_vector->Clear();
+
+    });
 }
 
 // IIterable
 IFACEMETHODIMP ValidationErrorsObservableVectorWrapper::First(_COM_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return MakeCopy(m_vector.Get())->First(value);
+
+    });
 }
 
 wrl::ComPtr<wfci_::Vector<IInspectable*>> MakeCopy(_In_ ValidationErrorsCollection* vector)

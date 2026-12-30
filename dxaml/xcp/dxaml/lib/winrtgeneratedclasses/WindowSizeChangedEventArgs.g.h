@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __WindowSizeChangedEventArgs_GUID "3245a2ca-e6da-482f-a972-ae0bdf7fec4a"

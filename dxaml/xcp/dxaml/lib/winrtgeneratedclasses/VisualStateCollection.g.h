@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __VisualStateCollection_GUID "f1753425-b756-483a-a39b-6cd4b301554b"

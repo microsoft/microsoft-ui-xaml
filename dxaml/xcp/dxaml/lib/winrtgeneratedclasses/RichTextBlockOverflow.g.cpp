@@ -45,6 +45,8 @@ HRESULT DirectUI::RichTextBlockOverflowGenerated::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_BaselineOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -52,9 +54,13 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_BaselineOffset(_Out
     IFC(static_cast<RichTextBlockOverflow*>(this)->get_BaselineOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentEnd(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -62,9 +68,13 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentEnd(_Outptr_
     IFC(static_cast<RichTextBlockOverflow*>(this)->get_ContentEndImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentSource(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -72,9 +82,13 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentSource(_Outp
     IFC(static_cast<RichTextBlockOverflow*>(this)->get_ContentSourceImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentStart(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -82,41 +96,75 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_ContentStart(_Outpt
     IFC(static_cast<RichTextBlockOverflow*>(this)->get_ContentStartImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_HasOverflowContent(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_HasOverflowContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_IsTextTrimmed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_IsTextTrimmed, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_MaxLines(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_MaxLines, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::put_MaxLines(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_MaxLines, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_OverflowContentTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflow** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_OverflowContentTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::put_OverflowContentTarget(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflow* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_OverflowContentTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::get_Padding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_Padding, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::put_Padding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichTextBlockOverflow_Padding, value));
+    });
+
 }
 
 // Events.
@@ -142,6 +190,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::add_IsTextTrimmedChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichTextBlockOverflow*, ABI::Microsoft::UI::Xaml::Controls::IsTextTrimmedChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IsTextTrimmedChangedEventSourceType* pEventSource = nullptr;
 
@@ -154,10 +204,13 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::add_IsTextTrimmedChange
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::remove_IsTextTrimmedChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IsTextTrimmedChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichTextBlockOverflow*, ABI::Microsoft::UI::Xaml::Controls::IsTextTrimmedChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichTextBlockOverflow*, ABI::Microsoft::UI::Xaml::Controls::IsTextTrimmedChangedEventArgs*>*)tToken.value;
@@ -174,11 +227,14 @@ IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::remove_IsTextTrimmedCha
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowGenerated::GetPositionFromPoint(ABI::Windows::Foundation::Point point, _Outptr_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -195,6 +251,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichTextBlockOverflow_GetPositionFromPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::RichTextBlockOverflowFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -218,23 +276,38 @@ HRESULT DirectUI::RichTextBlockOverflowFactory::QueryInterfaceImpl(_In_ REFIID i
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowFactory::get_OverflowContentTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_OverflowContentTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_OverflowContentTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowFactory::get_PaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_Padding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_Padding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowFactory::get_HasOverflowContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_HasOverflowContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_HasOverflowContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowFactory::get_MaxLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_MaxLines, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_MaxLines, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichTextBlockOverflowFactory::get_IsTextTrimmedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_IsTextTrimmed, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichTextBlockOverflow_IsTextTrimmed, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Grid.g.h"
 #include "CalendarViewBaseItemAutomationPeer.g.h"
 #include "CalendarViewItem.g.h"
@@ -15,6 +16,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP CalendarViewBaseItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -33,10 +37,15 @@ IFACEMETHODIMP CalendarViewBaseItemAutomationPeer::GetPatternCore(_In_ xaml_auto
         IFC_RETURN(CalendarViewBaseItemAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewBaseItemAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(returnValue);
     IFC_RETURN(CalendarViewBaseItemAutomationPeerGenerated::GetNameCore(returnValue));
     if (*returnValue == nullptr)
@@ -46,6 +55,8 @@ IFACEMETHODIMP CalendarViewBaseItemAutomationPeer::GetNameCore(_Out_ HSTRING* re
         IFC_RETURN(spOwner.Cast<CalendarViewItem>()->GetMainText(returnValue));
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewBaseItemAutomationPeer::get_ColumnSpanImpl(_Out_ INT* pValue)

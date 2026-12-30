@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ContentDialogClosedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::ContentDialogClosedEventArgs::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::ContentDialogClosedEventArgs::get_Result(_Out_ ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_result, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContentDialogClosedEventArgs::put_Result(ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult value)
 {

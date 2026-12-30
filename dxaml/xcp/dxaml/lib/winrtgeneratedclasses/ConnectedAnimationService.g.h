@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ConnectedAnimationService_GUID "7396109d-2c53-4e35-9051-2e80350547bb"

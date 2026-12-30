@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Thumb.g.h"
 #include "ThumbAutomationPeer.g.h"
 #include "Slider.g.h"
@@ -135,6 +136,9 @@ _Check_return_ HRESULT Thumb::OnIsEnabledChanged(
 IFACEMETHODIMP Thumb::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     // TODO: We should expose FrameworkElement::HasFocus method
     BOOLEAN hasFocus = TRUE;
@@ -143,12 +147,17 @@ IFACEMETHODIMP Thumb::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
 IFACEMETHODIMP Thumb::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     // TODO: We should expose FrameworkElement::HasFocus method
     BOOLEAN hasFocus = FALSE;
@@ -157,6 +166,8 @@ IFACEMETHODIMP Thumb::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Thumb::FocusChanged(_In_ BOOLEAN hasFocus)
@@ -207,6 +218,9 @@ Cleanup:
 IFACEMETHODIMP Thumb::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
     BOOLEAN pIgnoreInput = FALSE;
@@ -228,12 +242,17 @@ IFACEMETHODIMP Thumb::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExited event handler.
 IFACEMETHODIMP Thumb::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 
     HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
@@ -255,12 +274,17 @@ IFACEMETHODIMP Thumb::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);  
+
+    });
 }
 
 // PointerMoved event handler.
 IFACEMETHODIMP Thumb::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wf::Point position = {};
     wf::Point transformedPosition = {};
@@ -293,12 +317,17 @@ IFACEMETHODIMP Thumb::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
 IFACEMETHODIMP Thumb::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IDependencyObject> spParent;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
@@ -432,12 +461,17 @@ IFACEMETHODIMP Thumb::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP Thumb::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsDragging = FALSE;
     BOOLEAN bIsEnabled = FALSE;
@@ -466,12 +500,17 @@ IFACEMETHODIMP Thumb::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerCaptureLost event handler.
 IFACEMETHODIMP Thumb::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsDragging = FALSE;
     BOOLEAN bIsEnabled = FALSE;
@@ -500,20 +539,30 @@ IFACEMETHODIMP Thumb::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Restores the Thumb's ManipulationMode used prior to a pen-driven drag, if needed.
 IFACEMETHODIMP Thumb::OnPointerCanceled(
     _In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ThumbGenerated::OnPointerCanceled(args));
     IFC_RETURN(RestorePrePenDragManipulationMode(args));
     return S_OK;
+
+    });
 }
 
 // Create ThumbAutomationPeer to represent the Thumb.
 IFACEMETHODIMP Thumb::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IThumbAutomationPeer> spThumbAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IThumbAutomationPeerFactory> spThumbAPFactory;
@@ -531,6 +580,8 @@ IFACEMETHODIMP Thumb::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAu
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Caches and replaces the Thumb's ManipulationMode used prior to a pen-driven drag, if needed.
@@ -685,6 +736,9 @@ Cleanup:
 // Apply a template to the Thumb.
 IFACEMETHODIMP Thumb::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ThumbGenerated::OnApplyTemplate());
@@ -694,5 +748,7 @@ IFACEMETHODIMP Thumb::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

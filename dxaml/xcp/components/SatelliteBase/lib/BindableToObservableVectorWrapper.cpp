@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include <SatMacros.h>
 #include <NamespaceAliases.h>
@@ -46,15 +47,25 @@ public:
     _Check_return_ HRESULT STDMETHODCALLTYPE
     get_CollectionChange(_Out_ wfc::CollectionChange *change)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *change = _change;
         return S_OK;
-    }
+
+    });
+}
 
     _Check_return_ HRESULT STDMETHODCALLTYPE get_Index(_Out_ unsigned int *index)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *index = _index;
         return S_OK;
-    }
+
+    });
+}
 
 public:
     wfc::CollectionChange _change;
@@ -146,23 +157,33 @@ BindableToObservableVectorWrapper::NotifyVectorChanged(_In_ wfc::IVectorChangedE
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::GetAt(_In_opt_ unsigned index, _Outptr_ IInspectable** item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(_tpItemSourceAsBindable->GetAt(index, item))
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(_tpItemSourceAsBindable->get_Size(size))
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -235,84 +256,134 @@ BindableToObservableVectorWrapper::NotifyVectorChanged(wfc::CollectionChange cha
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::GetView(_Outptr_result_maybenull_ wfc::IVectorView<IInspectable*> **view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(view);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::IndexOf(_In_opt_ IInspectable* item, _Out_ unsigned *index, _Out_ boolean *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(item);
     UNREFERENCED_PARAMETER(index);
     UNREFERENCED_PARAMETER(found);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::SetAt(_In_ unsigned index, _In_opt_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(index);
     UNREFERENCED_PARAMETER(item);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::InsertAt(_In_ unsigned index, _In_opt_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(index);
     UNREFERENCED_PARAMETER(item);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::RemoveAt(_In_ unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(index);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::Append(_In_opt_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UNREFERENCED_PARAMETER(item);
 
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::add_VectorChanged(_In_opt_ wfc::VectorChangedEventHandler<IInspectable*>* handler, _Out_ EventRegistrationToken* token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(token);
     ARG_NOTNULL_RETURN(handler, "handler");
 
     IFC_RETURN(_tpEvent.Add(handler, token));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE
 BindableToObservableVectorWrapper::remove_VectorChanged(_In_ EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(_tpEvent.Remove(token));
 
     return S_OK;
+
+    });
 }
 
 }

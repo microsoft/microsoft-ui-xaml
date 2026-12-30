@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlShutdownCompletedOnThreadEventArgs_GUID "c21339b3-e8f2-42b1-b5fc-335b78e66879"
@@ -22,7 +23,13 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IXamlShutdownCompletedOnThreadEventArgs, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(GetDispatcherQueueDeferral)(_Outptr_ ABI::Windows::Foundation::IDeferral** ppResult) override { return This()->GetDispatcherQueueDeferral(ppResult); }
+        IFACEMETHOD(GetDispatcherQueueDeferral)(_Outptr_ ABI::Windows::Foundation::IDeferral** ppResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->GetDispatcherQueueDeferral(ppResult);
+            });
+        }
     };
 }
 #pragma endregion

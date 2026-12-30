@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ScrollViewer.g.h"
 #include "ScrollContentPresenter.g.h"
 #include "ListViewBase.g.h"
@@ -672,6 +673,9 @@ _Check_return_ HRESULT ListViewBase::GetCacheStartAndEnd(
 IFACEMETHODIMP ListViewBase::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs) noexcept
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef LVB_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"LVB(%s)[0x%p]: OnKeyDown.", ctl::is<xaml_controls::IGridView>(this) ? L"GV" : L"LV", this));
 #endif
@@ -1442,6 +1446,8 @@ IFACEMETHODIMP ListViewBase::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBase::GetTabEntryTargetIndex(
@@ -1865,6 +1871,9 @@ _Check_return_ HRESULT ListViewBase::IsAlreadyScrolledForKeyboardFocus(
 IFACEMETHODIMP ListViewBase::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef LVB_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"LVB(%s)[0x%p]: OnKeyUp.", ctl::is<xaml_controls::IGridView>(this) ? L"GV" : L"LV", this));
 #endif
@@ -1885,6 +1894,8 @@ IFACEMETHODIMP ListViewBase::OnKeyUp(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handles a key press on a group header.
@@ -3421,6 +3432,9 @@ Cleanup:
 IFACEMETHODIMP ListViewBase::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     bool isOriginalSource = false;
@@ -3444,12 +3458,17 @@ IFACEMETHODIMP ListViewBase::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the ListView loses focus.
 IFACEMETHODIMP ListViewBase::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     bool isOriginalSource = false;
@@ -3469,6 +3488,8 @@ IFACEMETHODIMP ListViewBase::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Updates IsSelectionActive when the ListView receives or loses focus and

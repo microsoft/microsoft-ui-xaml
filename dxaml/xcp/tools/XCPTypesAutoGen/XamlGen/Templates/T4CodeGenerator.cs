@@ -38,7 +38,16 @@ namespace XamlGen.Templates
 
         public abstract void SetModel(object model);
 
-        public abstract string TransformText();
+        public virtual string TransformText()
+        {
+            return TransformTextAsync(System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        // Newer T4 preprocessors emit this entry point instead of TransformText.
+        public virtual System.Threading.Tasks.Task<string> TransformTextAsync(System.Threading.CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("The template must implement a text transformation entry point.");
+        }
 
         protected string GetCurrentIndent()
         {

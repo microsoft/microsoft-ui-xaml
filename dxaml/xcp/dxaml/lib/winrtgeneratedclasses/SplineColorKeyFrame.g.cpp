@@ -44,12 +44,20 @@ HRESULT DirectUI::SplineColorKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::SplineColorKeyFrame::get_KeySpline(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IKeySpline** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplineColorKeyFrame_KeySpline, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplineColorKeyFrame::put_KeySpline(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IKeySpline* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplineColorKeyFrame_KeySpline, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::SplineColorKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SplineColorKeyFrameFactory::get_KeySplineProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplineColorKeyFrame_KeySpline, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplineColorKeyFrame_KeySpline, ppValue));
+    });
 }
 
 // Attached properties.

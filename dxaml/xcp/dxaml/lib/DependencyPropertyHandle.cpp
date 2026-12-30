@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DependencyPropertyHandle.h"
 #include "PropertyMetadata.g.h"
 #include "CustomDependencyProperty.h"
@@ -48,6 +49,9 @@ IFACEMETHODIMP DependencyPropertyHandle::GetMetadata(
     wxaml_interop::TypeName type,
     _Outptr_ xaml::IPropertyMetadata** ppMetadata)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spDefaultValue;
 
@@ -79,6 +83,8 @@ IFACEMETHODIMP DependencyPropertyHandle::GetMetadata(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT DependencyPropertyFactory::QueryInterfaceImpl(_In_ REFIID riid, _Out_ void** ppObject)
@@ -98,7 +104,12 @@ _Check_return_ HRESULT DependencyPropertyFactory::QueryInterfaceImpl(_In_ REFIID
 
 IFACEMETHODIMP DependencyPropertyFactory::get_UnsetValue(_Out_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DependencyPropertyFactory::GetUnsetValue(ppValue));
+
+    });
 }
 
 _Check_return_ HRESULT DependencyPropertyFactory::RegisterStatic(

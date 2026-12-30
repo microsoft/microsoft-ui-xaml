@@ -47,6 +47,8 @@ HRESULT DirectUI::DragOperationDeferralGenerated::QueryInterfaceImpl(_In_ REFIID
 // Methods.
 IFACEMETHODIMP DirectUI::DragOperationDeferralGenerated::Complete()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -61,6 +63,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DragOperationDeferral_Complete", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

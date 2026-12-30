@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -31,15 +32,30 @@ namespace DirectUI
         // wf::IAsyncOperation<TRESULT> forwarders
         IFACEMETHOD(put_Completed)(_In_ wf::IAsyncOperationCompletedHandler<xaml_imaging::SvgImageSourceLoadStatus> *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  wf::IAsyncOperationCompletedHandler<xaml_imaging::SvgImageSourceLoadStatus> **ppCompletedHandler) override
         {
-            return AsyncBase::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
-        IFACEMETHOD(GetResults) (_Out_ xaml_imaging::SvgImageSourceLoadStatus *results) override {*results = m_status; return S_OK;}
+            return AsyncBase::GetOnComplete(ppCompletedHandler);
+
+    });
+}
+
+        IFACEMETHOD(GetResults) (_Out_ xaml_imaging::SvgImageSourceLoadStatus *results) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+*results = m_status; return S_OK;
+    });
+}
 
         // SvgImageSourceSetSourceAsyncOperation overrides
         // This is the API the our code (Core and DXaml layer) talks to

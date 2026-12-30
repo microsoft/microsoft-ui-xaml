@@ -51,6 +51,8 @@ HRESULT DirectUI::FlipViewItemDataAutomationPeerGenerated::QueryInterfaceImpl(_I
 // Methods.
 IFACEMETHODIMP DirectUI::FlipViewItemDataAutomationPeerGenerated::ScrollIntoView()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FlipViewItemDataAutomationPeer_ScrollIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::FlipViewItemDataAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -87,6 +91,8 @@ HRESULT DirectUI::FlipViewItemDataAutomationPeerFactory::QueryInterfaceImpl(_In_
 // Factory methods.
 IFACEMETHODIMP DirectUI::FlipViewItemDataAutomationPeerFactory::CreateInstanceWithParentAndItem(_In_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::Automation::Peers::IFlipViewAutomationPeer* pParent, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IFlipViewItemDataAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pItem, "item");
     ARG_NOTNULL(pParent, "parent");
@@ -94,6 +100,7 @@ IFACEMETHODIMP DirectUI::FlipViewItemDataAutomationPeerFactory::CreateInstanceWi
     IFC(CreateInstanceWithParentAndItemImpl(pItem, pParent, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

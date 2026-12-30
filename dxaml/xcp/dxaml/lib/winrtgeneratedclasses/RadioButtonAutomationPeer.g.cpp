@@ -48,6 +48,8 @@ HRESULT DirectUI::RadioButtonAutomationPeerGenerated::QueryInterfaceImpl(_In_ RE
 // Properties.
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::get_IsSelected(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -55,9 +57,13 @@ IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::get_IsSelected(_Out
     IFC(static_cast<RadioButtonAutomationPeer*>(this)->get_IsSelectedImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::get_SelectionContainer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -65,6 +71,8 @@ IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::get_SelectionContai
     IFC(static_cast<RadioButtonAutomationPeer*>(this)->get_SelectionContainerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -72,6 +80,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::AddToSelection()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -87,9 +97,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RadioButtonAutomationPeer_AddToSelection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::RemoveFromSelection()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -105,9 +119,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RadioButtonAutomationPeer_RemoveFromSelection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerGenerated::Select()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -123,6 +141,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RadioButtonAutomationPeer_Select", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::RadioButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -144,12 +164,15 @@ HRESULT DirectUI::RadioButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFI
 // Factory methods.
 IFACEMETHODIMP DirectUI::RadioButtonAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IRadioButton* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IRadioButtonAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

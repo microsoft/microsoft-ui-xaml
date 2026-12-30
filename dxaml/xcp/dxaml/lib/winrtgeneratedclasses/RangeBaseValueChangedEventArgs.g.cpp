@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "RangeBaseValueChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::RangeBaseValueChangedEventArgs::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::RangeBaseValueChangedEventArgs::get_OldValue(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_oldValue, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RangeBaseValueChangedEventArgs::put_OldValue(DOUBLE value)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::RangeBaseValueChangedEventArgs::get_NewValue(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_newValue, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RangeBaseValueChangedEventArgs::put_NewValue(DOUBLE value)
 {

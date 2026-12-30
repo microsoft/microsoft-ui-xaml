@@ -45,12 +45,16 @@ HRESULT DirectUI::InputValidationContext::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::InputValidationContext::get_IsInputRequired(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_isInputRequired, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::InputValidationContext::put_IsInputRequired(BOOLEAN value)
 {
@@ -62,12 +66,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::InputValidationContext::get_MemberName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_pMemberName.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::InputValidationContext::put_MemberName(_In_opt_ HSTRING value)
 {
@@ -105,12 +113,15 @@ HRESULT DirectUI::InputValidationContextFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::InputValidationContextFactory::CreateInstance(_In_ HSTRING memberName, BOOLEAN isRequired, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(memberName, "memberName");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(memberName, isRequired, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GroupItemAutomationPeer.g.h"
 #include "GroupItem.g.h"
 #include "ItemAutomationPeer.g.h"
@@ -61,6 +62,9 @@ GroupItemAutomationPeer::~GroupItemAutomationPeer()
 
 IFACEMETHODIMP GroupItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::IUIElement* pOwner = NULL;
     wfc::IVector<xaml::UIElement*>* pItemsFromItemsHostPanel = NULL;
@@ -182,22 +186,34 @@ Cleanup:
     ReleaseInterface(pHeaderContentAsUIE);
     ReleaseInterface(pAPChildren);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP GroupItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"GroupItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP GroupItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Group;
     RRETURN(S_OK);
+
+    });
 }
 
 // Gets the AP for Parent ItemsControl for this GroupItem if there is one.

@@ -11,6 +11,7 @@
 //      on the source.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BindableVectorWrapper.h"
 
 using namespace DirectUI;
@@ -46,16 +47,29 @@ HRESULT BindableVectorWrapper::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // IVector
 IFACEMETHODIMP BindableVectorWrapper::GetAt(unsigned index, _Out_  IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->GetAt(index, item));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->get_Size(size));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::GetView(_Outptr_result_maybenull_ wfc::IVectorView<IInspectable *>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IBindableVectorView *pView = NULL;
 
@@ -70,46 +84,86 @@ Cleanup:
     ReleaseInterface(pView);
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::IndexOf(_In_opt_ IInspectable * value, _Out_ unsigned *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->IndexOf(value, index, found));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::SetAt(unsigned index, _In_opt_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->SetAt(index, item));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::InsertAt(unsigned index, _In_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->InsertAt(index, item));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::RemoveAt(unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->RemoveAt(index));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::Append(_In_opt_ IInspectable * item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->Append(item));
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->RemoveAtEnd());
+
+    });
 }
 
 IFACEMETHODIMP BindableVectorWrapper::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_tpSource->Clear());
+
+    });
 }
 
 // IIterable
 IFACEMETHODIMP BindableVectorWrapper::First(_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IBindableIterator *pIterator = NULL;
     IBindableIterable *pIterable = NULL;
@@ -128,6 +182,8 @@ Cleanup:
     ReleaseInterface(pIterable);
 
     RRETURN(hr);
+
+    });
 }
 
 

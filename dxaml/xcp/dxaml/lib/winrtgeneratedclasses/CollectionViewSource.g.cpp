@@ -127,21 +127,37 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::get_IsSourceGrouped(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsSourceGrouped, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::put_IsSourceGrouped(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_IsSourceGrouped, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::get_ItemsPath(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IPropertyPath** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_ItemsPath, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::put_ItemsPath(_In_opt_ ABI::Microsoft::UI::Xaml::IPropertyPath* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_ItemsPath, pValue));
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CollectionViewSourceGenerated::get_LiveFilteringProperties(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue)
 {
@@ -185,16 +201,28 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::get_Source(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_Source, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::put_Source(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_Source, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceGenerated::get_View(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionView** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CollectionViewSource_View, ppValue));
+    });
+
 }
 
 // Events.
@@ -269,37 +297,61 @@ HRESULT DirectUI::CollectionViewSourceFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_SourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_Source, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_Source, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_ViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_View, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_View, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsSourceGroupedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsSourceGrouped, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsSourceGrouped, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_ItemsPathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_ItemsPath, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_ItemsPath, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_CultureProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_Culture, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_Culture, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveSortingRequestedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveSortingRequested, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveSortingRequested, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveFilteringRequestedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CollectionViewSourceFactory::get_IsLiveGroupingRequestedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested, ppValue));
+    });
 }
 
 

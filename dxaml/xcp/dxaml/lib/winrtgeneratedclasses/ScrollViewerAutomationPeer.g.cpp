@@ -47,6 +47,8 @@ HRESULT DirectUI::ScrollViewerAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontallyScrollable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,9 +56,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontallySc
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_HorizontallyScrollableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontalScrollPercent(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -64,9 +70,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontalScro
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_HorizontalScrollPercentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontalViewSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -74,9 +84,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_HorizontalView
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_HorizontalViewSizeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticallyScrollable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -84,9 +98,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticallyScro
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_VerticallyScrollableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticalScrollPercent(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -94,9 +112,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticalScroll
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_VerticalScrollPercentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticalViewSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -104,6 +126,8 @@ IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::get_VerticalViewSi
     IFC(static_cast<ScrollViewerAutomationPeer*>(this)->get_VerticalViewSizeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -111,6 +135,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::Scroll(ABI::Microsoft::UI::Xaml::Automation::ScrollAmount horizontalAmount, ABI::Microsoft::UI::Xaml::Automation::ScrollAmount verticalAmount)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -126,9 +152,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewerAutomationPeer_Scroll", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerGenerated::SetScrollPercent(DOUBLE horizontalPercent, DOUBLE verticalPercent)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -144,6 +174,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewerAutomationPeer_SetScrollPercent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ScrollViewerAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -165,12 +197,15 @@ HRESULT DirectUI::ScrollViewerAutomationPeerFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::ScrollViewerAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewer* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IScrollViewerAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

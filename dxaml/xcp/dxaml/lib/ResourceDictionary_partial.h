@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -48,6 +49,9 @@ namespace DirectUI
 
         IFACEMETHODIMP get_Key(_Out_ IInspectable** key) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCPTR(key);
@@ -56,10 +60,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP get_Value(_Out_ IInspectable** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCPTR(value);
@@ -68,7 +77,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         void put_KeyValuePair(
             _In_ IInspectable* const key,
@@ -144,16 +155,34 @@ namespace DirectUI
         IFACEMETHOD(IndexOf)(_In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* value, _Out_ UINT *index, _Out_ BOOLEAN *found) override;
         // TODO Bug# 105831
         // Code coverage note: unimplemented method purely for supporting an interface that is exposed via QueryInterface (IVector), but is not officially part of the public API.
-        IFACEMETHODIMP SetAt(UINT index, _In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* item) override { return E_NOTIMPL; }
+        IFACEMETHODIMP SetAt(UINT index, _In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* item) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+
+    });
+}
         // Code coverage note: unimplemented method purely for supporting an interface that is exposed via QueryInterface (IVector), but is not officially part of the public API.
-        IFACEMETHODIMP InsertAt(UINT index, _In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* item) override { return E_NOTIMPL; }
+        IFACEMETHODIMP InsertAt(UINT index, _In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* item) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+
+    });
+}
         IFACEMETHOD(RemoveAt)(UINT index) override;
         IFACEMETHOD(Append)(_In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* item) override;
         IFACEMETHOD(RemoveAtEnd)() override;
 
         // TODO: Implement IMapView members.
         // Code coverage note: unimplemented method purely for supporting IMapView.
-        IFACEMETHODIMP Split(_Outptr_result_maybenull_ wfc::IMapView<IInspectable*,IInspectable*> **firstPartition,_Outptr_result_maybenull_ wfc::IMapView<IInspectable*,IInspectable*> **secondPartition) override { return E_NOTIMPL; }
+        IFACEMETHODIMP Split(_Outptr_result_maybenull_ wfc::IMapView<IInspectable*,IInspectable*> **firstPartition,_Outptr_result_maybenull_ wfc::IMapView<IInspectable*,IInspectable*> **secondPartition) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+
+    });
+}
 
     public:
         // Tree change notifications

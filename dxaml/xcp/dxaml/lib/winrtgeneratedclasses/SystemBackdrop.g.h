@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __SystemBackdrop_GUID "4af42535-3f5d-4673-972d-86a2ef34cbef"
@@ -22,16 +23,40 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(GetDefaultSystemBackdropConfiguration)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot, _Outptr_ ABI::Microsoft::UI::Composition::SystemBackdrops::ISystemBackdropConfiguration** ppResult) override { return This()->GetDefaultSystemBackdropConfiguration(pTarget, pXamlRoot, ppResult); }
+        IFACEMETHOD(GetDefaultSystemBackdropConfiguration)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot, _Outptr_ ABI::Microsoft::UI::Composition::SystemBackdrops::ISystemBackdropConfiguration** ppResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->GetDefaultSystemBackdropConfiguration(pTarget, pXamlRoot, ppResult);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Media::ISystemBackdropOverrides, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(OnDefaultSystemBackdropConfigurationChanged)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot) override { return This()->OnDefaultSystemBackdropConfigurationChanged(pTarget, pXamlRoot); }
-        IFACEMETHOD(OnTargetConnected)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pConnectedTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot) override { return This()->OnTargetConnected(pConnectedTarget, pXamlRoot); }
-        IFACEMETHOD(OnTargetDisconnected)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pDisconnectedTarget) override { return This()->OnTargetDisconnected(pDisconnectedTarget); }
+        IFACEMETHOD(OnDefaultSystemBackdropConfigurationChanged)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->OnDefaultSystemBackdropConfigurationChanged(pTarget, pXamlRoot);
+            });
+        }
+        IFACEMETHOD(OnTargetConnected)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pConnectedTarget, _In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->OnTargetConnected(pConnectedTarget, pXamlRoot);
+            });
+        }
+        IFACEMETHOD(OnTargetDisconnected)(_In_ ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop* pDisconnectedTarget) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->OnTargetDisconnected(pDisconnectedTarget);
+            });
+        }
     };
 }
 #pragma endregion

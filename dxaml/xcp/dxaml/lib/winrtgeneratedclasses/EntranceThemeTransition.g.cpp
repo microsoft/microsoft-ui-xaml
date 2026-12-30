@@ -43,30 +43,54 @@ HRESULT DirectUI::EntranceThemeTransitionGenerated::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::get_FromHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_FromHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::put_FromHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_FromHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::get_FromVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_FromVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::put_FromVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_FromVerticalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::get_IsStaggeringEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_IsStaggeringEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionGenerated::put_IsStaggeringEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::EntranceThemeTransition_IsStaggeringEnabled, value));
+    });
+
 }
 
 // Events.
@@ -94,15 +118,24 @@ HRESULT DirectUI::EntranceThemeTransitionFactory::QueryInterfaceImpl(_In_ REFIID
 // Dependency properties.
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionFactory::get_FromHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_FromHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_FromHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionFactory::get_FromVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_FromVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_FromVerticalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::EntranceThemeTransitionFactory::get_IsStaggeringEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_IsStaggeringEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::EntranceThemeTransition_IsStaggeringEnabled, ppValue));
+    });
 }
 
 // Attached properties.

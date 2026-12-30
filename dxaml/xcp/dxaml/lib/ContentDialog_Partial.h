@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -28,18 +29,31 @@ namespace DirectUI
 
         IFACEMETHOD(put_Completed)(_In_ wf::IAsyncOperationCompletedHandler<xaml_controls::ContentDialogResult> *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_ wf::IAsyncOperationCompletedHandler<xaml_controls::ContentDialogResult> **ppCompletedHandler) override
         {
-            return __super::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::GetOnComplete(ppCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(Cancel)() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
-            IFC(__super::Cancel());
+            IFC(DXamlAsyncBaseImpl::Cancel());
 
             if (m_spOwner)
             {
@@ -48,7 +62,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         _Check_return_ HRESULT StartOperation(_In_ xaml_controls::IContentDialog* pOwner)
         {
@@ -71,9 +87,14 @@ namespace DirectUI
 
         IFACEMETHOD(GetResults)(_Out_ xaml_controls::ContentDialogResult* pResult)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *pResult = m_result;
             RRETURN(S_OK);
-        }
+
+    });
+}
 
         void CoreFireCompletion()
         {

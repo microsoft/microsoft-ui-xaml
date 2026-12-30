@@ -56,20 +56,36 @@ _Check_return_ HRESULT DirectUI::ResourceDictionaryGenerated::put_ContentPropert
 }
 IFACEMETHODIMP DirectUI::ResourceDictionaryGenerated::get_MergedDictionaries(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::ResourceDictionary*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ResourceDictionary_MergedDictionaries, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ResourceDictionaryGenerated::get_Source(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ResourceDictionary_Source, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ResourceDictionaryGenerated::put_Source(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ResourceDictionary_Source, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ResourceDictionaryGenerated::get_ThemeDictionaries(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IMap<IInspectable*, IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ResourceDictionary_ThemeDictionaries, ppValue));
+    });
+
 }
 
 // Events.
@@ -95,6 +111,8 @@ HRESULT DirectUI::ResourceDictionaryFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::ResourceDictionaryFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IResourceDictionary** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -115,6 +133,7 @@ IFACEMETHODIMP DirectUI::ResourceDictionaryFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

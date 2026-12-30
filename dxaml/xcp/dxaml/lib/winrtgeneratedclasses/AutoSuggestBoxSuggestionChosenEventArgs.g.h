@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AutoSuggestBoxSuggestionChosenEventArgs_GUID "7482a1ba-7977-4d3e-b079-89b7962a1fe7"

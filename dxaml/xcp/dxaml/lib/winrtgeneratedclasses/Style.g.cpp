@@ -44,29 +44,53 @@ HRESULT DirectUI::Style::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppO
 // Properties.
 IFACEMETHODIMP DirectUI::Style::get_BasedOn(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Style_BasedOn, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Style::put_BasedOn(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Style_BasedOn, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Style::get_IsSealed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Style_IsSealed, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Style::get_Setters(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ISetterBaseCollection** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Style_Setters, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Style::get_TargetType(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Style_TargetType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Style::put_TargetType(ABI::Windows::UI::Xaml::Interop::TypeName value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Style_TargetType, value));
+    });
+
 }
 
 // Events.
@@ -74,6 +98,8 @@ IFACEMETHODIMP DirectUI::Style::put_TargetType(ABI::Windows::UI::Xaml::Interop::
 // Methods.
 IFACEMETHODIMP DirectUI::Style::Seal()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -95,6 +121,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Style_Seal", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::StyleFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -116,12 +144,15 @@ HRESULT DirectUI::StyleFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Factory methods.
 IFACEMETHODIMP DirectUI::StyleFactory::CreateInstance(ABI::Windows::UI::Xaml::Interop::TypeName targetType, _Outptr_ ABI::Microsoft::UI::Xaml::IStyle** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(targetType, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

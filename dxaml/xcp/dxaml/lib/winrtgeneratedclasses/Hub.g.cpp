@@ -51,60 +51,110 @@ HRESULT DirectUI::HubGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Properties.
 IFACEMETHODIMP DirectUI::HubGenerated::get_DefaultSectionIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_DefaultSectionIndex, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_DefaultSectionIndex(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_DefaultSectionIndex, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_IsActiveView(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_IsActiveView, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_IsActiveView(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_IsActiveView, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_IsZoomedInView(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_IsZoomedInView, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_IsZoomedInView(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_IsZoomedInView, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_Orientation(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_Orientation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_Orientation(ABI::Microsoft::UI::Xaml::Controls::Orientation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_Orientation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_SectionHeaders(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -112,10 +162,16 @@ IFACEMETHODIMP DirectUI::HubGenerated::get_SectionHeaders(_Outptr_result_maybenu
     IFC(static_cast<Hub*>(this)->get_SectionHeadersImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_Sections(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_Sections, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::HubGenerated::put_Sections(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>* pValue)
 {
@@ -124,6 +180,8 @@ _Check_return_ HRESULT DirectUI::HubGenerated::put_Sections(_In_opt_ ABI::Window
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_SectionsInView(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -131,15 +189,25 @@ IFACEMETHODIMP DirectUI::HubGenerated::get_SectionsInView(_Outptr_result_maybenu
     IFC(static_cast<Hub*>(this)->get_SectionsInViewImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::get_SemanticZoomOwner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hub_SemanticZoomOwner, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::put_SemanticZoomOwner(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hub_SemanticZoomOwner, pValue));
+    });
+
 }
 
 // Events.
@@ -165,6 +233,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::HubGenerated::add_SectionHeaderClick(_In_ ABI::Microsoft::UI::Xaml::Controls::IHubSectionHeaderClickEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SectionHeaderClickEventSourceType* pEventSource = nullptr;
 
@@ -177,10 +247,13 @@ IFACEMETHODIMP DirectUI::HubGenerated::add_SectionHeaderClick(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::HubGenerated::remove_SectionHeaderClick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SectionHeaderClickEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IHubSectionHeaderClickEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IHubSectionHeaderClickEventHandler*)tToken.value;
@@ -197,6 +270,7 @@ IFACEMETHODIMP DirectUI::HubGenerated::remove_SectionHeaderClick(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::HubGenerated::GetSectionsInViewChangedEventSourceNoRef(_Outptr_ SectionsInViewChangedEventSourceType** ppEventSource)
 {
@@ -220,6 +294,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::HubGenerated::add_SectionsInViewChanged(_In_ ABI::Microsoft::UI::Xaml::Controls::ISectionsInViewChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SectionsInViewChangedEventSourceType* pEventSource = nullptr;
 
@@ -232,10 +308,13 @@ IFACEMETHODIMP DirectUI::HubGenerated::add_SectionsInViewChanged(_In_ ABI::Micro
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::HubGenerated::remove_SectionsInViewChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SectionsInViewChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ISectionsInViewChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ISectionsInViewChangedEventHandler*)tToken.value;
@@ -252,11 +331,14 @@ IFACEMETHODIMP DirectUI::HubGenerated::remove_SectionsInViewChanged(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::HubGenerated::CompleteViewChange()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -272,9 +354,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_CompleteViewChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::CompleteViewChangeFrom(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -291,9 +377,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_CompleteViewChangeFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::CompleteViewChangeTo(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -310,9 +400,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_CompleteViewChangeTo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::InitializeViewChange()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -328,9 +422,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_InitializeViewChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::MakeVisible(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -346,9 +444,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_MakeVisible", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::ScrollToSection(_In_ ABI::Microsoft::UI::Xaml::Controls::IHubSection* pSection)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -364,9 +466,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_ScrollToSection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::StartViewChangeFrom(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -383,9 +489,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_StartViewChangeFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HubGenerated::StartViewChangeTo(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -402,6 +512,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hub_StartViewChangeTo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::HubGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -519,6 +631,8 @@ HRESULT DirectUI::HubFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Factory methods.
 IFACEMETHODIMP DirectUI::HubFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IHub** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -539,39 +653,61 @@ IFACEMETHODIMP DirectUI::HubFactory::CreateInstance(_In_opt_ IInspectable* pOute
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::HubFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HubFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HubFactory::get_OrientationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_Orientation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_Orientation, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HubFactory::get_DefaultSectionIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_DefaultSectionIndex, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_DefaultSectionIndex, ppValue));
+    });
 }
 
 
 
 IFACEMETHODIMP DirectUI::HubFactory::get_SemanticZoomOwnerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_SemanticZoomOwner, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_SemanticZoomOwner, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HubFactory::get_IsActiveViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_IsActiveView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_IsActiveView, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HubFactory::get_IsZoomedInViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_IsZoomedInView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hub_IsZoomedInView, ppValue));
+    });
 }
 
 // Attached properties.

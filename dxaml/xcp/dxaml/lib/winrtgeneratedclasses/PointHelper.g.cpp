@@ -40,6 +40,8 @@ HRESULT DirectUI::PointHelperFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Static methods.
 IFACEMETHODIMP DirectUI::PointHelperFactory::FromCoordinates(FLOAT x, FLOAT y, _Out_ ABI::Windows::Foundation::Point* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -55,6 +57,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "PointHelper_FromCoordinates", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

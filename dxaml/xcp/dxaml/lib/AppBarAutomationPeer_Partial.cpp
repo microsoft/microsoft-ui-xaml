@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarAutomationPeer.g.h"
 #include "AppBar.g.h"
 #include "ToggleButtonAutomationPeer.g.h"
@@ -59,6 +60,9 @@ AppBarAutomationPeer::~AppBarAutomationPeer()
 
 IFACEMETHODIMP AppBarAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool shouldReturnWindowPattern = false;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Window)
@@ -84,23 +88,35 @@ IFACEMETHODIMP AppBarAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ApplicationBar")).CopyTo(returnValue));
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP AppBarAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_AppBar;
 
     RRETURN(S_OK);
+
+    });
 }
 
 // IToggleProvider

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Hub.g.h"
 #include "HubSection.g.h"
 #include "HubSectionCollection.g.h"
@@ -20,18 +21,26 @@ _Check_return_ IFACEMETHODIMP
 Hub::get_View(
     _Outptr_ wfc::IVector<IInspectable*>** ppView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(m_tpSections.CopyTo(ppView));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 Hub::get_CollectionView(
     _Outptr_ xaml_data::ICollectionView** ppCollectionView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(ppCollectionView);
@@ -39,6 +48,8 @@ Hub::get_CollectionView(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -46,6 +57,9 @@ Hub::IsItemItsOwnContainer(
     _In_ IInspectable* pItem,
     _Out_ BOOLEAN* pIsOwnContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pIsOwnContainer);
@@ -61,6 +75,8 @@ Hub::IsItemItsOwnContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -69,7 +85,12 @@ Hub::GetContainerForItem(
     _In_opt_ xaml::IDependencyObject* pRecycledContainer,
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(E_NOTIMPL);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -77,6 +98,9 @@ Hub::PrepareItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IHubSection> spHubSection;
 
@@ -85,6 +109,8 @@ Hub::PrepareItemContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -92,6 +118,9 @@ Hub::ClearContainerForItem(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IHubSection> spHubSection;
 
@@ -100,6 +129,8 @@ Hub::ClearContainerForItem(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -107,7 +138,12 @@ Hub::IsHostForItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pIsHost)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(E_NOTIMPL);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -116,18 +152,28 @@ Hub::GetGroupStyle(
     _In_ UINT level,
     _Out_ xaml_controls::IGroupStyle** ppGroupStyle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // The modern panel is always going to ask for a GroupStyle.
     // Fortunately, it's perfectly valid to return null
     *ppGroupStyle = nullptr;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 Hub::SetIsGrouping(
     _In_ BOOLEAN isGrouping)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(!isGrouping);
     RRETURN(S_OK);
+
+    });
 }
 
 // we don't expose this publicly, there is an override for our own controls
@@ -137,7 +183,12 @@ Hub::GetHeaderForGroup(
     _In_ IInspectable* pGroup,
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(E_NOTIMPL);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -145,7 +196,12 @@ Hub::PrepareGroupContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ xaml_data::ICollectionViewGroup* pGroup)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(E_NOTIMPL);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -153,7 +209,12 @@ Hub::ClearGroupContainerForGroup(
     _In_ xaml::IDependencyObject* pContainer,
     _In_opt_ xaml_data::ICollectionViewGroup* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(E_NOTIMPL);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -161,17 +222,27 @@ Hub::CanRecycleContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pCanRecycleContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pCanRecycleContainer = TRUE;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 Hub::SuggestContainerForContainerFromItemLookup(
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // hub has no clue
     *ppContainer = nullptr;
     RRETURN(S_OK);
+
+    });
 }
 
 // Supports the IGeneratorHost interface.

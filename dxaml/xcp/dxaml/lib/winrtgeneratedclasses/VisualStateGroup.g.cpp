@@ -44,6 +44,8 @@ HRESULT DirectUI::VisualStateGroupGenerated::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_CurrentState(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVisualState** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -51,9 +53,13 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_CurrentState(_Outptr_res
     IFC(static_cast<VisualStateGroup*>(this)->get_CurrentStateImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_Name(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -61,10 +67,16 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_Name(_Out_ HSTRING* pVal
     IFC(static_cast<VisualStateGroup*>(this)->get_NameImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_States(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::VisualState*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualStateGroup_States, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::VisualStateGroupGenerated::put_States(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::VisualState*>* pValue)
 {
@@ -73,7 +85,11 @@ _Check_return_ HRESULT DirectUI::VisualStateGroupGenerated::put_States(_In_opt_ 
 }
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::get_Transitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::VisualTransition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualStateGroup_Transitions, ppValue));
+    });
+
 }
 
 // Events.
@@ -99,6 +115,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::add_CurrentStateChanged(_In_ ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CurrentStateChangedEventSourceType* pEventSource = nullptr;
 
@@ -111,10 +129,13 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::add_CurrentStateChanged(_In_
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::remove_CurrentStateChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CurrentStateChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler*)tToken.value;
@@ -131,6 +152,7 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::remove_CurrentStateChanged(E
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::VisualStateGroupGenerated::GetCurrentStateChangingEventSourceNoRef(_Outptr_ CurrentStateChangingEventSourceType** ppEventSource)
 {
@@ -154,6 +176,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::add_CurrentStateChanging(_In_ ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CurrentStateChangingEventSourceType* pEventSource = nullptr;
 
@@ -166,10 +190,13 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::add_CurrentStateChanging(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::remove_CurrentStateChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CurrentStateChangingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IVisualStateChangedEventHandler*)tToken.value;
@@ -186,6 +213,7 @@ IFACEMETHODIMP DirectUI::VisualStateGroupGenerated::remove_CurrentStateChanging(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.

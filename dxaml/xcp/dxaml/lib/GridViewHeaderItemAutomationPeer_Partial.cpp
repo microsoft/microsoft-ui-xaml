@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridViewHeaderItemAutomationPeer.g.h"
 #include "GridViewHeaderItem.g.h"
 
@@ -48,10 +49,15 @@ Cleanup:
 
 IFACEMETHODIMP GridViewHeaderItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"GridViewHeaderItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

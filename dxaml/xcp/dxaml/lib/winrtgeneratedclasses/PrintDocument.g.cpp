@@ -52,6 +52,8 @@ _Check_return_ HRESULT DirectUI::PrintDocumentGenerated::put_DesiredFormat(Direc
 }
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::get_DocumentSource(_Outptr_result_maybenull_ ABI::Windows::Graphics::Printing::IPrintDocumentSource** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -59,6 +61,8 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::get_DocumentSource(_Outptr_resu
     IFC(static_cast<PrintDocument*>(this)->get_DocumentSourceImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PrintDocumentGenerated::get_PrintedPageCount(_Out_ INT* pValue)
 {
@@ -88,6 +92,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_AddPages(_In_ ABI::Microsoft::UI::Xaml::Printing::IAddPagesEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AddPagesEventSourceType* pEventSource = nullptr;
 
@@ -100,10 +106,13 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_AddPages(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_AddPages(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AddPagesEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Printing::IAddPagesEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Printing::IAddPagesEventHandler*)tToken.value;
@@ -120,6 +129,7 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_AddPages(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::PrintDocumentGenerated::GetBeginPrintEventSourceNoRef(_Outptr_ BeginPrintEventSourceType** ppEventSource)
 {
@@ -251,6 +261,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_GetPreviewPage(_In_ ABI::Microsoft::UI::Xaml::Printing::IGetPreviewPageEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GetPreviewPageEventSourceType* pEventSource = nullptr;
 
@@ -263,10 +275,13 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_GetPreviewPage(_In_ ABI::Mi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_GetPreviewPage(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GetPreviewPageEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Printing::IGetPreviewPageEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Printing::IGetPreviewPageEventHandler*)tToken.value;
@@ -283,6 +298,7 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_GetPreviewPage(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::PrintDocumentGenerated::GetPaginateEventSourceNoRef(_Outptr_ PaginateEventSourceType** ppEventSource)
 {
@@ -306,6 +322,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_Paginate(_In_ ABI::Microsoft::UI::Xaml::Printing::IPaginateEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaginateEventSourceType* pEventSource = nullptr;
 
@@ -318,10 +336,13 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::add_Paginate(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_Paginate(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaginateEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Printing::IPaginateEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Printing::IPaginateEventHandler*)tToken.value;
@@ -338,11 +359,14 @@ IFACEMETHODIMP DirectUI::PrintDocumentGenerated::remove_Paginate(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::AddPage(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pPageVisual)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -365,9 +389,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PrintDocument_AddPage", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::AddPagesComplete()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -389,9 +417,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PrintDocument_AddPagesComplete", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::InvalidatePreview()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -413,9 +445,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PrintDocument_InvalidatePreview", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::SetPreviewPage(INT pageNumber, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pPageVisual)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -439,9 +475,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PrintDocument_SetPreviewPage", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PrintDocumentGenerated::SetPreviewPageCount(INT count, ABI::Microsoft::UI::Xaml::Printing::PreviewPageCountType type)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -465,6 +505,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PrintDocument_SetPreviewPageCount", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::PrintDocumentFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -490,6 +532,8 @@ HRESULT DirectUI::PrintDocumentFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::PrintDocumentFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Printing::IPrintDocument** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -510,6 +554,7 @@ IFACEMETHODIMP DirectUI::PrintDocumentFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -517,7 +562,10 @@ IFACEMETHODIMP DirectUI::PrintDocumentFactory::CreateInstance(_In_opt_ IInspecta
 
 IFACEMETHODIMP DirectUI::PrintDocumentFactory::get_DocumentSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PrintDocument_DocumentSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PrintDocument_DocumentSource, ppValue));
+    });
 }
 
 // Attached properties.

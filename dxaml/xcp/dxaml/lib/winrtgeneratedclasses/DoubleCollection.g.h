@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DoubleCollection_GUID "5e54181a-5b45-4480-b620-dac941726ed4"

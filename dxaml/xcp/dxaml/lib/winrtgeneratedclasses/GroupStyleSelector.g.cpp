@@ -52,6 +52,8 @@ HRESULT DirectUI::GroupStyleSelectorGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Methods.
 IFACEMETHODIMP DirectUI::GroupStyleSelectorGenerated::SelectGroupStyle(_In_opt_ IInspectable* pGroup, UINT level, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyle** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelectorOverrides* pVirtuals = NULL;
 
@@ -70,10 +72,14 @@ IFACEMETHODIMP DirectUI::GroupStyleSelectorGenerated::SelectGroupStyle(_In_opt_ 
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::GroupStyleSelectorGenerated::SelectGroupStyleCore(_In_opt_ IInspectable* pGroup, UINT level, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyle** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -89,6 +95,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "GroupStyleSelector_SelectGroupStyle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::GroupStyleSelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -110,6 +118,8 @@ HRESULT DirectUI::GroupStyleSelectorFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::GroupStyleSelectorFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -118,6 +128,7 @@ IFACEMETHODIMP DirectUI::GroupStyleSelectorFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::GroupStyleSelector,ABI::Microsoft::UI::Xaml::Controls::IGroupStyleSelector>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

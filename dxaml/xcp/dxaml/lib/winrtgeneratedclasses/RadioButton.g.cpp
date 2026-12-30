@@ -43,12 +43,20 @@ HRESULT DirectUI::RadioButtonGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::RadioButtonGenerated::get_GroupName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RadioButton_GroupName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RadioButtonGenerated::put_GroupName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RadioButton_GroupName, value));
+    });
+
 }
 
 // Events.
@@ -78,6 +86,8 @@ HRESULT DirectUI::RadioButtonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Factory methods.
 IFACEMETHODIMP DirectUI::RadioButtonFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRadioButton** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -98,12 +108,16 @@ IFACEMETHODIMP DirectUI::RadioButtonFactory::CreateInstance(_In_opt_ IInspectabl
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RadioButtonFactory::get_GroupNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RadioButton_GroupName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RadioButton_GroupName, ppValue));
+    });
 }
 
 // Attached properties.

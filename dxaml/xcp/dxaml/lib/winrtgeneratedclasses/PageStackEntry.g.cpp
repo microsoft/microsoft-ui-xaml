@@ -44,6 +44,8 @@ HRESULT DirectUI::PageStackEntryGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::PageStackEntryGenerated::get_NavigationTransitionInfo(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
@@ -51,6 +53,8 @@ IFACEMETHODIMP DirectUI::PageStackEntryGenerated::get_NavigationTransitionInfo(_
     IFC(m_pNavigationTransitionInfo.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PageStackEntryGenerated::put_NavigationTransitionInfo(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo* pValue)
 {
@@ -63,6 +67,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PageStackEntryGenerated::get_Parameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
@@ -70,6 +76,8 @@ IFACEMETHODIMP DirectUI::PageStackEntryGenerated::get_Parameter(_Outptr_result_m
     IFC(m_pParameter.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PageStackEntryGenerated::put_Parameter(_In_opt_ IInspectable* pValue)
 {
@@ -82,7 +90,11 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PageStackEntryGenerated::get_SourcePageType(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PageStackEntry_SourcePageType, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PageStackEntryGenerated::put_SourcePageType(ABI::Windows::UI::Xaml::Interop::TypeName value)
 {
@@ -117,18 +129,24 @@ HRESULT DirectUI::PageStackEntryFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::PageStackEntryFactory::CreateInstance(ABI::Windows::UI::Xaml::Interop::TypeName sourcePageType, _In_opt_ IInspectable* pParameter, _In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo* pNavigationTransitionInfo, _Outptr_ ABI::Microsoft::UI::Xaml::Navigation::IPageStackEntry** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(sourcePageType, pParameter, pNavigationTransitionInfo, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PageStackEntryFactory::get_SourcePageTypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PageStackEntry_SourcePageType, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PageStackEntry_SourcePageType, ppValue));
+    });
 }
 
 // Attached properties.

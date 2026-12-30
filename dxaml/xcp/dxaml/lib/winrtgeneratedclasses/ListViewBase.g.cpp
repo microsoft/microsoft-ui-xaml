@@ -65,132 +65,246 @@ HRESULT DirectUI::ListViewBaseGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_CanDragItems(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_CanDragItems, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_CanDragItems(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_CanDragItems, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_CanReorderItems(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_CanReorderItems, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_CanReorderItems(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_CanReorderItems, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_DataFetchSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_DataFetchSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_DataFetchSize(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_DataFetchSize, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_Footer(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_Footer, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_Footer(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_Footer, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_FooterTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_FooterTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_FooterTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_FooterTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_FooterTransitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_FooterTransitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_FooterTransitions(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_FooterTransitions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_HeaderTransitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_HeaderTransitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_HeaderTransitions(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_HeaderTransitions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IncrementalLoadingThreshold(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IncrementalLoadingThreshold, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IncrementalLoadingThreshold(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IncrementalLoadingThreshold, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IncrementalLoadingTrigger(_Out_ ABI::Microsoft::UI::Xaml::Controls::IncrementalLoadingTrigger* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IncrementalLoadingTrigger(ABI::Microsoft::UI::Xaml::Controls::IncrementalLoadingTrigger value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsActiveView(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsActiveView, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsActiveView(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsActiveView, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsItemClickEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsItemClickEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsItemClickEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsItemClickEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsMultiSelectCheckBoxEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsMultiSelectCheckBoxEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsMultiSelectCheckBoxEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsMultiSelectCheckBoxEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsRegisteredForCallbacks(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
@@ -198,45 +312,77 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsRegisteredForCallbacks(_Ou
     IFC(CValueBoxer::CopyValue(m_isRegisteredForCallbacks, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsRegisteredForCallbacks(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(CValueBoxer::CopyValue(value, &m_isRegisteredForCallbacks));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsSwipeEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsSwipeEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsSwipeEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsSwipeEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_IsZoomedInView(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsZoomedInView, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_IsZoomedInView(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_IsZoomedInView, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_ReorderMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ListViewReorderMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_ReorderMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_ReorderMode(ABI::Microsoft::UI::Xaml::Controls::ListViewReorderMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_ReorderMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SelectedItems(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -244,9 +390,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SelectedItems(_Outptr_result
     IFC(static_cast<ListViewBase*>(this)->get_SelectedItemsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SelectedRanges(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Data::ItemIndexRange*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -254,42 +404,76 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SelectedRanges(_Outptr_resul
     IFC(static_cast<ListViewBase*>(this)->get_SelectedRangesImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SelectionMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ListViewSelectionMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SelectionMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_SelectionMode(ABI::Microsoft::UI::Xaml::Controls::ListViewSelectionMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SelectionMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SemanticZoomOwner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SemanticZoomOwner, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_SemanticZoomOwner(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SemanticZoomOwner, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_ShowsScrollingPlaceholders(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_ShowsScrollingPlaceholders, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_ShowsScrollingPlaceholders(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_ShowsScrollingPlaceholders, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::get_SingleSelectionFollowsFocus(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SingleSelectionFollowsFocus, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::put_SingleSelectionFollowsFocus(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewBase_SingleSelectionFollowsFocus, value));
+    });
+
 }
 
 // Events.
@@ -315,6 +499,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ChoosingGroupHeaderContainer(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingGroupHeaderContainerEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChoosingGroupHeaderContainerEventSourceType* pEventSource = nullptr;
 
@@ -327,10 +513,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ChoosingGroupHeaderContainer
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ChoosingGroupHeaderContainer(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChoosingGroupHeaderContainerEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingGroupHeaderContainerEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingGroupHeaderContainerEventArgs*>*)tToken.value;
@@ -347,6 +536,7 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ChoosingGroupHeaderContai
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetChoosingItemContainerEventSourceNoRef(_Outptr_ ChoosingItemContainerEventSourceType** ppEventSource)
 {
@@ -370,6 +560,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ChoosingItemContainer(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingItemContainerEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChoosingItemContainerEventSourceType* pEventSource = nullptr;
 
@@ -382,10 +574,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ChoosingItemContainer(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ChoosingItemContainer(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ChoosingItemContainerEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingItemContainerEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ChoosingItemContainerEventArgs*>*)tToken.value;
@@ -402,6 +597,7 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ChoosingItemContainer(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetContainerContentChangingEventSourceNoRef(_Outptr_ ContainerContentChangingEventSourceType** ppEventSource)
 {
@@ -425,6 +621,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ContainerContentChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ContainerContentChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContainerContentChangingEventSourceType* pEventSource = nullptr;
 
@@ -437,10 +635,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ContainerContentChanging(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ContainerContentChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContainerContentChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ContainerContentChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ContainerContentChangingEventArgs*>*)tToken.value;
@@ -457,6 +658,7 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ContainerContentChanging(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetDragItemsCompletedEventSourceNoRef(_Outptr_ DragItemsCompletedEventSourceType** ppEventSource)
 {
@@ -480,6 +682,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_DragItemsCompleted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::DragItemsCompletedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragItemsCompletedEventSourceType* pEventSource = nullptr;
 
@@ -492,10 +696,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_DragItemsCompleted(_In_ ABI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_DragItemsCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragItemsCompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::DragItemsCompletedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::DragItemsCompletedEventArgs*>*)tToken.value;
@@ -512,6 +719,7 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_DragItemsCompleted(EventR
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetDragItemsStartingEventSourceNoRef(_Outptr_ DragItemsStartingEventSourceType** ppEventSource)
 {
@@ -535,6 +743,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_DragItemsStarting(_In_ ABI::Microsoft::UI::Xaml::Controls::IDragItemsStartingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragItemsStartingEventSourceType* pEventSource = nullptr;
 
@@ -547,10 +757,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_DragItemsStarting(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_DragItemsStarting(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragItemsStartingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IDragItemsStartingEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IDragItemsStartingEventHandler*)tToken.value;
@@ -567,6 +780,7 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_DragItemsStarting(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetItemClickEventSourceNoRef(_Outptr_ ItemClickEventSourceType** ppEventSource)
 {
@@ -590,6 +804,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ItemClick(_In_ ABI::Microsoft::UI::Xaml::Controls::IItemClickEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ItemClickEventSourceType* pEventSource = nullptr;
 
@@ -602,10 +818,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::add_ItemClick(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ItemClick(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ItemClickEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IItemClickEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IItemClickEventHandler*)tToken.value;
@@ -622,11 +841,14 @@ IFACEMETHODIMP DirectUI::ListViewBaseGenerated::remove_ItemClick(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::BuildTree(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -643,9 +865,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_BuildTree", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::CompleteViewChange()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -661,9 +887,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_CompleteViewChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::CompleteViewChangeFrom(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -680,9 +910,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_CompleteViewChangeFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::CompleteViewChangeTo(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -699,9 +933,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_CompleteViewChangeTo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::DeselectRange(_In_ ABI::Microsoft::UI::Xaml::Data::IItemIndexRange* pItemIndexRange)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -717,6 +955,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_DeselectRange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::GetRelativeScrollPosition(_In_ ABI::Microsoft::UI::Xaml::Controls::IListViewItemToKeyHandler* pItemToKeyProvider, _Out_ HSTRING* pReturnValue)
 {
@@ -739,6 +979,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::InitializeViewChange()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -754,9 +996,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_InitializeViewChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::IsBuildTreeSuspended(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -773,9 +1019,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_IsBuildTreeSuspended", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::IsDragSource(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -792,9 +1042,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_IsDragSource", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::LoadMoreItemsAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Data::LoadMoreItemsResult>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -811,9 +1065,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_LoadMoreItemsAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::MakeVisible(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -829,9 +1087,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_MakeVisible", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -848,9 +1110,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::PrepareConnectedAnimation(_In_ HSTRING key, _In_ IInspectable* pItem, _In_ HSTRING elementName, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimation** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -870,9 +1136,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_PrepareConnectedAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::ScrollIntoView(_In_opt_ IInspectable* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -888,9 +1158,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_ScrollIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::ScrollIntoViewWithAlignment(_In_ IInspectable* pItem, ABI::Microsoft::UI::Xaml::Controls::ScrollIntoViewAlignment alignment)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -906,9 +1180,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_ScrollIntoViewWithAlignment", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::ScrollIntoViewWithOptionalAnimation(_In_ IInspectable* pItem, ABI::Microsoft::UI::Xaml::Controls::ScrollIntoViewAlignment alignment, BOOLEAN disableAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -924,9 +1202,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_ScrollIntoViewWithOptionalAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::SelectAll()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -942,9 +1224,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_SelectAll", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::SelectRange(_In_ ABI::Microsoft::UI::Xaml::Data::IItemIndexRange* pItemIndexRange)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -960,9 +1246,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_SelectRange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::SetDesiredContainerUpdateDuration(ABI::Windows::Foundation::TimeSpan duration)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -978,6 +1268,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_SetDesiredContainerUpdateDuration", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::SetRelativeScrollPositionAsync(_In_ HSTRING relativeScrollPosition, _In_ ABI::Microsoft::UI::Xaml::Controls::IListViewKeyToItemHandler* pKeyToItemProvider, _Outptr_ ABI::Windows::Foundation::IAsyncAction** ppReturnValue)
 {
@@ -1001,6 +1293,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::ShutDownDeferredWork()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1016,9 +1310,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_ShutDownDeferredWork", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::StartViewChangeFrom(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1035,9 +1333,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_StartViewChangeFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::StartViewChangeTo(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pSource, _In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation* pDestination)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1054,9 +1356,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_StartViewChangeTo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseGenerated::TryStartConnectedAnimationAsync(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimation* pAnimation, _In_ IInspectable* pItem, _In_ HSTRING elementName, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<bool>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1076,6 +1382,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBase_TryStartConnectedAnimationAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ListViewBaseGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -1329,6 +1637,8 @@ HRESULT DirectUI::ListViewBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IListViewBase** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -1349,94 +1659,158 @@ IFACEMETHODIMP DirectUI::ListViewBaseFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_SelectionModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SelectionMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SelectionMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IsSwipeEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsSwipeEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsSwipeEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_CanDragItemsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_CanDragItems, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_CanDragItems, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_CanReorderItemsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_CanReorderItems, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_CanReorderItems, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IsItemClickEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsItemClickEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsItemClickEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_DataFetchSizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_DataFetchSize, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_DataFetchSize, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IncrementalLoadingThresholdProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IncrementalLoadingThreshold, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IncrementalLoadingThreshold, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IncrementalLoadingTriggerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_HeaderTransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_HeaderTransitions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_HeaderTransitions, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_FooterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_Footer, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_Footer, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_FooterTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_FooterTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_FooterTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_FooterTransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_FooterTransitions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_FooterTransitions, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_ShowsScrollingPlaceholdersProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_ShowsScrollingPlaceholders, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_ShowsScrollingPlaceholders, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_ReorderModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_ReorderMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_ReorderMode, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IsMultiSelectCheckBoxEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsMultiSelectCheckBoxEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsMultiSelectCheckBoxEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_SingleSelectionFollowsFocusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SingleSelectionFollowsFocus, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SingleSelectionFollowsFocus, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_SemanticZoomOwnerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SemanticZoomOwner, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_SemanticZoomOwner, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IsActiveViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsActiveView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsActiveView, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewBaseFactory::get_IsZoomedInViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsZoomedInView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewBase_IsZoomedInView, ppValue));
+    });
 }
 
 // Attached properties.

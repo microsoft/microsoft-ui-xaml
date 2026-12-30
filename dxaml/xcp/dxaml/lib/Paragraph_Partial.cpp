@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Paragraph.g.h"
 #include "InlineCollection.g.h"
 #include "Inline.g.h"
@@ -20,6 +21,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP
 DirectUI::Paragraph::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wfc::IVector<xaml_docs::Inline*> *pInlines = NULL;
     InlineCollection *pInlineCollection = NULL;
@@ -34,6 +38,8 @@ Cleanup:
 
     ReleaseInterface( pInlines );
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Paragraph::AppendAutomationPeerChildren(_In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAutomationPeerChildren, _In_ INT startPos, _In_ INT endPos)

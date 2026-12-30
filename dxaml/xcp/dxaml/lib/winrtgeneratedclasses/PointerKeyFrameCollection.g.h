@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PointerKeyFrameCollection_GUID "c6e57ab3-3fd5-4317-be5b-4cd102e04e12"

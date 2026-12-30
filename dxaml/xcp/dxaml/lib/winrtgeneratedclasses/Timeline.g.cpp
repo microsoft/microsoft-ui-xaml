@@ -44,57 +44,105 @@ HRESULT DirectUI::TimelineGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_AutoReverse(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_AutoReverse, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_AutoReverse(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_AutoReverse, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_BeginTime(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::TimeSpan>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_BeginTime, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_BeginTime(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::TimeSpan>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_BeginTime, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_Duration(_Out_ ABI::Microsoft::UI::Xaml::Duration* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_Duration, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_Duration(ABI::Microsoft::UI::Xaml::Duration value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_Duration, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_FillBehavior(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::FillBehavior* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_FillBehavior, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_FillBehavior(ABI::Microsoft::UI::Xaml::Media::Animation::FillBehavior value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_FillBehavior, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_RepeatBehavior(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::RepeatBehavior* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_RepeatBehavior, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_RepeatBehavior(ABI::Microsoft::UI::Xaml::Media::Animation::RepeatBehavior value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_RepeatBehavior, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::get_SpeedRatio(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Timeline_SpeedRatio, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineGenerated::put_SpeedRatio(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Timeline_SpeedRatio, value));
+    });
+
 }
 
 // Events.
@@ -120,6 +168,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TimelineGenerated::add_Completed(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompletedEventSourceType* pEventSource = nullptr;
 
@@ -132,10 +182,13 @@ IFACEMETHODIMP DirectUI::TimelineGenerated::add_Completed(_In_ ABI::Windows::Fou
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TimelineGenerated::remove_Completed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -152,6 +205,7 @@ IFACEMETHODIMP DirectUI::TimelineGenerated::remove_Completed(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -179,6 +233,8 @@ HRESULT DirectUI::TimelineFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Factory methods.
 IFACEMETHODIMP DirectUI::TimelineFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -199,32 +255,51 @@ IFACEMETHODIMP DirectUI::TimelineFactory::CreateInstance(_In_opt_ IInspectable* 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TimelineFactory::get_AutoReverseProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_AutoReverse, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_AutoReverse, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::get_BeginTimeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_BeginTime, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_BeginTime, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::get_DurationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_Duration, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_Duration, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::get_SpeedRatioProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_SpeedRatio, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_SpeedRatio, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::get_FillBehaviorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_FillBehavior, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_FillBehavior, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::get_RepeatBehaviorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_RepeatBehavior, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Timeline_RepeatBehavior, ppValue));
+    });
 }
 
 // Attached properties.
@@ -232,6 +307,8 @@ IFACEMETHODIMP DirectUI::TimelineFactory::get_RepeatBehaviorProperty(_Out_ ABI::
 // Static properties.
 IFACEMETHODIMP DirectUI::TimelineFactory::get_AllowDependentAnimations(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -239,15 +316,21 @@ IFACEMETHODIMP DirectUI::TimelineFactory::get_AllowDependentAnimations(_Out_ BOO
     IFC(get_AllowDependentAnimationsImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TimelineFactory::put_AllowDependentAnimations(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_AllowDependentAnimationsImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

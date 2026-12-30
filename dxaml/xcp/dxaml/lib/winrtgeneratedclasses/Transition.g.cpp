@@ -60,6 +60,8 @@ _Check_return_ HRESULT DirectUI::TransitionGenerated::put_GeneratedStaggerFuncti
 // Methods.
 IFACEMETHODIMP DirectUI::TransitionGenerated::CreateStoryboard(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, ABI::Windows::Foundation::Rect start, ABI::Windows::Foundation::Rect destination, ABI::Microsoft::UI::Xaml::TransitionTrigger transitionTrigger, _In_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Storyboard*>* pStoryboards, _Out_ ABI::Microsoft::UI::Xaml::TransitionParent* pParentForTransition)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,9 +78,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Transition_CreateStoryboard", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TransitionGenerated::ParticipatesInTransition(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, ABI::Microsoft::UI::Xaml::TransitionTrigger transitonTrigger, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -96,6 +102,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Transition_ParticipatesInTransition", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::TransitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -130,6 +138,8 @@ HRESULT DirectUI::TransitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Static methods.
 IFACEMETHODIMP DirectUI::TransitionFactory::CreateInstance(_In_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::ITransition** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -147,6 +157,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "Transition_CreateInstance", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

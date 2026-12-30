@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CalendarLayoutStrategy_GUID "7dc253eb-4830-4093-bb3b-5aaaeb74fc39"

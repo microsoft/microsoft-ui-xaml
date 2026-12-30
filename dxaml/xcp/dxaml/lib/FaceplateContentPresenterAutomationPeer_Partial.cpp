@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FaceplateContentPresenterAutomationPeer_partial.h"
 #include "ItemsControl.g.h"
 #include "ItemCollection.g.h"
@@ -16,19 +17,29 @@ using namespace DirectUISynonyms;
 // We are following ComboBoxItemAutomationPeer APIs here
 IFACEMETHODIMP FaceplateContentPresenterAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ComboBoxItem")).CopyTo(pReturnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // We are following ComboBoxItemAutomationPeer APIs here
 IFACEMETHODIMP FaceplateContentPresenterAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_ListItem;
     RRETURN(S_OK);
+
+    });
 }
 
 // Faceplate gets used for selected Item in ComboBox that has not yet been expanded. In this case
@@ -104,6 +115,9 @@ _Check_return_ HRESULT FaceplateContentPresenterAutomationPeer::GetSizeOfSetCore
 
 IFACEMETHODIMP FaceplateContentPresenterAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = nullptr;
 
     ctl::ComPtr<xaml::IUIElement> contentPresenterAsUIE;
@@ -163,4 +177,6 @@ IFACEMETHODIMP FaceplateContentPresenterAutomationPeer::GetNameCore(_Out_ HSTRIN
     IFC_RETURN(stringRepresentation.CopyTo(returnValue));
 
     return S_OK;
+
+    });
 }

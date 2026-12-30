@@ -469,6 +469,9 @@ IFACEMETHODIMP ModernCollectionBasePanel::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_layoutInProgress = true;
 
     auto guard = wil::scope_exit([this]()
@@ -510,6 +513,8 @@ IFACEMETHODIMP ModernCollectionBasePanel::MeasureOverride(
     *pReturnValue = m_estimatedSize;
 
     return S_OK;
+
+    });
 }
 
 // This method will detect the visible window, generate/recycle, measure, and pre-arrange
@@ -2008,6 +2013,9 @@ IFACEMETHODIMP ModernCollectionBasePanel::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
     UINT childrenCount = 0;
     wf::Rect adjustedVisibleWindow = {};
@@ -2291,6 +2299,8 @@ IFACEMETHODIMP ModernCollectionBasePanel::ArrangeOverride(
     IFC_RETURN(put_IsIgnoringTransitions(FALSE));
 
     return S_OK;
+
+    });
 }
 
 // returns an array of indices of all pinned elements by type

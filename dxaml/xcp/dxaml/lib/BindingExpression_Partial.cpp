@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BindingExpression.g.h"
 #include "TextBox.g.h"
 #include "UserControl.g.h"
@@ -26,7 +27,12 @@ IFACEMETHODIMP BindingOperations::SetBinding(
     _In_ IDependencyProperty *property,
     _In_ xaml_data::IBindingBase *binding)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return SetBindingImpl(target, property, binding);
+
+    });
 }
 
 _Check_return_ HRESULT BindingOperations::SetBindingImpl(

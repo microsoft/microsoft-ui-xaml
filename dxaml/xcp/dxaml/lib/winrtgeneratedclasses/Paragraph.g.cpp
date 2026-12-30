@@ -44,16 +44,28 @@ HRESULT DirectUI::ParagraphGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::ParagraphGenerated::get_Inlines(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Inline*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Paragraph_Inlines, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParagraphGenerated::get_TextIndent(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Paragraph_TextIndent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ParagraphGenerated::put_TextIndent(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Paragraph_TextIndent, value));
+    });
+
 }
 
 // Events.
@@ -82,7 +94,10 @@ HRESULT DirectUI::ParagraphFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 
 IFACEMETHODIMP DirectUI::ParagraphFactory::get_TextIndentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Paragraph_TextIndent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Paragraph_TextIndent, ppValue));
+    });
 }
 
 // Attached properties.

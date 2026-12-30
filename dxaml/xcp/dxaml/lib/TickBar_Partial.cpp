@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TickBar.g.h"
 #include "Slider.g.h"
 #include "Rectangle.g.h"
@@ -41,6 +42,9 @@ TickBar::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<DependencyObject> spTemplatedParent;
     ctl::ComPtr<ISlider> spParentSlider;
@@ -287,6 +291,8 @@ TickBar::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Overrides

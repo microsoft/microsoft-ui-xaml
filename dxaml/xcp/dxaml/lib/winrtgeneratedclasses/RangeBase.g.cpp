@@ -47,48 +47,88 @@ HRESULT DirectUI::RangeBaseGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::get_LargeChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RangeBase_LargeChange, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::put_LargeChange(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RangeBase_LargeChange, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::get_Maximum(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RangeBase_Maximum, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::put_Maximum(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RangeBase_Maximum, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::get_Minimum(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RangeBase_Minimum, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::put_Minimum(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RangeBase_Minimum, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::get_SmallChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RangeBase_SmallChange, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::put_SmallChange(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RangeBase_SmallChange, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::get_Value(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RangeBase_Value, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::put_Value(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RangeBase_Value, value));
+    });
+
 }
 
 // Events.
@@ -114,6 +154,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::add_ValueChanged(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IRangeBaseValueChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValueChangedEventSourceType* pEventSource = nullptr;
 
@@ -126,10 +168,13 @@ IFACEMETHODIMP DirectUI::RangeBaseGenerated::add_ValueChanged(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::remove_ValueChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValueChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IRangeBaseValueChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::Primitives::IRangeBaseValueChangedEventHandler*)tToken.value;
@@ -146,11 +191,14 @@ IFACEMETHODIMP DirectUI::RangeBaseGenerated::remove_ValueChanged(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::OnMaximumChanged(DOUBLE oldMaximum, DOUBLE newMaximum)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -166,6 +214,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RangeBase_OnMaximumChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::RangeBaseGenerated::OnMaximumChangedProtected(DOUBLE oldMaximum, DOUBLE newMaximum)
@@ -191,6 +241,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::OnMinimumChanged(DOUBLE oldMinimum, DOUBLE newMinimum)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -206,6 +258,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RangeBase_OnMinimumChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::RangeBaseGenerated::OnMinimumChangedProtected(DOUBLE oldMinimum, DOUBLE newMinimum)
@@ -231,6 +285,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::RangeBaseGenerated::OnValueChanged(DOUBLE oldValue, DOUBLE newValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -246,6 +302,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RangeBase_OnValueChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::RangeBaseGenerated::OnValueChangedProtected(DOUBLE oldValue, DOUBLE newValue)
@@ -351,6 +409,8 @@ HRESULT DirectUI::RangeBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Factory methods.
 IFACEMETHODIMP DirectUI::RangeBaseFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IRangeBase** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -371,28 +431,44 @@ IFACEMETHODIMP DirectUI::RangeBaseFactory::CreateInstance(_In_opt_ IInspectable*
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RangeBaseFactory::get_MinimumProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Minimum, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Minimum, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RangeBaseFactory::get_MaximumProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Maximum, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Maximum, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RangeBaseFactory::get_SmallChangeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_SmallChange, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_SmallChange, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RangeBaseFactory::get_LargeChangeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_LargeChange, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_LargeChange, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RangeBaseFactory::get_ValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Value, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RangeBase_Value, ppValue));
+    });
 }
 
 // Attached properties.

@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -27,14 +28,24 @@ namespace ctl
         // IInspectable (non-delegating) implementation
         IFACEMETHODIMP NonDelegatingQueryInterface(REFIID iid, void **ppValue) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return NonDelegatingQueryInterfaceBase(iid, ppValue);
-        }
+
+    });
+}
 
         // IInspectable (delegating) implementation
         IFACEMETHODIMP QueryInterface(REFIID iid, void **ppValue) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return QueryInterfaceBase(iid, ppValue);
-        }
+
+    });
+}
 
         HRESULT QueryInterfaceImplBase(_In_ REFIID iid, _Outptr_ void** ppObject) final
         {
@@ -48,32 +59,60 @@ namespace ctl
 
         IFACEMETHODIMP_(ULONG) NonDelegatingAddRef() final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return TBASE::AddRefImpl();
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) NonDelegatingRelease() final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return TBASE::ReleaseImpl();
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetRuntimeClassName(_Out_ HSTRING *pClassName) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return TBASE::GetRuntimeClassNameImpl(pClassName);
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetTrustLevel(_Out_ TrustLevel *trustLvl) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *trustLvl = BaseTrust; // Every XAML object currently is BaseTrust
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetIids(_Out_ ULONG *iidCount, _Outptr_ IID **iids) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return TBASE::GetIidsImpl(iidCount, iids);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) AddRef() final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             if (m_pControllingUnknown)
             {
                 return m_pControllingUnknown->AddRef();
@@ -82,10 +121,15 @@ namespace ctl
             {
                 return TBASE::AddRefImpl();
             }
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release() final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             if (m_pControllingUnknown)
             {
                 return m_pControllingUnknown->Release();
@@ -94,15 +138,25 @@ namespace ctl
             {
                 return TBASE::ReleaseImpl();
             }
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetRuntimeClassName(_Out_ HSTRING *pClassName) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return GetRuntimeClassNameBase(pClassName);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetTrustLevel(_Out_ TrustLevel *trustLvl) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (m_pControllingUnknown)
             {
                 return m_pControllingUnknown->GetTrustLevel(trustLvl);
@@ -112,10 +166,15 @@ namespace ctl
                 *trustLvl = BaseTrust; // Every XAML object is BaseTrust currently
                 return S_OK;
             }
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetIids(_Out_ ULONG *iidCount, _Outptr_result_buffer_all_maybenull_(*iidCount) IID **iids) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (m_pControllingUnknown)
             {
                 return m_pControllingUnknown->GetIids(iidCount, iids);
@@ -124,7 +183,9 @@ namespace ctl
             {
                 return TBASE::GetIidsImpl(iidCount, iids);
             }
-        }
+
+    });
+}
 
     public:
 

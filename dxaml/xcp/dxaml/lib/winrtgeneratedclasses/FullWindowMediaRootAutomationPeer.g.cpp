@@ -43,6 +43,8 @@ HRESULT DirectUI::FullWindowMediaRootAutomationPeerGenerated::QueryInterfaceImpl
 // Properties.
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_InteractionState(_Out_ ABI::Microsoft::UI::Xaml::Automation::WindowInteractionState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,9 +52,13 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_Interac
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_InteractionStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_IsModal(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -60,9 +66,13 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_IsModal
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_IsModalImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_IsTopmost(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -70,9 +80,13 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_IsTopmo
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_IsTopmostImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_Maximizable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -80,9 +94,13 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_Maximiz
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_MaximizableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_Minimizable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -90,9 +108,13 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_Minimiz
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_MinimizableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_VisualState(_Out_ ABI::Microsoft::UI::Xaml::Automation::WindowVisualState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -100,6 +122,8 @@ IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::get_VisualS
     IFC(static_cast<FullWindowMediaRootAutomationPeer*>(this)->get_VisualStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -107,6 +131,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::Close()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -122,9 +148,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FullWindowMediaRootAutomationPeer_Close", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::SetVisualState(ABI::Microsoft::UI::Xaml::Automation::WindowVisualState state)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -140,9 +170,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FullWindowMediaRootAutomationPeer_SetVisualState", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FullWindowMediaRootAutomationPeerGenerated::WaitForInputIdle(INT milliseconds, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -159,6 +193,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FullWindowMediaRootAutomationPeer_WaitForInputIdle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

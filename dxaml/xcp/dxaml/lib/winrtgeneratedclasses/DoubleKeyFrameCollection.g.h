@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DoubleKeyFrameCollection_GUID "9854aadc-4b24-487b-a77e-fa5061e482f5"

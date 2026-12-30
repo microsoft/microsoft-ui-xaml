@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "AddPagesEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::AddPagesEventArgsGenerated::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::AddPagesEventArgsGenerated::get_PrintTaskOptions(_Outptr_result_maybenull_ ABI::Windows::Graphics::Printing::IPrintTaskOptionsCore** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -58,6 +61,8 @@ IFACEMETHODIMP DirectUI::AddPagesEventArgsGenerated::get_PrintTaskOptions(_Outpt
     IFC(static_cast<AddPagesEventArgs*>(this)->get_PrintTaskOptionsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AddPagesEventArgsGenerated::put_PrintTaskOptions(_In_opt_ ABI::Windows::Graphics::Printing::IPrintTaskOptionsCore* pValue)
 {

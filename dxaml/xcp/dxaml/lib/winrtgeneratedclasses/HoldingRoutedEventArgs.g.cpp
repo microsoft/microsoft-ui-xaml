@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "HoldingRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::HoldingRoutedEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_PointerDeviceType(_Out_ ABI::Microsoft::UI::Input::PointerDeviceType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_PointerDeviceType(_Out_ ABI
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_HoldingState(_Out_ ABI::Microsoft::UI::Input::HoldingState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -84,9 +91,13 @@ IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_HoldingState(_Out_ ABI::Mic
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -102,9 +113,13 @@ IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pVal
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -118,11 +133,15 @@ IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::put_Handled(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::HoldingRoutedEventArgs::GetPosition(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pRelativeTo, _Out_ ABI::Windows::Foundation::Point* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -147,6 +166,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "HoldingRoutedEventArgs_GetPosition", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

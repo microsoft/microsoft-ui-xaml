@@ -466,6 +466,8 @@ HRESULT DirectUI::MediaTransportControlsFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -486,108 +488,184 @@ IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::CreateInstance(_In_opt_ 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsZoomButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsZoomButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsZoomButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsZoomEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsZoomEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsZoomEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsFastForwardButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastForwardButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastForwardButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsFastForwardEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastForwardEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastForwardEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsFastRewindButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastRewindButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastRewindButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsFastRewindEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastRewindEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsFastRewindEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsStopButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsStopButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsStopButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsStopEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsStopEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsStopEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsVolumeButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsVolumeButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsVolumeButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsVolumeEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsVolumeEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsVolumeEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsPlaybackRateButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPlaybackRateButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPlaybackRateButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsPlaybackRateEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPlaybackRateEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPlaybackRateEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSeekBarVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSeekBarVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSeekBarVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSeekEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSeekEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSeekEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsCompactProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsCompact, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsCompact, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSkipForwardButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipForwardButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipForwardButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSkipForwardEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipForwardEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipForwardEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSkipBackwardButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipBackwardButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipBackwardButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsSkipBackwardEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipBackwardEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsSkipBackwardEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsNextTrackButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsNextTrackButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsNextTrackButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsPreviousTrackButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPreviousTrackButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsPreviousTrackButtonVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_FastPlayFallbackBehaviourProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_FastPlayFallbackBehaviour, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_FastPlayFallbackBehaviour, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_ShowAndHideAutomaticallyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_ShowAndHideAutomatically, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_ShowAndHideAutomatically, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsRepeatEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsRepeatEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsRepeatEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaTransportControlsFactory::get_IsRepeatButtonVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsRepeatButtonVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControls_IsRepeatButtonVisible, ppValue));
+    });
 }
 
 // Attached properties.

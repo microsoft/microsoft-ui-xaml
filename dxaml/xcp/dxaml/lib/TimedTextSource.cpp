@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TimedTextSource.h"
 #include "MediaPlayerElement.g.h"
 #include "MediaTransportControls.g.h"
@@ -522,9 +523,14 @@ Cleanup:
 IFACEMETHODIMP
 CTimedTextSource::SetMTCOffset(_In_ double offset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_cueRenderer.SetMTCOffset(offset));
 
     return S_OK;
+
+    });
 }
 
 // Clear all the timed text cues currently on the screen
@@ -541,6 +547,9 @@ void CTimedTextSource::ClearCues()
 IFACEMETHODIMP
 CTimedTextSource::ResetActiveCues()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_spCurrentItem)
@@ -613,6 +622,8 @@ CTimedTextSource::ResetActiveCues()
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT

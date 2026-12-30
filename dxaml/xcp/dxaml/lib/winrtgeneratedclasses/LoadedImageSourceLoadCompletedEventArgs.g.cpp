@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "LoadedImageSourceLoadCompletedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::LoadedImageSourceLoadCompletedEventArgs::QueryInterfaceImpl(_I
 // Properties.
 IFACEMETHODIMP DirectUI::LoadedImageSourceLoadCompletedEventArgs::get_Status(_Out_ ABI::Microsoft::UI::Xaml::Media::LoadedImageSourceLoadStatus* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::LoadedImageSourceLoadCompletedEventArgs::get_Status(_Ou
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LoadedImageSourceLoadCompletedEventArgs::put_Status(ABI::Microsoft::UI::Xaml::Media::LoadedImageSourceLoadStatus value)
 {

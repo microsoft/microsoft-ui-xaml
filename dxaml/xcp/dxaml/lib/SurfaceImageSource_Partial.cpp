@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SurfaceImageSource.g.h"
 #include "DCompSurfaceFactoryManager.h"
 
@@ -51,6 +52,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::SetDevice(_In_ IDXGIDevice* pDevice)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -59,6 +63,8 @@ SurfaceImageSource::SetDevice(_In_ IDXGIDevice* pDevice)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -70,6 +76,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::BeginDraw(_In_ RECT updateRect, _Outptr_ IDXGISurface** ppSurface, _Out_ POINT* pOffset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IUnknown *pUnknown = NULL;
@@ -100,6 +109,8 @@ Cleanup:
     ReleaseInterface(pUnknown);
 
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -111,6 +122,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::EndDraw()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -119,6 +133,8 @@ SurfaceImageSource::EndDraw()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -132,6 +148,9 @@ IFACEMETHODIMP
 SurfaceImageSource::SetDeviceWithD2D(
     _In_ IUnknown*  pDevice)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -140,6 +159,8 @@ SurfaceImageSource::SetDeviceWithD2D(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -155,6 +176,9 @@ SurfaceImageSource::BeginDrawWithD2D(
     _Outptr_ IUnknown** ppSurface,
     _Out_ POINT* pOffset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     XPOINT xpoint;
@@ -181,6 +205,8 @@ SurfaceImageSource::BeginDrawWithD2D(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -192,6 +218,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::EndDrawWithD2D()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -200,6 +229,8 @@ SurfaceImageSource::EndDrawWithD2D()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -212,6 +243,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::SuspendDraw()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     bool calledFromUIThread = SUCCEEDED(CheckThread());
@@ -220,6 +254,8 @@ SurfaceImageSource::SuspendDraw()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -231,6 +267,9 @@ Cleanup:
 IFACEMETHODIMP
 SurfaceImageSource::ResumeDraw()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     bool calledFromUIThread = SUCCEEDED(CheckThread());
@@ -239,6 +278,8 @@ SurfaceImageSource::ResumeDraw()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 

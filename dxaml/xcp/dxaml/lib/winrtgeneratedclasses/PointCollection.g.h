@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PointCollection_GUID "78c97fd6-09b0-4b74-a6bc-52f58d7b909a"

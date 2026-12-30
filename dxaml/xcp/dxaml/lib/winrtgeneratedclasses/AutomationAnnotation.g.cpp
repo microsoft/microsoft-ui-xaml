@@ -44,21 +44,37 @@ HRESULT DirectUI::AutomationAnnotation::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::AutomationAnnotation::get_Element(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutomationAnnotation_Element, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationAnnotation::put_Element(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutomationAnnotation_Element, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationAnnotation::get_Type(_Out_ ABI::Microsoft::UI::Xaml::Automation::AnnotationType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutomationAnnotation_Type, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutomationAnnotation::put_Type(ABI::Microsoft::UI::Xaml::Automation::AnnotationType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutomationAnnotation_Type, value));
+    });
+
 }
 
 // Events.
@@ -88,31 +104,43 @@ HRESULT DirectUI::AutomationAnnotationFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::AutomationAnnotationFactory::CreateInstance(ABI::Microsoft::UI::Xaml::Automation::AnnotationType type, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::IAutomationAnnotation** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(type, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::AutomationAnnotationFactory::CreateWithElementParameter(ABI::Microsoft::UI::Xaml::Automation::AnnotationType type, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::IAutomationAnnotation** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pElement, "element");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateWithElementParameterImpl(type, pElement, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AutomationAnnotationFactory::get_TypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationAnnotation_Type, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationAnnotation_Type, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutomationAnnotationFactory::get_ElementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationAnnotation_Element, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationAnnotation_Element, ppValue));
+    });
 }
 
 // Attached properties.

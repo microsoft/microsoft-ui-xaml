@@ -45,6 +45,8 @@ HRESULT DirectUI::TextAdapterGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::get_DocumentRange(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Automation::Provider::ITextRangeProvider** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -52,6 +54,8 @@ IFACEMETHODIMP DirectUI::TextAdapterGenerated::get_DocumentRange(_Outptr_result_
     IFC(static_cast<TextAdapter*>(this)->get_DocumentRangeImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextAdapterGenerated::get_Owner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
@@ -59,6 +63,8 @@ _Check_return_ HRESULT DirectUI::TextAdapterGenerated::get_Owner(_Outptr_result_
 }
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::get_SupportedTextSelection(_Out_ ABI::Microsoft::UI::Xaml::Automation::SupportedTextSelection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -66,6 +72,8 @@ IFACEMETHODIMP DirectUI::TextAdapterGenerated::get_SupportedTextSelection(_Out_ 
     IFC(static_cast<TextAdapter*>(this)->get_SupportedTextSelectionImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -73,6 +81,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::GetSelection(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::ITextRangeProvider*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -89,9 +99,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextAdapter_GetSelection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::GetVisibleRanges(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::ITextRangeProvider*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -108,9 +122,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextAdapter_GetVisibleRanges", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::RangeFromChild(_In_ ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple* pChildElement, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Provider::ITextRangeProvider** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -128,9 +146,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextAdapter_RangeFromChild", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextAdapterGenerated::RangeFromPoint(ABI::Windows::Foundation::Point screenLocation, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Provider::ITextRangeProvider** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -147,6 +169,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextAdapter_RangeFromPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

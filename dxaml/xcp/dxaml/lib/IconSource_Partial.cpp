@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "IconElement.g.h"
 #include "IconSource.g.h"
 #include "PropertyChangedParamsHelper.h"
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP IconSource::CreateIconElement(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IIconElement> element;
     IFC_RETURN(IconSourceGenerated::CreateIconElement(&element));
     
@@ -32,6 +36,8 @@ IFACEMETHODIMP IconSource::CreateIconElement(_Outptr_ ABI::Microsoft::UI::Xaml::
     
     *returnValue = element.Detach();
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT IconSource::CreateIconElementCoreImpl(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** returnValue)

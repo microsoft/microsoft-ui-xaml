@@ -43,12 +43,20 @@ HRESULT DirectUI::SymbolIconGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::SymbolIconGenerated::get_Symbol(_Out_ ABI::Microsoft::UI::Xaml::Controls::Symbol* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SymbolIcon_Symbol, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SymbolIconGenerated::put_Symbol(ABI::Microsoft::UI::Xaml::Controls::Symbol value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SymbolIcon_Symbol, value));
+    });
+
 }
 
 // Events.
@@ -78,18 +86,24 @@ HRESULT DirectUI::SymbolIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::SymbolIconFactory::CreateInstanceWithSymbol(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithSymbolImpl(symbol, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SymbolIconFactory::get_SymbolProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SymbolIcon_Symbol, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SymbolIcon_Symbol, ppValue));
+    });
 }
 
 // Attached properties.

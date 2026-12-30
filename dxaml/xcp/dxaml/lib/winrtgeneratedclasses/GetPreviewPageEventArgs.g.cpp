@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "GetPreviewPageEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,12 +52,16 @@ CEventArgs* DirectUI::GetPreviewPageEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::GetPreviewPageEventArgs::get_PageNumber(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_pageNumber, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::GetPreviewPageEventArgs::put_PageNumber(INT value)
 {

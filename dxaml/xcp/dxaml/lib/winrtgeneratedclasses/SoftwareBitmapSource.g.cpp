@@ -51,6 +51,8 @@ HRESULT DirectUI::SoftwareBitmapSourceGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Methods.
 IFACEMETHODIMP DirectUI::SoftwareBitmapSourceGenerated::SetBitmapAsync(_In_opt_ ABI::Windows::Graphics::Imaging::ISoftwareBitmap* pSoftwareBitmap, _Outptr_ ABI::Windows::Foundation::IAsyncAction** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -67,6 +69,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SoftwareBitmapSource_SetBitmapAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

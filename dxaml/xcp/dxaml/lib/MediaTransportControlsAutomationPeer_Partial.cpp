@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MediaTransportControlsAutomationPeer.g.h"
 #include "MediaTransportControls.g.h"
 using namespace DirectUI;
@@ -46,13 +47,23 @@ Cleanup:
 }
 
 IFACEMETHODIMP MediaTransportControlsAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
-{   
+{
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MediaTransportControls")).CopyTo(returnValue);
+
+    });
 }
 
 IFACEMETHODIMP MediaTransportControlsAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     *pReturnValue = xaml_automation_peers::AutomationControlType_Custom;
     return hr;
+
+    });
 }

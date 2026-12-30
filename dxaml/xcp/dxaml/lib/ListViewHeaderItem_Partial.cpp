@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewHeaderItem.g.h"
 #include "ListViewHeaderItemAutomationPeer.g.h"
 
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 // Create ListViewHeaderItemAutomationPeer to represent the ListViewHeaderItem.
 IFACEMETHODIMP ListViewHeaderItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IListViewHeaderItemAutomationPeer> spListViewHeaderItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IListViewHeaderItemAutomationPeerFactory> spListViewHeaderItemAPFactory;
@@ -31,4 +35,6 @@ IFACEMETHODIMP ListViewHeaderItem::OnCreateAutomationPeer(_Outptr_ xaml_automati
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

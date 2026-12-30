@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ContentDialogButtonClickEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,25 +48,35 @@ HRESULT DirectUI::ContentDialogButtonClickEventArgsGenerated::QueryInterfaceImpl
 // Properties.
 IFACEMETHODIMP DirectUI::ContentDialogButtonClickEventArgsGenerated::get_Cancel(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_cancel, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogButtonClickEventArgsGenerated::put_Cancel(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_cancel));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ContentDialogButtonClickEventArgsGenerated::GetDeferral(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IContentDialogButtonClickDeferral** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -81,6 +92,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialogButtonClickEventArgs_GetDeferral", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

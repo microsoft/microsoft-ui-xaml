@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ButtonBase.g.h"
 #include "PointerRoutedEventArgs.g.h"
 #include "ButtonBaseKeyProcess.h"
@@ -388,12 +389,17 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnGotFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(UpdateVisualState());
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Release pointer capture if we already had it.
@@ -421,6 +427,9 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnLostFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_controls::ClickMode nClickMode = xaml_controls::ClickMode_Release;
 
@@ -445,12 +454,17 @@ IFACEMETHODIMP ButtonBase::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // KeyDown event handler.
 IFACEMETHODIMP ButtonBase::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bHandled = FALSE;
     wsy::VirtualKey nKey = wsy::VirtualKey_None;
@@ -494,6 +508,8 @@ IFACEMETHODIMP ButtonBase::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handles the KeyDown event for ButtonBase.
@@ -525,6 +541,9 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bHandled = FALSE;
     wsy::VirtualKey nKey = wsy::VirtualKey_None;
@@ -545,6 +564,8 @@ IFACEMETHODIMP ButtonBase::OnKeyUp(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handle key up events.
@@ -559,6 +580,9 @@ void ButtonBase::OnKeyUpInternal(
 IFACEMETHODIMP ButtonBase::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_controls::ClickMode nClickMode = xaml_controls::ClickMode_Release;
     BOOLEAN bIsEnabled = FALSE;
@@ -579,12 +603,17 @@ IFACEMETHODIMP ButtonBase::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExited event handler.
 IFACEMETHODIMP ButtonBase::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_controls::ClickMode nClickMode = xaml_controls::ClickMode_Release;
     BOOLEAN bIsEnabled = FALSE;
@@ -604,6 +633,8 @@ IFACEMETHODIMP ButtonBase::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Determine if the pointer is above the button based on its last known position.
@@ -639,6 +670,9 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
     xaml_controls::ClickMode nClickMode = xaml_controls::ClickMode_Release;
@@ -665,6 +699,8 @@ IFACEMETHODIMP ButtonBase::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Capture the pointer.
@@ -687,6 +723,9 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bHandled = FALSE;
     BOOLEAN bIsEnabled = FALSE;
@@ -744,12 +783,17 @@ IFACEMETHODIMP ButtonBase::OnPointerPressed(
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP ButtonBase::OnPointerReleased(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     GestureModes gestureFollowing = GestureModes::None;
     BOOLEAN bHandled = FALSE;
@@ -808,6 +852,8 @@ IFACEMETHODIMP ButtonBase::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ButtonBase::PerformPointerUpAction()
@@ -831,6 +877,9 @@ Cleanup:
 IFACEMETHODIMP ButtonBase::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
@@ -861,6 +910,8 @@ IFACEMETHODIMP ButtonBase::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ButtonBase::OnRightTappedUnhandled(
@@ -887,6 +938,9 @@ Cleanup:
 // Apply a template to the ButtonBase.
 IFACEMETHODIMP ButtonBase::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ButtonBaseGenerated::OnApplyTemplate());
@@ -896,6 +950,8 @@ IFACEMETHODIMP ButtonBase::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Raises the Click routed event.

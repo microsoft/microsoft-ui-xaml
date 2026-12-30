@@ -171,6 +171,9 @@ ContentDialog::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
 IFACEMETHODIMP ContentDialog::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_isSmokeLayerATemplatePart)
     {
         m_isSmokeLayerATemplatePart = false;
@@ -180,7 +183,7 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
     IFC_RETURN(DetachEventHandlers());
     m_tpDialogShowingStates.Clear();
 
-    IFC_RETURN(__super::OnApplyTemplate());
+    IFC_RETURN(ContentDialogGenerated::OnApplyTemplate());
 
     m_isLayoutRootTransplanted = false;
 
@@ -324,15 +327,20 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ContentDialog::ArrangeOverride(
     wf::Size arrangeSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_isShowing)
     {
-        IFC_RETURN(__super::ArrangeOverride(arrangeSize, returnValue));
+        IFC_RETURN(ContentDialogGenerated::ArrangeOverride(arrangeSize, returnValue));
     }
     else
     {
@@ -341,6 +349,8 @@ IFACEMETHODIMP ContentDialog::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ContentDialog::ChangeVisualState(_In_ bool useTransitions)

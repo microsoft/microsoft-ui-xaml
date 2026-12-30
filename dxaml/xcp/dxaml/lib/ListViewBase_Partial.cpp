@@ -5,6 +5,7 @@
 //      ListViewBase displays a rich, interactive collection of items.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBase.g.h"
 #include "ListViewBaseAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -235,8 +236,13 @@ Cleanup:
 
 IFACEMETHODIMP ListViewBase::get_ShowsScrollingPlaceholders(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pValue = m_showsScrollingPlaceholdersLocal;
     RRETURN(S_OK);
+
+    });
 }
 
 // Called when a ListViewBaseItem is getting a new data item to display.
@@ -244,6 +250,9 @@ IFACEMETHODIMP ListViewBase::PrepareContainerForItemOverride(
     _In_ xaml::IDependencyObject* element,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(element);
@@ -268,6 +277,8 @@ IFACEMETHODIMP ListViewBase::PrepareContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBase::PreProcessContentPreparation(
@@ -362,6 +373,9 @@ IFACEMETHODIMP ListViewBase::ClearContainerForItemOverride(
     _In_ xaml::IDependencyObject* element,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(element);
@@ -414,6 +428,8 @@ IFACEMETHODIMP ListViewBase::ClearContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Causes the object to scroll into view.  If it is not visible, it is aligned
@@ -462,6 +478,9 @@ _Check_return_ HRESULT ListViewBase::ScrollIntoViewWithOptionalAnimationImpl(
 IFACEMETHODIMP ListViewBase::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -497,12 +516,17 @@ IFACEMETHODIMP ListViewBase::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user releases a pointer over the ListViewBase.
 IFACEMETHODIMP ListViewBase::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     IFCPTR(pArgs);
@@ -547,12 +571,17 @@ IFACEMETHODIMP ListViewBase::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the ListViewBase or its children lose mouse capture.
 IFACEMETHODIMP ListViewBase::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     bool isOriginalSource = false;
 
@@ -604,11 +633,16 @@ IFACEMETHODIMP ListViewBase::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Apply a template to the ListViewBase.
 IFACEMETHODIMP ListViewBase::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_tpScrollViewer)
@@ -654,6 +688,8 @@ IFACEMETHODIMP ListViewBase::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // sets a clip the same size as we are, so that elements can portal and be clipped appropriately
@@ -731,6 +767,9 @@ IFACEMETHODIMP ListViewBase::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // allow panel to arrange
@@ -748,12 +787,17 @@ IFACEMETHODIMP ListViewBase::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBase::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* pDesired)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     // Trace whether the layout configuration allows virtualization.
@@ -802,6 +846,8 @@ IFACEMETHODIMP ListViewBase::MeasureOverride(
 
 Cleanup:
     RRETURN(ListViewBaseGenerated::MeasureOverride(availableSize, pDesired));
+
+    });
 }
 
 // In case of DataVirtualization, if number of of items on screen are less than availableSize,
@@ -2742,6 +2788,9 @@ ListViewBase::CanRecycleContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pCanRecycleContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     bool isDraggedContainer = false;
 
@@ -2751,15 +2800,22 @@ ListViewBase::CanRecycleContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ListViewBase::SuggestContainerForContainerFromItemLookup(
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // yay, i might know better
     m_spContainerBeingClicked.CopyTo(ppContainer);
     RRETURN(S_OK);
+
+    });
 }
 
 // Sets up a link from group header to parent LVB used to relay calls.  Used only for modern panels.
@@ -2768,6 +2824,9 @@ ListViewBase::PrepareGroupContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ xaml_data::ICollectionViewGroup* pGroup)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseGenerated::PrepareGroupContainer(pContainer, pGroup));
@@ -2781,6 +2840,8 @@ ListViewBase::PrepareGroupContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Clears a link from group header to parent LVB used to relay calls.  Used only for modern panels.
@@ -2789,6 +2850,9 @@ ListViewBase::ClearGroupContainerForGroup(
     _In_ xaml::IDependencyObject* pContainer,
     _In_opt_ xaml_data::ICollectionViewGroup* pGroup)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseGenerated::ClearGroupContainerForGroup(pContainer, pGroup));
@@ -2802,6 +2866,8 @@ ListViewBase::ClearGroupContainerForGroup(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the ListViewBase has been constructed and added to the visual

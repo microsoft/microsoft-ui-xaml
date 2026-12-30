@@ -43,12 +43,16 @@ HRESULT DirectUI::DependencyPropertyChangedEventArgsGenerated::QueryInterfaceImp
 // Properties.
 IFACEMETHODIMP DirectUI::DependencyPropertyChangedEventArgsGenerated::get_NewValue(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pNewValue.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DependencyPropertyChangedEventArgsGenerated::put_NewValue(_In_opt_ IInspectable* pValue)
 {
@@ -60,12 +64,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DependencyPropertyChangedEventArgsGenerated::get_OldValue(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pOldValue.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DependencyPropertyChangedEventArgsGenerated::put_OldValue(_In_opt_ IInspectable* pValue)
 {
@@ -77,6 +85,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DependencyPropertyChangedEventArgsGenerated::get_Property(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -84,6 +94,8 @@ IFACEMETHODIMP DirectUI::DependencyPropertyChangedEventArgsGenerated::get_Proper
     IFC(static_cast<DependencyPropertyChangedEventArgs*>(this)->get_PropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.

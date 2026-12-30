@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -64,6 +65,9 @@ public:
     // IReference Interface
     IFACEMETHODIMP get_Value(_Out_ T* pVal)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (pVal == nullptr)
         {
             return E_INVALIDARG;
@@ -71,56 +75,258 @@ public:
 
         *pVal = m_val;
         return S_OK;
-    }
+
+    });
+}
 
     // IPropertyValue Interface
     STDMETHODIMP get_Type(_Out_ wf::PropertyType *valueType)  {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         // CValueBoxer needs enum references to be IPropertyValues and to
         // return OtherType as their type in order to call the correct EnumObject
         // boxing/unboxing functions.
         *valueType = wf::PropertyType::PropertyType_OtherType;
         return S_OK;
-    }
 
-    STDMETHODIMP get_IsNumericScalar(_Out_ boolean * /* value */) { return E_FAIL; }
-    STDMETHODIMP GetInspectable(_Out_ IInspectable ** /* value */) { return E_FAIL; }
-    STDMETHODIMP GetUInt8(_Out_ BYTE * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt16(_Out_ UINT16 * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInt16(_Out_ INT16 * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInt32(_Out_ INT32 * value ) { return ReferenceHelpers::GetInt32(m_val, value); }
-    STDMETHODIMP GetUInt32(_Out_ UINT32 * value ){ return ReferenceHelpers::GetUInt32(m_val, value); }
-    STDMETHODIMP GetInt64(_Out_ INT64 * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt64(_Out_ UINT64 * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetSingle(_Out_ FLOAT * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetDouble(_Out_ DOUBLE * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetChar16(_Out_ WCHAR * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetBoolean(_Out_ boolean * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetString(_Outptr_result_maybenull_ HSTRING * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetGuid(_Out_ GUID * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetDateTime(_Out_ wf::DateTime * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetTimeSpan(_Out_ wf::TimeSpan * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetPoint(_Out_ wf::Point * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetSize(_Out_ wf::Size * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetRect(_Out_ wf::Rect * /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt8Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ BYTE ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT16 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInt16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT16 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInt32Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT32 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt32Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT32 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInt64Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT64 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetUInt64Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT64 ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetSingleArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ FLOAT ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetDoubleArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ DOUBLE ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetChar16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ WCHAR ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetBooleanArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ boolean ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetStringArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ HSTRING ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetInspectableArray(_Out_ UINT32* /* length */, _Out_ IInspectable *** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetGuidArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ GUID ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetDateTimeArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::DateTime ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetTimeSpanArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::TimeSpan ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetPointArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Point ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetSizeArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Size ** /* value */) { return E_NOTIMPL; }
-    STDMETHODIMP GetRectArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Rect ** /* value */) { return E_NOTIMPL; }
+    });
+}
+
+    STDMETHODIMP get_IsNumericScalar(_Out_ boolean * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_FAIL;
+    });
+}
+    STDMETHODIMP GetInspectable(_Out_ IInspectable ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_FAIL;
+    });
+}
+    STDMETHODIMP GetUInt8(_Out_ BYTE * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt16(_Out_ UINT16 * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInt16(_Out_ INT16 * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInt32(_Out_ INT32 * value ) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return ReferenceHelpers::GetInt32(m_val, value);
+    });
+}
+    STDMETHODIMP GetUInt32(_Out_ UINT32 * value ){
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return ReferenceHelpers::GetUInt32(m_val, value);
+    });
+}
+    STDMETHODIMP GetInt64(_Out_ INT64 * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt64(_Out_ UINT64 * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetSingle(_Out_ FLOAT * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetDouble(_Out_ DOUBLE * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetChar16(_Out_ WCHAR * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetBoolean(_Out_ boolean * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetString(_Outptr_result_maybenull_ HSTRING * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetGuid(_Out_ GUID * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetDateTime(_Out_ wf::DateTime * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetTimeSpan(_Out_ wf::TimeSpan * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetPoint(_Out_ wf::Point * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetSize(_Out_ wf::Size * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetRect(_Out_ wf::Rect * /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt8Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ BYTE ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT16 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInt16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT16 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInt32Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT32 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt32Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT32 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInt64Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ INT64 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetUInt64Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ UINT64 ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetSingleArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ FLOAT ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetDoubleArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ DOUBLE ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetChar16Array(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ WCHAR ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetBooleanArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ boolean ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetStringArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ HSTRING ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetInspectableArray(_Out_ UINT32* /* length */, _Out_ IInspectable *** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetGuidArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ GUID ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetDateTimeArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::DateTime ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetTimeSpanArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::TimeSpan ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetPointArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Point ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetSizeArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Size ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
+    STDMETHODIMP GetRectArray(_Out_ UINT32* /* length */, _Outptr_result_maybenull_ wf::Rect ** /* value */) {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return E_NOTIMPL;
+    });
+}
 
 private:
     T m_val{};

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutoSuggestBox.g.h"
 #include "AutoSuggestBox_Partial.h"
 #include "ListView_Partial.h"
@@ -161,6 +162,9 @@ _Check_return_ HRESULT
 
 IFACEMETHODIMP AutoSuggestBox::put_IsSuggestionListOpen(_In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AutoSuggestBoxGenerated::put_IsSuggestionListOpen(value));
 
     // When we programmatically set IsSuggestionListOpen to true, we want to take focus.
@@ -171,11 +175,16 @@ IFACEMETHODIMP AutoSuggestBox::put_IsSuggestionListOpen(_In_ BOOLEAN value)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 AutoSuggestBox::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_controls::ITextBox> spTextBoxPart;
     ctl::ComPtr<xaml_primitives::ISelector> spSuggestionsPart;
     ctl::ComPtr<xaml_primitives::IPopup> spPopupPart;
@@ -360,6 +369,8 @@ AutoSuggestBox::OnApplyTemplate()
     IFC_RETURN(ReevaluateIsOverlayVisible());
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
@@ -899,6 +910,9 @@ Cleanup:
 //------------------------------------------------------------------------------
 IFACEMETHODIMP AutoSuggestBox::OnLostFocus(_In_ xaml::IRoutedEventArgs*)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (!m_keepFocus)
     {
         m_hasFocus = false;
@@ -938,6 +952,8 @@ IFACEMETHODIMP AutoSuggestBox::OnLostFocus(_In_ xaml::IRoutedEventArgs*)
     }
 
     return S_OK;
+
+    });
 }
 
 //------------------------------------------------------------------------------
@@ -947,6 +963,9 @@ IFACEMETHODIMP AutoSuggestBox::OnLostFocus(_In_ xaml::IRoutedEventArgs*)
 //------------------------------------------------------------------------------
 IFACEMETHODIMP AutoSuggestBox::OnGotFocus(_In_ xaml::IRoutedEventArgs*)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (!m_keepFocus)
@@ -990,6 +1009,8 @@ Cleanup:
     m_keepFocus = false;
 
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------------
@@ -1008,6 +1029,9 @@ IFACEMETHODIMP
 AutoSuggestBox::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     auto key = wsy::VirtualKey_None;
     IFC_RETURN(pArgs->get_Key(&key));
 
@@ -1187,6 +1211,8 @@ AutoSuggestBox::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 //------------------------------------------------------------------------------
@@ -1519,6 +1545,9 @@ _Check_return_ HRESULT AutoSuggestBox::ScrollLastItemIntoView()
 // Called when ItemsSource is set, or when the ItemsSource collection chanages
 IFACEMETHODIMP AutoSuggestBox::OnItemsChanged(_In_ IInspectable* e)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isTextBoxFocused = FALSE;
     BOOLEAN bAutomationListener = FALSE;
@@ -1579,6 +1608,8 @@ Cleanup:
     m_handlingCollectionChange = wasHandlingCollectionChange;
 #endif
     RRETURN(hr);
+
+    });
 };
 
 _Check_return_ HRESULT
@@ -2719,6 +2750,9 @@ Cleanup:
 IFACEMETHODIMP AutoSuggestBox::OnCreateAutomationPeer(
     _Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IAutoSuggestBoxAutomationPeer> spAutoSuggestBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IAutoSuggestBoxAutomationPeerFactory> spAutoSuggestBoxAPFactory;
@@ -2738,6 +2772,8 @@ IFACEMETHODIMP AutoSuggestBox::OnCreateAutomationPeer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 #pragma endregion

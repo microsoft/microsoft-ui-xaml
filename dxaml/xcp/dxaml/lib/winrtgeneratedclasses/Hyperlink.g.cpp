@@ -43,124 +43,232 @@ HRESULT DirectUI::HyperlinkGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_ElementSoundMode(_Out_ ABI::Microsoft::UI::Xaml::ElementSoundMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_ElementSoundMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_ElementSoundMode(ABI::Microsoft::UI::Xaml::ElementSoundMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_ElementSoundMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_FocusState(_Out_ ABI::Microsoft::UI::Xaml::FocusState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_FocusState, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_IsTabStop(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_IsTabStop, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_IsTabStop(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_IsTabStop, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_NavigateUri(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_NavigateUri, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_NavigateUri(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_NavigateUri, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_TabIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_TabIndex, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_TabIndex(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_TabIndex, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_UnderlineStyle(_Out_ ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_UnderlineStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_UnderlineStyle(ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_UnderlineStyle, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusDown(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusDown, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusDown(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusDown, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusDownNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusDownNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusDownNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusDownNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusLeft(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusLeft, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusLeft(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusLeft, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusLeftNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusLeftNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusLeftNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusLeftNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusRight(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusRight, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusRight(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusRight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusRightNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusRightNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusRightNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusRightNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusUp(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusUp, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusUp(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusUp, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::get_XYFocusUpNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusUpNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::put_XYFocusUpNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Hyperlink_XYFocusUpNavigationStrategy, value));
+    });
+
 }
 
 // Events.
@@ -186,6 +294,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_Click(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::Hyperlink*, ABI::Microsoft::UI::Xaml::Documents::HyperlinkClickEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
 
@@ -198,10 +308,13 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_Click(_In_ ABI::Windows::Founda
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_Click(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::Hyperlink*, ABI::Microsoft::UI::Xaml::Documents::HyperlinkClickEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::Hyperlink*, ABI::Microsoft::UI::Xaml::Documents::HyperlinkClickEventArgs*>*)tToken.value;
@@ -218,6 +331,7 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_Click(EventRegistrationToken
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::HyperlinkGenerated::GetGotFocusEventSourceNoRef(_Outptr_ GotFocusEventSourceType** ppEventSource)
 {
@@ -241,6 +355,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_GotFocus(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GotFocusEventSourceType* pEventSource = nullptr;
 
@@ -253,10 +369,13 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_GotFocus(_In_ ABI::Microsoft::U
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_GotFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GotFocusEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -273,6 +392,7 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_GotFocus(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::HyperlinkGenerated::GetLostFocusEventSourceNoRef(_Outptr_ LostFocusEventSourceType** ppEventSource)
 {
@@ -296,6 +416,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_LostFocus(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LostFocusEventSourceType* pEventSource = nullptr;
 
@@ -308,10 +430,13 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::add_LostFocus(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_LostFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LostFocusEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -328,11 +453,14 @@ IFACEMETHODIMP DirectUI::HyperlinkGenerated::remove_LostFocus(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::HyperlinkGenerated::Focus(ABI::Microsoft::UI::Xaml::FocusState value, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -349,6 +477,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Hyperlink_Focus", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::HyperlinkFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -372,59 +502,101 @@ HRESULT DirectUI::HyperlinkFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Dependency properties.
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_NavigateUriProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_NavigateUri, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_NavigateUri, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_UnderlineStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_UnderlineStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_UnderlineStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusLeftProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusLeft, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusLeft, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusRightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusRight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusRight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusUpProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusUp, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusUp, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusDownProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusDown, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusDown, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_ElementSoundModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_ElementSoundMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_ElementSoundMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_FocusStateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_FocusState, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_FocusState, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusUpNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusUpNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusUpNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusDownNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusDownNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusDownNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusLeftNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusLeftNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusLeftNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_XYFocusRightNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusRightNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_XYFocusRightNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_IsTabStopProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_IsTabStop, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_IsTabStop, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::HyperlinkFactory::get_TabIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_TabIndex, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Hyperlink_TabIndex, ppValue));
+    });
 }
 
 // Attached properties.

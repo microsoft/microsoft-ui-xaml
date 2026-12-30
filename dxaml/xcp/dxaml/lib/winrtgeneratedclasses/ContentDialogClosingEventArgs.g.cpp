@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ContentDialogClosingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::ContentDialogClosingEventArgsGenerated::QueryInterfaceImpl(_In
 // Properties.
 IFACEMETHODIMP DirectUI::ContentDialogClosingEventArgsGenerated::get_Result(_Out_ ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_result, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContentDialogClosingEventArgsGenerated::put_Result(ABI::Microsoft::UI::Xaml::Controls::ContentDialogResult value)
 {
@@ -64,25 +69,35 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContentDialogClosingEventArgsGenerated::get_Cancel(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_cancel, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContentDialogClosingEventArgsGenerated::put_Cancel(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_cancel));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ContentDialogClosingEventArgsGenerated::GetDeferral(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IContentDialogClosingDeferral** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -98,6 +113,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContentDialogClosingEventArgs_GetDeferral", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

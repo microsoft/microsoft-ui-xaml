@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __InertiaRotationBehavior_GUID "9cdeb78d-ca15-4fea-8c89-dab027bac148"

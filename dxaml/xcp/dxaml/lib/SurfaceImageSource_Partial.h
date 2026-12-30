@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -37,40 +38,80 @@ namespace DirectUI
             // IUnknown implementation
             IFACEMETHOD(QueryInterface)(_In_ REFIID riid, _Outptr_ void **ppvObject) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(static_cast<ISurfaceImageSourceNative*>(m_pOwnerNoRef)->QueryInterface(riid, ppvObject));
-            }
+
+    });
+}
 
             // AddRef/Release just defer actual ref-counting to the owner, this is safe since this object's lifetime is the same as the owner.
             IFACEMETHOD_(ULONG, AddRef)(void) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
                 RRETURN(static_cast<ISurfaceImageSourceNative*>(m_pOwnerNoRef)->AddRef());
-            }
+
+    });
+}
             IFACEMETHOD_(ULONG, Release)(void) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
                 RRETURN(static_cast<ISurfaceImageSourceNative*>(m_pOwnerNoRef)->Release());
-            }
+
+    });
+}
 
             // ISurfaceImageSourceNativeWithD2D overrides
             IFACEMETHOD(SetDevice)(_In_ IUnknown*  pDevice) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(m_pOwnerNoRef->SetDeviceWithD2D(pDevice));
-            }
+
+    });
+}
             IFACEMETHOD(BeginDraw)(_In_ REFRECT updateRect, _In_ REFIID iid, _COM_Outptr_ void** ppSurface, _Out_ POINT* pOffset) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(m_pOwnerNoRef->BeginDrawWithD2D(updateRect, iid, reinterpret_cast<IUnknown**>(ppSurface), pOffset));
-            }
+
+    });
+}
             IFACEMETHOD(EndDraw)() override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(m_pOwnerNoRef->EndDrawWithD2D());
-            }
+
+    });
+}
             IFACEMETHOD(SuspendDraw)() override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(m_pOwnerNoRef->SuspendDraw());
-            }
+
+    });
+}
             IFACEMETHOD(ResumeDraw)() override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(m_pOwnerNoRef->ResumeDraw());
-            }
+
+    });
+}
 
         private:
             SurfaceImageSourceWithD2D();

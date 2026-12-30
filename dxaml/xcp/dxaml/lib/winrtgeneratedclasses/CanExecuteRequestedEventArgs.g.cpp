@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CanExecuteRequestedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -53,12 +54,16 @@ HRESULT DirectUI::CanExecuteRequestedEventArgs::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::CanExecuteRequestedEventArgs::get_Parameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pParameter.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CanExecuteRequestedEventArgs::put_Parameter(_In_opt_ IInspectable* pValue)
 {
@@ -70,12 +75,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CanExecuteRequestedEventArgs::get_CommandTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pCommandTarget.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CanExecuteRequestedEventArgs::put_CommandTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
@@ -87,12 +96,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CanExecuteRequestedEventArgs::get_ListCommandTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pListCommandTarget.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CanExecuteRequestedEventArgs::put_ListCommandTarget(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IItemsControl* pValue)
 {
@@ -104,20 +117,28 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CanExecuteRequestedEventArgs::get_CanExecute(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_canExecute, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CanExecuteRequestedEventArgs::put_CanExecute(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_canExecute));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

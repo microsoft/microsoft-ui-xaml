@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ItemIndexRange_GUID "075d4b8f-4a9d-4d2d-b308-b67b080b4a49"

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ParserServiceProvider_GUID "4958850a-79a7-4dfc-86a5-46709302212b"

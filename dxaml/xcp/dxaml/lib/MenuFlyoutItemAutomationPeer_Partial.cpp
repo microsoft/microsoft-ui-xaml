@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MenuFlyoutItemAutomationPeer.g.h"
 #include "MenuFlyoutItem.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -49,6 +50,9 @@ Cleanup:
 
 IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -66,30 +70,45 @@ IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_automation
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MenuFlyoutItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     *returnValue = xaml_automation_peers::AutomationControlType_MenuItem;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemAutomationPeerGenerated::GetAcceleratorKeyCore(returnValue));
 
     if (!*returnValue)
@@ -105,6 +124,8 @@ IFACEMETHODIMP MenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::MenuFlyoutItemAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* returnValue)

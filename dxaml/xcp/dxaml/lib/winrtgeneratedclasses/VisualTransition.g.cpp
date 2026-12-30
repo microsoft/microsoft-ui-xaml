@@ -45,48 +45,88 @@ HRESULT DirectUI::VisualTransition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::VisualTransition::get_From(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualTransition_From, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::put_From(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualTransition_From, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::get_GeneratedDuration(_Out_ ABI::Microsoft::UI::Xaml::Duration* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualTransition_GeneratedDuration, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::put_GeneratedDuration(ABI::Microsoft::UI::Xaml::Duration value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualTransition_GeneratedDuration, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::get_GeneratedEasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualTransition_GeneratedEasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::put_GeneratedEasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualTransition_GeneratedEasingFunction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::get_Storyboard(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IStoryboard** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualTransition_Storyboard, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::put_Storyboard(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IStoryboard* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualTransition_Storyboard, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::get_To(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualTransition_To, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualTransition::put_To(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualTransition_To, value));
+    });
+
 }
 
 // Events.
@@ -112,6 +152,8 @@ HRESULT DirectUI::VisualTransitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Factory methods.
 IFACEMETHODIMP DirectUI::VisualTransitionFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IVisualTransition** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -132,6 +174,7 @@ IFACEMETHODIMP DirectUI::VisualTransitionFactory::CreateInstance(_In_opt_ IInspe
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

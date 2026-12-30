@@ -232,6 +232,9 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::MouseWheelUpImpl()
 IFACEMETHODIMP
 OrientedVirtualizingPanel::MouseWheelUp(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
 
@@ -265,6 +268,8 @@ OrientedVirtualizingPanel::MouseWheelUp(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one mousewheel click to the bottom.
@@ -279,6 +284,9 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::MouseWheelDownImpl()
 IFACEMETHODIMP
 OrientedVirtualizingPanel::MouseWheelDown(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
 
@@ -312,6 +320,8 @@ OrientedVirtualizingPanel::MouseWheelDown(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one mousewheel click to the left.
@@ -326,6 +336,9 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::MouseWheelLeftImpl()
 IFACEMETHODIMP
 OrientedVirtualizingPanel::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     DOUBLE offset = 0.0;
     wf::Size size;
 
@@ -335,6 +348,8 @@ OrientedVirtualizingPanel::MouseWheelLeft(_In_ UINT mouseWheelDelta)
     IFC_RETURN(SetHorizontalOffset(offset));
 
     return S_OK;
+
+    });
 }
 
 // Scroll content by one mousewheel click to the right.
@@ -349,6 +364,9 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::MouseWheelRightImpl()
 IFACEMETHODIMP
 OrientedVirtualizingPanel::MouseWheelRight(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     DOUBLE offset = 0.0;
     wf::Size size;
 
@@ -358,6 +376,8 @@ OrientedVirtualizingPanel::MouseWheelRight(_In_ UINT mouseWheelDelta)
     IFC_RETURN(SetHorizontalOffset(offset));
 
     return S_OK;
+
+    });
 }
 
 // Set the HorizontalOffset to the passed value.
@@ -737,6 +757,9 @@ OrientedVirtualizingPanel::OnItemsChanged(
     _In_ IInspectable* sender,
     _In_ xaml_primitives::IItemsChangedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isScrolling = FALSE;
 
     IFC_RETURN(OrientedVirtualizingPanelGenerated::OnItemsChanged(sender, args));
@@ -780,12 +803,17 @@ OrientedVirtualizingPanel::OnItemsChanged(
     m_arrangedItemsRect.Height = 0;
 
     return S_OK;
+
+    });
 }
 
 // Called when the UI collection of children is cleared by the base Panel class.
 IFACEMETHODIMP
 OrientedVirtualizingPanel::OnClearChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(OrientedVirtualizingPanelGenerated::OnClearChildren());
     m_tpRealizedChildren.Clear();
@@ -795,6 +823,8 @@ OrientedVirtualizingPanel::OnClearChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Gets the offset in pixels even for logical scrolling scenarios.
@@ -3494,6 +3524,9 @@ Cleanup:
 IFACEMETHODIMP
 OrientedVirtualizingPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -3509,6 +3542,8 @@ OrientedVirtualizingPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandle
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -3522,6 +3557,9 @@ Cleanup:
 IFACEMETHODIMP
 OrientedVirtualizingPanel::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -3538,6 +3576,8 @@ OrientedVirtualizingPanel::remove_HorizontalSnapPointsChanged(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -3551,6 +3591,9 @@ Cleanup:
 IFACEMETHODIMP
 OrientedVirtualizingPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -3566,6 +3609,8 @@ OrientedVirtualizingPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -3579,6 +3624,9 @@ Cleanup:
 IFACEMETHODIMP
 OrientedVirtualizingPanel::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -3594,6 +3642,8 @@ OrientedVirtualizingPanel::remove_VerticalSnapPointsChanged(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------

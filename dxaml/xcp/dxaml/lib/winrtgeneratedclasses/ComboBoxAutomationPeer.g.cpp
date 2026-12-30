@@ -55,6 +55,8 @@ HRESULT DirectUI::ComboBoxAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_ExpandCollapseState(_Out_ ABI::Microsoft::UI::Xaml::Automation::ExpandCollapseState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -62,9 +64,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_ExpandCollapseStat
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_ExpandCollapseStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_InteractionState(_Out_ ABI::Microsoft::UI::Xaml::Automation::WindowInteractionState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -72,9 +78,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_InteractionState(_
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_InteractionStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsModal(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -82,9 +92,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsModal(_Out_ BOOL
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_IsModalImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -92,9 +106,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsReadOnly(_Out_ B
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_IsReadOnlyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsTopmost(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -102,9 +120,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_IsTopmost(_Out_ BO
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_IsTopmostImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Maximizable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -112,9 +134,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Maximizable(_Out_ 
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_MaximizableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Minimizable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -122,9 +148,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Minimizable(_Out_ 
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_MinimizableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Value(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -132,9 +162,13 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_Value(_Out_ HSTRIN
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_ValueImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_VisualState(_Out_ ABI::Microsoft::UI::Xaml::Automation::WindowVisualState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -142,6 +176,8 @@ IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::get_VisualState(_Out_ 
     IFC(static_cast<ComboBoxAutomationPeer*>(this)->get_VisualStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -149,6 +185,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::Close()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -164,9 +202,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_Close", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::Collapse()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -182,9 +224,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_Collapse", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::Expand()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -200,9 +246,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_Expand", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::SetValue(_In_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -218,9 +268,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_SetValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::SetVisualState(ABI::Microsoft::UI::Xaml::Automation::WindowVisualState state)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -236,9 +290,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_SetVisualState", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerGenerated::WaitForInputIdle(INT milliseconds, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -255,6 +313,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBoxAutomationPeer_WaitForInputIdle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ComboBoxAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -276,12 +336,15 @@ HRESULT DirectUI::ComboBoxAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::ComboBoxAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IComboBox* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IComboBoxAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

@@ -44,16 +44,28 @@ HRESULT DirectUI::ColorAnimationUsingKeyFrames::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::ColorAnimationUsingKeyFrames::get_EnableDependentAnimation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimationUsingKeyFrames_EnableDependentAnimation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimationUsingKeyFrames::put_EnableDependentAnimation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimationUsingKeyFrames_EnableDependentAnimation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimationUsingKeyFrames::get_KeyFrames(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::ColorKeyFrame*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimationUsingKeyFrames_KeyFrames, ppValue));
+    });
+
 }
 
 // Events.
@@ -82,7 +94,10 @@ HRESULT DirectUI::ColorAnimationUsingKeyFramesFactory::QueryInterfaceImpl(_In_ R
 
 IFACEMETHODIMP DirectUI::ColorAnimationUsingKeyFramesFactory::get_EnableDependentAnimationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimationUsingKeyFrames_EnableDependentAnimation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimationUsingKeyFrames_EnableDependentAnimation, ppValue));
+    });
 }
 
 // Attached properties.

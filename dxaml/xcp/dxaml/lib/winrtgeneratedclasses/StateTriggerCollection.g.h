@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __StateTriggerCollection_GUID "a14b144f-848c-4e71-a8e8-56d64b7890e8"

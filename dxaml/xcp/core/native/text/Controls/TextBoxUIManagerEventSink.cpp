@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBoxUIManagerEventSink.h"
 
 using Microsoft::WRL::ComPtr;
@@ -21,36 +22,66 @@ void TextBoxUIManagerEventSink::UnadviseControl()
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowOpening(_In_ RECT *prcBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCandidateWindowBoundsChangedEventForScreenRect(prcBounds));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowOpened(_In_ RECT *prcBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowUpdating(_In_ RECT *prcUpdatedBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCandidateWindowBoundsChangedEventForScreenRect(prcUpdatedBounds));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowUpdated(_In_ RECT *prcUpdatedBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowClosing()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBoxUIManagerEventSink::OnWindowClosed()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XRECTF empty {};
     IFC_RETURN(m_controlSource->RaiseCandidateWindowBoundsChangedEvent(empty));
     return S_OK;
+
+    });
 }
 
 #pragma endregion

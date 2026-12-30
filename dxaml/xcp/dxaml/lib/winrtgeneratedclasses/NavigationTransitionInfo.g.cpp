@@ -60,6 +60,8 @@ HRESULT DirectUI::NavigationTransitionInfoGenerated::QueryInterfaceImpl(_In_ REF
 // Methods.
 IFACEMETHODIMP DirectUI::NavigationTransitionInfoGenerated::CreateStoryboards(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, ABI::Microsoft::UI::Xaml::Media::Animation::NavigationTrigger trigger, _In_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Storyboard*>* pStoryboards)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,9 +78,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "NavigationTransitionInfo_CreateStoryboards", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NavigationTransitionInfoGenerated::CreateStoryboardsCore(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, ABI::Microsoft::UI::Xaml::Media::Animation::NavigationTrigger trigger, _In_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Storyboard*>* pStoryboards)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -95,9 +101,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "NavigationTransitionInfo_CreateStoryboardsCore", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NavigationTransitionInfoGenerated::GetNavigationStateCore(_Out_ HSTRING* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -114,6 +124,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "NavigationTransitionInfo_GetNavigationStateCore", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::NavigationTransitionInfoGenerated::GetNavigationStateCoreProtected(_Out_ HSTRING* pReturnValue)
@@ -139,6 +151,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NavigationTransitionInfoGenerated::SetNavigationStateCore(_In_ HSTRING navigationState)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -154,6 +168,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "NavigationTransitionInfo_SetNavigationStateCore", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::NavigationTransitionInfoGenerated::SetNavigationStateCoreProtected(_In_ HSTRING navigationState)
@@ -197,6 +213,8 @@ HRESULT DirectUI::NavigationTransitionInfoFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::NavigationTransitionInfoFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::INavigationTransitionInfo** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -217,6 +235,7 @@ IFACEMETHODIMP DirectUI::NavigationTransitionInfoFactory::CreateInstance(_In_opt
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

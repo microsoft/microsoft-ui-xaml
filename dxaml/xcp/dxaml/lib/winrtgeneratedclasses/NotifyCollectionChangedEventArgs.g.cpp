@@ -43,12 +43,16 @@ HRESULT DirectUI::NotifyCollectionChangedEventArgs::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgs::get_Action(_Out_ ABI::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedAction* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_action, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NotifyCollectionChangedEventArgs::put_Action(ABI::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedAction value)
 {
@@ -60,12 +64,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgs::get_NewItems(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pNewItems.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NotifyCollectionChangedEventArgs::put_NewItems(_In_opt_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector* pValue)
 {
@@ -77,12 +85,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgs::get_NewStartingIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_newStartingIndex, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NotifyCollectionChangedEventArgs::put_NewStartingIndex(INT value)
 {
@@ -94,12 +106,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgs::get_OldItems(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pOldItems.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NotifyCollectionChangedEventArgs::put_OldItems(_In_opt_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector* pValue)
 {
@@ -111,12 +127,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgs::get_OldStartingIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_oldStartingIndex, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::NotifyCollectionChangedEventArgs::put_OldStartingIndex(INT value)
 {
@@ -150,12 +170,15 @@ HRESULT DirectUI::NotifyCollectionChangedEventArgsFactory::QueryInterfaceImpl(_I
 // Factory methods.
 IFACEMETHODIMP DirectUI::NotifyCollectionChangedEventArgsFactory::CreateInstanceWithAllParameters(ABI::Microsoft::UI::Xaml::Interop::NotifyCollectionChangedAction action, _In_opt_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector* pNewItems, _In_opt_ ABI::Microsoft::UI::Xaml::Interop::IBindableVector* pOldItems, INT newIndex, INT oldIndex, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Interop::INotifyCollectionChangedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithAllParametersImpl(action, pNewItems, pOldItems, newIndex, oldIndex, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

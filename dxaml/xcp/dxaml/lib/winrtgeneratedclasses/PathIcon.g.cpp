@@ -44,12 +44,20 @@ HRESULT DirectUI::PathIcon::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** 
 // Properties.
 IFACEMETHODIMP DirectUI::PathIcon::get_Data(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IGeometry** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathIcon_Data, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathIcon::put_Data(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IGeometry* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathIcon_Data, pValue));
+    });
+
 }
 
 // Events.
@@ -79,6 +87,8 @@ HRESULT DirectUI::PathIconFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Factory methods.
 IFACEMETHODIMP DirectUI::PathIconFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IPathIcon** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -99,12 +109,16 @@ IFACEMETHODIMP DirectUI::PathIconFactory::CreateInstance(_In_opt_ IInspectable* 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PathIconFactory::get_DataProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathIcon_Data, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathIcon_Data, ppValue));
+    });
 }
 
 // Attached properties.

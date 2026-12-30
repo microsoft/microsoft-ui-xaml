@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -71,15 +72,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             IFACEMETHODIMP get_BaseType(_Outptr_ xaml_markup::IXamlType** value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetBaseTypeCallback != nullptr)
                 {
                     return GetBaseTypeCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_ContentProperty(_Outptr_ xaml_markup::IXamlMember** value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetContentPropertyCallback != nullptr)
                 {
                     return GetContentPropertyCallback(value);
@@ -87,24 +96,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 *value = nullptr;
                 return S_OK;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_FullName(_Outptr_ HSTRING* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetFullNameCallback != nullptr)
                 {
                     return GetFullNameCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsArray(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsBindable(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetIsBindableCallback != nullptr)
                 {
                     return GetIsBindableCallback(value);
@@ -112,113 +136,195 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 *value = false;
                 return S_OK;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsCollection(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetIsCollectionCallback != nullptr)
                 {
                     return GetIsCollectionCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsConstructible(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetIsConstructibleCallback != nullptr)
                 {
                     return GetIsConstructibleCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsDictionary(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetIsDictionaryCallback != nullptr)
                 {
                     return GetIsDictionaryCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_IsMarkupExtension(_Out_ BOOLEAN* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetIsMarkupExtensionCallback != nullptr)
                 {
                     return GetIsMarkupExtensionCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_ItemType(_Outptr_ xaml_markup::IXamlType** value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_KeyType(_Outptr_ xaml_markup::IXamlType** value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_BoxedType(_Outptr_ xaml_markup::IXamlType** value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 // Return null when the mock type does not represent a boxed type.
                 *value = nullptr;
                 return S_OK;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_Name(_Outptr_ HSTRING* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP get_UnderlyingType(_Outptr_ wxaml_interop::TypeName* value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (GetUnderlyingTypeCallback != nullptr)
                 {
                     return GetUnderlyingTypeCallback(value);
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP ActivateInstance(_In_ IInspectable** instance)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP RunInitializer()
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (RunInitializerCallback != nullptr)
                 {
                     return RunInitializerCallback();
                 }
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP CanAssignTo(_In_ xaml_markup::IXamlType* xamlType, _Out_ BOOLEAN* returnValue)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP GetMember(_In_ HSTRING name, _Outptr_ xaml_markup::IXamlMember** xamlMember)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP AddToVector(_In_ IInspectable *instance, _In_ IInspectable *value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP CreateFromString(_In_ HSTRING hValue, IInspectable **instance)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             IFACEMETHODIMP AddToMap(_In_ IInspectable *instance, _In_ IInspectable *key, _In_ IInspectable *value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             std::function<HRESULT(xaml_markup::IXamlType**)> GetBaseTypeCallback;
             std::function<HRESULT(xaml_markup::IXamlMember**)> GetContentPropertyCallback;

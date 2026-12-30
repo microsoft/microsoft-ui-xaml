@@ -43,25 +43,41 @@ HRESULT DirectUI::Vector3TransitionGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::Vector3TransitionGenerated::get_Components(_Out_ ABI::Microsoft::UI::Xaml::Vector3TransitionComponents* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     *pValue = SimpleProperty::Property::id<KnownPropertyIndex::Vector3Transition_Components>::Get(GetHandle());
     return S_OK;
+    });
+
 }
 IFACEMETHODIMP DirectUI::Vector3TransitionGenerated::put_Components(ABI::Microsoft::UI::Xaml::Vector3TransitionComponents value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     SimpleProperty::Property::id<KnownPropertyIndex::Vector3Transition_Components>::Set(GetHandle(), value);
     return S_OK;
+    });
+
 }
 IFACEMETHODIMP DirectUI::Vector3TransitionGenerated::get_Duration(_Out_ ABI::Windows::Foundation::TimeSpan* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     *pValue = SimpleProperty::Property::id<KnownPropertyIndex::Vector3Transition_Duration>::Get(GetHandle());
     return S_OK;
+    });
+
 }
 IFACEMETHODIMP DirectUI::Vector3TransitionGenerated::put_Duration(ABI::Windows::Foundation::TimeSpan value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     SimpleProperty::Property::id<KnownPropertyIndex::Vector3Transition_Duration>::Set(GetHandle(), value);
     return S_OK;
+    });
+
 }
 
 // Events.
@@ -87,6 +103,8 @@ HRESULT DirectUI::Vector3TransitionFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Factory methods.
 IFACEMETHODIMP DirectUI::Vector3TransitionFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IVector3Transition** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -107,6 +125,7 @@ IFACEMETHODIMP DirectUI::Vector3TransitionFactory::CreateInstance(_In_opt_ IInsp
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

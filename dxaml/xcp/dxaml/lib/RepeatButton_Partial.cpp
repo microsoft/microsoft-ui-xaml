@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RepeatButton.g.h"
 #include "RepeatButtonAutomationPeer.g.h"
 
@@ -204,6 +205,9 @@ Cleanup:
 IFACEMETHODIMP RepeatButton::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wsy::VirtualKey nKey = wsy::VirtualKey_None;
     xaml_controls::ClickMode nClickMode;
@@ -223,12 +227,17 @@ IFACEMETHODIMP RepeatButton::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // KeyUp event handler.
 IFACEMETHODIMP RepeatButton::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wsy::VirtualKey nKey = wsy::VirtualKey_None;
     xaml_controls::ClickMode nClickMode;
@@ -249,12 +258,17 @@ IFACEMETHODIMP RepeatButton::OnKeyUp(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
 IFACEMETHODIMP RepeatButton::OnLostFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_controls::ClickMode nClickMode;
 
@@ -271,6 +285,8 @@ IFACEMETHODIMP RepeatButton::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Sets a value indicating whether the RepeatButton reacts to touch input or not.
@@ -312,6 +328,9 @@ Cleanup:
 IFACEMETHODIMP RepeatButton::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN pIgnoreInput = FALSE;
     xaml_controls::ClickMode nClickMode;
@@ -336,12 +355,17 @@ IFACEMETHODIMP RepeatButton::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerMoved event handler.
 IFACEMETHODIMP RepeatButton::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     /// The reason this function does not call the base 
     /// OnPointerMove is that the ButtonBase class sometimes 
     /// sets IsPressed to false based on mouse position. This 
@@ -353,12 +377,17 @@ IFACEMETHODIMP RepeatButton::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerLeave event handler.
 IFACEMETHODIMP RepeatButton::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN pIgnoreInput = FALSE;
     xaml_controls::ClickMode nClickMode;
@@ -383,12 +412,17 @@ IFACEMETHODIMP RepeatButton::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
 IFACEMETHODIMP RepeatButton::OnPointerPressed(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
     ctl::ComPtr<ixp::IPointerPointProperties> spPointerProperties;
@@ -432,12 +466,17 @@ IFACEMETHODIMP RepeatButton::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP RepeatButton::OnPointerReleased(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN pIgnoreInput = FALSE;
     BOOLEAN bHandled = FALSE;
@@ -469,11 +508,16 @@ IFACEMETHODIMP RepeatButton::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Create RepeatButtonAutomationPeer to represent the RepeatButton.
 IFACEMETHODIMP RepeatButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IRepeatButtonAutomationPeer> spRepeatButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IRepeatButtonAutomationPeerFactory> spRepeatButtonAPFactory;
@@ -491,6 +535,8 @@ IFACEMETHODIMP RepeatButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT RepeatButton::StartTimer()

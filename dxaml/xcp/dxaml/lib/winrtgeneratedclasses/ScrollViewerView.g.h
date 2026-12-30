@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ScrollViewerView_GUID "2c093ebc-8a2c-4454-bc76-2cae494bc0ac"

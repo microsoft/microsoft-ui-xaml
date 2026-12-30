@@ -44,16 +44,28 @@ HRESULT DirectUI::DoubleAnimationUsingKeyFrames::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::DoubleAnimationUsingKeyFrames::get_EnableDependentAnimation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimationUsingKeyFrames_EnableDependentAnimation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationUsingKeyFrames::put_EnableDependentAnimation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimationUsingKeyFrames_EnableDependentAnimation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationUsingKeyFrames::get_KeyFrames(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::DoubleKeyFrame*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimationUsingKeyFrames_KeyFrames, ppValue));
+    });
+
 }
 
 // Events.
@@ -82,7 +94,10 @@ HRESULT DirectUI::DoubleAnimationUsingKeyFramesFactory::QueryInterfaceImpl(_In_ 
 
 IFACEMETHODIMP DirectUI::DoubleAnimationUsingKeyFramesFactory::get_EnableDependentAnimationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimationUsingKeyFrames_EnableDependentAnimation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimationUsingKeyFrames_EnableDependentAnimation, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MediaTransportControls.g.h"
 #include "MediaTransportControlsHelper.g.h"
 #include "Slider.g.h"
@@ -669,6 +670,9 @@ Cleanup:
 //------------------------------------------------------------------------
 IFACEMETHODIMP MediaTransportControls::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_parentType == MTCParent_None || m_wrOwnerParent.Get())
@@ -693,6 +697,8 @@ IFACEMETHODIMP MediaTransportControls::OnApplyTemplate()
 
 Cleanup:
     return hr;
+
+    });
 }
 
 
@@ -6763,6 +6769,9 @@ MediaTransportControls::add_ThumbnailRequested(
     _In_ wf::ITypedEventHandler<xaml_controls::MediaTransportControls*, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs*>* pValue,
     _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MediaTransportControlsGenerated::add_ThumbnailRequested(pValue, ptToken));
     if (!m_isThumbnailEnabled)
     {
@@ -6770,11 +6779,16 @@ MediaTransportControls::add_ThumbnailRequested(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MediaTransportControls::remove_ThumbnailRequested(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ThumbnailRequestedEventSourceType* pEventSource = nullptr;
 
     IFC_RETURN(MediaTransportControlsGenerated::remove_ThumbnailRequested(tToken));
@@ -6785,6 +6799,8 @@ MediaTransportControls::remove_ThumbnailRequested(EventRegistrationToken tToken)
     }
 
     return S_OK;
+
+    });
 }
 _Check_return_ HRESULT
 MediaTransportControls::EnableValueChangedEventThrottlingOnSliderAutomation(bool value)

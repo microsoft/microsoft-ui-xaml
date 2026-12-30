@@ -52,43 +52,79 @@ HRESULT DirectUI::AppBarGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::AppBarGenerated::get_ClosedDisplayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::AppBarClosedDisplayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBar_ClosedDisplayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::put_ClosedDisplayMode(ABI::Microsoft::UI::Xaml::Controls::AppBarClosedDisplayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBar_ClosedDisplayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::get_IsOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBar_IsOpen, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::put_IsOpen(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBar_IsOpen, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::get_IsSticky(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBar_IsSticky, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::put_IsSticky(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBar_IsSticky, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBar_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBar_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IAppBarTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBar_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IAppBarTemplateSettings* pValue)
 {
@@ -119,6 +155,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::add_Closed(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
 
@@ -131,10 +169,13 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::add_Closed(_In_ ABI::Windows::Foundati
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Closed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -151,6 +192,7 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Closed(EventRegistrationToken t
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::AppBarGenerated::GetClosingEventSourceNoRef(_Outptr_ ClosingEventSourceType** ppEventSource)
 {
@@ -174,6 +216,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::add_Closing(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
 
@@ -186,10 +230,13 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::add_Closing(_In_ ABI::Windows::Foundat
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Closing(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -206,6 +253,7 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Closing(EventRegistrationToken 
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::AppBarGenerated::GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource)
 {
@@ -229,6 +277,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::add_Opened(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
 
@@ -241,10 +291,13 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::add_Opened(_In_ ABI::Windows::Foundati
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Opened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -261,6 +314,7 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Opened(EventRegistrationToken t
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::AppBarGenerated::GetOpeningEventSourceNoRef(_Outptr_ OpeningEventSourceType** ppEventSource)
 {
@@ -284,6 +338,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::add_Opening(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpeningEventSourceType* pEventSource = nullptr;
 
@@ -296,10 +352,13 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::add_Opening(_In_ ABI::Windows::Foundat
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Opening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpeningEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -316,11 +375,14 @@ IFACEMETHODIMP DirectUI::AppBarGenerated::remove_Opening(EventRegistrationToken 
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::AppBarGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -337,9 +399,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBar_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::OnClosed(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -355,6 +421,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBar_OnClosed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::AppBarGenerated::OnClosedProtected(_In_ IInspectable* pE)
@@ -380,6 +448,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::OnClosing(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -395,6 +465,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBar_OnClosing", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::AppBarGenerated::OnClosingProtected(_In_ IInspectable* pE)
@@ -420,6 +492,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::OnOpened(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -435,6 +509,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBar_OnOpened", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::AppBarGenerated::OnOpenedProtected(_In_ IInspectable* pE)
@@ -460,6 +536,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::AppBarGenerated::OnOpening(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -475,6 +553,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBar_OnOpening", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::AppBarGenerated::OnOpeningProtected(_In_ IInspectable* pE)
@@ -682,6 +762,8 @@ HRESULT DirectUI::AppBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Factory methods.
 IFACEMETHODIMP DirectUI::AppBarFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IAppBar** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -702,25 +784,38 @@ IFACEMETHODIMP DirectUI::AppBarFactory::CreateInstance(_In_opt_ IInspectable* pO
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AppBarFactory::get_IsOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_IsOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_IsOpen, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarFactory::get_IsStickyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_IsSticky, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_IsSticky, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarFactory::get_ClosedDisplayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_ClosedDisplayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_ClosedDisplayMode, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBar_LightDismissOverlayMode, ppValue));
+    });
 }
 
 // Attached properties.

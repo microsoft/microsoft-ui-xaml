@@ -51,57 +51,105 @@ HRESULT DirectUI::VariableSizedWrapGridGenerated::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_HorizontalChildrenAlignment(_Out_ ABI::Microsoft::UI::Xaml::HorizontalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_HorizontalChildrenAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_HorizontalChildrenAlignment(ABI::Microsoft::UI::Xaml::HorizontalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_HorizontalChildrenAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_ItemHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_ItemHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_ItemHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_ItemHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_ItemWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_ItemWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_ItemWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_ItemWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_MaximumRowsOrColumns(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_MaximumRowsOrColumns, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_MaximumRowsOrColumns(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_MaximumRowsOrColumns, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_Orientation(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_Orientation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_Orientation(ABI::Microsoft::UI::Xaml::Controls::Orientation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_Orientation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::get_VerticalChildrenAlignment(_Out_ ABI::Microsoft::UI::Xaml::VerticalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_VerticalChildrenAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridGenerated::put_VerticalChildrenAlignment(ABI::Microsoft::UI::Xaml::VerticalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VariableSizedWrapGrid_VerticalChildrenAlignment, value));
+    });
+
 }
 
 // Events.
@@ -129,27 +177,45 @@ HRESULT DirectUI::VariableSizedWrapGridFactory::QueryInterfaceImpl(_In_ REFIID i
 // Dependency properties.
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_ItemHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ItemHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ItemHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_ItemWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ItemWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ItemWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_OrientationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_Orientation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_Orientation, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_HorizontalChildrenAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_HorizontalChildrenAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_HorizontalChildrenAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_VerticalChildrenAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_VerticalChildrenAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_VerticalChildrenAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_MaximumRowsOrColumnsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_MaximumRowsOrColumns, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_MaximumRowsOrColumns, ppValue));
+    });
 }
 
 // Attached properties.
@@ -166,18 +232,27 @@ _Check_return_ HRESULT DirectUI::VariableSizedWrapGridFactory::SetRowSpanStatic(
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_RowSpanProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_RowSpan, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_RowSpan, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::GetRowSpan(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetRowSpanStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetRowSpanStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::SetRowSpan(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, INT value)
 {
-    RRETURN(SetRowSpanStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetRowSpanStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::VariableSizedWrapGridFactory::GetColumnSpanStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {
@@ -192,18 +267,27 @@ _Check_return_ HRESULT DirectUI::VariableSizedWrapGridFactory::SetColumnSpanStat
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::get_ColumnSpanProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ColumnSpan, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VariableSizedWrapGrid_ColumnSpan, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::GetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetColumnSpanStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetColumnSpanStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VariableSizedWrapGridFactory::SetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, INT value)
 {
-    RRETURN(SetColumnSpanStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetColumnSpanStatic(pElement, value));
+    });
 }
 
 // Static properties.

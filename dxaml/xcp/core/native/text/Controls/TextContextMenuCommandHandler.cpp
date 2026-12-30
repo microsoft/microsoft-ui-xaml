@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextContextMenuCommandHandler.h"
 
 //---------------------------------------------------------------------------
@@ -36,6 +37,9 @@ HRESULT STDMETHODCALLTYPE TextContextMenuCommandHandler::QueryInterface(
     _Outptr_ void **ppObject
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = E_NOINTERFACE;
     *ppObject = NULL;
 
@@ -55,6 +59,8 @@ HRESULT STDMETHODCALLTYPE TextContextMenuCommandHandler::QueryInterface(
     }
 
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -65,7 +71,12 @@ HRESULT STDMETHODCALLTYPE TextContextMenuCommandHandler::QueryInterface(
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE TextContextMenuCommandHandler::AddRef()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     return ++m_refCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -76,6 +87,9 @@ ULONG STDMETHODCALLTYPE TextContextMenuCommandHandler::AddRef()
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE TextContextMenuCommandHandler::Release()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     ASSERT(m_refCount != 0);
     ULONG refCount = --m_refCount;
 
@@ -85,6 +99,8 @@ ULONG STDMETHODCALLTYPE TextContextMenuCommandHandler::Release()
     }
 
     return refCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------

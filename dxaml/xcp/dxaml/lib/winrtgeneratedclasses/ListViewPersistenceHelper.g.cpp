@@ -41,6 +41,8 @@ HRESULT DirectUI::ListViewPersistenceHelperFactory::QueryInterfaceImpl(_In_ REFI
 // Static methods.
 IFACEMETHODIMP DirectUI::ListViewPersistenceHelperFactory::GetRelativeScrollPosition(_In_ ABI::Microsoft::UI::Xaml::Controls::IListViewBase* pListViewBase, _In_ ABI::Microsoft::UI::Xaml::Controls::IListViewItemToKeyHandler* pItemToKeyHandler, _Out_ HSTRING* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -58,9 +60,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ListViewPersistenceHelper_GetRelativeScrollPosition", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewPersistenceHelperFactory::SetRelativeScrollPositionAsync(_In_ ABI::Microsoft::UI::Xaml::Controls::IListViewBase* pListViewBase, _In_ HSTRING relativeScrollPosition, _In_ ABI::Microsoft::UI::Xaml::Controls::IListViewKeyToItemHandler* pKeyToItemHandler, _Outptr_ ABI::Windows::Foundation::IAsyncAction** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -79,6 +85,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ListViewPersistenceHelper_SetRelativeScrollPositionAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

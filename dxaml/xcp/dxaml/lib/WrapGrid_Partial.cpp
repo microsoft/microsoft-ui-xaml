@@ -62,6 +62,9 @@ Cleanup:
 IFACEMETHODIMP
 WrapGrid::SetHorizontalOffset(_In_ DOUBLE offset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE extentWidth = 0.0;
     DOUBLE viewportWidth = 0.0;
@@ -125,12 +128,17 @@ WrapGrid::SetHorizontalOffset(_In_ DOUBLE offset)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Set the VerticalOffset to the passed value.
 IFACEMETHODIMP
 WrapGrid::SetVerticalOffset(_In_ DOUBLE offset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE extentHeight = 0.0;
     DOUBLE viewportHeight = 0.0;
@@ -194,6 +202,8 @@ WrapGrid::SetVerticalOffset(_In_ DOUBLE offset)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 #if PERF_TUNE
@@ -277,6 +287,9 @@ IFACEMETHODIMP WrapGrid::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XamlTelemetry::VirtualizationMeasureBegin(GetHandle());
 
     HRESULT hr = S_OK;
@@ -343,6 +356,8 @@ IFACEMETHODIMP WrapGrid::MeasureOverride(
 Cleanup:
     XamlTelemetry::VirtualizationMeasureEnd(GetHandle());
     RRETURN(hr);
+
+    });
 }
 
 // Calculate Virtualization variables
@@ -711,6 +726,9 @@ IFACEMETHODIMP WrapGrid::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wf::Point arrangeOffset = {0.0, 0.0};
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Horizontal;
     OrientedSize startingSize;
@@ -753,6 +771,8 @@ IFACEMETHODIMP WrapGrid::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 // Provides the behavior for the Arrange pass of layout.  Classes
@@ -1992,6 +2012,9 @@ WrapGrid::OnItemsChanged(
     _In_ IInspectable* sender,
     _In_ xaml_primitives::IItemsChangedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(WrapGridGenerated::OnItemsChanged(sender, args));
 
     int intAction;
@@ -2011,6 +2034,8 @@ WrapGrid::OnItemsChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 // This method computes total number of visible columns/lines on screen as well as the LastViewPort on screen

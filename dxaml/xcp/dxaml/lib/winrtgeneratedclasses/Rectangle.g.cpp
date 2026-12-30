@@ -43,21 +43,37 @@ HRESULT DirectUI::Rectangle::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void**
 // Properties.
 IFACEMETHODIMP DirectUI::Rectangle::get_RadiusX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Rectangle_RadiusX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Rectangle::put_RadiusX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Rectangle_RadiusX, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Rectangle::get_RadiusY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Rectangle_RadiusY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Rectangle::put_RadiusY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Rectangle_RadiusY, value));
+    });
+
 }
 
 // Events.
@@ -85,11 +101,17 @@ HRESULT DirectUI::RectangleFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RectangleFactory::get_RadiusXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Rectangle_RadiusX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Rectangle_RadiusX, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RectangleFactory::get_RadiusYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Rectangle_RadiusY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Rectangle_RadiusY, ppValue));
+    });
 }
 
 // Attached properties.

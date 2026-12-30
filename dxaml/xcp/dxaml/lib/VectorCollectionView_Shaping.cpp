@@ -6,6 +6,7 @@
 //      creates over a vector. See docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VectorCollectionView_ShapingInternal.h"
 #include <XamlTraceLogging.h>
 
@@ -99,49 +100,77 @@ _Check_return_ HRESULT VectorCollectionView::OnGroupDescriptionChanged(_In_ Grou
 
 IFACEMETHODIMP VectorCollectionView::get_SortDescriptions(_Outptr_ wfc::IObservableVector<xaml_data::SortDescription*>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFCEXPECT_RETURN(m_tpSortDescriptions);
     IFC_RETURN(m_tpSortDescriptions.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_GroupDescriptions(_Outptr_ wfc::IObservableVector<xaml_data::GroupDescription*>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFCEXPECT_RETURN(m_tpGroupDescriptions);
     IFC_RETURN(m_tpGroupDescriptions.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_Filter(_Outptr_result_maybenull_ xaml_data::ICollectionViewFilter** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(m_tpFilter.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::put_Filter(_In_opt_ xaml_data::ICollectionViewFilter* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
     SetPtrValue(m_tpFilter, pValue);
     IFC_RETURN(OnShapingRulesChanged());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CustomSort(_Outptr_result_maybenull_ xaml_data::ICollectionViewComparer** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(m_tpCustomSort.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 // A CustomSort replaces the SortDescriptions, and adding a SortDescription drops the CustomSort (as in WPF).
 IFACEMETHODIMP VectorCollectionView::put_CustomSort(_In_opt_ xaml_data::ICollectionViewComparer* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     UINT sortCount = 0;
 
     IFC_RETURN(CheckThread());
@@ -162,64 +191,104 @@ IFACEMETHODIMP VectorCollectionView::put_CustomSort(_In_opt_ xaml_data::ICollect
 
     IFC_RETURN(OnShapingRulesChanged());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_SourceCollection(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(m_tpSourceCollection.CopyTo(ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_Culture(_Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     IFC_RETURN(CheckThread());
     IFC_RETURN(m_culture.CopyTo(pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::put_Culture(_In_opt_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
     IFC_RETURN(ValidateCulture(value));
     IFC_RETURN(m_culture.Set(value));
     IFC_RETURN(OnShapingRulesChanged());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CanSort(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CanFilter(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_CanGroup(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::Refresh()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
     m_isSourceRereadRequested = true;
     IFC_RETURN(RefreshOrDefer());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::DeferRefresh(_Outptr_ wf::IClosable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     Microsoft::WRL::ComPtr<CollectionViewRefreshDeferral<VectorCollectionView>> spDeferral;
 
     ARG_VALIDRETURNPOINTER(ppReturnValue);
@@ -230,6 +299,8 @@ IFACEMETHODIMP VectorCollectionView::DeferRefresh(_Outptr_ wf::IClosable** ppRet
     ++m_deferRefreshLevel;
     *ppReturnValue = spDeferral.Detach();
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT VectorCollectionView::EndDeferRefresh()

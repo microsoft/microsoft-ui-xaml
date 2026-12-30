@@ -43,7 +43,11 @@ HRESULT DirectUI::InputScope::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Properties.
 IFACEMETHODIMP DirectUI::InputScope::get_Names(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Input::InputScopeName*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InputScope_Names, ppValue));
+    });
+
 }
 
 // Events.

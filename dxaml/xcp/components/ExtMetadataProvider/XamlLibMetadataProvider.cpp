@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include <XamlLibMetadataProvider.h>
 #include <DependencyLocator.h>
@@ -51,6 +52,9 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         _Out_ UINT* pnLength,
         _Outptr_result_buffer_maybenull_(*pnLength) xaml_markup::XmlnsDefinition** ppDefinitions)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = (pnLength == nullptr || ppDefinitions == nullptr) ? E_INVALIDARG : S_OK;
 
         if (SUCCEEDED(hr))
@@ -69,13 +73,18 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         }
 
         return hr;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlLibMetadataProvider::GetXamlType(
         wxaml_interop::TypeName type,
         _COM_Outptr_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         wrl::ComPtr<xaml_markup::IXamlType> xamlType;
@@ -102,13 +111,18 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
     Cleanup:
         return hr;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlLibMetadataProvider::GetXamlTypeByFullName(
         _In_ HSTRING fullName,
         _COM_Outptr_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         wrl::ComPtr<xaml_markup::IXamlType> xamlType;
@@ -135,7 +149,9 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
     Cleanup:
         return hr;
-    }
+
+    });
+}
 
     void
     XamlLibMetadataProvider::InitializeProviders(HSTRING fullTypeName)

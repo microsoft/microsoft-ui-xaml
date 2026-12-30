@@ -55,6 +55,8 @@ HRESULT DirectUI::XamlCompositionBrushBaseGenerated::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::get_CompositionBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Composition::ICompositionBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -62,9 +64,13 @@ IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::get_CompositionBrush
     IFC(static_cast<XamlCompositionBrushBase*>(this)->get_CompositionBrushImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::put_CompositionBrush(_In_opt_ ABI::Microsoft::UI::Composition::ICompositionBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -72,15 +78,25 @@ IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::put_CompositionBrush
     IFC(static_cast<XamlCompositionBrushBase*>(this)->put_CompositionBrushImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::get_FallbackColor(_Out_ ABI::Windows::UI::Color* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::XamlCompositionBrushBase_FallbackColor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::put_FallbackColor(ABI::Windows::UI::Color value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::XamlCompositionBrushBase_FallbackColor, value));
+    });
+
 }
 
 // Events.
@@ -88,6 +104,8 @@ IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::put_FallbackColor(AB
 // Methods.
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::ClearBrushForXamlRoot(_In_ IInspectable* pXamlRoot, _In_ ABI::Microsoft::UI::Composition::ICompositionBrush* pBrush)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -104,9 +122,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_ClearBrushForXamlRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::ClearCompositionBrushMap()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -122,9 +144,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_ClearCompositionBrushMap", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::GetBrushForXamlRoot(_In_ IInspectable* pXamlRoot, _Outptr_ ABI::Microsoft::UI::Composition::ICompositionBrush** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -142,9 +168,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_GetBrushForXamlRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::OnConnected()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -160,6 +190,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_OnConnected", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlCompositionBrushBaseGenerated::OnConnectedProtected()
@@ -185,6 +217,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::OnDisconnected()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -200,6 +234,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_OnDisconnected", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlCompositionBrushBaseGenerated::OnDisconnectedProtected()
@@ -225,6 +261,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseGenerated::SetBrushForXamlRoot(_In_ IInspectable* pXamlRoot, _In_ ABI::Microsoft::UI::Composition::ICompositionBrush* pBrush)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -241,6 +279,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlCompositionBrushBase_SetBrushForXamlRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::XamlCompositionBrushBaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -266,6 +306,8 @@ HRESULT DirectUI::XamlCompositionBrushBaseFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IXamlCompositionBrushBase** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -286,12 +328,16 @@ IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseFactory::CreateInstance(_In_opt
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::XamlCompositionBrushBaseFactory::get_FallbackColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::XamlCompositionBrushBase_FallbackColor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::XamlCompositionBrushBase_FallbackColor, ppValue));
+    });
 }
 
 // Attached properties.

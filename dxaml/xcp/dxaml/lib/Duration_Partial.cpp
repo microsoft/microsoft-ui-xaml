@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Duration.g.h"
 
 using namespace DirectUI;
@@ -20,6 +21,9 @@ DurationFactory::Equals(
     xaml::Duration value,
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -42,6 +46,8 @@ DurationFactory::Equals(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -56,6 +62,9 @@ DurationFactory::FromTimeSpan(
     wf::TimeSpan timeSpan,
     _Out_ xaml::Duration* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -70,6 +79,8 @@ DurationFactory::FromTimeSpan(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -84,6 +95,9 @@ DurationFactory::GetHasTimeSpan(
     xaml::Duration target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -91,6 +105,8 @@ DurationFactory::GetHasTimeSpan(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -106,6 +122,9 @@ DurationFactory::Add(
     xaml::Duration duration,
     _Out_ xaml::Duration* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -129,6 +148,8 @@ DurationFactory::Add(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -282,6 +303,9 @@ DurationFactory::Subtract(
     xaml::Duration duration,
     _Out_ xaml::Duration* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -312,6 +336,8 @@ DurationFactory::Subtract(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -325,7 +351,12 @@ IFACEMETHODIMP
 DurationFactory::get_Automatic(
     _Out_ xaml::Duration *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DurationHelper::GetAutomatic(pValue));
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -339,7 +370,12 @@ IFACEMETHODIMP
 DurationFactory::get_Forever(
     _Out_ xaml::Duration *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DurationHelper::GetForever(pValue));
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -365,6 +401,9 @@ DurationFactory::Compare(
     xaml::Duration t2,
     _Out_ INT* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -408,5 +447,7 @@ DurationFactory::Compare(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

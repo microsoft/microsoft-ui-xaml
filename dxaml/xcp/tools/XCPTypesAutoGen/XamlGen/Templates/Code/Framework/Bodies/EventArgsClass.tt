@@ -1,4 +1,4 @@
-﻿<#@ template language="C#" linePragmas="false" inherits="CppCodeGenerator<ClassDefinition>" #>
+﻿<#@ template language="C#" async="false" linePragmas="false" inherits="CppCodeGenerator<ClassDefinition>" #>
 <#@ assembly name="System.Core" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="System.Text" #>
@@ -9,6 +9,7 @@
 #include "precomp.h"
 #include "<#= Model.CppFrameworkGeneratedHeaderFileName #>"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace <#= OMContext.DefaultImplementationNamespace #>;
 

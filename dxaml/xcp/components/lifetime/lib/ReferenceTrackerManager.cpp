@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ReferenceTrackerManager.h"
 #include <XcpAllocation.h>
 #include <DependencyLocator.h>
@@ -386,6 +387,9 @@ _Check_return_
 IFACEMETHODIMP
 ReferenceTrackerManager::ReferenceTrackingStarted()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     TraceReferenceTrackingStartedBegin();
     const auto telemetryAggregator = GetTelemetryAggregator();
     //Telemetry Notify ,GC tree walk started
@@ -488,6 +492,8 @@ ReferenceTrackerManager::ReferenceTrackingStarted()
 
     RRETURN(S_OK);
 
+
+    });
 }
 
 //
@@ -535,6 +541,9 @@ _Check_return_
 IFACEMETHODIMP
 ReferenceTrackerManager::FindTrackerTargetsCompleted( _In_ BOOLEAN findFailed )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     //
     // Walk the cores and peg CCWs of DO's which are reachable from an RCW,
     // but have not yet been RCW walked.
@@ -578,6 +587,8 @@ ReferenceTrackerManager::FindTrackerTargetsCompleted( _In_ BOOLEAN findFailed )
     }
 
     RRETURN(S_OK);
+
+    });
 }
 
 
@@ -600,6 +611,9 @@ _Check_return_
 IFACEMETHODIMP
 ReferenceTrackerManager::ReferenceTrackingCompleted()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     TraceReferenceTrackingCompletedBegin();
 
     if( This->_pReferenceTrackerHost != NULL )
@@ -704,6 +718,8 @@ ReferenceTrackerManager::ReferenceTrackingCompleted()
 
     RRETURN(S_OK);
 
+
+    });
 }
 
 #if DBG
@@ -898,6 +914,9 @@ _Check_return_
 IFACEMETHODIMP
 ReferenceTrackerManager::SetReferenceTrackerHost( _In_ IReferenceTrackerHost *value )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Keep the callbacks.
     ReplaceInterface( _pReferenceTrackerHost, value );
 
@@ -912,6 +931,8 @@ ReferenceTrackerManager::SetReferenceTrackerHost( _In_ IReferenceTrackerHost *va
     }
 
     return S_OK;
+
+    });
 }
 
 

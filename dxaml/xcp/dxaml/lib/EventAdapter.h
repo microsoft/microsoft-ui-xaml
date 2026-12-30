@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -36,6 +37,9 @@ public:
         REFIID riid,
         __RPC__deref_out  void **ppvObject) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *ppvObject = NULL;
 
         if (InlineIsEqualGUID(riid, IID_IUnknown))
@@ -57,15 +61,25 @@ public:
 
         AddRef();
         return S_OK;
-    }
+
+    });
+}
 
     ULONG STDMETHODCALLTYPE AddRef( void) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return InterlockedIncrement(&m_cRef);
-    }
+
+    });
+}
 
     ULONG STDMETHODCALLTYPE Release( void) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         LONG cRef = InterlockedDecrement(&m_cRef);
 
         if (0 == cRef)
@@ -74,7 +88,9 @@ public:
         }
 
         return cRef;
-    }
+
+    });
+}
 
 protected:
     _Check_return_ HRESULT GetOuterHandler(_Outptr_ T_OUTER_HANDLER** ppHandler)
@@ -152,6 +168,9 @@ public:
 
     IFACEMETHODIMP Invoke(_In_ T_INNER_ARG_1* pInnerArg1, _In_ T_INNER_ARG_2* pInnerArg2) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
         T_OUTER_HANDLER* pOuterHandler = NULL;
 
@@ -163,7 +182,9 @@ public:
         ReleaseInterface(pOuterHandler);
 
         RRETURN(hr);
-    }
+
+    });
+}
 
 private:
     EventAdapter(

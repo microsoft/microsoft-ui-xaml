@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ValidationErrorsCollection_GUID "ca463f39-a1ae-4cc6-ae39-4d92798cc47e"

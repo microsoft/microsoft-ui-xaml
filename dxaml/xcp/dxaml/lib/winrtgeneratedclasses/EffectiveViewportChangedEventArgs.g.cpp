@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "EffectiveViewportChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::EffectiveViewportChangedEventArgs::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_EffectiveViewport(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_EffectiveViewpor
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_MaxViewport(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -80,9 +87,13 @@ IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_MaxViewport(_Out
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_BringIntoViewDistanceX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -98,9 +109,13 @@ IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_BringIntoViewDis
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_BringIntoViewDistanceY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -116,6 +131,8 @@ IFACEMETHODIMP DirectUI::EffectiveViewportChangedEventArgs::get_BringIntoViewDis
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

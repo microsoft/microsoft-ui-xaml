@@ -43,6 +43,8 @@ HRESULT DirectUI::ProvideValueTargetPropertyGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_DeclaringType(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,9 +52,13 @@ IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_DeclaringType(
     IFC(static_cast<ProvideValueTargetProperty*>(this)->get_DeclaringTypeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_Name(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -60,9 +66,13 @@ IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_Name(_Out_ HST
     IFC(static_cast<ProvideValueTargetProperty*>(this)->get_NameImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_Type(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -70,6 +80,8 @@ IFACEMETHODIMP DirectUI::ProvideValueTargetPropertyGenerated::get_Type(_Out_ ABI
     IFC(static_cast<ProvideValueTargetProperty*>(this)->get_TypeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.

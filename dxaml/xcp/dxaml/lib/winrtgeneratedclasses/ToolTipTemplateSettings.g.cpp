@@ -43,7 +43,11 @@ HRESULT DirectUI::ToolTipTemplateSettings::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::ToolTipTemplateSettings::get_FromHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToolTipTemplateSettings_FromHorizontalOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToolTipTemplateSettings::put_FromHorizontalOffset(DOUBLE value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::ToolTipTemplateSettings::put_FromHorizontalOffs
 }
 IFACEMETHODIMP DirectUI::ToolTipTemplateSettings::get_FromVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToolTipTemplateSettings_FromVerticalOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToolTipTemplateSettings::put_FromVerticalOffset(DOUBLE value)
 {

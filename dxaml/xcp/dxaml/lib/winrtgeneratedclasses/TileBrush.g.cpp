@@ -43,30 +43,54 @@ HRESULT DirectUI::TileBrush::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void**
 // Properties.
 IFACEMETHODIMP DirectUI::TileBrush::get_AlignmentX(_Out_ ABI::Microsoft::UI::Xaml::Media::AlignmentX* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TileBrush_AlignmentX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TileBrush::put_AlignmentX(ABI::Microsoft::UI::Xaml::Media::AlignmentX value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TileBrush_AlignmentX, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TileBrush::get_AlignmentY(_Out_ ABI::Microsoft::UI::Xaml::Media::AlignmentY* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TileBrush_AlignmentY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TileBrush::put_AlignmentY(ABI::Microsoft::UI::Xaml::Media::AlignmentY value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TileBrush_AlignmentY, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TileBrush::get_Stretch(_Out_ ABI::Microsoft::UI::Xaml::Media::Stretch* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TileBrush_Stretch, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TileBrush::put_Stretch(ABI::Microsoft::UI::Xaml::Media::Stretch value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TileBrush_Stretch, value));
+    });
+
 }
 
 // Events.
@@ -96,6 +120,8 @@ HRESULT DirectUI::TileBrushFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Factory methods.
 IFACEMETHODIMP DirectUI::TileBrushFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ITileBrush** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -116,20 +142,30 @@ IFACEMETHODIMP DirectUI::TileBrushFactory::CreateInstance(_In_opt_ IInspectable*
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TileBrushFactory::get_AlignmentXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_AlignmentX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_AlignmentX, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TileBrushFactory::get_AlignmentYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_AlignmentY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_AlignmentY, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TileBrushFactory::get_StretchProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_Stretch, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TileBrush_Stretch, ppValue));
+    });
 }
 
 // Attached properties.

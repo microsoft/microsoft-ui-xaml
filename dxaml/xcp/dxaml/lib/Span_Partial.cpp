@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Span.g.h"
 #include "InlineCollection.g.h"
 
@@ -19,6 +20,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP
 Span::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wfc::IVector<xaml_docs::Inline*> *pInlines = NULL;
     InlineCollection *pInlineCollection = NULL;
@@ -34,6 +38,8 @@ Cleanup:
 
     ReleaseInterface( pInlines );
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Span::AppendAutomationPeerChildren(_In_ wfc::IVector<xaml_automation_peers::AutomationPeer*>* pAutomationPeerChildren, _In_ INT startPos, _In_ INT endPos)

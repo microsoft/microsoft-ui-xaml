@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "IconSource.g.h"
 
@@ -23,8 +24,20 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISymbolIconSource, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Symbol)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Symbol* pValue) override { return This()->get_Symbol(pValue); }
-        IFACEMETHOD(put_Symbol)(ABI::Microsoft::UI::Xaml::Controls::Symbol value) override { return This()->put_Symbol(value); }
+        IFACEMETHOD(get_Symbol)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Symbol* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Symbol(pValue);
+            });
+        }
+        IFACEMETHOD(put_Symbol)(ABI::Microsoft::UI::Xaml::Controls::Symbol value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Symbol(value);
+            });
+        }
     };
 }
 #pragma endregion

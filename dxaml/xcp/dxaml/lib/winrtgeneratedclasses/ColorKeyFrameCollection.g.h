@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ColorKeyFrameCollection_GUID "e7d1cf1b-9862-4cbe-b9ee-a2c87f035a7c"

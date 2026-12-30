@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Transform.g.h"
 
 using namespace DirectUI;
@@ -29,6 +30,9 @@ Cleanup:
 IFACEMETHODIMP
 Transform::get_InverseCore(_Outptr_ IGeneralTransform** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     CGeneralTransform* pGeneralTransform = NULL;
@@ -45,11 +49,16 @@ Transform::get_InverseCore(_Outptr_ IGeneralTransform** ppValue)
 Cleanup:
     ReleaseInterface(pGeneralTransform);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 Transform::TransformBoundsCore(wf::Rect rect, _Out_ wf::Rect* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XRECTF xrect = {};
     XRECTF xrect2 = {};
@@ -70,11 +79,16 @@ Transform::TransformBoundsCore(wf::Rect rect, _Out_ wf::Rect* pReturnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 Transform::TryTransformCore(wf::Point inPoint, _Out_ wf::Point* pOutPoint, _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XPOINTF xpoint = {};
     XPOINTF xpoint2 = {};
@@ -100,5 +114,7 @@ Transform::TryTransformCore(wf::Point inPoint, _Out_ wf::Point* pOutPoint, _Out_
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

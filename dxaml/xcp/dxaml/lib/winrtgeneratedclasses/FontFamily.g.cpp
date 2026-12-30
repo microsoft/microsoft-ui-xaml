@@ -43,6 +43,8 @@ HRESULT DirectUI::FontFamily::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Properties.
 IFACEMETHODIMP DirectUI::FontFamily::get_Source(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
 
     xstring_ptr valueCore;
@@ -58,6 +60,8 @@ IFACEMETHODIMP DirectUI::FontFamily::get_Source(_Out_ HSTRING* pValue)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::FontFamily::put_Source(_In_opt_ HSTRING value)
 {
@@ -104,12 +108,15 @@ HRESULT DirectUI::FontFamilyFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Factory methods.
 IFACEMETHODIMP DirectUI::FontFamilyFactory::CreateInstanceWithName(_In_ HSTRING familyName, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(familyName, "familyName");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithNameImpl(familyName, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
@@ -119,6 +126,8 @@ Cleanup:
 // Static properties.
 IFACEMETHODIMP DirectUI::FontFamilyFactory::get_XamlAutoFontFamily(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -126,6 +135,8 @@ IFACEMETHODIMP DirectUI::FontFamilyFactory::get_XamlAutoFontFamily(_Outptr_resul
     IFC(get_XamlAutoFontFamilyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

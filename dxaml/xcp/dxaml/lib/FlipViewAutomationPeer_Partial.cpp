@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FlipViewAutomationPeer.g.h"
 #include "FlipView.g.h"
 #include "ButtonBase.g.h"
@@ -60,6 +61,9 @@ FlipViewAutomationPeer::~FlipViewAutomationPeer()
 
 IFACEMETHODIMP FlipViewAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // FlipView is only adding the current selected item to the UIA tree to prevent narrator focus from going to hidden/off-screen elements
     ctl::ComPtr<xaml::IUIElement> spOwner;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;    
@@ -111,22 +115,34 @@ IFACEMETHODIMP FlipViewAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
 
     *ppReturnValue = spAPChildren.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FlipViewAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"FlipView")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlipViewAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_FlipView;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT FlipViewAutomationPeer::OnCreateItemAutomationPeerImpl(_In_ IInspectable* item, _Outptr_ xaml_automation_peers::IItemAutomationPeer** returnValue)

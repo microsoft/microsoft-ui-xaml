@@ -48,7 +48,11 @@ HRESULT DirectUI::FrameworkElementAutomationPeerGenerated::QueryInterfaceImpl(_I
 // Properties.
 IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerGenerated::get_Owner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementAutomationPeer_Owner, ppValue));
+    });
+
 }
 
 // Events.
@@ -56,6 +60,8 @@ IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerGenerated::get_Owner(_Out
 // Methods.
 IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerGenerated::GetAutomationPeersForChildrenOfElement(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Automation::Peers::AutomationPeer*>** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -73,6 +79,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkElementAutomationPeer_GetAutomationPeersForChildrenOfElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::FrameworkElementAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -98,12 +106,15 @@ HRESULT DirectUI::FrameworkElementAutomationPeerFactory::QueryInterfaceImpl(_In_
 // Factory methods.
 IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IFrameworkElementAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
@@ -116,6 +127,8 @@ Cleanup:
 // Static methods.
 IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerFactory::FromElement(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -132,9 +145,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkElementAutomationPeer_FromElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementAutomationPeerFactory::CreatePeerForElement(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -151,6 +168,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkElementAutomationPeer_CreatePeerForElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

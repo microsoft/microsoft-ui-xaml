@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ContentDialogClosingDeferral_GUID "65d9d049-7881-4686-8915-bfe383d5b591"

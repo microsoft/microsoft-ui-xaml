@@ -43,12 +43,16 @@ HRESULT DirectUI::LaunchActivatedEventArgs::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::LaunchActivatedEventArgs::get_Arguments(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_arguments.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LaunchActivatedEventArgs::put_Arguments(_In_opt_ HSTRING value)
 {
@@ -60,12 +64,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::LaunchActivatedEventArgs::get_UWPLaunchActivatedEventArgs(_Outptr_result_maybenull_ ABI::Windows::ApplicationModel::Activation::ILaunchActivatedEventArgs** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pUWPLaunchActivatedEventArgs.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::LaunchActivatedEventArgs::put_UWPLaunchActivatedEventArgs(_In_opt_ ABI::Windows::ApplicationModel::Activation::ILaunchActivatedEventArgs* pValue)
 {

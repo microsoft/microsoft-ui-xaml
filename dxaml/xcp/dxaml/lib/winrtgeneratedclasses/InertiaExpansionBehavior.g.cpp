@@ -43,21 +43,37 @@ HRESULT DirectUI::InertiaExpansionBehavior::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::InertiaExpansionBehavior::get_DesiredDeceleration(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InertiaExpansionBehavior_DesiredDeceleration, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InertiaExpansionBehavior::put_DesiredDeceleration(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::InertiaExpansionBehavior_DesiredDeceleration, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InertiaExpansionBehavior::get_DesiredExpansion(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InertiaExpansionBehavior_DesiredExpansion, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InertiaExpansionBehavior::put_DesiredExpansion(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::InertiaExpansionBehavior_DesiredExpansion, value));
+    });
+
 }
 
 // Events.

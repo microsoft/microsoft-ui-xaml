@@ -43,12 +43,20 @@ HRESULT DirectUI::MatrixTransform::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::MatrixTransform::get_Matrix(_Out_ ABI::Microsoft::UI::Xaml::Media::Matrix* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MatrixTransform_Matrix, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MatrixTransform::put_Matrix(ABI::Microsoft::UI::Xaml::Media::Matrix value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MatrixTransform_Matrix, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::MatrixTransformFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::MatrixTransformFactory::get_MatrixProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MatrixTransform_Matrix, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MatrixTransform_Matrix, ppValue));
+    });
 }
 
 // Attached properties.

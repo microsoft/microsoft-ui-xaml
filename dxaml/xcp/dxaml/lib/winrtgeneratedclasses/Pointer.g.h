@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Pointer_GUID "3f966f30-289a-45de-960c-049b5674cfde"

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ElementSoundPlayer_GUID "2296ace8-f2ee-41c1-8a1f-9abaefe57f18"

@@ -43,12 +43,16 @@ HRESULT DirectUI::ItemIndexRangeGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::ItemIndexRangeGenerated::get_FirstIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     
     IFC(CValueBoxer::CopyValue(m_firstIndex, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemIndexRangeGenerated::put_FirstIndex(INT value)
 {
@@ -60,6 +64,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ItemIndexRangeGenerated::get_LastIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -67,15 +73,21 @@ IFACEMETHODIMP DirectUI::ItemIndexRangeGenerated::get_LastIndex(_Out_ INT* pValu
     IFC(static_cast<ItemIndexRange*>(this)->get_LastIndexImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemIndexRangeGenerated::get_Length(_Out_ UINT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     
     IFC(CValueBoxer::CopyValue(m_length, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ItemIndexRangeGenerated::put_Length(UINT value)
 {
@@ -113,12 +125,15 @@ _Check_return_ HRESULT DirectUI::ItemIndexRangeFactory::CheckActivationAllowed()
 // Factory methods.
 IFACEMETHODIMP DirectUI::ItemIndexRangeFactory::CreateInstance(INT firstIndex, UINT length, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IItemIndexRange** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(firstIndex, length, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

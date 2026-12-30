@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ElementFactoryGetArgs_GUID "0b29bb5f-eadf-4f48-a1ac-9d73de7b4774"

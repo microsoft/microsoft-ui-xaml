@@ -321,6 +321,8 @@ HRESULT DirectUI::SplitMenuFlyoutItemFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::SplitMenuFlyoutItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISplitMenuFlyoutItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -341,17 +343,24 @@ IFACEMETHODIMP DirectUI::SplitMenuFlyoutItemFactory::CreateInstance(_In_opt_ IIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::SplitMenuFlyoutItemFactory::get_SubMenuPresenterStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitMenuFlyoutItem_SubMenuPresenterStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitMenuFlyoutItem_SubMenuPresenterStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitMenuFlyoutItemFactory::get_SubMenuItemStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitMenuFlyoutItem_SubMenuItemStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitMenuFlyoutItem_SubMenuItemStyle, ppValue));
+    });
 }
 
 // Attached properties.

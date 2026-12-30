@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VectorViewCollectionView.g.h"
 
 using namespace DirectUI;
@@ -15,6 +16,9 @@ VectorViewCollectionView::~VectorViewCollectionView()
 
 IFACEMETHODIMP VectorViewCollectionView::GetAt(unsigned index, _Out_  IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(item);
@@ -23,10 +27,15 @@ IFACEMETHODIMP VectorViewCollectionView::GetAt(unsigned index, _Out_  IInspectab
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorViewCollectionView::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(size);
@@ -35,19 +44,29 @@ IFACEMETHODIMP VectorViewCollectionView::get_Size(_Out_ unsigned *size)
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorViewCollectionView::GetView(_Outptr_result_maybenull_ wfc::IVectorView<IInspectable *>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(view);
     *view = m_tpSource.Get();
     AddRefInterface(*view);
 
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP VectorViewCollectionView::IndexOf(_In_opt_ IInspectable * value, _Out_ unsigned *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(index);
@@ -57,11 +76,16 @@ IFACEMETHODIMP VectorViewCollectionView::IndexOf(_In_opt_ IInspectable * value, 
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 // IIterable<IInspectable *>
 IFACEMETHODIMP VectorViewCollectionView::First(_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wfc::IIterable<IInspectable *> *pIterable = NULL;
 
@@ -74,6 +98,8 @@ Cleanup:
     ReleaseInterface(pIterable);
 
     RRETURN(hr);
+
+    });
 }
 
 // Initialization of the collection view

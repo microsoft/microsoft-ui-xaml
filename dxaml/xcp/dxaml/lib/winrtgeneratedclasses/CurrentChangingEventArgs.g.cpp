@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CurrentChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::CurrentChangingEventArgsGenerated::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::CurrentChangingEventArgsGenerated::get_Cancel(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,18 +57,26 @@ IFACEMETHODIMP DirectUI::CurrentChangingEventArgsGenerated::get_Cancel(_Out_ BOO
     IFC(static_cast<CurrentChangingEventArgs*>(this)->get_CancelImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CurrentChangingEventArgsGenerated::put_Cancel(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<CurrentChangingEventArgs*>(this)->put_CancelImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CurrentChangingEventArgsGenerated::get_IsCancelable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -73,6 +84,8 @@ IFACEMETHODIMP DirectUI::CurrentChangingEventArgsGenerated::get_IsCancelable(_Ou
     IFC(static_cast<CurrentChangingEventArgs*>(this)->get_IsCancelableImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
@@ -96,6 +109,8 @@ HRESULT DirectUI::CurrentChangingEventArgsFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::CurrentChangingEventArgsFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Data::ICurrentChangingEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -104,15 +119,19 @@ IFACEMETHODIMP DirectUI::CurrentChangingEventArgsFactory::CreateInstance(_In_opt
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::CurrentChangingEventArgs,ABI::Microsoft::UI::Xaml::Data::ICurrentChangingEventArgs>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 IFACEMETHODIMP DirectUI::CurrentChangingEventArgsFactory::CreateWithCancelableParameter(BOOLEAN isCancelable, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Data::ICurrentChangingEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateWithCancelableParameterImpl(isCancelable, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

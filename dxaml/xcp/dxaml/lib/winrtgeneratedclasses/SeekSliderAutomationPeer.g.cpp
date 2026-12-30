@@ -43,6 +43,8 @@ HRESULT DirectUI::SeekSliderAutomationPeerGenerated::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::SeekSliderAutomationPeerGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,9 +52,13 @@ IFACEMETHODIMP DirectUI::SeekSliderAutomationPeerGenerated::get_IsReadOnly(_Out_
     IFC(static_cast<SeekSliderAutomationPeer*>(this)->get_IsReadOnlyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SeekSliderAutomationPeerGenerated::get_Value(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -60,6 +66,8 @@ IFACEMETHODIMP DirectUI::SeekSliderAutomationPeerGenerated::get_Value(_Out_ HSTR
     IFC(static_cast<SeekSliderAutomationPeer*>(this)->get_ValueImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -67,6 +75,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::SeekSliderAutomationPeerGenerated::SetValue(_In_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -82,6 +92,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SeekSliderAutomationPeer_SetValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

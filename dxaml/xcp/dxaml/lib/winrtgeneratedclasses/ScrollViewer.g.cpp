@@ -52,6 +52,8 @@ HRESULT DirectUI::ScrollViewerGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ArePointerWheelEventsIgnored(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -59,9 +61,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ArePointerWheelEventsIgnored
     IFC(static_cast<ScrollViewer*>(this)->get_ArePointerWheelEventsIgnoredImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ArePointerWheelEventsIgnored(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -69,9 +75,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ArePointerWheelEventsIgnored
     IFC(static_cast<ScrollViewer*>(this)->put_ArePointerWheelEventsIgnoredImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_BringIntoViewOnFocusChange(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -79,9 +89,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_BringIntoViewOnFocusChange(_
     IFC(static_cast<ScrollViewer*>(this)->get_BringIntoViewOnFocusChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_BringIntoViewOnFocusChange(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -89,9 +103,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_BringIntoViewOnFocusChange(B
     IFC(static_cast<ScrollViewer*>(this)->put_BringIntoViewOnFocusChangeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_CanContentRenderOutsideBounds(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -99,9 +117,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_CanContentRenderOutsideBound
     IFC(static_cast<ScrollViewer*>(this)->get_CanContentRenderOutsideBoundsImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_CanContentRenderOutsideBounds(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -109,10 +131,16 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_CanContentRenderOutsideBound
     IFC(static_cast<ScrollViewer*>(this)->put_CanContentRenderOutsideBoundsImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ComputedHorizontalScrollBarVisibility(_Out_ ABI::Microsoft::UI::Xaml::Visibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ComputedHorizontalScrollBarVisibility, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ComputedHorizontalScrollBarVisibility(ABI::Microsoft::UI::Xaml::Visibility value)
 {
@@ -121,7 +149,11 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ComputedHorizontalSc
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ComputedVerticalScrollBarVisibility(_Out_ ABI::Microsoft::UI::Xaml::Visibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ComputedVerticalScrollBarVisibility, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ComputedVerticalScrollBarVisibility(ABI::Microsoft::UI::Xaml::Visibility value)
 {
@@ -130,6 +162,8 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ComputedVerticalScro
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_CurrentAnchor(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -137,10 +171,16 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_CurrentAnchor(_Outptr_result
     IFC(static_cast<ScrollViewer*>(this)->get_CurrentAnchorImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ExtentHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ExtentHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ExtentHeight(DOUBLE value)
 {
@@ -149,7 +189,11 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ExtentHeight(DOUBLE 
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ExtentWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ExtentWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ExtentWidth(DOUBLE value)
 {
@@ -158,16 +202,28 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ExtentWidth(DOUBLE v
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalAnchorRatio(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalAnchorRatio, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalAnchorRatio(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalAnchorRatio, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_HorizontalOffset(DOUBLE value)
 {
@@ -176,6 +232,8 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_HorizontalOffset(DOU
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalScrollBarVisibility(_Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -183,9 +241,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalScrollBarVisibilit
     IFC(static_cast<ScrollViewer*>(this)->get_HorizontalScrollBarVisibilityImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalScrollBarVisibility(ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -193,9 +255,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalScrollBarVisibilit
     IFC(static_cast<ScrollViewer*>(this)->put_HorizontalScrollBarVisibilityImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalScrollMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -203,9 +269,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalScrollMode(_Out_ A
     IFC(static_cast<ScrollViewer*>(this)->get_HorizontalScrollModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalScrollMode(ABI::Microsoft::UI::Xaml::Controls::ScrollMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -213,27 +283,47 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalScrollMode(ABI::Mi
     IFC(static_cast<ScrollViewer*>(this)->put_HorizontalScrollModeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalSnapPointsAlignment(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::SnapPointsAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalSnapPointsAlignment(ABI::Microsoft::UI::Xaml::Controls::Primitives::SnapPointsAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_HorizontalSnapPointsType(_Out_ ABI::Microsoft::UI::Xaml::Controls::SnapPointsType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_HorizontalSnapPointsType(ABI::Microsoft::UI::Xaml::Controls::SnapPointsType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsType, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsDeferredScrollingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -241,9 +331,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsDeferredScrollingEnabled(_
     IFC(static_cast<ScrollViewer*>(this)->get_IsDeferredScrollingEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsDeferredScrollingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -251,9 +345,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsDeferredScrollingEnabled(B
     IFC(static_cast<ScrollViewer*>(this)->put_IsDeferredScrollingEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsHorizontalRailEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -261,9 +359,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsHorizontalRailEnabled(_Out
     IFC(static_cast<ScrollViewer*>(this)->get_IsHorizontalRailEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsHorizontalRailEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -271,9 +373,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsHorizontalRailEnabled(BOOL
     IFC(static_cast<ScrollViewer*>(this)->put_IsHorizontalRailEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsHorizontalScrollChainingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -281,9 +387,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsHorizontalScrollChainingEn
     IFC(static_cast<ScrollViewer*>(this)->get_IsHorizontalScrollChainingEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsHorizontalScrollChainingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -291,9 +401,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsHorizontalScrollChainingEn
     IFC(static_cast<ScrollViewer*>(this)->put_IsHorizontalScrollChainingEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsInActiveDirectManipulation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -301,9 +415,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsInActiveDirectManipulation
     IFC(static_cast<ScrollViewer*>(this)->get_IsInActiveDirectManipulationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsInDirectManipulation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -311,9 +429,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsInDirectManipulation(_Out_
     IFC(static_cast<ScrollViewer*>(this)->get_IsInDirectManipulationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsRequestBringIntoViewIgnored(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -321,9 +443,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsRequestBringIntoViewIgnore
     IFC(static_cast<ScrollViewer*>(this)->get_IsRequestBringIntoViewIgnoredImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsRequestBringIntoViewIgnored(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -331,9 +457,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsRequestBringIntoViewIgnore
     IFC(static_cast<ScrollViewer*>(this)->put_IsRequestBringIntoViewIgnoredImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsScrollInertiaEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -341,9 +471,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsScrollInertiaEnabled(_Out_
     IFC(static_cast<ScrollViewer*>(this)->get_IsScrollInertiaEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsScrollInertiaEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -351,9 +485,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsScrollInertiaEnabled(BOOLE
     IFC(static_cast<ScrollViewer*>(this)->put_IsScrollInertiaEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsVerticalRailEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -361,9 +499,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsVerticalRailEnabled(_Out_ 
     IFC(static_cast<ScrollViewer*>(this)->get_IsVerticalRailEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsVerticalRailEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -371,9 +513,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsVerticalRailEnabled(BOOLEA
     IFC(static_cast<ScrollViewer*>(this)->put_IsVerticalRailEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsVerticalScrollChainingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -381,9 +527,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsVerticalScrollChainingEnab
     IFC(static_cast<ScrollViewer*>(this)->get_IsVerticalScrollChainingEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsVerticalScrollChainingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -391,9 +541,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsVerticalScrollChainingEnab
     IFC(static_cast<ScrollViewer*>(this)->put_IsVerticalScrollChainingEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsZoomChainingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -401,9 +555,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsZoomChainingEnabled(_Out_ 
     IFC(static_cast<ScrollViewer*>(this)->get_IsZoomChainingEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsZoomChainingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -411,9 +569,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsZoomChainingEnabled(BOOLEA
     IFC(static_cast<ScrollViewer*>(this)->put_IsZoomChainingEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsZoomInertiaEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -421,9 +583,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_IsZoomInertiaEnabled(_Out_ B
     IFC(static_cast<ScrollViewer*>(this)->get_IsZoomInertiaEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsZoomInertiaEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -431,46 +597,84 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_IsZoomInertiaEnabled(BOOLEAN
     IFC(static_cast<ScrollViewer*>(this)->put_IsZoomInertiaEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_LeftHeader(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_LeftHeader, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_LeftHeader(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_LeftHeader, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_MaxZoomFactor(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_MaxZoomFactor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_MaxZoomFactor(FLOAT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_MaxZoomFactor, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_MinZoomFactor(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_MinZoomFactor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_MinZoomFactor(FLOAT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_MinZoomFactor, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ReduceViewportForCoreInputViewOcclusions(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ReduceViewportForCoreInputViewOcclusions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ReduceViewportForCoreInputViewOcclusions(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ReduceViewportForCoreInputViewOcclusions, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ScrollableHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ScrollableHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ScrollableHeight(DOUBLE value)
 {
@@ -479,7 +683,11 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ScrollableHeight(DOU
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ScrollableWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ScrollableWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ScrollableWidth(DOUBLE value)
 {
@@ -488,34 +696,62 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ScrollableWidth(DOUB
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_TopHeader(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_TopHeader, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_TopHeader(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_TopHeader, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_TopLeftHeader(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_TopLeftHeader, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_TopLeftHeader(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_TopLeftHeader, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalAnchorRatio(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalAnchorRatio, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalAnchorRatio(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalAnchorRatio, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_VerticalOffset(DOUBLE value)
 {
@@ -524,6 +760,8 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_VerticalOffset(DOUBL
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalScrollBarVisibility(_Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -531,9 +769,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalScrollBarVisibility(
     IFC(static_cast<ScrollViewer*>(this)->get_VerticalScrollBarVisibilityImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalScrollBarVisibility(ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -541,9 +783,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalScrollBarVisibility(
     IFC(static_cast<ScrollViewer*>(this)->put_VerticalScrollBarVisibilityImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalScrollMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -551,9 +797,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalScrollMode(_Out_ ABI
     IFC(static_cast<ScrollViewer*>(this)->get_VerticalScrollModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalScrollMode(ABI::Microsoft::UI::Xaml::Controls::ScrollMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -561,28 +811,50 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalScrollMode(ABI::Micr
     IFC(static_cast<ScrollViewer*>(this)->put_VerticalScrollModeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalSnapPointsAlignment(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::SnapPointsAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalSnapPointsAlignment(ABI::Microsoft::UI::Xaml::Controls::Primitives::SnapPointsAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_VerticalSnapPointsType(_Out_ ABI::Microsoft::UI::Xaml::Controls::SnapPointsType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_VerticalSnapPointsType(ABI::Microsoft::UI::Xaml::Controls::SnapPointsType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsType, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ViewportHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ViewportHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ViewportHeight(DOUBLE value)
 {
@@ -591,7 +863,11 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ViewportHeight(DOUBL
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ViewportWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ViewportWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ViewportWidth(DOUBLE value)
 {
@@ -600,7 +876,11 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ViewportWidth(DOUBLE
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomFactor(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ZoomFactor, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ZoomFactor(FLOAT value)
 {
@@ -609,6 +889,8 @@ _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::put_ZoomFactor(FLOAT val
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ZoomMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -616,9 +898,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomMode(_Out_ ABI::Microsof
     IFC(static_cast<ScrollViewer*>(this)->get_ZoomModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ZoomMode(ABI::Microsoft::UI::Xaml::Controls::ZoomMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -626,9 +912,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ZoomMode(ABI::Microsoft::UI:
     IFC(static_cast<ScrollViewer*>(this)->put_ZoomModeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomSnapPoints(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<FLOAT>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -636,15 +926,25 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomSnapPoints(_Outptr_resul
     IFC(static_cast<ScrollViewer*>(this)->get_ZoomSnapPointsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::get_ZoomSnapPointsType(_Out_ ABI::Microsoft::UI::Xaml::Controls::SnapPointsType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ZoomSnapPointsType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::put_ZoomSnapPointsType(ABI::Microsoft::UI::Xaml::Controls::SnapPointsType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollViewer_ZoomSnapPointsType, value));
+    });
+
 }
 
 // Events.
@@ -670,6 +970,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_AnchorRequested(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewer*, ABI::Microsoft::UI::Xaml::Controls::AnchorRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AnchorRequestedEventSourceType* pEventSource = nullptr;
 
@@ -682,10 +984,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_AnchorRequested(_In_ ABI::Wi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_AnchorRequested(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AnchorRequestedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewer*, ABI::Microsoft::UI::Xaml::Controls::AnchorRequestedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewer*, ABI::Microsoft::UI::Xaml::Controls::AnchorRequestedEventArgs*>*)tToken.value;
@@ -702,6 +1007,7 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_AnchorRequested(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::GetDirectManipulationCompletedEventSourceNoRef(_Outptr_ DirectManipulationCompletedEventSourceType** ppEventSource)
 {
@@ -725,6 +1031,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_DirectManipulationCompleted(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DirectManipulationCompletedEventSourceType* pEventSource = nullptr;
 
@@ -737,10 +1045,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_DirectManipulationCompleted(
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_DirectManipulationCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DirectManipulationCompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -757,6 +1068,7 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_DirectManipulationComplet
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::GetDirectManipulationStartedEventSourceNoRef(_Outptr_ DirectManipulationStartedEventSourceType** ppEventSource)
 {
@@ -780,6 +1092,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_DirectManipulationStarted(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DirectManipulationStartedEventSourceType* pEventSource = nullptr;
 
@@ -792,10 +1106,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_DirectManipulationStarted(_I
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_DirectManipulationStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DirectManipulationStartedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -812,6 +1129,7 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_DirectManipulationStarted
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::GetViewChangedEventSourceNoRef(_Outptr_ ViewChangedEventSourceType** ppEventSource)
 {
@@ -835,6 +1153,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_ViewChanged(_In_ ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangedEventSourceType* pEventSource = nullptr;
 
@@ -847,10 +1167,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_ViewChanged(_In_ ABI::Window
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_ViewChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs*>* pValue = (ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs*>*)tToken.value;
@@ -867,6 +1190,7 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_ViewChanged(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::GetViewChangingEventSourceNoRef(_Outptr_ ViewChangingEventSourceType** ppEventSource)
 {
@@ -890,6 +1214,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_ViewChanging(_In_ ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangingEventSourceType* pEventSource = nullptr;
 
@@ -902,10 +1228,13 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::add_ViewChanging(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_ViewChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs*>* pValue = (ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs*>*)tToken.value;
@@ -922,11 +1251,14 @@ IFACEMETHODIMP DirectUI::ScrollViewerGenerated::remove_ViewChanging(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::ChangeView(ABI::Windows::Foundation::IReference<DOUBLE>* pHorizontalOffset, ABI::Windows::Foundation::IReference<DOUBLE>* pVerticalOffset, ABI::Windows::Foundation::IReference<FLOAT>* pZoomFactor, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -943,9 +1275,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_ChangeView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::ChangeViewWithOptionalAnimation(ABI::Windows::Foundation::IReference<DOUBLE>* pHorizontalOffset, ABI::Windows::Foundation::IReference<DOUBLE>* pVerticalOffset, ABI::Windows::Foundation::IReference<FLOAT>* pZoomFactor, BOOLEAN disableAnimation, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -962,9 +1298,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_ChangeViewWithOptionalAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::DisableOverpan()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -980,9 +1320,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_DisableOverpan", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::EnableOverpan()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -998,9 +1342,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_EnableOverpan", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::InvalidateScrollInfo()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1016,9 +1364,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_InvalidateScrollInfo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::RegisterAnchorCandidate(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1034,9 +1386,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_RegisterAnchorCandidate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::ScrollToHorizontalOffset(DOUBLE offset)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1052,9 +1408,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_ScrollToHorizontalOffset", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::ScrollToVerticalOffset(DOUBLE offset)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1070,9 +1430,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_ScrollToVerticalOffset", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::SetIsNearVerticalAlignmentForced(BOOLEAN enabled)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1088,9 +1452,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_SetIsNearVerticalAlignmentForced", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::UnregisterAnchorCandidate(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1106,9 +1474,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_UnregisterAnchorCandidate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollViewerGenerated::ZoomToFactor(FLOAT factor)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -1124,6 +1496,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ScrollViewer_ZoomToFactor", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ScrollViewerGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -1341,103 +1715,178 @@ HRESULT DirectUI::ScrollViewerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalSnapPointsAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalSnapPointsAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalSnapPointsTypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsType, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalSnapPointsType, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalSnapPointsTypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsType, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalSnapPointsType, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ZoomSnapPointsTypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomSnapPointsType, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomSnapPointsType, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ViewportWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ViewportWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ViewportWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ScrollableWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ScrollableWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ScrollableWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ComputedHorizontalScrollBarVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ComputedHorizontalScrollBarVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ComputedHorizontalScrollBarVisibility, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ExtentWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ExtentWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ExtentWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ViewportHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ViewportHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ViewportHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ScrollableHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ScrollableHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ScrollableHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ComputedVerticalScrollBarVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ComputedVerticalScrollBarVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ComputedVerticalScrollBarVisibility, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ExtentHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ExtentHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ExtentHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_MinZoomFactorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_MinZoomFactor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_MinZoomFactor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_MaxZoomFactorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_MaxZoomFactor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_MaxZoomFactor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ZoomFactorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomFactor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomFactor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ZoomSnapPointsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomSnapPoints, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomSnapPoints, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_TopLeftHeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_TopLeftHeader, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_TopLeftHeader, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_LeftHeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_LeftHeader, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_LeftHeader, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_TopHeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_TopHeader, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_TopHeader, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ReduceViewportForCoreInputViewOcclusionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ReduceViewportForCoreInputViewOcclusions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ReduceViewportForCoreInputViewOcclusions, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalAnchorRatioProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalAnchorRatio, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalAnchorRatio, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalAnchorRatioProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalAnchorRatio, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalAnchorRatio, ppValue));
+    });
 }
 
 // Attached properties.
@@ -1454,18 +1903,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetHorizontalScrollBarVisi
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalScrollBarVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalScrollBarVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalScrollBarVisibility, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetHorizontalScrollBarVisibility(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility* pHorizontalScrollBarVisibility)
 {
-    RRETURN(GetHorizontalScrollBarVisibilityStatic(pElement, pHorizontalScrollBarVisibility));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetHorizontalScrollBarVisibilityStatic(pElement, pHorizontalScrollBarVisibility));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetHorizontalScrollBarVisibility(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility horizontalScrollBarVisibility)
 {
-    RRETURN(SetHorizontalScrollBarVisibilityStatic(pElement, horizontalScrollBarVisibility));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetHorizontalScrollBarVisibilityStatic(pElement, horizontalScrollBarVisibility));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetVerticalScrollBarVisibilityStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility* pVerticalScrollBarVisibility)
 {
@@ -1480,18 +1938,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetVerticalScrollBarVisibi
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalScrollBarVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalScrollBarVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalScrollBarVisibility, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetVerticalScrollBarVisibility(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility* pVerticalScrollBarVisibility)
 {
-    RRETURN(GetVerticalScrollBarVisibilityStatic(pElement, pVerticalScrollBarVisibility));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetVerticalScrollBarVisibilityStatic(pElement, pVerticalScrollBarVisibility));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetVerticalScrollBarVisibility(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::ScrollBarVisibility verticalScrollBarVisibility)
 {
-    RRETURN(SetVerticalScrollBarVisibilityStatic(pElement, verticalScrollBarVisibility));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetVerticalScrollBarVisibilityStatic(pElement, verticalScrollBarVisibility));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsHorizontalRailEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsHorizontalRailEnabled)
 {
@@ -1506,18 +1973,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsHorizontalRailEnabled
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsHorizontalRailEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsHorizontalRailEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsHorizontalRailEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsHorizontalRailEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsHorizontalRailEnabled)
 {
-    RRETURN(GetIsHorizontalRailEnabledStatic(pElement, pIsHorizontalRailEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsHorizontalRailEnabledStatic(pElement, pIsHorizontalRailEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsHorizontalRailEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isHorizontalRailEnabled)
 {
-    RRETURN(SetIsHorizontalRailEnabledStatic(pElement, isHorizontalRailEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsHorizontalRailEnabledStatic(pElement, isHorizontalRailEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsVerticalRailEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsVerticalRailEnabled)
 {
@@ -1532,18 +2008,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsVerticalRailEnabledSt
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsVerticalRailEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsVerticalRailEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsVerticalRailEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsVerticalRailEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsVerticalRailEnabled)
 {
-    RRETURN(GetIsVerticalRailEnabledStatic(pElement, pIsVerticalRailEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsVerticalRailEnabledStatic(pElement, pIsVerticalRailEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsVerticalRailEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isVerticalRailEnabled)
 {
-    RRETURN(SetIsVerticalRailEnabledStatic(pElement, isVerticalRailEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsVerticalRailEnabledStatic(pElement, isVerticalRailEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsHorizontalScrollChainingEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsHorizontalScrollChainingEnabled)
 {
@@ -1558,18 +2043,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsHorizontalScrollChain
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsHorizontalScrollChainingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsHorizontalScrollChainingEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsHorizontalScrollChainingEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsHorizontalScrollChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsHorizontalScrollChainingEnabled)
 {
-    RRETURN(GetIsHorizontalScrollChainingEnabledStatic(pElement, pIsHorizontalScrollChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsHorizontalScrollChainingEnabledStatic(pElement, pIsHorizontalScrollChainingEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsHorizontalScrollChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isHorizontalScrollChainingEnabled)
 {
-    RRETURN(SetIsHorizontalScrollChainingEnabledStatic(pElement, isHorizontalScrollChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsHorizontalScrollChainingEnabledStatic(pElement, isHorizontalScrollChainingEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsVerticalScrollChainingEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsVerticalScrollChainingEnabled)
 {
@@ -1584,18 +2078,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsVerticalScrollChainin
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsVerticalScrollChainingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsVerticalScrollChainingEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsVerticalScrollChainingEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsVerticalScrollChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsVerticalScrollChainingEnabled)
 {
-    RRETURN(GetIsVerticalScrollChainingEnabledStatic(pElement, pIsVerticalScrollChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsVerticalScrollChainingEnabledStatic(pElement, pIsVerticalScrollChainingEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsVerticalScrollChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isVerticalScrollChainingEnabled)
 {
-    RRETURN(SetIsVerticalScrollChainingEnabledStatic(pElement, isVerticalScrollChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsVerticalScrollChainingEnabledStatic(pElement, isVerticalScrollChainingEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsZoomChainingEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsZoomChainingEnabled)
 {
@@ -1610,18 +2113,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsZoomChainingEnabledSt
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsZoomChainingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsZoomChainingEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsZoomChainingEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsZoomChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsZoomChainingEnabled)
 {
-    RRETURN(GetIsZoomChainingEnabledStatic(pElement, pIsZoomChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsZoomChainingEnabledStatic(pElement, pIsZoomChainingEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsZoomChainingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isZoomChainingEnabled)
 {
-    RRETURN(SetIsZoomChainingEnabledStatic(pElement, isZoomChainingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsZoomChainingEnabledStatic(pElement, isZoomChainingEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsScrollInertiaEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsScrollInertiaEnabled)
 {
@@ -1636,18 +2148,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsScrollInertiaEnabledS
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsScrollInertiaEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsScrollInertiaEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsScrollInertiaEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsScrollInertiaEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsScrollInertiaEnabled)
 {
-    RRETURN(GetIsScrollInertiaEnabledStatic(pElement, pIsScrollInertiaEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsScrollInertiaEnabledStatic(pElement, pIsScrollInertiaEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsScrollInertiaEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isScrollInertiaEnabled)
 {
-    RRETURN(SetIsScrollInertiaEnabledStatic(pElement, isScrollInertiaEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsScrollInertiaEnabledStatic(pElement, isScrollInertiaEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsZoomInertiaEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsZoomInertiaEnabled)
 {
@@ -1662,18 +2183,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsZoomInertiaEnabledSta
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsZoomInertiaEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsZoomInertiaEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsZoomInertiaEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsZoomInertiaEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsZoomInertiaEnabled)
 {
-    RRETURN(GetIsZoomInertiaEnabledStatic(pElement, pIsZoomInertiaEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsZoomInertiaEnabledStatic(pElement, pIsZoomInertiaEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsZoomInertiaEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isZoomInertiaEnabled)
 {
-    RRETURN(SetIsZoomInertiaEnabledStatic(pElement, isZoomInertiaEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsZoomInertiaEnabledStatic(pElement, isZoomInertiaEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetHorizontalScrollModeStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pHorizontalScrollMode)
 {
@@ -1688,18 +2218,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetHorizontalScrollModeSta
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_HorizontalScrollModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalScrollMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_HorizontalScrollMode, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetHorizontalScrollMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pHorizontalScrollMode)
 {
-    RRETURN(GetHorizontalScrollModeStatic(pElement, pHorizontalScrollMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetHorizontalScrollModeStatic(pElement, pHorizontalScrollMode));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetHorizontalScrollMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::ScrollMode horizontalScrollMode)
 {
-    RRETURN(SetHorizontalScrollModeStatic(pElement, horizontalScrollMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetHorizontalScrollModeStatic(pElement, horizontalScrollMode));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetVerticalScrollModeStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pVerticalScrollMode)
 {
@@ -1714,18 +2253,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetVerticalScrollModeStati
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_VerticalScrollModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalScrollMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_VerticalScrollMode, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetVerticalScrollMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ScrollMode* pVerticalScrollMode)
 {
-    RRETURN(GetVerticalScrollModeStatic(pElement, pVerticalScrollMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetVerticalScrollModeStatic(pElement, pVerticalScrollMode));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetVerticalScrollMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::ScrollMode verticalScrollMode)
 {
-    RRETURN(SetVerticalScrollModeStatic(pElement, verticalScrollMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetVerticalScrollModeStatic(pElement, verticalScrollMode));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetZoomModeStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ZoomMode* pZoomMode)
 {
@@ -1740,18 +2288,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetZoomModeStatic(_In_ ABI
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_ZoomModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_ZoomMode, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetZoomMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::ZoomMode* pZoomMode)
 {
-    RRETURN(GetZoomModeStatic(pElement, pZoomMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetZoomModeStatic(pElement, pZoomMode));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetZoomMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::ZoomMode zoomMode)
 {
-    RRETURN(SetZoomModeStatic(pElement, zoomMode));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetZoomModeStatic(pElement, zoomMode));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetIsDeferredScrollingEnabledStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsDeferredScrollingEnabled)
 {
@@ -1766,18 +2323,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetIsDeferredScrollingEnab
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_IsDeferredScrollingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsDeferredScrollingEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_IsDeferredScrollingEnabled, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetIsDeferredScrollingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pIsDeferredScrollingEnabled)
 {
-    RRETURN(GetIsDeferredScrollingEnabledStatic(pElement, pIsDeferredScrollingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsDeferredScrollingEnabledStatic(pElement, pIsDeferredScrollingEnabled));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetIsDeferredScrollingEnabled(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN isDeferredScrollingEnabled)
 {
-    RRETURN(SetIsDeferredScrollingEnabledStatic(pElement, isDeferredScrollingEnabled));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsDeferredScrollingEnabledStatic(pElement, isDeferredScrollingEnabled));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetBringIntoViewOnFocusChangeStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pBringIntoViewOnFocusChange)
 {
@@ -1792,18 +2358,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetBringIntoViewOnFocusCha
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_BringIntoViewOnFocusChangeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_BringIntoViewOnFocusChange, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_BringIntoViewOnFocusChange, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetBringIntoViewOnFocusChange(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pBringIntoViewOnFocusChange)
 {
-    RRETURN(GetBringIntoViewOnFocusChangeStatic(pElement, pBringIntoViewOnFocusChange));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetBringIntoViewOnFocusChangeStatic(pElement, pBringIntoViewOnFocusChange));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetBringIntoViewOnFocusChange(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN bringIntoViewOnFocusChange)
 {
-    RRETURN(SetBringIntoViewOnFocusChangeStatic(pElement, bringIntoViewOnFocusChange));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetBringIntoViewOnFocusChangeStatic(pElement, bringIntoViewOnFocusChange));
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollViewerFactory::GetCanContentRenderOutsideBoundsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pCanContentRenderOutsideBounds)
 {
@@ -1818,18 +2393,27 @@ _Check_return_ HRESULT DirectUI::ScrollViewerFactory::SetCanContentRenderOutside
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::get_CanContentRenderOutsideBoundsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_CanContentRenderOutsideBounds, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollViewer_CanContentRenderOutsideBounds, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::GetCanContentRenderOutsideBounds(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pCanContentRenderOutsideBounds)
 {
-    RRETURN(GetCanContentRenderOutsideBoundsStatic(pElement, pCanContentRenderOutsideBounds));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCanContentRenderOutsideBoundsStatic(pElement, pCanContentRenderOutsideBounds));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollViewerFactory::SetCanContentRenderOutsideBounds(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN canContentRenderOutsideBounds)
 {
-    RRETURN(SetCanContentRenderOutsideBoundsStatic(pElement, canContentRenderOutsideBounds));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCanContentRenderOutsideBoundsStatic(pElement, canContentRenderOutsideBounds));
+    });
 }
 
 // Static properties.

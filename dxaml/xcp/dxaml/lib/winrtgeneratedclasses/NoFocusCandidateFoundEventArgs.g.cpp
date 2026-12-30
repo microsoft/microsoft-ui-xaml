@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "NoFocusCandidateFoundEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::NoFocusCandidateFoundEventArgs::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_Direction(_Out_ ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_Direction(_Out_ ABI
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -80,9 +87,13 @@ IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_Handled(_Out_ BOOLE
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -96,9 +107,13 @@ IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::put_Handled(BOOLEAN val
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_InputDevice(_Out_ ABI::Microsoft::UI::Xaml::Input::FocusInputDeviceKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -114,6 +129,8 @@ IFACEMETHODIMP DirectUI::NoFocusCandidateFoundEventArgs::get_InputDevice(_Out_ A
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

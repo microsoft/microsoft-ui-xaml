@@ -44,39 +44,71 @@ HRESULT DirectUI::GradientBrush::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::GradientBrush::get_ColorInterpolationMode(_Out_ ABI::Microsoft::UI::Xaml::Media::ColorInterpolationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientBrush_ColorInterpolationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::put_ColorInterpolationMode(ABI::Microsoft::UI::Xaml::Media::ColorInterpolationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientBrush_ColorInterpolationMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::get_GradientStops(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::GradientStop*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientBrush_GradientStops, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::put_GradientStops(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::GradientStop*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientBrush_GradientStops, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::get_MappingMode(_Out_ ABI::Microsoft::UI::Xaml::Media::BrushMappingMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientBrush_MappingMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::put_MappingMode(ABI::Microsoft::UI::Xaml::Media::BrushMappingMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientBrush_MappingMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::get_SpreadMethod(_Out_ ABI::Microsoft::UI::Xaml::Media::GradientSpreadMethod* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientBrush_SpreadMethod, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientBrush::put_SpreadMethod(ABI::Microsoft::UI::Xaml::Media::GradientSpreadMethod value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientBrush_SpreadMethod, value));
+    });
+
 }
 
 // Events.
@@ -106,6 +138,8 @@ HRESULT DirectUI::GradientBrushFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::GradientBrushFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IGradientBrush** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -126,24 +160,37 @@ IFACEMETHODIMP DirectUI::GradientBrushFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GradientBrushFactory::get_SpreadMethodProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_SpreadMethod, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_SpreadMethod, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GradientBrushFactory::get_MappingModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_MappingMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_MappingMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GradientBrushFactory::get_ColorInterpolationModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_ColorInterpolationMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_ColorInterpolationMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GradientBrushFactory::get_GradientStopsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_GradientStops, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientBrush_GradientStops, ppValue));
+    });
 }
 
 // Attached properties.

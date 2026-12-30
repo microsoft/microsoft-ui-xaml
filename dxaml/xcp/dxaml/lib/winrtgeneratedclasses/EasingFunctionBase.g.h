@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __EasingFunctionBase_GUID "e4ec7ec1-6d51-4e9b-aa09-2c14a0eff318"

@@ -6,6 +6,7 @@
 //      format.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridView.g.h"
 #include "GridViewAutomationPeer.g.h"
 #include "GridViewItem.g.h"
@@ -73,6 +74,9 @@ Cleanup:
 // Create GridViewAutomationPeer to represent the GridView.
 IFACEMETHODIMP GridView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IGridViewAutomationPeer> spGridViewAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IGridViewAutomationPeerFactory> spGridViewAPFactory;
@@ -91,6 +95,8 @@ IFACEMETHODIMP GridView::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Determines if the specified item is (or is eligible to be) its own container.
@@ -98,6 +104,9 @@ IFACEMETHODIMP GridView::IsItemItsOwnContainerOverride(
     _In_ IInspectable* item, 
     _Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     IFCPTR(returnValue);
@@ -106,12 +115,17 @@ IFACEMETHODIMP GridView::IsItemItsOwnContainerOverride(
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Creates or identifies the element that is used to display the given item.
 IFACEMETHODIMP GridView::GetContainerForItemOverride(
     _Outptr_ IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<GridViewItem> spItem;
     
@@ -124,6 +138,8 @@ IFACEMETHODIMP GridView::GetContainerForItemOverride(
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT GridView::GetHeaderForGroupOverrideImpl(_Outptr_ xaml::IDependencyObject** returnValue)

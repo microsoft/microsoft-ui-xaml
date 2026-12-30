@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Window.g.h"
 #include <DependencyLocator.h>
 #include <RuntimeEnabledFeatures.h>
@@ -204,58 +205,98 @@ _Check_return_ HRESULT Window::put_PlacementIdImpl(_In_opt_ HSTRING value)
 
 IFACEMETHODIMP Window::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->add_Activated(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::remove_Activated(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->remove_Activated(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::add_Closed(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->add_Closed(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::remove_Closed(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->remove_Closed(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->add_SizeChanged(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::remove_SizeChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->remove_SizeChanged(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::add_VisibilityChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->add_VisibilityChanged(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::remove_VisibilityChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_spWindowImpl->remove_VisibilityChanged(token));
 
     return S_OK;
+
+    });
 }
 
 void Window::UnPeg()
@@ -335,6 +376,9 @@ _Check_return_ HRESULT Window::get_WindowHandle(HWND* pValue)
 // ----------------------------------------------------------------------
 IFACEMETHODIMP Window::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(systemBackdropBrush);
     *systemBackdropBrush = nullptr;
 
@@ -343,15 +387,22 @@ IFACEMETHODIMP Window::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows
     IFC_RETURN(m_spWindowImpl->get_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Window::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
 
     IFC_RETURN(m_spWindowImpl->put_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 // ----------------------------------------------------------------------

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AutomationPeer_GUID "812cc853-129b-4cfb-b349-21c116f71ead"

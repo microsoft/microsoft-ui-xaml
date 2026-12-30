@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PropertyPath_GUID "071dda43-6ef0-4621-936c-4a541e1c681f"

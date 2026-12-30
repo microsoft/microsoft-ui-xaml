@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __StackingLayoutStrategy_GUID "aa8ca2cc-5e88-4ad5-a4c0-f0cb3b38bd87"

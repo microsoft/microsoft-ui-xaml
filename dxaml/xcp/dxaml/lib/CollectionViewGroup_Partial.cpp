@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CollectionViewGroup.g.h"
 #include "GroupedDataCollectionView.g.h"
 #include "VectorChangedEventArgs.g.h"
@@ -69,6 +70,9 @@ void CollectionViewGroup::CopyIIDsToArray(INT first, IID* pResult)
 
 IFACEMETHODIMP CollectionViewGroup::get_ItemCount(_Out_ INT32* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
     UINT size = 0;
 
@@ -84,15 +88,22 @@ IFACEMETHODIMP CollectionViewGroup::get_ItemCount(_Out_ INT32* pValue)
     }
     *pValue = static_cast<INT32>(size);
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CollectionViewGroup::get_IsBottomLevel(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue = FALSE;
     IFC_RETURN(CheckThread());
     *pValue = TRUE;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

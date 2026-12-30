@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VisualTreeHelper.h"
 #include "Window_Partial.h"
 #include "TextCommon.h"
@@ -39,6 +40,9 @@ IFACEMETHODIMP VisualTreeHelper::FindElementsInHostCoordinatesPoint(
     xaml::IUIElement* pSubTree,
     wfc::IIterable<xaml::UIElement*>** ppElements)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppElements);
@@ -48,6 +52,8 @@ IFACEMETHODIMP VisualTreeHelper::FindElementsInHostCoordinatesPoint(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::FindElementsInHostCoordinatesRect(
@@ -55,6 +61,9 @@ IFACEMETHODIMP VisualTreeHelper::FindElementsInHostCoordinatesRect(
     xaml::IUIElement* pSubTree,
     wfc::IIterable<xaml::UIElement*>** ppElements)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppElements);
@@ -64,6 +73,8 @@ IFACEMETHODIMP VisualTreeHelper::FindElementsInHostCoordinatesRect(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesPoint(
@@ -72,6 +83,9 @@ IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesPoint(
     BOOLEAN includeAllElements,
     wfc::IIterable<xaml::UIElement*>** ppElements)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppElements);
@@ -81,6 +95,8 @@ IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesPoint(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesRect(
@@ -89,6 +105,9 @@ IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesRect(
     BOOLEAN includeAllElements,
     wfc::IIterable<xaml::UIElement*>** ppElements)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppElements);
@@ -98,6 +117,8 @@ IFACEMETHODIMP VisualTreeHelper::FindAllElementsInHostCoordinatesRect(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::GetChild(
@@ -105,6 +126,9 @@ IFACEMETHODIMP VisualTreeHelper::GetChild(
     _In_ INT nChildIndex,
     _Out_ xaml::IDependencyObject** ppDO)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppDO);
@@ -116,12 +140,17 @@ IFACEMETHODIMP VisualTreeHelper::GetChild(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::GetChildrenCount(
     _In_ xaml::IDependencyObject* reference,
     _Out_ INT* pnCount)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(pnCount);
@@ -133,12 +162,17 @@ IFACEMETHODIMP VisualTreeHelper::GetChildrenCount(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::GetParent(
     _In_ xaml::IDependencyObject* reference,
     _Out_ xaml::IDependencyObject** ppDO)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(ppDO);
@@ -149,11 +183,16 @@ IFACEMETHODIMP VisualTreeHelper::GetParent(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::DisconnectChildrenRecursive(
     _In_ xaml::IUIElement* element)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(element, "element");
@@ -163,12 +202,17 @@ IFACEMETHODIMP VisualTreeHelper::DisconnectChildrenRecursive(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VisualTreeHelper::GetOpenPopups(
     _In_ xaml::IWindow* window,
     _Outptr_ wfc::IVectorView<xaml_primitives::Popup*>** ppPopups)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DXamlCore* dxamlCore = nullptr;
     ctl::ComPtr<Window> spWindow;
@@ -185,6 +229,8 @@ IFACEMETHODIMP VisualTreeHelper::GetOpenPopups(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

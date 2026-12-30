@@ -47,18 +47,27 @@ _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetPlacementStatic(_In_ 
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_PlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_Placement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_Placement, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetPlacement(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode* pValue)
 {
-    RRETURN(GetPlacementStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetPlacementStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetPlacement(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::Primitives::PlacementMode value)
 {
-    RRETURN(SetPlacementStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetPlacementStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetPlacementTargetStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
@@ -73,18 +82,27 @@ _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetPlacementTargetStatic
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_PlacementTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_PlacementTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_PlacementTarget, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetPlacementTarget(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
-    RRETURN(GetPlacementTargetStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetPlacementTargetStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetPlacementTarget(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
-    RRETURN(SetPlacementTargetStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetPlacementTargetStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetToolTipStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -99,18 +117,27 @@ _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::SetToolTipStatic(_In_ AB
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::get_ToolTipProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_ToolTip, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToolTipService_ToolTip, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::GetToolTip(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetToolTipStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetToolTipStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToolTipServiceFactory::SetToolTip(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetToolTipStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetToolTipStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::ToolTipServiceFactory::GetKeyboardAcceleratorToolTipStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {

@@ -47,6 +47,8 @@ HRESULT DirectUI::PopupRootAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFI
 // Methods.
 IFACEMETHODIMP DirectUI::PopupRootAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -62,6 +64,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PopupRootAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

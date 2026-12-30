@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PageStackEntry_GUID "548ad04e-f6f3-4d0e-a146-7b641c0b970a"

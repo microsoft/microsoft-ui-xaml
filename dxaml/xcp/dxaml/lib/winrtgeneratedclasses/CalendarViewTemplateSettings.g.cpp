@@ -43,7 +43,11 @@ HRESULT DirectUI::CalendarViewTemplateSettings::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_CenterX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_CenterX, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_CenterX(DOUBLE value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_CenterX(DOUBL
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_CenterY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_CenterY, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_CenterY(DOUBLE value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_CenterY(DOUBL
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_ClipRect(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_ClipRect, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_ClipRect(ABI::Windows::Foundation::Rect value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_ClipRect(ABI:
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_HasMoreContentAfter(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_HasMoreContentAfter, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreContentAfter(BOOLEAN value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreConten
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_HasMoreContentBefore(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_HasMoreContentBefore, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreContentBefore(BOOLEAN value)
 {
@@ -88,7 +108,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreConten
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_HasMoreViews(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_HasMoreViews, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreViews(BOOLEAN value)
 {
@@ -97,7 +121,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HasMoreViews(
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_HeaderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_HeaderText, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HeaderText(_In_opt_ HSTRING value)
 {
@@ -106,7 +134,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_HeaderText(_I
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_MinViewWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_MinViewWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_MinViewWidth(DOUBLE value)
 {
@@ -115,7 +147,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_MinViewWidth(
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay1(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay1, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay1(_In_opt_ HSTRING value)
 {
@@ -124,7 +160,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay1(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay2(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay2, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay2(_In_opt_ HSTRING value)
 {
@@ -133,7 +173,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay2(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay3(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay3, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay3(_In_opt_ HSTRING value)
 {
@@ -142,7 +186,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay3(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay4(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay4, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay4(_In_opt_ HSTRING value)
 {
@@ -151,7 +199,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay4(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay5(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay5, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay5(_In_opt_ HSTRING value)
 {
@@ -160,7 +212,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay5(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay6(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay6, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay6(_In_opt_ HSTRING value)
 {
@@ -169,7 +225,11 @@ _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay6(_In_
 }
 IFACEMETHODIMP DirectUI::CalendarViewTemplateSettings::get_WeekDay7(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewTemplateSettings_WeekDay7, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewTemplateSettings::put_WeekDay7(_In_opt_ HSTRING value)
 {

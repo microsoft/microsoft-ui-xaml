@@ -47,6 +47,8 @@ HRESULT DirectUI::HyperlinkAutomationPeerGenerated::QueryInterfaceImpl(_In_ REFI
 // Methods.
 IFACEMETHODIMP DirectUI::HyperlinkAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -62,6 +64,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "HyperlinkAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

@@ -47,18 +47,27 @@ _Check_return_ HRESULT DirectUI::MediaTransportControlsHelperFactory::SetDropout
 
 IFACEMETHODIMP DirectUI::MediaTransportControlsHelperFactory::get_DropoutOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControlsHelper_DropoutOrder, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaTransportControlsHelper_DropoutOrder, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::MediaTransportControlsHelperFactory::GetDropoutOrder(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ ABI::Windows::Foundation::IReference<INT>** ppValue)
 {
-    RRETURN(GetDropoutOrderStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetDropoutOrderStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::MediaTransportControlsHelperFactory::SetDropoutOrder(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, ABI::Windows::Foundation::IReference<INT>* pValue)
 {
-    RRETURN(SetDropoutOrderStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetDropoutOrderStatic(pElement, pValue));
+    });
 }
 
 // Static properties.

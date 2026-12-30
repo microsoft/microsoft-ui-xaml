@@ -43,12 +43,20 @@ HRESULT DirectUI::Matrix3DProjection::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::Matrix3DProjection::get_ProjectionMatrix(_Out_ ABI::Microsoft::UI::Xaml::Media::Media3D::Matrix3D* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Matrix3DProjection_ProjectionMatrix, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Matrix3DProjection::put_ProjectionMatrix(ABI::Microsoft::UI::Xaml::Media::Media3D::Matrix3D value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Matrix3DProjection_ProjectionMatrix, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::Matrix3DProjectionFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Dependency properties.
 IFACEMETHODIMP DirectUI::Matrix3DProjectionFactory::get_ProjectionMatrixProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Matrix3DProjection_ProjectionMatrix, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Matrix3DProjection_ProjectionMatrix, ppValue));
+    });
 }
 
 // Attached properties.

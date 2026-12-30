@@ -43,34 +43,62 @@ HRESULT DirectUI::RowDefinition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::RowDefinition::get_ActualHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_ActualHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::get_Height(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_Height, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::put_Height(ABI::Microsoft::UI::Xaml::GridLength value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RowDefinition_Height, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::get_MaxHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_MaxHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::put_MaxHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RowDefinition_MaxHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::get_MinHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RowDefinition_MinHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RowDefinition::put_MinHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RowDefinition_MinHeight, value));
+    });
+
 }
 
 // Events.
@@ -98,15 +126,24 @@ HRESULT DirectUI::RowDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_HeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_Height, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_Height, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_MaxHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_MaxHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_MaxHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RowDefinitionFactory::get_MinHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_MinHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RowDefinition_MinHeight, ppValue));
+    });
 }
 
 

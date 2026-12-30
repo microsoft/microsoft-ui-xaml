@@ -43,19 +43,35 @@ HRESULT DirectUI::Pointer::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** p
 // Properties.
 IFACEMETHODIMP DirectUI::Pointer::get_IsInContact(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Pointer_IsInContact, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Pointer::get_IsInRange(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Pointer_IsInRange, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Pointer::get_PointerDeviceType(_Out_ ABI::Microsoft::UI::Input::PointerDeviceType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Pointer_PointerDeviceType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Pointer::get_PointerId(_Out_ UINT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Pointer_PointerId, pValue));
+    });
+
 }
 
 // Events.

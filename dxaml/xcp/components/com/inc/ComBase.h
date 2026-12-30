@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -471,6 +472,9 @@ namespace ctl
 
         IFACEMETHODIMP QueryInterface(_In_ REFIID riid, _Outptr_ void** ppv) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (InlineIsEqualGUID(riid, __uuidof(ISupportErrorInfo)))
             {
                 *ppv = static_cast<ISupportErrorInfo*>(this);
@@ -481,27 +485,44 @@ namespace ctl
             {
                 return m_owner->QueryInterface(riid, ppv);
             }
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) AddRef() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return InterlockedIncrement(&m_cRef);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             ULONG cRef = InterlockedDecrement(&m_cRef);
             if (!cRef)
                 delete this;
 
             return cRef;
-        }
+
+    });
+}
 
         IFACEMETHODIMP InterfaceSupportsErrorInfo(_In_ REFIID iid) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             UNREFERENCED_PARAMETER(iid);
             return S_OK;
-        }
+
+    });
+}
 
     private:
         xref_ptr<IInspectable> m_owner;

@@ -43,12 +43,20 @@ HRESULT DirectUI::ControlTemplate::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::ControlTemplate::get_TargetType(_Out_ ABI::Windows::UI::Xaml::Interop::TypeName* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ControlTemplate_TargetType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ControlTemplate::put_TargetType(ABI::Windows::UI::Xaml::Interop::TypeName value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ControlTemplate_TargetType, value));
+    });
+
 }
 
 // Events.

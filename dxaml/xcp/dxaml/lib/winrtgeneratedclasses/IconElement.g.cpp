@@ -44,12 +44,20 @@ HRESULT DirectUI::IconElement::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // Properties.
 IFACEMETHODIMP DirectUI::IconElement::get_Foreground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::IconElement_Foreground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::IconElement::put_Foreground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::IconElement_Foreground, pValue));
+    });
+
 }
 
 // Events.
@@ -81,7 +89,10 @@ HRESULT DirectUI::IconElementFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Dependency properties.
 IFACEMETHODIMP DirectUI::IconElementFactory::get_ForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconElement_Foreground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconElement_Foreground, ppValue));
+    });
 }
 
 // Attached properties.

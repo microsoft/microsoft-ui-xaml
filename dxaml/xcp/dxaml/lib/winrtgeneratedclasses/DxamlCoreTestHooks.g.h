@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DxamlCoreTestHooks_GUID "61615723-8486-4376-84d5-27d0ff539580"
@@ -22,7 +23,13 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IDxamlCoreTestHooks, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(ResetOptionalChanges)() override { return This()->ResetOptionalChanges(); }
+        IFACEMETHOD(ResetOptionalChanges)() override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->ResetOptionalChanges();
+            });
+        }
     };
 }
 #pragma endregion

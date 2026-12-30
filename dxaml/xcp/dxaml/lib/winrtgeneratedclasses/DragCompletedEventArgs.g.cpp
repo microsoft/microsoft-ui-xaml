@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DragCompletedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::DragCompletedEventArgsGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_HorizontalChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_HorizontalChange(_
     IFC(static_cast<DragCompletedEventArgs*>(this)->get_HorizontalChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragCompletedEventArgsGenerated::put_HorizontalChange(DOUBLE value)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_VerticalChange(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_VerticalChange(_Ou
     IFC(static_cast<DragCompletedEventArgs*>(this)->get_VerticalChangeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragCompletedEventArgsGenerated::put_VerticalChange(DOUBLE value)
 {
@@ -85,6 +94,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_Canceled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -92,6 +103,8 @@ IFACEMETHODIMP DirectUI::DragCompletedEventArgsGenerated::get_Canceled(_Out_ BOO
     IFC(static_cast<DragCompletedEventArgs*>(this)->get_CanceledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragCompletedEventArgsGenerated::put_Canceled(BOOLEAN value)
 {
@@ -124,12 +137,15 @@ HRESULT DirectUI::DragCompletedEventArgsFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::DragCompletedEventArgsFactory::CreateInstanceWithHorizontalChangeVerticalChangeAndCanceled(DOUBLE horizontalChange, DOUBLE verticalChange, BOOLEAN canceled, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragCompletedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithHorizontalChangeVerticalChangeAndCanceledImpl(horizontalChange, verticalChange, canceled, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

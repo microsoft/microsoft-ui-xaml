@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __GradientStop_GUID "92412d2f-8d04-4516-9155-b46c92072962"

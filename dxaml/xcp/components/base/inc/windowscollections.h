@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // **************************************************************
 // Copyright (c) Microsoft Corporation. All rights reserved.
 //
@@ -1980,14 +1981,24 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             _change(change), _index(index) { }
         STDMETHODIMP get_CollectionChange ( _Out_ wfc::CollectionChange* value ) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *value = _change;
             return S_OK;
-        }
+
+    });
+}
         STDMETHODIMP get_Index (_Out_ UINT32* value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *value = _index;
             return S_OK;
-        }
+
+    });
+}
     };
 
     template <class T, bool supportsObservable, bool propagateError = false>
@@ -3829,13 +3840,23 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         }
         STDMETHODIMP get_CollectionChange ( _Out_ wfc::CollectionChange* value )
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *value = _change;
             return S_OK;
-        }
+
+    });
+}
         STDMETHODIMP get_Key (_Out_ K_abi* value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return KeyLifetimeTraits::Construct ( value, _key );
-        }
+
+    });
+}
     };
 
     template <class K, class V, class KeyLifetimeTraits, bool supportsObservable, bool propagateError = false>
@@ -4792,41 +4813,61 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
         IFACEMETHOD(First)(_Outptr_result_maybenull_ wfc::IIterator<wfc::IKeyValuePair<K, V>*> **first)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = EnsureVersionMatches();
             if (SUCCEEDED(hr))
             {
                 return _spHashMap->First(first);
             }
             return hr;
-        }
+
+    });
+}
 
         IFACEMETHOD(Lookup)(_In_opt_ K_abi key, _Out_ V_abi *value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = EnsureVersionMatches();
             if (SUCCEEDED(hr))
             {
                 return _spHashMap->Lookup(key, value);
             }
             return hr;
-        }
+
+    });
+}
         /*propget*/ IFACEMETHOD(get_Size)(_Out_ unsigned int *size)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = EnsureVersionMatches();
             if (SUCCEEDED(hr))
             {
                 return _spHashMap->get_Size(size);
             }
             return hr;
-        }
+
+    });
+}
         IFACEMETHOD(HasKey)(_In_opt_ K_abi key, _Out_ boolean *found)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = EnsureVersionMatches();
             if (SUCCEEDED(hr))
             {
                 return _spHashMap->HasKey(key, found);
             }
             return hr;
-        }
+
+    });
+}
         IFACEMETHOD(Split)(_Outptr_result_maybenull_ wfc::IMapView<K,V> **firstPartition, _Outptr_result_maybenull_ wfc::IMapView<K,V> **secondPartition);
 
     protected:
@@ -4943,12 +4984,22 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
         IFACEMETHOD(get_Key)(_Out_ K_abi *key)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return KeyLifetime::Construct(key, _sKey.get());
-        }
+
+    });
+}
         IFACEMETHOD(get_Value)(_Out_ V_abi *value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return ValueLifetime::Construct(value, _sValue.get());
-        }
+
+    });
+}
 
     private:
         XWinRT::AutoValue<K_storage, KeyLifetime>   _sKey;
@@ -4995,6 +5046,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
         /* propget */ IFACEMETHOD(get_Current)(_Outptr_result_maybenull_ wfc::IKeyValuePair<K, V>  **current)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *current = nullptr;
             HRESULT hr = S_OK;
 
@@ -5025,16 +5079,26 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                 }
             }
             return hr;
-        }
+
+    });
+}
         /* propget */ IFACEMETHOD(get_HasCurrent)(_Out_ boolean *hasCurrent)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             // race-prevention lock is not needed to read POD type
 
             *hasCurrent = !!_position;
             return S_OK;
-        }
+
+    });
+}
         IFACEMETHOD(MoveNext)(_Out_ boolean *hasCurrent)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *hasCurrent = false;
             HRESULT hr = S_OK;
 
@@ -5059,12 +5123,17 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                 }
             }
             return hr;
-        }
+
+    });
+}
 
 
         //IIterator::GetMany
         IFACEMETHOD(GetMany)(_In_ unsigned capacity, _Out_writes_to_(capacity,*actual) _Outptr_result_maybenull_ wfc::IKeyValuePair<K, V> *rgI[], _Out_ unsigned *actual)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             unsigned count = 0;
 
@@ -5131,7 +5200,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             }
 
             return hr;
-        }
+
+    });
+}
 
     protected:
         ~Iterator()
@@ -5311,6 +5382,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
             /* propget */ IFACEMETHOD(get_Current)(_Outptr_result_maybenull_ wfc::IKeyValuePair<K, V>  **current)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *current = nullptr;
                 HRESULT hr = S_OK;
 
@@ -5323,16 +5397,26 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     hr = XWinRT::detail::FailsWith(E_BOUNDS);
                 }
                 return hr;
-            }
+
+    });
+}
 
             /* propget */ IFACEMETHOD(get_HasCurrent)(_Out_ boolean *hasCurrent)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *hasCurrent = (_uIndex < _spChunk->get_Size());
                 return S_OK;
-            }
+
+    });
+}
 
             IFACEMETHOD(MoveNext)(_Out_ boolean *hasCurrent)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *hasCurrent = false;
 
                 HRESULT hr = S_OK;
@@ -5347,7 +5431,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     hr = XWinRT::detail::FailsWith(E_BOUNDS);
                 }
                 return hr;
-            }
+
+    });
+}
 
             // Bug workaround: Win8:71107, cannot use const with comptr
             Microsoft::WRL::ComPtr</*const*/ Chunk>     _spChunk;
@@ -5416,6 +5502,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             }
             IFACEMETHOD(First)(_Outptr_result_maybenull_ wfc::IIterator<wfc::IKeyValuePair<K, V>*> **first)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *first = nullptr;
 
                 HRESULT hr = S_OK;
@@ -5431,10 +5520,15 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     *first = spIter.Detach();
                 }
                 return hr;
-            }
+
+    });
+}
 
             IFACEMETHOD(Lookup)(_In_opt_ K_abi key, _Out_ V_abi *value)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 using XWinRT::AutoValue;
 
                 HRESULT hr = S_OK;
@@ -5472,14 +5566,24 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     ValueLifetime::Construct(value);
                 }
                 return hr;
-            }
+
+    });
+}
             /*propget*/ IFACEMETHOD(get_Size)(_Out_ unsigned int *size)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *size = _spChunk->get_Size();
                 return S_OK;
-            }
+
+    });
+}
             IFACEMETHOD(HasKey)(_In_opt_ K_abi key, _Out_ boolean *found)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 using XWinRT::AutoValue;
 
                 *found = false;
@@ -5504,15 +5608,22 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     }
                 }
                 return hr;
-            }
+
+    });
+}
             // NOTE:
             //  chunks are not splitable -- the parent (NaiveSplitView) is.
             IFACEMETHOD(Split)(_Outptr_result_maybenull_ wfc::IMapView<K,V> **firstPartition, _Outptr_result_maybenull_ wfc::IMapView<K,V> **secondPartition)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *firstPartition = nullptr;
                 *secondPartition = nullptr;
                 return S_OK;
-            }
+
+    });
+}
         private:
             // Bug workaround: Win8:71107, cannot use const with comptr
             Microsoft::WRL::ComPtr</*const*/ Chunk>     _spChunk;
@@ -5547,6 +5658,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
             /* propget */ IFACEMETHOD(get_Current)(_Outptr_result_maybenull_ wfc::IKeyValuePair<K, V>  **current)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 auto lock = _comLock.Write();
                 HRESULT hr = EnsureForced();
                 if (SUCCEEDED(hr))
@@ -5561,10 +5675,15 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     hr = _spCurrentIter->get_Current(current);
                 }
                 return hr;
-            }
+
+    });
+}
 
             /* propget */ IFACEMETHOD(get_HasCurrent)(_Out_ boolean *hasCurrent)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *hasCurrent = false;
                 auto lock = _comLock.Write();
                 HRESULT hr = EnsureForced();
@@ -5573,10 +5692,15 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     *hasCurrent = !!_spCurrentIter;
                 }
                 return hr;
-            }
+
+    });
+}
 
             IFACEMETHOD(MoveNext)(_Out_ boolean *hasCurrent)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *hasCurrent = false;
                 auto lock = _comLock.Write();
                 HRESULT hr = EnsureForced();
@@ -5605,7 +5729,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     }
                 }
                 return hr;
-            }
+
+    });
+}
         private:
             // PURPOSE
             //  ensures an iterator is available, or at-end
@@ -5757,6 +5883,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
 
         IFACEMETHOD(First)(_Outptr_result_maybenull_ wfc::IIterator<wfc::IKeyValuePair<K, V>*> **first)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *first = nullptr;
 
             HRESULT hr = EnsureInitialized();
@@ -5774,10 +5903,15 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                 }
             }
             return hr;
-        }
+
+    });
+}
 
         IFACEMETHOD(Lookup)(_In_opt_ K_abi key, _Out_ V_abi *value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             using XWinRT::AutoValue;
 
             AutoValue<V_abi, ValueLifetime> v;
@@ -5821,9 +5955,14 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                 ValueLifetime::Construct(value);
             }
             return hr;
-        }
+
+    });
+}
         /*propget*/ IFACEMETHOD(get_Size)(_Out_ unsigned int *size)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *size = 0;
 
             HRESULT hr = EnsureInitialized();
@@ -5833,9 +5972,14 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                 *size = _uSize;
             }
             return hr;
-        }
+
+    });
+}
         IFACEMETHOD(HasKey)(_In_opt_ K_abi key, _Out_ boolean *found)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *found = false;
             HRESULT hr = EnsureInitialized();
             if (SUCCEEDED(hr))
@@ -5859,7 +6003,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
                     });
             }
             return hr;
-        }
+
+    });
+}
         IFACEMETHOD(Split)(_Outptr_result_maybenull_ wfc::IMapView<K,V> **firstPartition, _Outptr_result_maybenull_ wfc::IMapView<K,V> **secondPartition)
         {
             unsigned int uSize;
@@ -5902,7 +6048,8 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             }
 
             return hr;
-        }
+
+    }
 
     private:
         HRESULT EnsureInitialized()

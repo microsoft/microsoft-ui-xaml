@@ -1,4 +1,4 @@
-﻿<#@ template language="C#" linePragmas="false" inherits="CppCodeGenerator<ConstructorDefinition>" #>
+﻿<#@ template language="C#" async="false" linePragmas="false" inherits="CppCodeGenerator<ConstructorDefinition>" #>
 <#@ assembly name="System.Core" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="System.Text" #>
@@ -7,6 +7,8 @@
 <# if (Model.IsParameterless) { #>
 IFACEMETHODIMP <#= AsCppType(Model.DeclaringClass.GeneratedFactoryFullName) #>::<#= Model.IdlConstructorInfo.FactoryMethodName #>(<#= GetConstructorParameterListAsString(Model) #>)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 <#    if (Model.DeclaringClass.VelocityVersion != 0 && !VelocityFeatures.ShouldSkipRuntimeChecks(Model.DeclaringClass.VelocityVersion)) { #>
     if (!<#= VelocityFeatures.GetFeatureName(Model.DeclaringClass.VelocityVersion) #>::IsEnabled()) IFC_RETURN(E_NOTIMPL);
 <#    } #>
@@ -32,17 +34,21 @@ IFACEMETHODIMP <#= AsCppType(Model.DeclaringClass.GeneratedFactoryFullName) #>::
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWith<#= GetBaseFactoryTypeNameForValidateFactoryCreateInstance(Model.DeclaringClass) #>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), <#= Model.DeclaringClass.XamlClassFlags.IsFreeThreaded.ToString().ToLower() #> /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 <# } else { #>
 IFACEMETHODIMP <#= AsCppType(Model.DeclaringClass.GeneratedFactoryFullName) #>::<#= Model.IdlConstructorInfo.FactoryMethodName #>(<#= GetConstructorParameterListAsString(Model) #>)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     <#= IncludeTemplate<ParameterValidation>(ParameterValidationModel.Create(Model)) #>
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(<#= Model.FactoryMethodImplName #>(<#= GetArgumentListAsString(Model) #>));
 Cleanup:
     return hr;
+    });
 }
 
 <# } #>

@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -121,6 +122,9 @@ namespace pctl
         // IInspectable (non-delegating) implementation
         IFACEMETHODIMP NonDelegatingQueryInterface(_In_ REFIID iid, _Outptr_ void **ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IUnknown *pInterface = NULL;
            
             // This works because the vtable layout for INonDelegatingUnknown and 
@@ -144,27 +148,49 @@ namespace pctl
 
             *ppValue = pInterface;
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) NonDelegatingAddRef() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return TBASE::AddRef();
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) NonDelegatingRelease() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return TBASE::Release();
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetRuntimeClassName(_Out_ HSTRING *pClassName) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return TBASE::GetRuntimeClassName(pClassName);
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetTrustLevel(_Out_ TrustLevel *trustLvl) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return TBASE::GetTrustLevel(trustLvl);
-        }
+
+    });
+}
 
         IFACEMETHODIMP NonDelegatingGetIids(
             _Out_ ULONG *iidCount,
@@ -172,34 +198,64 @@ namespace pctl
             _When_(*iidCount > 0, _At_(*iids, _Post_notnull_))
             _Outptr_result_buffer_maybenull_(*iidCount) _Result_nullonfailure_ IID **iids) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return TBASE::GetIids(iidCount, iids);
-        }
+
+    });
+}
 
         // IInspectable (delegating) implementation
         IFACEMETHODIMP QueryInterface(_In_ REFIID iid, _Outptr_ void **ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pControllingUnknown->QueryInterface(iid, ppValue);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) AddRef() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return m_pControllingUnknown->AddRef();
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return m_pControllingUnknown->Release();
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetRuntimeClassName(_Out_ HSTRING *pClassName) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pControllingUnknown->GetRuntimeClassName(pClassName);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetTrustLevel(_Out_ TrustLevel *trustLvl) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pControllingUnknown->GetTrustLevel(trustLvl);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetIids(
             _Out_ ULONG *iidCount,
@@ -207,8 +263,13 @@ namespace pctl
             _When_(*iidCount > 0, _At_(*iids, _Post_notnull_))
             _Outptr_result_buffer_maybenull_(*iidCount) _Result_nullonfailure_ IID **iids) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_pControllingUnknown->GetIids(iidCount, iids);
-        }
+
+    });
+}
 
     public:
 

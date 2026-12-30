@@ -45,6 +45,8 @@ HRESULT DirectUI::ConnectedAnimationServiceGenerated::QueryInterfaceImpl(_In_ RE
 // Properties.
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::get_DefaultDuration(_Out_ ABI::Windows::Foundation::TimeSpan* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -52,9 +54,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::get_DefaultDuration
     IFC(static_cast<ConnectedAnimationService*>(this)->get_DefaultDurationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::put_DefaultDuration(ABI::Windows::Foundation::TimeSpan value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -62,9 +68,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::put_DefaultDuration
     IFC(static_cast<ConnectedAnimationService*>(this)->put_DefaultDurationImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::get_DefaultEasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Composition::ICompositionEasingFunction** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -72,9 +82,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::get_DefaultEasingFu
     IFC(static_cast<ConnectedAnimationService*>(this)->get_DefaultEasingFunctionImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::put_DefaultEasingFunction(_In_opt_ ABI::Microsoft::UI::Composition::ICompositionEasingFunction* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -82,6 +96,8 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::put_DefaultEasingFu
     IFC(static_cast<ConnectedAnimationService*>(this)->put_DefaultEasingFunctionImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -89,6 +105,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::GetAnimation(_In_ HSTRING key, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimation** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -106,9 +124,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimationService_GetAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceGenerated::PrepareToAnimate(_In_ HSTRING key, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pSource, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimation** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -127,6 +149,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimationService_PrepareToAnimate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ConnectedAnimationServiceFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -156,6 +180,8 @@ HRESULT DirectUI::ConnectedAnimationServiceFactory::QueryInterfaceImpl(_In_ REFI
 // Static methods.
 IFACEMETHODIMP DirectUI::ConnectedAnimationServiceFactory::GetForCurrentView(_Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimationService** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -171,6 +197,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ConnectedAnimationService_GetForCurrentView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

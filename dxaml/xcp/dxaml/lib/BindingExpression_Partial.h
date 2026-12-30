@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -365,6 +366,9 @@ namespace DirectUI
             _In_ xaml::IDependencyObject* pSender, 
             _In_ const CDependencyProperty* pDP) noexcept override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCEXPECT(m_pExpression);
@@ -376,7 +380,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     private:
         BindingExpression *m_pExpression;    // NOTE: This is a weak reference back to the property path step
@@ -395,6 +401,9 @@ namespace DirectUI
 
         STDMETHODIMP Invoke(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<xaml_data::IBindingExpression> spBindingExpressionInterface;
             ctl::ComPtr<BindingExpression> spBindingExpression;
@@ -413,7 +422,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     private:
         // The weak reference with the binding expression.
@@ -506,6 +517,9 @@ namespace DirectUI
 
         IFACEMETHODIMP Invoke(_In_ IInspectable *pSender, _In_ xaml::IRoutedEventArgs *pArgs) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<xaml_data::IBindingExpression> spBindingExpressionInterface;
             ctl::ComPtr<BindingExpression> spBindingExpression;
@@ -524,7 +538,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     private:
 

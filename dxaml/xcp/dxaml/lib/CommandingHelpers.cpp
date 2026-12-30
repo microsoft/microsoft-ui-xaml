@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CommandingHelpers.h"
 #include "AutomationProperties.h"
 #include "BindingExpression.g.h"
@@ -30,6 +31,9 @@ public:
         _In_ HSTRING language,
         _Outptr_ IInspectable** returnValue)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (value)
         {
             ctl::ComPtr<IInspectable> valueAsI(value);
@@ -47,7 +51,9 @@ public:
         }
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHOD(ConvertBack)(
         _In_ IInspectable* value,
@@ -56,8 +62,13 @@ public:
         _In_ HSTRING language,
         _Outptr_ IInspectable** returnValue)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
 
 protected:
     HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** object) override
@@ -88,6 +99,9 @@ public:
         _In_ HSTRING language,
         _Outptr_ IInspectable** returnValue)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (value)
         {
             ctl::ComPtr<IInspectable> valueAsI(value);
@@ -132,7 +146,9 @@ public:
         }
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHOD(ConvertBack)(
         _In_ IInspectable* value,
@@ -141,8 +157,13 @@ public:
         _In_ HSTRING language,
         _Outptr_ IInspectable** returnValue)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
 
 protected:
     HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** object) override

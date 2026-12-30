@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include <ErrorContext.h>
 #include <DependencyLocator.h>
@@ -1523,13 +1524,23 @@ public:
     // IXamlErrorTestHooks
     IFACEMETHOD_(void, SetRoFailFastMock)(std::function<decltype(RoFailFastWithErrorContextInternal2)>* mock)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> void
+    {
+
         g_roFailFastMock = mock;
-    }
+
+    });
+}
 
     IFACEMETHOD_(void, ClearStowedExceptions)()
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> void
+    {
+
         IGNOREHR(ErrorContextThreadDeinit());
-    }
+
+    });
+}
 };
 
 HRESULT CreateErrorHandlingTestHooks(_Outptr_opt_ IXamlErrorTestHooks** errorTestHooks)

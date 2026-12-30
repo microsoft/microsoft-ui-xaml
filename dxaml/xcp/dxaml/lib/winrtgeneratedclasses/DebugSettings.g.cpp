@@ -51,6 +51,8 @@ HRESULT DirectUI::DebugSettingsGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_EnableFrameRateCounter(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -58,18 +60,26 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_EnableFrameRateCounter(_Out
     IFC(static_cast<DebugSettings*>(this)->get_EnableFrameRateCounterImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::put_EnableFrameRateCounter(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<DebugSettings*>(this)->put_EnableFrameRateCounterImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_FailFastOnErrors(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -77,18 +87,26 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_FailFastOnErrors(_Out_ BOOL
     IFC(static_cast<DebugSettings*>(this)->get_FailFastOnErrorsImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::put_FailFastOnErrors(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<DebugSettings*>(this)->put_FailFastOnErrorsImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_IsBindingTracingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -96,18 +114,26 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_IsBindingTracingEnabled(_Ou
     IFC(static_cast<DebugSettings*>(this)->get_IsBindingTracingEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::put_IsBindingTracingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<DebugSettings*>(this)->put_IsBindingTracingEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_IsTextPerformanceVisualizationEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -115,15 +141,21 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::get_IsTextPerformanceVisualizat
     IFC(static_cast<DebugSettings*>(this)->get_IsTextPerformanceVisualizationEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::put_IsTextPerformanceVisualizationEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<DebugSettings*>(this)->put_IsTextPerformanceVisualizationEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::DebugSettingsGenerated::get_IsXamlResourceReferenceTracingEnabled(_Out_ BOOLEAN* pValue)
 {
@@ -206,6 +238,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::add_BindingFailed(_In_ ABI::Microsoft::UI::Xaml::IBindingFailedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BindingFailedEventSourceType* pEventSource = nullptr;
 
@@ -218,10 +252,13 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::add_BindingFailed(_In_ ABI::Mic
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::DebugSettingsGenerated::remove_BindingFailed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BindingFailedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IBindingFailedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IBindingFailedEventHandler*)tToken.value;
@@ -237,6 +274,7 @@ IFACEMETHODIMP DirectUI::DebugSettingsGenerated::remove_BindingFailed(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::DebugSettingsGenerated::GetXamlResourceReferenceFailedEventSourceNoRef(_Outptr_ XamlResourceReferenceFailedEventSourceType** ppEventSource)
 {

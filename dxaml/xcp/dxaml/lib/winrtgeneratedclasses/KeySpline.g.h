@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __KeySpline_GUID "1403230b-bacb-4fc1-a85a-f624db3a9317"

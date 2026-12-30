@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -58,7 +59,12 @@ namespace DirectUI
 
         // the CCC version, for ListViewBase only
         _Check_return_ IFACEMETHOD(RegisterWorkFromArgs)(
-            _In_ xaml_controls::IContainerContentChangingEventArgs* pArgs) override { return S_OK; }
+            _In_ xaml_controls::IContainerContentChangingEventArgs* pArgs) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(RegisterWorkForContainer)(
             _In_ xaml::IUIElement* pContainer) override;

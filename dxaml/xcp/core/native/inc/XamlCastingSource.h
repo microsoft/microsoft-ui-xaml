@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -62,6 +63,9 @@ public:
     // ICastingSource
     IFACEMETHODIMP get_PreferredSourceUri(_Outptr_result_maybenull_ wf::IUriRuntimeClass **ppValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTR_RETURN(ppValue);
         *ppValue = nullptr;
 
@@ -71,25 +75,40 @@ public:
         }
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP put_PreferredSourceUri(_In_opt_ wf::IUriRuntimeClass *pValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         m_spPreferredSourceUri = pValue;
         return S_OK;
-    }
+
+    });
+}
 
     // ICastingSourceInfo
     IFACEMETHODIMP GetController(_COM_Outptr_ ICastingController **ppValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTR_RETURN(ppValue);
         IFC_RETURN(QueryInterface(IID_PPV_ARGS(ppValue)));
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetProperties(_COM_Outptr_ INamedPropertyStore **ppValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTR_RETURN(ppValue);
         *ppValue = nullptr;
 
@@ -112,11 +131,16 @@ public:
 
         *ppValue = _pStore.Detach();
         return S_OK;
-    }
+
+    });
+}
 
     // ICastingController
     IFACEMETHODIMP Advise(_In_ ICastingEventHandler *pEventHandler, _Out_ DWORD *cookie) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         size_t index = 0;
         bool foundEmptyNode = false;
         Microsoft::WRL::ComPtr<ICastingEventHandler> spEventHandler = pEventHandler;
@@ -151,10 +175,15 @@ public:
         IFC_RETURN(SizeTToDWord(index, cookie));
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP UnAdvise(_In_ DWORD cookie) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         size_t index;
         auto lock = m_eventHandlersLock.Lock();
 
@@ -166,10 +195,15 @@ public:
         m_eventHandlers[index] = nullptr;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP Initialize(_In_ IUnknown *pCastingEngine, _In_ IUnknown *pCastingSource) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         Microsoft::WRL::ComPtr<IUnknown> spUnk;
         Microsoft::WRL::ComPtr<IInspectable> spInspCastingEngine;
         Microsoft::WRL::ComPtr<wm::Casting::ICastingSource> spCastingSource;
@@ -183,23 +217,35 @@ public:
         IFC_RETURN(m_pElementNoRef->InitializeCasting(spInspCastingEngine.Get(), spUnk.Get(), spCastingSource.Get()));
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP Connect() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(m_pElementNoRef, HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
         IFC_RETURN(m_pElementNoRef->Connect(nullptr, false /*fCreateSharingEngine*/));
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP Disconnect() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(m_pElementNoRef, HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
         IFC_RETURN(m_pElementNoRef->Disconnect());
 
         return S_OK;
-    }
+
+    });
+}
 
     // Property setters
     HRESULT put_IsProtectedContent(_In_ boolean value)
@@ -217,6 +263,9 @@ public:
     // IMFMediaEngineNotify
     IFACEMETHODIMP EventNotify(_In_ DWORD event, _In_ DWORD_PTR param1, _In_ DWORD param2) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         switch (event)
         {
         case MF_MEDIA_ENGINE_EVENT_PLAYING:
@@ -236,7 +285,9 @@ public:
         }
 
         return S_OK;
-    }
+
+    });
+}
 
 private:
     void GetEventHandlers(_Inout_ std::vector<Microsoft::WRL::ComPtr<ICastingEventHandler>> &eventHandlers)

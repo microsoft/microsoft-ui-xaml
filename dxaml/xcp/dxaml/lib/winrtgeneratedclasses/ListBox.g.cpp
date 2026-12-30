@@ -43,6 +43,8 @@ HRESULT DirectUI::ListBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::ListBoxGenerated::get_SelectedItems(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -50,24 +52,42 @@ IFACEMETHODIMP DirectUI::ListBoxGenerated::get_SelectedItems(_Outptr_result_mayb
     IFC(static_cast<ListBox*>(this)->get_SelectedItemsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListBoxGenerated::get_SelectionMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::SelectionMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListBox_SelectionMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListBoxGenerated::put_SelectionMode(ABI::Microsoft::UI::Xaml::Controls::SelectionMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListBox_SelectionMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListBoxGenerated::get_SingleSelectionFollowsFocus(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListBox_SingleSelectionFollowsFocus, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListBoxGenerated::put_SingleSelectionFollowsFocus(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListBox_SingleSelectionFollowsFocus, value));
+    });
+
 }
 
 // Events.
@@ -75,6 +95,8 @@ IFACEMETHODIMP DirectUI::ListBoxGenerated::put_SingleSelectionFollowsFocus(BOOLE
 // Methods.
 IFACEMETHODIMP DirectUI::ListBoxGenerated::ScrollIntoView(_In_opt_ IInspectable* pItem)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -90,9 +112,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListBox_ScrollIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListBoxGenerated::SelectAll()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -108,6 +134,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListBox_SelectAll", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ListBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -133,6 +161,8 @@ HRESULT DirectUI::ListBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Factory methods.
 IFACEMETHODIMP DirectUI::ListBoxFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IListBox** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -153,17 +183,24 @@ IFACEMETHODIMP DirectUI::ListBoxFactory::CreateInstance(_In_opt_ IInspectable* p
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::ListBoxFactory::get_SelectionModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListBox_SelectionMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListBox_SelectionMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListBoxFactory::get_SingleSelectionFollowsFocusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListBox_SingleSelectionFollowsFocus, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListBox_SingleSelectionFollowsFocus, ppValue));
+    });
 }
 
 // Attached properties.

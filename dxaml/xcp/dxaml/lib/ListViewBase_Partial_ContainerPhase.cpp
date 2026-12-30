@@ -112,6 +112,9 @@ ListViewBase::SetupContainerContentChangingAfterPrepare(
     INT itemIndex,
     wf::Size measureSize)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XamlTelemetry::SetupCCCBegin(container ? static_cast<DependencyObject*>(container)->GetHandle() : nullptr, itemIndex, GetHandle());
     ctl::ComPtr<xaml::IDependencyObject> itemAsDO;
 
@@ -320,11 +323,16 @@ ListViewBase::SetupContainerContentChangingAfterPrepare(
 
     XamlTelemetry::SetupCCCEnd(container ? static_cast<DependencyObject*>(container)->GetHandle() : nullptr, GetHandle());
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP ListViewBase::RegisterWorkForContainer(
     _In_ xaml::IUIElement* pContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IContainerContentChangingEventArgs> spArgs;
 
@@ -336,6 +344,8 @@ _Check_return_ IFACEMETHODIMP ListViewBase::RegisterWorkForContainer(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Register for work from the BuildTree service based on the given args
@@ -343,6 +353,9 @@ _Check_return_ IFACEMETHODIMP
 ListViewBase::RegisterWorkFromArgs(
     _In_ IContainerContentChangingEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     BOOLEAN wantsAppCallback = FALSE;
@@ -413,6 +426,8 @@ ListViewBase::RegisterWorkFromArgs(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBase::RegisterIfWorkPending()
@@ -967,6 +982,9 @@ _Check_return_ IFACEMETHODIMP
 ListViewBase::ShouldRaiseChoosingItemContainer(
     _Out_ BOOLEAN *pShouldRaiseChoosingItemContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ChoosingItemContainerEventSourceType* pEventSource = nullptr;
 
@@ -978,12 +996,17 @@ ListViewBase::ShouldRaiseChoosingItemContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ListViewBase::ShouldRaiseChoosingGroupHeaderContainer(
 _Out_ BOOLEAN *pShouldRaiseChoosingGroupHeaderContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ChoosingGroupHeaderContainerEventSourceType* pEventSource = nullptr;
 
@@ -995,12 +1018,17 @@ _Out_ BOOLEAN *pShouldRaiseChoosingGroupHeaderContainer)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ListViewBase::RaiseChoosingItemContainer(
     _In_ xaml_controls::IChoosingItemContainerEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ASSERT(ShouldRaiseEvent(KnownEventIndex::ListViewBase_ChoosingItemContainer));
@@ -1013,12 +1041,17 @@ ListViewBase::RaiseChoosingItemContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
 ListViewBase::RaiseChoosingGroupHeaderContainer(
 _In_ xaml_controls::IChoosingGroupHeaderContainerEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ASSERT(ShouldRaiseEvent(KnownEventIndex::ListViewBase_ChoosingGroupHeaderContainer));
@@ -1031,6 +1064,8 @@ _In_ xaml_controls::IChoosingGroupHeaderContainerEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP
@@ -1038,6 +1073,9 @@ ListViewBase::RaiseContainerContentChangingOnRecycle(
     _In_ xaml::IUIElement* container,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_controls::IContainerContentChangingEventArgs> args;
     ctl::ComPtr<ContainerContentChangingEventArgs> argsConcrete;
     UIElement::VirtualizationInformation* virtualizationInformation = ctl::ComPtr<xaml::IUIElement>(container).Cast<UIElement>()->GetVirtualizationInformation();
@@ -1114,4 +1152,6 @@ ListViewBase::RaiseContainerContentChangingOnRecycle(
     }
 
     return S_OK;
+
+    });
 }

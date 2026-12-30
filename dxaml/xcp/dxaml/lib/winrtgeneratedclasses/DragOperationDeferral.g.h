@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DragOperationDeferral_GUID "e447a787-543a-435d-9b6b-c2ea37275011"

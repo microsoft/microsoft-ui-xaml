@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BindingExpression.g.h"
 #include "TextBlock.g.h"
 #include "TextBlockAutomationPeer.g.h"
@@ -24,6 +25,9 @@ TextBlock::~TextBlock()
 
 IFACEMETHODIMP TextBlock::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::ITextBlockAutomationPeer> spTextBlockAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::ITextBlockAutomationPeerFactory> spTextBlockAPFactory;
@@ -41,6 +45,8 @@ IFACEMETHODIMP TextBlock::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers:
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT TextBlock::GetPlainText(_Out_ HSTRING* pStrPlainText)
@@ -247,6 +253,9 @@ Cleanup:
 IFACEMETHODIMP
 TextBlock::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IVector<xaml_docs::Inline*>> spInlines;
 
@@ -257,6 +266,8 @@ TextBlock::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 bool TextBlock::HasDataboundText(_In_ CTextBlock* nativeTextBlock)

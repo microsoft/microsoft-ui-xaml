@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AppBarButtonTemplateSettings_GUID "e84e0164-2a66-4ca7-8e49-8be256167a00"

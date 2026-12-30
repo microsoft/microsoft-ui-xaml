@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ContentControl.g.h"
 #include "ItemContainerGenerator.g.h"
 #include "RootScale.h"
@@ -18,6 +19,9 @@ IFACEMETHODIMP ContentControl::MeasureOverride(
     // The desired size of the control.
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spIsRecycling;
 
@@ -47,6 +51,8 @@ IFACEMETHODIMP ContentControl::MeasureOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Provides the behavior for the Arrange pass of layout.  Classes
@@ -58,6 +64,9 @@ IFACEMETHODIMP ContentControl::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spIsRecycling;
 
@@ -98,6 +107,8 @@ IFACEMETHODIMP ContentControl::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ContentControl::OnContentChangedCallback(
@@ -335,6 +346,9 @@ ContentControl::GetPlainText(_Out_ HSTRING* strPlainText)
 IFACEMETHODIMP
 ContentControl::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ClearValue(MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ContentControl_Content)));
@@ -343,6 +357,8 @@ ContentControl::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

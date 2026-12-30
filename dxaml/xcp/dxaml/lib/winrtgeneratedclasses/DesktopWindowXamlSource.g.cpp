@@ -268,6 +268,8 @@ _Check_return_ HRESULT DirectUI::DesktopWindowXamlSourceFactory::CheckActivation
 // Factory methods.
 IFACEMETHODIMP DirectUI::DesktopWindowXamlSourceFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -276,6 +278,7 @@ IFACEMETHODIMP DirectUI::DesktopWindowXamlSourceFactory::CreateInstance(_In_opt_
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::DesktopWindowXamlSource,ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), true /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

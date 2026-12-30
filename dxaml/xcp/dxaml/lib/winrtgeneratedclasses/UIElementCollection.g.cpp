@@ -51,6 +51,8 @@ HRESULT DirectUI::UIElementCollection::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Methods.
 IFACEMETHODIMP DirectUI::UIElementCollection::Move(UINT oldIndex, UINT newIndex)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -74,6 +76,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElementCollection_Move", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

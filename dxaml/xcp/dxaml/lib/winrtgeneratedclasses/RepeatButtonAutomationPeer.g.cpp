@@ -51,6 +51,8 @@ HRESULT DirectUI::RepeatButtonAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Methods.
 IFACEMETHODIMP DirectUI::RepeatButtonAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RepeatButtonAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::RepeatButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -87,12 +91,15 @@ HRESULT DirectUI::RepeatButtonAutomationPeerFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::RepeatButtonAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButton* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IRepeatButtonAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

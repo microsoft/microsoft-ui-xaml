@@ -43,7 +43,11 @@ HRESULT DirectUI::ListViewItemTemplateSettings::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewItemTemplateSettings::get_DragItemsCount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemTemplateSettings_DragItemsCount, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ListViewItemTemplateSettings::put_DragItemsCount(INT value)
 {

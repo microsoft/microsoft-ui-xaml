@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "MenuFlyoutItem.g.h"
 
@@ -23,11 +24,41 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISplitMenuFlyoutItem, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Items)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue) override { return This()->get_Items(ppValue); }
-        IFACEMETHOD(get_SubMenuItemStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override { return This()->get_SubMenuItemStyle(ppValue); }
-        IFACEMETHOD(put_SubMenuItemStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override { return This()->put_SubMenuItemStyle(pValue); }
-        IFACEMETHOD(get_SubMenuPresenterStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override { return This()->get_SubMenuPresenterStyle(ppValue); }
-        IFACEMETHOD(put_SubMenuPresenterStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override { return This()->put_SubMenuPresenterStyle(pValue); }
+        IFACEMETHOD(get_Items)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Items(ppValue);
+            });
+        }
+        IFACEMETHOD(get_SubMenuItemStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SubMenuItemStyle(ppValue);
+            });
+        }
+        IFACEMETHOD(put_SubMenuItemStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_SubMenuItemStyle(pValue);
+            });
+        }
+        IFACEMETHOD(get_SubMenuPresenterStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SubMenuPresenterStyle(ppValue);
+            });
+        }
+        IFACEMETHOD(put_SubMenuPresenterStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_SubMenuPresenterStyle(pValue);
+            });
+        }
     };
 }
 #pragma endregion

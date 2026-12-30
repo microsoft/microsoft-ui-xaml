@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ApplicationInitializationCallbackParams_GUID "50f58b0f-03dd-496f-ad6d-27d88079d3b5"

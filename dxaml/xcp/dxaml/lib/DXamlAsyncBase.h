@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -40,10 +41,15 @@ namespace DirectUI
                   UINT32 uId,
                   _In_opt_ DirectUI::IDispatcher* pDispatcher)
             {
-                HRESULT hr = __super::put_Id(uId);
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+                HRESULT hr = RuntimeClass::put_Id(uId);
                 m_spDispatcher = pDispatcher;
                 return hr;
-            }
+
+    });
+}
             // AsyncBase hides the Start method from the public interface, so
             // we need this to be able to Hot Start ourselves
             HRESULT StartOperation(void)
@@ -142,17 +148,32 @@ namespace DirectUI
         // This is the API the caller talks to (user code)
         IFACEMETHOD(put_Completed)(_In_ wf::IAsyncActionCompletedHandler *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  wf::IAsyncActionCompletedHandler **ppCompletedHandler) override
         {
-            return __super::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::GetOnComplete(ppCompletedHandler);
+
+    });
+}
         IFACEMETHOD(GetResults)() override
         {
-            return __super::CheckValidStateForResultsCall();
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::CheckValidStateForResultsCall();
+
+    });
+}
 
         // ICoreAsyncAction overrides
         // This is the API the our code (Core and DXaml layer) talks to

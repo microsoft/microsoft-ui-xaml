@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarDatePickerAutomationPeer.g.h"
 #include "CalendarDatePicker.g.h"
 #include "localizedResource.h"
@@ -24,6 +25,9 @@ CalendarDatePickerAutomationPeer::~CalendarDatePickerAutomationPeer()
 
 IFACEMETHODIMP CalendarDatePickerAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(ppReturnValue);
     *ppReturnValue = NULL;
@@ -41,24 +45,41 @@ IFACEMETHODIMP CalendarDatePickerAutomationPeer::GetPatternCore(_In_ xaml_automa
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePickerAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"CalendarDatePicker")).CopyTo(returnValue));
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePickerAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Button;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePickerAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_AP_CALENDARDATEPICKER, returnValue));
     
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT  CalendarDatePickerAutomationPeer::InvokeImpl()

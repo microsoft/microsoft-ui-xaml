@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __UIElementCollection_GUID "afdb2a69-86a2-4fac-8be7-2daa120c090d"

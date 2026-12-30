@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToggleButton.g.h"
 #include "ToggleButtonAutomationPeer.g.h"
 #include "KeyboardNavigation.h"
@@ -347,6 +348,9 @@ Cleanup:
 // Create ToggleButtonAutomationPeer to represent the ToggleButton.
 IFACEMETHODIMP ToggleButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     *ppAutomationPeer = NULL;
@@ -369,6 +373,8 @@ IFACEMETHODIMP ToggleButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ToggleButton::SetSkipAutomationPeerCreation()

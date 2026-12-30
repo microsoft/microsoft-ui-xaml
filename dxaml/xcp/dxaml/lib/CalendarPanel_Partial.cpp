@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarPanel.g.h"
 #include "CalendarLayoutStrategy.g.h"
 #include "ScrollViewer.g.h"
@@ -36,6 +37,9 @@ IFACEMETHODIMP CalendarPanel::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* pDesired)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_type != CalendarPanelType::CalendarPanelType_Invalid)
     {
         // for secondary panel, we don't care about the biggest item size, because this type means
@@ -74,12 +78,17 @@ IFACEMETHODIMP CalendarPanel::MeasureOverride(
     IFC_RETURN(CalendarPanelGenerated::MeasureOverride(availableSize, pDesired));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarPanel::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool needsRemeasure = false;
 
     if (m_type != CalendarPanelType::CalendarPanelType_Invalid)
@@ -129,6 +138,8 @@ IFACEMETHODIMP CalendarPanel::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 

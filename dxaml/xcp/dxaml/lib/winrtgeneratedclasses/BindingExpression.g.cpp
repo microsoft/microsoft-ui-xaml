@@ -44,6 +44,8 @@ HRESULT DirectUI::BindingExpressionGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::BindingExpressionGenerated::get_DataItem(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -51,9 +53,13 @@ IFACEMETHODIMP DirectUI::BindingExpressionGenerated::get_DataItem(_Outptr_result
     IFC(static_cast<BindingExpression*>(this)->get_DataItemImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingExpressionGenerated::get_ParentBinding(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IBinding** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -61,6 +67,8 @@ IFACEMETHODIMP DirectUI::BindingExpressionGenerated::get_ParentBinding(_Outptr_r
     IFC(static_cast<BindingExpression*>(this)->get_ParentBindingImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -68,6 +76,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::BindingExpressionGenerated::UpdateSource()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -82,6 +92,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "BindingExpression_UpdateSource", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::BindingExpressionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)

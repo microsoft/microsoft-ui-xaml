@@ -62,6 +62,8 @@ _Check_return_ HRESULT DirectUI::VisualState::put___DeferredStoryboard(_In_opt_ 
 }
 IFACEMETHODIMP DirectUI::VisualState::get_Name(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -69,23 +71,41 @@ IFACEMETHODIMP DirectUI::VisualState::get_Name(_Out_ HSTRING* pValue)
     IFC(static_cast<VisualState*>(this)->get_NameImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualState::get_Setters(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ISetterBaseCollection** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualState_Setters, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualState::get_StateTriggers(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::StateTriggerBase*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualState_StateTriggers, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualState::get_Storyboard(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IStoryboard** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VisualState_Storyboard, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualState::put_Storyboard(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IStoryboard* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VisualState_Storyboard, pValue));
+    });
+
 }
 
 // Events.

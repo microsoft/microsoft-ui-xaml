@@ -57,60 +57,110 @@ HRESULT DirectUI::RichEditBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_AcceptsReturn(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_AcceptsReturn, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_AcceptsReturn(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_AcceptsReturn, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_CharacterCasing(_Out_ ABI::Microsoft::UI::Xaml::Controls::CharacterCasing* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_CharacterCasing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_CharacterCasing(ABI::Microsoft::UI::Xaml::Controls::CharacterCasing value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_CharacterCasing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_ClipboardCopyFormat(_Out_ ABI::Microsoft::UI::Xaml::Controls::RichEditClipboardFormat* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_ClipboardCopyFormat, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_ClipboardCopyFormat(ABI::Microsoft::UI::Xaml::Controls::RichEditClipboardFormat value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_ClipboardCopyFormat, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_DesiredCandidateWindowAlignment(_Out_ ABI::Microsoft::UI::Xaml::Controls::CandidateWindowAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_DesiredCandidateWindowAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_DesiredCandidateWindowAlignment(ABI::Microsoft::UI::Xaml::Controls::CandidateWindowAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_DesiredCandidateWindowAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_DisabledFormattingAccelerators(_Out_ ABI::Microsoft::UI::Xaml::Controls::DisabledFormattingAccelerators* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_DisabledFormattingAccelerators, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_DisabledFormattingAccelerators(ABI::Microsoft::UI::Xaml::Controls::DisabledFormattingAccelerators value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_DisabledFormattingAccelerators, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_Document(_Outptr_result_maybenull_ ABI::Microsoft::UI::Text::ITextDocument** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -118,166 +168,310 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_Document(_Outptr_result_maybe
     IFC(static_cast<RichEditBox*>(this)->get_DocumentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_HorizontalTextAlignment(_Out_ ABI::Microsoft::UI::Xaml::TextAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HorizontalTextAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_HorizontalTextAlignment(ABI::Microsoft::UI::Xaml::TextAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_HorizontalTextAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_InputScope(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::IInputScope** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_InputScope, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_InputScope(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IInputScope* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_InputScope, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsColorFontEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsColorFontEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsColorFontEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsColorFontEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsReadOnly, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsReadOnly(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsReadOnly, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsSpellCheckEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsSpellCheckEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsTelemetryCollectionEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsTelemetryCollectionEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsTelemetryCollectionEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsTelemetryCollectionEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsTextPredictionEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsTextPredictionEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_MaxLength(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_MaxLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_MaxLength(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_MaxLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_PlaceholderText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_PreventKeyboardDisplayOnProgrammaticFocus(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_PreventKeyboardDisplayOnProgrammaticFocus(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_ProofingMenuFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_ProofingMenuFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_SelectionFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_SelectionFlyout(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionFlyout, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_SelectionHighlightColor(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionHighlightColor, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_SelectionHighlightColor(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionHighlightColor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_SelectionHighlightColorWhenNotFocused(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_SelectionHighlightColorWhenNotFocused(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_SelectionHighlightColorWhenNotFocused, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_TextAlignment(_Out_ ABI::Microsoft::UI::Xaml::TextAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_TextAlignment(ABI::Microsoft::UI::Xaml::TextAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_TextDocument(_Outptr_result_maybenull_ ABI::Microsoft::UI::Text::ITextDocument** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -285,24 +479,42 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_TextDocument(_Outptr_result_m
     IFC(static_cast<RichEditBox*>(this)->get_TextDocumentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_TextReadingOrder(_Out_ ABI::Microsoft::UI::Xaml::TextReadingOrder* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextReadingOrder, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_TextReadingOrder(ABI::Microsoft::UI::Xaml::TextReadingOrder value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextReadingOrder, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_TextWrapping(_Out_ ABI::Microsoft::UI::Xaml::TextWrapping* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextWrapping, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_TextWrapping(ABI::Microsoft::UI::Xaml::TextWrapping value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_TextWrapping, value));
+    });
+
 }
 
 // Events.
@@ -328,6 +540,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CandidateWindowBoundsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CandidateWindowBoundsChangedEventSourceType* pEventSource = nullptr;
 
@@ -340,10 +554,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CandidateWindowBoundsChanged(
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CandidateWindowBoundsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CandidateWindowBoundsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::CandidateWindowBoundsChangedEventArgs*>*)tToken.value;
@@ -360,6 +577,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CandidateWindowBoundsChang
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetContextMenuOpeningEventSourceNoRef(_Outptr_ ContextMenuOpeningEventSourceType** ppEventSource)
 {
@@ -383,6 +601,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_ContextMenuOpening(_In_ ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
 
@@ -395,10 +615,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_ContextMenuOpening(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_ContextMenuOpening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler*)tToken.value;
@@ -415,6 +638,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_ContextMenuOpening(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetCopyingToClipboardEventSourceNoRef(_Outptr_ CopyingToClipboardEventSourceType** ppEventSource)
 {
@@ -438,6 +662,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CopyingToClipboard(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CopyingToClipboardEventSourceType* pEventSource = nullptr;
 
@@ -450,10 +676,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CopyingToClipboard(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CopyingToClipboard(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CopyingToClipboardEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCopyingToClipboardEventArgs*>*)tToken.value;
@@ -470,6 +699,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CopyingToClipboard(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetCuttingToClipboardEventSourceNoRef(_Outptr_ CuttingToClipboardEventSourceType** ppEventSource)
 {
@@ -493,6 +723,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CuttingToClipboard(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CuttingToClipboardEventSourceType* pEventSource = nullptr;
 
@@ -505,10 +737,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_CuttingToClipboard(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CuttingToClipboard(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CuttingToClipboardEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextControlCuttingToClipboardEventArgs*>*)tToken.value;
@@ -525,6 +760,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_CuttingToClipboard(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetPasteEventSourceNoRef(_Outptr_ PasteEventSourceType** ppEventSource)
 {
@@ -548,6 +784,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
 
@@ -560,10 +798,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_Paste(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler*)tToken.value;
@@ -580,6 +821,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_Paste(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetSelectionChangedEventSourceNoRef(_Outptr_ SelectionChangedEventSourceType** ppEventSource)
 {
@@ -603,6 +845,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_SelectionChanged(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangedEventSourceType* pEventSource = nullptr;
 
@@ -615,10 +859,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_SelectionChanged(_In_ ABI::Mi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_SelectionChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -635,6 +882,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_SelectionChanged(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetSelectionChangingEventSourceNoRef(_Outptr_ SelectionChangingEventSourceType** ppEventSource)
 {
@@ -658,6 +906,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_SelectionChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxSelectionChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangingEventSourceType* pEventSource = nullptr;
 
@@ -670,10 +920,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_SelectionChanging(_In_ ABI::W
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_SelectionChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SelectionChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxSelectionChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxSelectionChangingEventArgs*>*)tToken.value;
@@ -690,6 +943,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_SelectionChanging(EventReg
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetTextChangedEventSourceNoRef(_Outptr_ TextChangedEventSourceType** ppEventSource)
 {
@@ -713,6 +967,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextChanged(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
 
@@ -725,10 +981,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextChanged(_In_ ABI::Microso
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -745,6 +1004,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextChanged(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetTextChangingEventSourceNoRef(_Outptr_ TextChangingEventSourceType** ppEventSource)
 {
@@ -768,6 +1028,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxTextChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangingEventSourceType* pEventSource = nullptr;
 
@@ -780,10 +1042,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextChanging(_In_ ABI::Window
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxTextChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::RichEditBoxTextChangingEventArgs*>*)tToken.value;
@@ -800,6 +1065,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextChanging(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetTextCompositionChangedEventSourceNoRef(_Outptr_ TextCompositionChangedEventSourceType** ppEventSource)
 {
@@ -823,6 +1089,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionChangedEventSourceType* pEventSource = nullptr;
 
@@ -835,10 +1103,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionChanged(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionChangedEventArgs*>*)tToken.value;
@@ -855,6 +1126,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionChanged(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetTextCompositionEndedEventSourceNoRef(_Outptr_ TextCompositionEndedEventSourceType** ppEventSource)
 {
@@ -878,6 +1150,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionEnded(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionEndedEventSourceType* pEventSource = nullptr;
 
@@ -890,10 +1164,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionEnded(_In_ ABI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionEnded(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionEndedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionEndedEventArgs*>*)tToken.value;
@@ -910,6 +1187,7 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionEnded(Event
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::GetTextCompositionStartedEventSourceNoRef(_Outptr_ TextCompositionStartedEventSourceType** ppEventSource)
 {
@@ -933,6 +1211,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionStarted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionStartedEventSourceType* pEventSource = nullptr;
 
@@ -945,10 +1225,13 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::add_TextCompositionStarted(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextCompositionStartedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::RichEditBox*, ABI::Microsoft::UI::Xaml::Controls::TextCompositionStartedEventArgs*>*)tToken.value;
@@ -965,11 +1248,14 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::remove_TextCompositionStarted(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::GetLinguisticAlternativesAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Foundation::Collections::IVectorView<HSTRING>*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -986,6 +1272,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_GetLinguisticAlternativesAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -1075,6 +1363,8 @@ HRESULT DirectUI::RichEditBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Factory methods.
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRichEditBox** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -1095,108 +1385,184 @@ IFACEMETHODIMP DirectUI::RichEditBoxFactory::CreateInstance(_In_opt_ IInspectabl
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_IsReadOnlyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsReadOnly, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsReadOnly, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_AcceptsReturnProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_AcceptsReturn, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_AcceptsReturn, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_TextAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_TextWrappingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextWrapping, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextWrapping, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_IsSpellCheckEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_IsTextPredictionEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_InputScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_InputScope, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_InputScope, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_SelectionHighlightColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionHighlightColor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionHighlightColor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_PreventKeyboardDisplayOnProgrammaticFocusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_IsColorFontEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsColorFontEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsColorFontEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_DesiredCandidateWindowAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_DesiredCandidateWindowAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_DesiredCandidateWindowAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_TextReadingOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextReadingOrder, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_TextReadingOrder, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_ClipboardCopyFormatProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_ClipboardCopyFormat, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_ClipboardCopyFormat, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_SelectionHighlightColorWhenNotFocusedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionHighlightColorWhenNotFocused, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_MaxLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_MaxLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_MaxLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_HorizontalTextAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HorizontalTextAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HorizontalTextAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_CharacterCasingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_CharacterCasing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_CharacterCasing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_DisabledFormattingAcceleratorsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_DisabledFormattingAccelerators, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_DisabledFormattingAccelerators, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_SelectionFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_SelectionFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_ProofingMenuFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_ProofingMenuFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_ProofingMenuFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HeaderPlacement, ppValue));
+    });
 }
 
 

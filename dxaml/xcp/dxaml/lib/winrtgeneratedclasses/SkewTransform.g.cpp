@@ -43,12 +43,20 @@ HRESULT DirectUI::SkewTransform::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::SkewTransform::get_AngleX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SkewTransform_AngleX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SkewTransform::put_AngleX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SkewTransform_AngleX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SkewTransform::get_AngleXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::SkewTransform::put_AngleXAnimation(_In_opt_ IIn
 }
 IFACEMETHODIMP DirectUI::SkewTransform::get_AngleY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SkewTransform_AngleY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SkewTransform::put_AngleY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SkewTransform_AngleY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SkewTransform::get_AngleYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -77,12 +93,20 @@ _Check_return_ HRESULT DirectUI::SkewTransform::put_AngleYAnimation(_In_opt_ IIn
 }
 IFACEMETHODIMP DirectUI::SkewTransform::get_CenterX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SkewTransform_CenterX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SkewTransform::put_CenterX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SkewTransform_CenterX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SkewTransform::get_CenterXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -94,12 +118,20 @@ _Check_return_ HRESULT DirectUI::SkewTransform::put_CenterXAnimation(_In_opt_ II
 }
 IFACEMETHODIMP DirectUI::SkewTransform::get_CenterY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SkewTransform_CenterY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SkewTransform::put_CenterY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SkewTransform_CenterY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SkewTransform::get_CenterYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -135,22 +167,34 @@ HRESULT DirectUI::SkewTransformFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SkewTransformFactory::get_CenterXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_CenterX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_CenterX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::SkewTransformFactory::get_CenterYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_CenterY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_CenterY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::SkewTransformFactory::get_AngleXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_AngleX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_AngleX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::SkewTransformFactory::get_AngleYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_AngleY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SkewTransform_AngleY, ppValue));
+    });
 }
 
 

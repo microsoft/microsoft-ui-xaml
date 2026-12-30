@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ResourceDictionary_partial.h"
 #include "CValueUtil.h"
 #include "NullKeyedResource.g.h"
@@ -16,7 +17,12 @@ ResourceDictionary::ResourceDictionary()
 
 IFACEMETHODIMP ResourceDictionary::Lookup(_In_opt_ IInspectable* key, _Outptr_ IInspectable **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(LookupCore(key, true /*originateErrorOnLookupFailure */, ppValue));
+
+    });
 }
 
 _Check_return_  HRESULT
@@ -124,6 +130,9 @@ ResourceDictionary::TryGetItemCore(
 
 IFACEMETHODIMP ResourceDictionary::HasKey(_In_opt_ IInspectable* key, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IInspectable* pValue = NULL;
 
@@ -137,11 +146,16 @@ IFACEMETHODIMP ResourceDictionary::HasKey(_In_opt_ IInspectable* key, _Out_ BOOL
 Cleanup:
     ReleaseInterface(pValue);
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP ResourceDictionary::Insert(_In_opt_ IInspectable* key, _In_opt_ IInspectable* value, _Out_ BOOLEAN *replaced)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xstring_ptr strKey;
     BOOLEAN bIsImplicitStyle;
     BOOLEAN bIsImplicitDataTemplate;
@@ -188,11 +202,16 @@ IFACEMETHODIMP ResourceDictionary::Insert(_In_opt_ IInspectable* key, _In_opt_ I
     }
 
     return S_OK;
+
+    });
 }
 
 
 IFACEMETHODIMP ResourceDictionary::Remove(_In_opt_ IInspectable* key)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xstring_ptr strKey;
     BOOLEAN bIsImplicitStyle;
     BOOLEAN bIsImplicitDataTemplate;
@@ -207,11 +226,16 @@ IFACEMETHODIMP ResourceDictionary::Remove(_In_opt_ IInspectable* key)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ResourceDictionary::GetView(
     _Outptr_result_maybenull_ wfc::IMapView<IInspectable*, IInspectable*> **pView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pView);
     *pView = NULL;
@@ -220,11 +244,16 @@ IFACEMETHODIMP ResourceDictionary::GetView(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ResourceDictionary::First(
     _Outptr_result_maybenull_ wfc::IIterator<wfc::IKeyValuePair<IInspectable*, IInspectable*>*> **pFirst)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     Iterator<wfc::IKeyValuePair<IInspectable*, IInspectable*>*>* pIterator = NULL;
     wfc::IVectorView<wfc::IKeyValuePair<IInspectable*, IInspectable*>*>* pView = NULL;
@@ -244,10 +273,15 @@ Cleanup:
     ReleaseInterface(pView);
     ctl::release_interface(pIterator);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ResourceDictionary::GetAt(UINT index, _Out_ wfc::IKeyValuePair<IInspectable*, IInspectable*>** pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ResourceKeyValuePair* pKeyValuePair = NULL;
     IInspectable* pKey = NULL;
@@ -268,6 +302,8 @@ Cleanup:
     ReleaseInterface(pValue);
     ctl::release_interface(pKeyValuePair);
     RRETURN(hr);
+
+    });
 }
 
 // Code coverage note: this is purely for supporting an interface that is exposed via
@@ -277,6 +313,9 @@ Cleanup:
 IFACEMETHODIMP ResourceDictionary::GetView(
     _Outptr_result_maybenull_ wfc::IVectorView<wfc::IKeyValuePair<IInspectable*, IInspectable*>*>** pView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pView);
     *pView = NULL;
@@ -285,6 +324,8 @@ IFACEMETHODIMP ResourceDictionary::GetView(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Code coverage note: this is purely for supporting an interface that is exposed via
@@ -296,6 +337,9 @@ IFACEMETHODIMP ResourceDictionary::IndexOf(
     _Out_ UINT *pIndex,
     _Out_ BOOLEAN *pbFound)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IInspectable* pKey = NULL;
     IInspectable* pCurrentKey = NULL;
@@ -345,6 +389,8 @@ Cleanup:
     ReleaseInterface(pCurrentItem);
     ReleaseInterface(pKey);
     RRETURN(hr);
+
+    });
 }
 
 // Code coverage note: this is purely for supporting an interface that is exposed via
@@ -354,6 +400,9 @@ Cleanup:
 IFACEMETHODIMP ResourceDictionary::RemoveAt(
     UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IInspectable* pKey = NULL;
     wfc::IKeyValuePair<IInspectable*, IInspectable*>* pItem = NULL;
@@ -373,6 +422,8 @@ Cleanup:
     ReleaseInterface(pKey);
     ReleaseInterface(pItem);
     RRETURN(hr);
+
+    });
 }
 
 // Code coverage note: this is purely for supporting an interface that is exposed via
@@ -382,6 +433,9 @@ Cleanup:
 IFACEMETHODIMP ResourceDictionary::Append(
     _In_opt_ wfc::IKeyValuePair<IInspectable*, IInspectable*>* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IInspectable* pKey = NULL;
     IInspectable* pValue = NULL;
@@ -398,6 +452,8 @@ Cleanup:
     ReleaseInterface(pKey);
     ReleaseInterface(pValue);
     RRETURN(hr);
+
+    });
 }
 
 // Code coverage note: this is purely for supporting an interface that is exposed via
@@ -406,6 +462,9 @@ Cleanup:
 // QueryInterface (and a bit of elbow grease)
 IFACEMETHODIMP ResourceDictionary::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT nCount = 0;
 
@@ -417,6 +476,8 @@ IFACEMETHODIMP ResourceDictionary::RemoveAtEnd()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 #pragma warning (push)
@@ -426,20 +487,30 @@ Cleanup:
 
 IFACEMETHODIMP ResourceDictionary::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(static_cast<CResourceDictionary*>(GetHandle())->Clear());
 
     return S_OK;
+
+    });
 }
 
 #pragma warning(pop)
 
 IFACEMETHODIMP ResourceDictionary::get_Size(_Out_ UINT *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     auto resourceDictionary = static_cast<CResourceDictionary*>(GetHandle());
     IFC_RETURN(resourceDictionary->EnsureAll());
     *size = resourceDictionary->GetCount();
 
     return S_OK;
+
+    });
 }
 
 

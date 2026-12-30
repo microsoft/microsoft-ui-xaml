@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBoxLightDismissAutomationPeer.g.h"
 #include "ComboBoxLightDismiss.g.h"
 #include "localizedResource.h"
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(ppReturnValue);
@@ -28,10 +32,15 @@ IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetPatternCore(_In_ xaml_auto
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -39,10 +48,15 @@ IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetClassNameCore(_Out_ HSTRIN
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -50,20 +64,30 @@ IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetAutomationControlTypeCore(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     IFC(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_LIGHTDISMISS_NAME, returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -71,6 +95,8 @@ IFACEMETHODIMP ComboBoxLightDismissAutomationPeer::GetAutomationIdCore(_Out_ HST
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 // Support the IInvokeProvider interface.
 _Check_return_ HRESULT ComboBoxLightDismissAutomationPeer::InvokeImpl()

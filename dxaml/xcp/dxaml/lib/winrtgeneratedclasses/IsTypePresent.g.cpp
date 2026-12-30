@@ -47,6 +47,8 @@ HRESULT DirectUI::IsTypePresentGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Methods.
 IFACEMETHODIMP DirectUI::IsTypePresentGenerated::Evaluate(_In_ ABI::Windows::Foundation::Collections::IVectorView<HSTRING>* pArguments, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -64,6 +66,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "IsTypePresent_Evaluate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ChoosingItemContainerEventArgs_GUID "4b1eb00a-4953-41cf-af7b-bbc75c13c475"

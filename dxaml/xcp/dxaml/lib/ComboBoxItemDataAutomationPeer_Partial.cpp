@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBoxItemDataAutomationPeer.g.h"
 #include "ComboBoxAutomationPeer.g.h"
 
@@ -60,18 +61,28 @@ ComboBoxItemDataAutomationPeer::~ComboBoxItemDataAutomationPeer()
 
 IFACEMETHODIMP ComboBoxItemDataAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ComboBoxItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxItemDataAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_ListItem;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT ComboBoxItemDataAutomationPeer::ScrollIntoViewImpl()
@@ -133,10 +144,15 @@ _Check_return_ HRESULT ComboBoxItemDataAutomationPeer::RemoveFromSelectionImpl()
 
 IFACEMETHODIMP ComboBoxItemDataAutomationPeer::Realize()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollIntoView());
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

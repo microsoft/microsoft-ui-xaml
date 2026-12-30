@@ -65,6 +65,8 @@ HRESULT DirectUI::Transform3DFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Factory methods.
 IFACEMETHODIMP DirectUI::Transform3DFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Media3D::ITransform3D** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -85,6 +87,7 @@ IFACEMETHODIMP DirectUI::Transform3DFactory::CreateInstance(_In_opt_ IInspectabl
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

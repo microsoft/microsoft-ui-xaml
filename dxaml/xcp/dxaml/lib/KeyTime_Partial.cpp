@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "KeyTime.g.h"
 
 using namespace DirectUI;
@@ -19,6 +20,9 @@ KeyTimeFactory::FromTimeSpan(
     wf::TimeSpan timeSpan,
     _Out_ xaml_animation::KeyTime* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     IFCPTR(pReturnValue);
@@ -32,5 +36,7 @@ KeyTimeFactory::FromTimeSpan(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

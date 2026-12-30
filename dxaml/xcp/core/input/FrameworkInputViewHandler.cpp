@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FrameworkInputViewHandler.h"
 #include "InputServices.h"
 #include "RectUtil.h"
@@ -40,6 +41,9 @@ HRESULT STDMETHODCALLTYPE CFrameworkInputViewHandler::OnFrameworkInputViewOcclus
     _In_ boolean handled,
     _In_ wfc::IVectorView<wuv::Core::CoreInputViewOcclusion*> *pOcclusions)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // do nothing if App has already handled OccludingInputViewChanged event
     if (handled)
     {
@@ -87,4 +91,6 @@ HRESULT STDMETHODCALLTYPE CFrameworkInputViewHandler::OnFrameworkInputViewOcclus
     }
 
     return S_OK;
+
+    });
 }

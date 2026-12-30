@@ -44,12 +44,20 @@ HRESULT DirectUI::PolyBezierSegment::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::PolyBezierSegment::get_Points(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Windows::Foundation::Point>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PolyBezierSegment_Points, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PolyBezierSegment::put_Points(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Windows::Foundation::Point>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PolyBezierSegment_Points, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::PolyBezierSegmentFactory::QueryInterfaceImpl(_In_ REFIID iid, 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PolyBezierSegmentFactory::get_PointsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PolyBezierSegment_Points, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PolyBezierSegment_Points, ppValue));
+    });
 }
 
 // Attached properties.

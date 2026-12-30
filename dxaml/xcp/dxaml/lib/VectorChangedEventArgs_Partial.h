@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -26,6 +27,9 @@ namespace DirectUI
         IFACEMETHOD(get_CollectionChange)(
             _Out_ wfc::CollectionChange* value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             IFCPTR(value);
 
@@ -33,10 +37,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
         IFACEMETHOD(get_Index) (_Out_ UINT* value)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             IFCPTR(value);
 
@@ -44,7 +54,10 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
         _Check_return_ HRESULT put_CollectionChange(
             _In_ wfc::CollectionChange value)

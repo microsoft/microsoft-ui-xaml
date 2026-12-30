@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "xcpmath.h"
 #include "MenuFlyoutPresenter.g.h"
 #include "ItemCollection.g.h"
@@ -68,6 +69,9 @@ IFACEMETHODIMP
 MenuFlyoutPresenter::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -82,6 +86,8 @@ MenuFlyoutPresenter::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -239,6 +245,9 @@ MenuFlyoutPresenter::PrepareContainerForItemOverride(
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IMenuFlyoutItemBase> spMenuFlyoutItemBase;
 
@@ -249,6 +258,8 @@ MenuFlyoutPresenter::PrepareContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -256,6 +267,9 @@ MenuFlyoutPresenter::ClearContainerForItemOverride(
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IMenuFlyoutItemBase> spMenuFlyoutItemBase;
 
@@ -266,6 +280,8 @@ MenuFlyoutPresenter::ClearContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Get the parent MenuFlyout.
@@ -380,6 +396,9 @@ MenuFlyoutPresenter::OnItemsSourceChanged(
 // Create MenuFlyoutPresenterAutomationPeer to represent the MenuFlyoutPresenter.
 IFACEMETHODIMP MenuFlyoutPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IMenuFlyoutPresenterAutomationPeer> spMenuFlyoutPresenterAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IMenuFlyoutPresenterAutomationPeerFactory> spMenuFlyoutPresenterAPFactory;
@@ -400,6 +419,8 @@ IFACEMETHODIMP MenuFlyoutPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automat
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT MenuFlyoutPresenter::UpdateVisualStateForPlacement(
@@ -462,6 +483,9 @@ Cleanup:
 
 IFACEMETHODIMP MenuFlyoutPresenter::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_controls::IScrollViewer> spScrollViewer;
 
@@ -497,6 +521,8 @@ IFACEMETHODIMP MenuFlyoutPresenter::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT MenuFlyoutPresenter::GetOwnerName(_Out_ HSTRING* pName)
@@ -612,6 +638,9 @@ IFACEMETHODIMP
 MenuFlyoutPresenter::OnPointerExited(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN handled = FALSE;
 
     IFC_RETURN(MenuFlyoutPresenterGenerated::OnPointerExited(pArgs));
@@ -733,6 +762,8 @@ MenuFlyoutPresenter::OnPointerExited(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT MenuFlyoutPresenter::GetSubPresenterBounds(_In_ IUIElement* pSubPresenterAsUIE, _Out_ XRECTF_RB *subPresenterBounds)
@@ -746,6 +777,9 @@ IFACEMETHODIMP
 MenuFlyoutPresenter::OnPointerEntered(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN handled = FALSE;
 
     IFC_RETURN(MenuFlyoutPresenterGenerated::OnPointerEntered(pArgs));
@@ -779,6 +813,8 @@ MenuFlyoutPresenter::OnPointerEntered(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -1001,9 +1037,14 @@ IFACEMETHODIMP
 MenuFlyoutPresenter::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutPresenterGenerated::OnGotFocus(pArgs));
     IFC_RETURN(SetInitialFocus());
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

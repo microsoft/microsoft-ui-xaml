@@ -43,30 +43,54 @@ HRESULT DirectUI::DragOverThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::get_Direction(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_Direction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::put_Direction(ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_Direction, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::get_TargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_TargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::put_TargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_TargetName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::get_ToOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_ToOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationGenerated::put_ToOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DragOverThemeAnimation_ToOffset, value));
+    });
+
 }
 
 // Events.
@@ -94,15 +118,24 @@ HRESULT DirectUI::DragOverThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_TargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationFactory::get_ToOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_ToOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_ToOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DragOverThemeAnimationFactory::get_DirectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_Direction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DragOverThemeAnimation_Direction, ppValue));
+    });
 }
 
 // Attached properties.

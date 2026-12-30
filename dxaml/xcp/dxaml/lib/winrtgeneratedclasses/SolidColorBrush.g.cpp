@@ -43,12 +43,20 @@ HRESULT DirectUI::SolidColorBrush::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::SolidColorBrush::get_Color(_Out_ ABI::Windows::UI::Color* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SolidColorBrush_Color, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SolidColorBrush::put_Color(ABI::Windows::UI::Color value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SolidColorBrush_Color, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SolidColorBrush::get_ColorAAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -118,18 +126,24 @@ HRESULT DirectUI::SolidColorBrushFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::SolidColorBrushFactory::CreateInstanceWithColor(ABI::Windows::UI::Color color, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithColorImpl(color, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SolidColorBrushFactory::get_ColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SolidColorBrush_Color, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SolidColorBrush_Color, ppValue));
+    });
 }
 
 

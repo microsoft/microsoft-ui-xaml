@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RenderTargetBitmap.g.h"
 #include "UIElement.g.h"
 
@@ -176,6 +177,9 @@ RenderTargetBitmapPixelBuffer::QueryInterfaceImpl(_In_ REFIID riid, _Out_ void**
 IFACEMETHODIMP
 RenderTargetBitmapPixelBuffer::get_Capacity(_Out_ UINT32 *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCPTR(pValue);
@@ -183,6 +187,8 @@ RenderTargetBitmapPixelBuffer::get_Capacity(_Out_ UINT32 *pValue)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -195,6 +201,9 @@ Cleanup:
 IFACEMETHODIMP
 RenderTargetBitmapPixelBuffer::get_Length(_Out_ UINT32 *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCPTR(pValue);
@@ -202,6 +211,8 @@ RenderTargetBitmapPixelBuffer::get_Length(_Out_ UINT32 *pValue)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -215,6 +226,9 @@ Cleanup:
 IFACEMETHODIMP
 RenderTargetBitmapPixelBuffer::put_Length(_In_ UINT32 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (value != m_length)
@@ -225,6 +239,8 @@ RenderTargetBitmapPixelBuffer::put_Length(_In_ UINT32 value)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -236,6 +252,9 @@ Cleanup:
 IFACEMETHODIMP
 RenderTargetBitmapPixelBuffer::Buffer(_Outptr_ BYTE **ppBuffer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
     IFCPTR(ppBuffer);
@@ -243,6 +262,8 @@ RenderTargetBitmapPixelBuffer::Buffer(_Outptr_ BYTE **ppBuffer)
 
 Cleanup:
     RRETURN(S_OK);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -297,15 +318,20 @@ RenderTargetBitmapPixelBuffer::ReleaseBuffer()
 STDMETHODIMP RenderTargetBitmapGetPixelsAsyncOperation::GetResults(
     _Outptr_result_maybenull_ wsts::IBuffer **results)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     *results = nullptr;
-    IFC(__super::CheckValidStateForResultsCall());
+    IFC(DXamlAsyncBaseImpl::CheckValidStateForResultsCall());
     if (m_spPixelBuffer != NULL)
     {
         IFC(m_spPixelBuffer.CopyTo(results));
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

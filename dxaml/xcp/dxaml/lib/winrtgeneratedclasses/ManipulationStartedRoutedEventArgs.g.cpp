@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ManipulationStartedRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::ManipulationStartedRoutedEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Container(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Container(_Outp
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Position(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -84,9 +91,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Position(_Out_ 
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -102,9 +113,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Handled(_Out_ B
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -118,9 +133,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::put_Handled(BOOLEAN
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_PointerDeviceType(_Out_ ABI::Microsoft::UI::Input::PointerDeviceType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -136,9 +155,13 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_PointerDeviceTy
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Cumulative(_Out_ ABI::Microsoft::UI::Input::ManipulationDelta* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -146,11 +169,15 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::get_Cumulative(_Out
     IFC(static_cast<ManipulationStartedRoutedEventArgs*>(this)->get_CumulativeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgs::Complete()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -171,6 +198,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ManipulationStartedRoutedEventArgs_Complete", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ManipulationStartedRoutedEventArgsFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -192,6 +221,8 @@ HRESULT DirectUI::ManipulationStartedRoutedEventArgsFactory::QueryInterfaceImpl(
 // Factory methods.
 IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgsFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IManipulationStartedRoutedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -200,6 +231,7 @@ IFACEMETHODIMP DirectUI::ManipulationStartedRoutedEventArgsFactory::CreateInstan
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::ManipulationStartedRoutedEventArgs,ABI::Microsoft::UI::Xaml::Input::IManipulationStartedRoutedEventArgs>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

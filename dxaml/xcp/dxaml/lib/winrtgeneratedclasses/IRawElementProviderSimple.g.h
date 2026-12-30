@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __IRawElementProviderSimple_GUID "097bcce2-e99b-463c-8aa0-ae09f4e2d423"

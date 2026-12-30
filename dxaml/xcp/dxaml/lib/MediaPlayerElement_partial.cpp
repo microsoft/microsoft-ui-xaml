@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MediaPlayerElement_partial.h"
 #include "MediaPlayerPresenter_partial.h"
 #include "MediaPlayerElement.h"
@@ -357,6 +358,9 @@ MediaPlayerElement::OnApplyTemplate()
 
 IFACEMETHODIMP MediaPlayerElement::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppAutomationPeer);
     *ppAutomationPeer = nullptr;
 
@@ -389,6 +393,8 @@ IFACEMETHODIMP MediaPlayerElement::OnCreateAutomationPeer(_Outptr_result_maybenu
     *ppAutomationPeer = automationPeer.Detach();
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __LengthConverter_GUID "ae22fc5b-ffd5-4857-9359-8e003483b738"

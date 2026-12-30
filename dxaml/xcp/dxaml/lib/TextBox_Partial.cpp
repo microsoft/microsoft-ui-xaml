@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBox.g.h"
 #include "TextBoxAutomationPeer.g.h"
 #include "TextBoxTextChangingEventArgs.g.h"
@@ -87,6 +88,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnPointerEntered(pArgs));
@@ -98,6 +102,8 @@ IFACEMETHODIMP TextBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArg
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -108,6 +114,9 @@ IFACEMETHODIMP TextBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArg
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnPointerExited(pArgs));
@@ -119,6 +128,8 @@ IFACEMETHODIMP TextBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -129,6 +140,9 @@ IFACEMETHODIMP TextBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = true;
     
     IFC_RETURN(TextBoxGenerated::OnPointerPressed(pArgs));
@@ -146,6 +160,8 @@ IFACEMETHODIMP TextBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArg
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -156,6 +172,9 @@ IFACEMETHODIMP TextBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArg
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnPointerMoved(pArgs));
@@ -167,6 +186,8 @@ IFACEMETHODIMP TextBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs*
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -177,6 +198,9 @@ IFACEMETHODIMP TextBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs*
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(TextBoxGenerated::OnPointerReleased(pArgs));
 
     // ValidateEvent determines whether the pointer is over the delete button and if it is
@@ -196,6 +220,8 @@ IFACEMETHODIMP TextBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventAr
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -206,6 +232,9 @@ IFACEMETHODIMP TextBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventAr
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnPointerCaptureLost(pArgs));
@@ -218,6 +247,8 @@ IFACEMETHODIMP TextBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEven
     m_isPointerPressed = false;
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -228,6 +259,9 @@ IFACEMETHODIMP TextBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEven
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnPointerCanceled(pArgs));
@@ -240,6 +274,8 @@ IFACEMETHODIMP TextBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventAr
     m_isPointerPressed = false;
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -250,6 +286,9 @@ IFACEMETHODIMP TextBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventAr
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnDoubleTapped(pArgs));
@@ -261,6 +300,8 @@ IFACEMETHODIMP TextBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedEvent
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -271,6 +312,9 @@ IFACEMETHODIMP TextBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedEvent
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnTapped(pArgs));
@@ -282,6 +326,8 @@ IFACEMETHODIMP TextBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -292,6 +338,9 @@ IFACEMETHODIMP TextBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pArgs)
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnRightTapped(pArgs));
@@ -303,6 +352,8 @@ IFACEMETHODIMP TextBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventAr
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -313,6 +364,9 @@ IFACEMETHODIMP TextBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventAr
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnHolding(pArgs));
@@ -324,6 +378,8 @@ IFACEMETHODIMP TextBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* pArg
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -334,6 +390,9 @@ IFACEMETHODIMP TextBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* pArg
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnManipulationStarted(_In_ xaml_input::IManipulationStartedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnManipulationStarted(pArgs));
@@ -345,6 +404,8 @@ IFACEMETHODIMP TextBox::OnManipulationStarted(_In_ xaml_input::IManipulationStar
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -355,6 +416,9 @@ IFACEMETHODIMP TextBox::OnManipulationStarted(_In_ xaml_input::IManipulationStar
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnManipulationCompleted(_In_ xaml_input::IManipulationCompletedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(TextBoxGenerated::OnManipulationCompleted(pArgs));
@@ -366,6 +430,8 @@ IFACEMETHODIMP TextBox::OnManipulationCompleted(_In_ xaml_input::IManipulationCo
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT TextBox::ValidateEvent(_In_ xaml::IRoutedEventArgs* pEventArgs, _Out_ bool* pIsValidEvent)
@@ -416,11 +482,16 @@ _Check_return_ HRESULT TextBox::OnContextRequestedImpl(
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(TextBoxGenerated::OnKeyUp(pArgs));
     IFC(RaiseNative(pArgs, KnownEventIndex::UIElement_KeyUp));
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -431,11 +502,16 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(TextBoxGenerated::OnKeyDown(pArgs));
     IFC(RaiseNative(pArgs, KnownEventIndex::UIElement_KeyDown));
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -446,11 +522,16 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(TextBoxGenerated::OnGotFocus(pArgs));
     IFC(RaiseNative(pArgs, KnownEventIndex::UIElement_GotFocus));
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -461,11 +542,16 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(TextBoxGenerated::OnLostFocus(pArgs));
     IFC(RaiseNative(pArgs, KnownEventIndex::UIElement_LostFocus));
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -741,10 +827,15 @@ _Check_return_ HRESULT TextBox::RaiseNative(
 
 IFACEMETHODIMP TextBox::add_CandidateWindowBoundsChanged(_In_ wf::ITypedEventHandler<xaml_controls::TextBox*, xaml_controls::CandidateWindowBoundsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // This may fail when text services are not functioning
     // TODO: http://task.ms/1887013
     IGNOREHR(static_cast<CTextBoxBase*>(GetHandle())->EnableCandidateWindowBoundsTracking(EventHandle(KnownEventIndex::TextBox_CandidateWindowBoundsChanged)));
     return TextBoxGenerated::add_CandidateWindowBoundsChanged(pValue, ptToken);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -1021,6 +1112,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP TextBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::ITextBoxAutomationPeer> spTextBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::ITextBoxAutomationPeerFactory> spTextBoxAPFactory;
@@ -1038,6 +1132,8 @@ IFACEMETHODIMP TextBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::I
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------

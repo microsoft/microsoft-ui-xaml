@@ -43,21 +43,37 @@ HRESULT DirectUI::GradientStop::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Properties.
 IFACEMETHODIMP DirectUI::GradientStop::get_Color(_Out_ ABI::Windows::UI::Color* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientStop_Color, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientStop::put_Color(ABI::Windows::UI::Color value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientStop_Color, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientStop::get_Offset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GradientStop_Offset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GradientStop::put_Offset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GradientStop_Offset, value));
+    });
+
 }
 
 // Events.
@@ -85,11 +101,17 @@ HRESULT DirectUI::GradientStopFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GradientStopFactory::get_ColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientStop_Color, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientStop_Color, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GradientStopFactory::get_OffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientStop_Offset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GradientStop_Offset, ppValue));
+    });
 }
 
 // Attached properties.

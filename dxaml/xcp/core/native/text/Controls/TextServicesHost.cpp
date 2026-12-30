@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichEditPal.h"
 #include "TextServicesHost.h"
 #include "TextBoxBase.h"
@@ -64,6 +65,9 @@ HRESULT STDMETHODCALLTYPE TextServicesHost::QueryInterface(
     _Outptr_ void **ppObject
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     *ppObject = NULL;
 
@@ -126,6 +130,8 @@ HRESULT STDMETHODCALLTYPE TextServicesHost::QueryInterface(
     }
 
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -136,7 +142,12 @@ HRESULT STDMETHODCALLTYPE TextServicesHost::QueryInterface(
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE TextServicesHost::AddRef()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     return ++m_refCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -147,6 +158,9 @@ ULONG STDMETHODCALLTYPE TextServicesHost::AddRef()
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE TextServicesHost::Release()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     ASSERT(m_refCount != 0);
     ULONG refCount = --m_refCount;
 
@@ -156,6 +170,8 @@ ULONG STDMETHODCALLTYPE TextServicesHost::Release()
     }
 
     return refCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -658,6 +659,9 @@ namespace DirectUI
             _In_ TSENDER* pSender,
             _In_ TARGS* pArgs) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             TINTERFACE* pInterface = NULL;
             TCLASS* pClass = NULL;
@@ -687,7 +691,9 @@ namespace DirectUI
         Cleanup:
             ReleaseInterface(pInterface);
             RRETURN(hr);
-        }
+
+    });
+}
 
     private:
         bool IsSubscribingToSelf() const
@@ -733,6 +739,9 @@ namespace DirectUI
             _In_ TARGS* pArgs,
             _In_ TARGS2 arg2) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             TINTERFACE* pInterface = NULL;
             TCLASS* pClass = NULL;
@@ -754,7 +763,9 @@ namespace DirectUI
         Cleanup:
             ReleaseInterface(pInterface);
             RRETURN(hr);
-        }
+
+    });
+}
     };
 
     template<class THANDLER, class TSENDER, class TARGS>
@@ -781,6 +792,9 @@ namespace DirectUI
             _In_ TSENDER* pSender,
             _In_ TARGS* pArgs) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCPTR(m_pfnEventHandler);
@@ -789,7 +803,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
     };
 
     class CIsEnabledChangedEventSource :
@@ -1214,8 +1230,13 @@ namespace DirectUI
 
         IFACEMETHODIMP Invoke(_In_ SenderType*, _In_ ArgsType* pArgs) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return m_spHandler->Invoke(m_spSender.Get(), pArgs);
-        }
+
+    });
+}
     private:
         ctl::ComPtr<HandlerType> m_spHandler;
         ctl::ComPtr<SenderType> m_spSender;

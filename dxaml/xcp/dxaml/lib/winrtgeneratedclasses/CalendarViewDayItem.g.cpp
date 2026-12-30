@@ -43,7 +43,11 @@ HRESULT DirectUI::CalendarViewDayItemGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemGenerated::get_Date(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewDayItem_Date, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewDayItemGenerated::put_Date(ABI::Windows::Foundation::DateTime value)
 {
@@ -52,12 +56,20 @@ _Check_return_ HRESULT DirectUI::CalendarViewDayItemGenerated::put_Date(ABI::Win
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemGenerated::get_IsBlackout(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewDayItem_IsBlackout, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemGenerated::put_IsBlackout(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarViewDayItem_IsBlackout, value));
+    });
+
 }
 
 // Events.
@@ -65,6 +77,8 @@ IFACEMETHODIMP DirectUI::CalendarViewDayItemGenerated::put_IsBlackout(BOOLEAN va
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemGenerated::SetDensityColors(_In_opt_ ABI::Windows::Foundation::Collections::IIterable<ABI::Windows::UI::Color>* pColors)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -80,6 +94,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewDayItem_SetDensityColors", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::CalendarViewDayItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -105,6 +121,8 @@ HRESULT DirectUI::CalendarViewDayItemFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -125,16 +143,23 @@ IFACEMETHODIMP DirectUI::CalendarViewDayItemFactory::CreateInstance(_In_opt_ IIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemFactory::get_IsBlackoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewDayItem_IsBlackout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewDayItem_IsBlackout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemFactory::get_DateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewDayItem_Date, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewDayItem_Date, ppValue));
+    });
 }
 
 // Attached properties.

@@ -51,6 +51,8 @@ HRESULT DirectUI::AutoSuggestBoxAutomationPeerGenerated::QueryInterfaceImpl(_In_
 // Methods.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxAutomationPeerGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AutoSuggestBoxAutomationPeer_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::AutoSuggestBoxAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -87,12 +91,15 @@ HRESULT DirectUI::AutoSuggestBoxAutomationPeerFactory::QueryInterfaceImpl(_In_ R
 // Factory methods.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IAutoSuggestBox* pOwner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutoSuggestBoxAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

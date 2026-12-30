@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PopupRootAutomationPeer.g.h"
 #include "PopupRoot.g.h"
 #include "Popup.g.h"
@@ -22,6 +23,9 @@ PopupRootAutomationPeer::~PopupRootAutomationPeer()
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isEnabled;
 
     IFC_RETURN(IsEnabled(&isEnabled));
@@ -47,15 +51,25 @@ IFACEMETHODIMP PopupRootAutomationPeer::GetPatternCore(_In_ xaml_automation_peer
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"PopupRoot")).CopyTo(returnValue));
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> owner;
     BOOLEAN bLightDismiss;
 
@@ -73,10 +87,15 @@ IFACEMETHODIMP PopupRootAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -84,10 +103,15 @@ IFACEMETHODIMP PopupRootAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* retur
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> owner;
     BOOLEAN bLightDismiss;
 
@@ -105,29 +129,46 @@ IFACEMETHODIMP PopupRootAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::IsControlElementCore(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pValue);
     *pValue = TRUE;
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pValue);
     *pValue = TRUE;
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PopupRootAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** /*returnValue*/)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT PopupRootAutomationPeer::InvokeImpl()

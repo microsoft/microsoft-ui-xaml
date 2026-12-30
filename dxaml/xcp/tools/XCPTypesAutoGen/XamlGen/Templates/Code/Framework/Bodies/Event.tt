@@ -1,4 +1,4 @@
-﻿<#@ template language="C#" linePragmas="false" inherits="CppCodeGenerator<EventDefinition>" #>
+﻿<#@ template language="C#" async="false" linePragmas="false" inherits="CppCodeGenerator<EventDefinition>" #>
 <#@ assembly name="System.Core" #>
 <#@ import namespace="System.Linq" #>
 <#@ import namespace="System.Text" #>
@@ -52,6 +52,10 @@ IFACEMETHODIMP <#
 _Check_return_ HRESULT <# } #>
 <#= AsCppType(Model.DeclaringClass.GeneratedClassFullName) #>::<#= Model.AddName #>(<#= AsCppType(Model.EventHandlerType.AnnotatedAbiParameterName) #>, _Out_ EventRegistrationToken* ptToken)
 {
+<# if (Model.IsInterfaceImplementation && !Model.DeclaringVersion.IsVersionInterfaceForwarded()) { #>
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+<# } #>
     HRESULT hr = S_OK;
     <#= Model.EventSourceTypeName #>* pEventSource = nullptr;
 
@@ -64,6 +68,9 @@ _Check_return_ HRESULT <# } #>
 
 Cleanup:
     return hr;
+<# if (Model.IsInterfaceImplementation && !Model.DeclaringVersion.IsVersionInterfaceForwarded()) { #>
+    });
+<# } #>
 }
 
 <# if (Model.IsInterfaceImplementation) {
@@ -76,6 +83,10 @@ IFACEMETHODIMP <#
 _Check_return_ HRESULT <# } #>
 <#= AsCppType(Model.DeclaringClass.GeneratedClassFullName) #>::<#= Model.RemoveName #>(EventRegistrationToken tToken)
 {
+<# if (Model.IsInterfaceImplementation && !Model.DeclaringVersion.IsVersionInterfaceForwarded()) { #>
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+<# } #>
     HRESULT hr = S_OK;
     <#= Model.EventSourceTypeName #>* pEventSource = nullptr;
     <#= AsCppType(Model.EventHandlerType.AbiFullName) #>* pValue = (<#= AsCppType(Model.EventHandlerType.AbiFullName) #>*)tToken.value;
@@ -96,6 +107,9 @@ _Check_return_ HRESULT <# } #>
 
 Cleanup:
     RRETURN(hr);
+<# if (Model.IsInterfaceImplementation && !Model.DeclaringVersion.IsVersionInterfaceForwarded()) { #>
+    });
+<# } #>
 }
 <# if (VelocityFeatures.IsVelocityVersion(Model.Version)) { #>
 #endif

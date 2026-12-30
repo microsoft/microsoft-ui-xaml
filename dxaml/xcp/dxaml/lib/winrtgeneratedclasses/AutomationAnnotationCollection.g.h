@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AutomationAnnotationCollection_GUID "351283d7-08b3-4858-b7de-7bc6efab4995"

@@ -53,6 +53,8 @@ HRESULT DirectUI::XamlLight::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void**
 // Properties.
 IFACEMETHODIMP DirectUI::XamlLight::get_CompositionLight(_Outptr_result_maybenull_ ABI::Microsoft::UI::Composition::ICompositionLight** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -60,9 +62,13 @@ IFACEMETHODIMP DirectUI::XamlLight::get_CompositionLight(_Outptr_result_maybenul
     IFC(static_cast<XamlLight*>(this)->get_CompositionLightImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlLight::put_CompositionLight(_In_opt_ ABI::Microsoft::UI::Composition::ICompositionLight* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -70,6 +76,8 @@ IFACEMETHODIMP DirectUI::XamlLight::put_CompositionLight(_In_opt_ ABI::Microsoft
     IFC(static_cast<XamlLight*>(this)->put_CompositionLightImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -77,6 +85,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::XamlLight::GetId(_Out_ HSTRING* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -93,6 +103,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlLight_GetId", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlLight::GetIdProtected(_Out_ HSTRING* pReturnValue)
@@ -118,6 +130,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlLight::OnConnected(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pNewElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -133,6 +147,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlLight_OnConnected", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlLight::OnConnectedProtected(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pNewElement)
@@ -158,6 +174,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::XamlLight::OnDisconnected(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pOldElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -173,6 +191,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlLight_OnDisconnected", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlLight::OnDisconnectedProtected(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pOldElement)
@@ -220,6 +240,8 @@ HRESULT DirectUI::XamlLightFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Factory methods.
 IFACEMETHODIMP DirectUI::XamlLightFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IXamlLight** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -240,6 +262,7 @@ IFACEMETHODIMP DirectUI::XamlLightFactory::CreateInstance(_In_opt_ IInspectable*
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -251,6 +274,8 @@ IFACEMETHODIMP DirectUI::XamlLightFactory::CreateInstance(_In_opt_ IInspectable*
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlLightFactory::AddTargetElement(_In_ HSTRING lightId, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -266,9 +291,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlLight_AddTargetElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlLightFactory::RemoveTargetElement(_In_ HSTRING lightId, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -284,9 +313,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlLight_RemoveTargetElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlLightFactory::AddTargetBrush(_In_ HSTRING lightId, _In_ ABI::Microsoft::UI::Xaml::Media::IBrush* pBrush)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -302,9 +335,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlLight_AddTargetBrush", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlLightFactory::RemoveTargetBrush(_In_ HSTRING lightId, _In_ ABI::Microsoft::UI::Xaml::Media::IBrush* pBrush)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -320,6 +357,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlLight_RemoveTargetBrush", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

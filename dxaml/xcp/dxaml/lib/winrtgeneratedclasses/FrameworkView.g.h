@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FrameworkView_GUID "41521520-282b-438b-9bc9-e2ace21ce36e"

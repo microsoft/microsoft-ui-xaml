@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SplitViewPaneAutomationPeer.g.h"
 #include "SplitView.g.h"
 #include "SplitView.h"
@@ -21,6 +22,9 @@ SplitViewPaneAutomationPeer::~SplitViewPaneAutomationPeer()
 
 IFACEMETHODIMP SplitViewPaneAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -38,20 +42,32 @@ IFACEMETHODIMP SplitViewPaneAutomationPeer::GetPatternCore(_In_ xaml_automation_
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewPaneAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SplitViewPane")).CopyTo(pReturnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewPaneAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Window;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::SplitViewPaneAutomationPeer::get_IsModalImpl(_Out_ BOOLEAN* pValue)

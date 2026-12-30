@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "TextCompositionStartedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::TextCompositionStartedEventArgs::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::TextCompositionStartedEventArgs::get_StartIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::TextCompositionStartedEventArgs::get_StartIndex(_Out_ I
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextCompositionStartedEventArgs::put_StartIndex(INT value)
 {
@@ -81,6 +86,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::TextCompositionStartedEventArgs::get_Length(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -96,6 +103,8 @@ IFACEMETHODIMP DirectUI::TextCompositionStartedEventArgs::get_Length(_Out_ INT* 
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextCompositionStartedEventArgs::put_Length(INT value)
 {

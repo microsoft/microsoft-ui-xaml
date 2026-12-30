@@ -43,7 +43,11 @@ HRESULT DirectUI::ComboBoxTemplateSettings::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::ComboBoxTemplateSettings::get_DropDownClosedHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBoxTemplateSettings_DropDownClosedHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownClosedHeight(DOUBLE value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownClosedHei
 }
 IFACEMETHODIMP DirectUI::ComboBoxTemplateSettings::get_DropDownContentMinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBoxTemplateSettings_DropDownContentMinWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownContentMinWidth(DOUBLE value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownContentMi
 }
 IFACEMETHODIMP DirectUI::ComboBoxTemplateSettings::get_DropDownOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBoxTemplateSettings_DropDownOffset, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownOffset(DOUBLE value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownOffset(DO
 }
 IFACEMETHODIMP DirectUI::ComboBoxTemplateSettings::get_DropDownOpenedHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBoxTemplateSettings_DropDownOpenedHeight, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownOpenedHeight(DOUBLE value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_DropDownOpenedHei
 }
 IFACEMETHODIMP DirectUI::ComboBoxTemplateSettings::get_SelectedItemDirection(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBoxTemplateSettings_SelectedItemDirection, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxTemplateSettings::put_SelectedItemDirection(ABI::Microsoft::UI::Xaml::Controls::Primitives::AnimationDirection value)
 {

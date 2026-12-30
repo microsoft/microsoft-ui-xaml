@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridLength.g.h"
 
 using namespace DirectUI;
@@ -20,6 +21,9 @@ GridLengthFactory::Equals(
     xaml::GridLength value,
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -42,6 +46,8 @@ GridLengthFactory::Equals(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -56,7 +62,12 @@ GridLengthFactory::FromPixels(
     DOUBLE pixels,
     _Out_ xaml::GridLength* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(FromValueAndType(pixels, xaml::GridUnitType_Pixel, pReturnValue));
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -72,6 +83,9 @@ GridLengthFactory::FromValueAndType(
     xaml::GridUnitType type,
     _Out_ xaml::GridLength* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -89,6 +103,8 @@ GridLengthFactory::FromValueAndType(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -101,6 +117,9 @@ Cleanup:
 IFACEMETHODIMP
 GridLengthFactory::get_Auto(_Out_ xaml::GridLength* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -109,6 +128,8 @@ GridLengthFactory::get_Auto(_Out_ xaml::GridLength* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -122,6 +143,9 @@ IFACEMETHODIMP
 GridLengthFactory::GetIsAbsolute(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -129,6 +153,8 @@ GridLengthFactory::GetIsAbsolute(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -141,6 +167,9 @@ Cleanup:
 IFACEMETHODIMP
 GridLengthFactory::GetIsAuto(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -148,6 +177,8 @@ GridLengthFactory::GetIsAuto(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -161,6 +192,9 @@ Cleanup:
 IFACEMETHODIMP
 GridLengthFactory::GetIsStar(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -168,5 +202,7 @@ GridLengthFactory::GetIsStar(xaml::GridLength target, _Out_ BOOLEAN* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

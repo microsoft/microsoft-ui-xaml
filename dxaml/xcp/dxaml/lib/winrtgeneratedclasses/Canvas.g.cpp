@@ -69,6 +69,8 @@ HRESULT DirectUI::CanvasFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Factory methods.
 IFACEMETHODIMP DirectUI::CanvasFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICanvas** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -89,6 +91,7 @@ IFACEMETHODIMP DirectUI::CanvasFactory::CreateInstance(_In_opt_ IInspectable* pO
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -107,18 +110,27 @@ _Check_return_ HRESULT DirectUI::CanvasFactory::SetLeftStatic(_In_ ABI::Microsof
 
 IFACEMETHODIMP DirectUI::CanvasFactory::get_LeftProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Left, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Left, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::CanvasFactory::GetLeft(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
 {
-    RRETURN(GetLeftStatic(pElement, pLength));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetLeftStatic(pElement, pLength));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CanvasFactory::SetLeft(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
 {
-    RRETURN(SetLeftStatic(pElement, length));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetLeftStatic(pElement, length));
+    });
 }
 _Check_return_ HRESULT DirectUI::CanvasFactory::GetTopStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
 {
@@ -133,18 +145,27 @@ _Check_return_ HRESULT DirectUI::CanvasFactory::SetTopStatic(_In_ ABI::Microsoft
 
 IFACEMETHODIMP DirectUI::CanvasFactory::get_TopProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Top, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_Top, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::CanvasFactory::GetTop(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ DOUBLE* pLength)
 {
-    RRETURN(GetTopStatic(pElement, pLength));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetTopStatic(pElement, pLength));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CanvasFactory::SetTop(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, DOUBLE length)
 {
-    RRETURN(SetTopStatic(pElement, length));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetTopStatic(pElement, length));
+    });
 }
 _Check_return_ HRESULT DirectUI::CanvasFactory::GetZIndexStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {
@@ -159,18 +180,27 @@ _Check_return_ HRESULT DirectUI::CanvasFactory::SetZIndexStatic(_In_ ABI::Micros
 
 IFACEMETHODIMP DirectUI::CanvasFactory::get_ZIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_ZIndex, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Canvas_ZIndex, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::CanvasFactory::GetZIndex(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetZIndexStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetZIndexStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CanvasFactory::SetZIndex(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, INT value)
 {
-    RRETURN(SetZIndexStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetZIndexStatic(pElement, value));
+    });
 }
 
 // Static properties.

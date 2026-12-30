@@ -305,6 +305,9 @@ Cleanup:
 IFACEMETHODIMP
 Hub::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IFrameworkElement> spHeaderHostPart;
     ctl::ComPtr<xaml_controls::IPanel> spPanel;
@@ -447,6 +450,8 @@ Hub::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handle the custom property changed event and call the OnPropertyChanged2 methods.
@@ -596,6 +601,9 @@ Cleanup:
 // Create HubAutomationPeer to represent the Hub.
 IFACEMETHODIMP Hub::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IHubAutomationPeer> spHubAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IHubAutomationPeerFactory> spHubAPFactory;
@@ -613,6 +621,8 @@ IFACEMETHODIMP Hub::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAuto
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Returns the FrameworkElement template part that hosts the Hub's Header.

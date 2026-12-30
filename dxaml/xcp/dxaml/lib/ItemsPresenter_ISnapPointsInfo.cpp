@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemsPresenter.g.h"
 #include "Panel.g.h"
 #include "ScrollViewer.g.h"
@@ -613,6 +614,9 @@ Cleanup:
 IFACEMETHODIMP
 ItemsPresenter::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -630,6 +634,8 @@ ItemsPresenter::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspecta
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -643,6 +649,9 @@ Cleanup:
 IFACEMETHODIMP
 ItemsPresenter::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -661,6 +670,8 @@ ItemsPresenter::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -674,6 +685,9 @@ Cleanup:
 IFACEMETHODIMP
 ItemsPresenter::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -690,6 +704,8 @@ ItemsPresenter::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectabl
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -703,6 +719,9 @@ Cleanup:
 IFACEMETHODIMP
 ItemsPresenter::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -720,6 +739,8 @@ ItemsPresenter::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // End of IScrollSnapPointsInfo interface implementation

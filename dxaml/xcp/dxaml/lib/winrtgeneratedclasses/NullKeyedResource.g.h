@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __NullKeyedResource_GUID "acb7908c-1d2a-4967-a8bf-14907ce57ff6"

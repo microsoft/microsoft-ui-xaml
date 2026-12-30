@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Matrix.g.h"
 
 using namespace DirectUI;
@@ -111,6 +112,9 @@ MatrixFactory::FromElements(
     DOUBLE offsetY,
     _Out_ xaml_media::Matrix* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -124,6 +128,8 @@ MatrixFactory::FromElements(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -139,6 +145,9 @@ MatrixFactory::GetIsIdentity(
     xaml_media::Matrix target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -149,6 +158,8 @@ MatrixFactory::GetIsIdentity(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -164,6 +175,9 @@ MatrixFactory::Transform(
     wf::Point point,
     _Out_ wf::Point* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wf::Point point2 = {point.X, point.Y};
 
@@ -176,6 +190,8 @@ MatrixFactory::Transform(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -188,6 +204,9 @@ Cleanup:
 IFACEMETHODIMP
 MatrixFactory::get_Identity(_Out_ xaml_media::Matrix* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -201,5 +220,7 @@ MatrixFactory::get_Identity(_Out_ xaml_media::Matrix* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

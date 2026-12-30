@@ -5,6 +5,7 @@
 //      Expression used to evaluate single-level bindings with an explicit source object.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DirectSourceBindingExpression.h"
 
 using namespace DirectUI;
@@ -197,6 +198,9 @@ IFACEMETHODIMP DirectSourceBindingExpression::Invoke(
     _In_ xaml::IDependencyObject* pSender,
     _In_ const CDependencyProperty* pDP)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Only respond to changes of our source property
     if (pDP == m_pSourceProperty)
     {
@@ -204,6 +208,8 @@ IFACEMETHODIMP DirectSourceBindingExpression::Invoke(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectSourceBindingExpression::GetSource(

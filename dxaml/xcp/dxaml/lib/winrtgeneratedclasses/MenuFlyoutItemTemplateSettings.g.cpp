@@ -43,7 +43,11 @@ HRESULT DirectUI::MenuFlyoutItemTemplateSettings::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutItemTemplateSettings::get_KeyboardAcceleratorTextMinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItemTemplateSettings_KeyboardAcceleratorTextMinWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutItemTemplateSettings::put_KeyboardAcceleratorTextMinWidth(DOUBLE value)
 {

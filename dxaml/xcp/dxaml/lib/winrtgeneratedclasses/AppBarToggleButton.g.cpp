@@ -57,33 +57,59 @@ HRESULT DirectUI::AppBarToggleButtonGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_DynamicOverflowOrder(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_DynamicOverflowOrder, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_DynamicOverflowOrder(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_DynamicOverflowOrder, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_Icon(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_Icon, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_Icon(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IIconElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_Icon, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_IsCompact(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_IsCompact, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_IsCompact(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_IsCompact, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_IsInOverflow(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -91,9 +117,13 @@ IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_IsInOverflow(_Out_ BOO
     IFC(static_cast<AppBarToggleButton*>(this)->get_IsInOverflowImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_KeyboardAcceleratorTextOverride(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -101,9 +131,13 @@ IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_KeyboardAcceleratorTex
     IFC(static_cast<AppBarToggleButton*>(this)->get_KeyboardAcceleratorTextOverrideImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_KeyboardAcceleratorTextOverride(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -111,28 +145,50 @@ IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_KeyboardAcceleratorTex
     IFC(static_cast<AppBarToggleButton*>(this)->put_KeyboardAcceleratorTextOverrideImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_Label(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_Label, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_Label(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_Label, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_LabelPosition(_Out_ ABI::Microsoft::UI::Xaml::Controls::CommandBarLabelPosition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_LabelPosition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_LabelPosition(ABI::Microsoft::UI::Xaml::Controls::CommandBarLabelPosition value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_LabelPosition, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IAppBarToggleButtonTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarToggleButtonGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IAppBarToggleButtonTemplateSettings* pValue)
 {
@@ -141,12 +197,20 @@ _Check_return_ HRESULT DirectUI::AppBarToggleButtonGenerated::put_TemplateSettin
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::get_UseOverflowStyle(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_UseOverflowStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_UseOverflowStyle(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AppBarToggleButton_UseOverflowStyle, value));
+    });
+
 }
 
 // Events.
@@ -154,6 +218,8 @@ IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::put_UseOverflowStyle(BOOLE
 // Methods.
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::GetHasBottomLabel(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -170,9 +236,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBarToggleButton_GetHasBottomLabel", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::GetHasRightLabel(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -189,9 +259,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBarToggleButton_GetHasRightLabel", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonGenerated::SetDefaultLabelPosition(ABI::Microsoft::UI::Xaml::Controls::CommandBarDefaultLabelPosition defaultLabelPosition)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -207,6 +281,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AppBarToggleButton_SetDefaultLabelPosition", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::AppBarToggleButtonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -232,6 +308,8 @@ HRESULT DirectUI::AppBarToggleButtonFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IAppBarToggleButton** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -252,37 +330,59 @@ IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_LabelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_Label, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_Label, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_IconProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_Icon, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_Icon, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_LabelPositionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_LabelPosition, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_LabelPosition, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_KeyboardAcceleratorTextOverrideProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_KeyboardAcceleratorTextOverride, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_KeyboardAcceleratorTextOverride, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_IsCompactProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_IsCompact, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_IsCompact, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_IsInOverflowProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_IsInOverflow, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_IsInOverflow, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AppBarToggleButtonFactory::get_DynamicOverflowOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_DynamicOverflowOrder, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AppBarToggleButton_DynamicOverflowOrder, ppValue));
+    });
 }
 
 

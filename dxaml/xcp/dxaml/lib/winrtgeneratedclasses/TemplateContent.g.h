@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TemplateContent_GUID "a6e509db-665a-4eab-b140-7d6108d1e053"

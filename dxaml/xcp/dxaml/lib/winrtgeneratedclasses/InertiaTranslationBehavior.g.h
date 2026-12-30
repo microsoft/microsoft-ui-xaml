@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __InertiaTranslationBehavior_GUID "dda979fb-f67f-459b-bb2d-f1f4edfd12eb"

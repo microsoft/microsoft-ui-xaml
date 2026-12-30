@@ -60,6 +60,8 @@ HRESULT DirectUI::DataTemplateGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Methods.
 IFACEMETHODIMP DirectUI::DataTemplateGenerated::GetElement(_In_ ABI::Microsoft::UI::Xaml::IElementFactoryGetArgs* pArgs, _Outptr_ ABI::Microsoft::UI::Xaml::IUIElement** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -77,9 +79,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplate_GetElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataTemplateGenerated::LoadContent(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -96,9 +102,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplate_LoadContent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataTemplateGenerated::RecycleElement(_In_ ABI::Microsoft::UI::Xaml::IElementFactoryRecycleArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -114,6 +124,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DataTemplate_RecycleElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::DataTemplateFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -145,6 +157,8 @@ HRESULT DirectUI::DataTemplateFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::DataTemplateFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -165,15 +179,19 @@ IFACEMETHODIMP DirectUI::DataTemplateFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 IFACEMETHODIMP DirectUI::DataTemplateFactory::CreateInstanceFromCallback(_In_ ABI::Microsoft::UI::Xaml::IDataTemplateElementFactory* pElementFactory, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pElementFactory, "elementFactory");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceFromCallbackImpl(pElementFactory, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
@@ -192,18 +210,27 @@ _Check_return_ HRESULT DirectUI::DataTemplateFactory::SetExtensionInstanceStatic
 
 IFACEMETHODIMP DirectUI::DataTemplateFactory::get_ExtensionInstanceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DataTemplate_ExtensionInstance, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DataTemplate_ExtensionInstance, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::DataTemplateFactory::GetExtensionInstance(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplateExtension** ppValue)
 {
-    RRETURN(GetExtensionInstanceStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetExtensionInstanceStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::DataTemplateFactory::SetExtensionInstance(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplateExtension* pValue)
 {
-    RRETURN(SetExtensionInstanceStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetExtensionInstanceStatic(pElement, pValue));
+    });
 }
 
 // Static properties.

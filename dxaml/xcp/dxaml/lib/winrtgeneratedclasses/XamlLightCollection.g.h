@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlLightCollection_GUID "deb37c56-5ccd-40a5-baa6-5c44f179fdb1"

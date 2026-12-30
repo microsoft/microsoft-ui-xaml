@@ -53,61 +53,113 @@ HRESULT DirectUI::PanelGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::PanelGenerated::get_Background(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_Background, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_Background(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_Background, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_BackgroundTransition(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IBrushTransition** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_BackgroundTransition, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_BackgroundTransition(_In_opt_ ABI::Microsoft::UI::Xaml::IBrushTransition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_BackgroundTransition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_BorderBrushProtected(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_BorderBrushProtected, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_BorderBrushProtected(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_BorderBrushProtected, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_BorderThicknessProtected(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_BorderThicknessProtected, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_BorderThicknessProtected(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_BorderThicknessProtected, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_Children(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::UIElement*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_Children, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_ChildrenTransitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_ChildrenTransitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_ChildrenTransitions(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_ChildrenTransitions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_CornerRadiusProtected(_Out_ ABI::Microsoft::UI::Xaml::CornerRadius* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_CornerRadiusProtected, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::put_CornerRadiusProtected(ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Panel_CornerRadiusProtected, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PanelGenerated::get_IsIgnoringTransitions(_Out_ BOOLEAN* pValue)
 {
@@ -119,7 +171,11 @@ _Check_return_ HRESULT DirectUI::PanelGenerated::put_IsIgnoringTransitions(BOOLE
 }
 IFACEMETHODIMP DirectUI::PanelGenerated::get_IsItemsHost(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Panel_IsItemsHost, pValue));
+    });
+
 }
 
 // Events.
@@ -149,6 +205,8 @@ HRESULT DirectUI::PanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Factory methods.
 IFACEMETHODIMP DirectUI::PanelFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IPanel** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -169,22 +227,32 @@ IFACEMETHODIMP DirectUI::PanelFactory::CreateInstance(_In_opt_ IInspectable* pOu
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::PanelFactory::get_BackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_Background, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_Background, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PanelFactory::get_IsItemsHostProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_IsItemsHost, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_IsItemsHost, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PanelFactory::get_ChildrenTransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_ChildrenTransitions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Panel_ChildrenTransitions, ppValue));
+    });
 }
 
 

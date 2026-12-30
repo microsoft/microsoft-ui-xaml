@@ -45,12 +45,20 @@ HRESULT DirectUI::CommandingContainerGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::CommandingContainerGenerated::get_CommandingTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CommandingContainer_CommandingTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CommandingContainerGenerated::put_CommandingTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CommandingContainer_CommandingTarget, pValue));
+    });
+
 }
 
 // Events.
@@ -76,6 +84,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CommandingContainerGenerated::add_ContextChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandingContainer*, ABI::Microsoft::UI::Xaml::Controls::CommandingContextChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextChangedEventSourceType* pEventSource = nullptr;
 
@@ -88,10 +98,13 @@ IFACEMETHODIMP DirectUI::CommandingContainerGenerated::add_ContextChanged(_In_ A
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CommandingContainerGenerated::remove_ContextChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandingContainer*, ABI::Microsoft::UI::Xaml::Controls::CommandingContextChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CommandingContainer*, ABI::Microsoft::UI::Xaml::Controls::CommandingContextChangedEventArgs*>*)tToken.value;
@@ -108,6 +121,7 @@ IFACEMETHODIMP DirectUI::CommandingContainerGenerated::remove_ContextChanged(Eve
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -197,6 +211,8 @@ HRESULT DirectUI::CommandingContainerFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICommandingContainer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     if (!Feature_CommandingImprovements::IsEnabled()) IFC_RETURN(E_NOTIMPL);
 
 #if DBG
@@ -218,12 +234,16 @@ IFACEMETHODIMP DirectUI::CommandingContainerFactory::CreateInstance(_In_opt_ IIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::get_CommandingTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandingContainer_CommandingTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandingContainer_CommandingTarget, ppValue));
+    });
 }
 
 // Attached properties.
@@ -240,18 +260,27 @@ _Check_return_ HRESULT DirectUI::CommandingContainerFactory::SetCommandingContai
 
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::get_CommandingContainerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandingContainer_CommandingContainer, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CommandingContainer_CommandingContainer, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::GetCommandingContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ICommandingContainer** ppValue)
 {
-    RRETURN(GetCommandingContainerStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCommandingContainerStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::SetCommandingContainer(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::ICommandingContainer* pValue)
 {
-    RRETURN(SetCommandingContainerStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCommandingContainerStatic(pElement, pValue));
+    });
 }
 
 // Static properties.
@@ -259,6 +288,8 @@ IFACEMETHODIMP DirectUI::CommandingContainerFactory::SetCommandingContainer(_In_
 // Static methods.
 IFACEMETHODIMP DirectUI::CommandingContainerFactory::NotifyContextChanged(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pCommandTarget)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -273,6 +304,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "CommandingContainer_NotifyContextChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

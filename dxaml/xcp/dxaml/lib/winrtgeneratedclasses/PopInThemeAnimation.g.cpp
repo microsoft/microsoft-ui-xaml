@@ -43,30 +43,54 @@ HRESULT DirectUI::PopInThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::get_FromHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_FromHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::put_FromHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_FromHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::get_FromVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_FromVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::put_FromVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_FromVerticalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::get_TargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_TargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationGenerated::put_TargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PopInThemeAnimation_TargetName, value));
+    });
+
 }
 
 // Events.
@@ -94,15 +118,24 @@ HRESULT DirectUI::PopInThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PopInThemeAnimationFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_TargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationFactory::get_FromHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_FromHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_FromHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PopInThemeAnimationFactory::get_FromVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_FromVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PopInThemeAnimation_FromVerticalOffset, ppValue));
+    });
 }
 
 // Attached properties.

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CustomXamlResourceLoader_GUID "55e4dbf3-2fb5-449f-b048-f4cbda22efe6"

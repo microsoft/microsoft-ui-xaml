@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Thickness.g.h"
 
 using namespace DirectUI;
@@ -22,6 +23,9 @@ ThicknessFactory::FromLengths(
     DOUBLE bottom,
     _Out_ xaml::Thickness* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 
     HRESULT hr = S_OK;
 
@@ -34,6 +38,8 @@ ThicknessFactory::FromLengths(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -48,6 +54,9 @@ ThicknessFactory::FromUniformLength(
     DOUBLE uniformLength,
     _Out_ xaml::Thickness* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -59,5 +68,7 @@ ThicknessFactory::FromUniformLength(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

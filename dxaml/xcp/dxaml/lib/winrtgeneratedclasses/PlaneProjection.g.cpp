@@ -43,12 +43,20 @@ HRESULT DirectUI::PlaneProjection::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::PlaneProjection::get_CenterOfRotationX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_CenterOfRotationX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_CenterOfRotationXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_CenterOfRotationXAnimation
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_CenterOfRotationY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_CenterOfRotationY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_CenterOfRotationYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -77,12 +93,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_CenterOfRotationYAnimation
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_CenterOfRotationZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_CenterOfRotationZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_CenterOfRotationZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_CenterOfRotationZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -94,12 +118,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_CenterOfRotationZAnimation
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_GlobalOffsetX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_GlobalOffsetX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_GlobalOffsetXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -111,12 +143,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_GlobalOffsetXAnimation(_In
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_GlobalOffsetY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_GlobalOffsetY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_GlobalOffsetYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -128,12 +168,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_GlobalOffsetYAnimation(_In
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_GlobalOffsetZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_GlobalOffsetZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_GlobalOffsetZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_GlobalOffsetZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -145,12 +193,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_GlobalOffsetZAnimation(_In
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_LocalOffsetX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_LocalOffsetX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_LocalOffsetXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -162,12 +218,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_LocalOffsetXAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_LocalOffsetY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_LocalOffsetY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_LocalOffsetYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -179,12 +243,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_LocalOffsetYAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_LocalOffsetZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_LocalOffsetZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_LocalOffsetZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_LocalOffsetZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -196,16 +268,28 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_LocalOffsetZAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_ProjectionMatrix(_Out_ ABI::Microsoft::UI::Xaml::Media::Media3D::Matrix3D* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_ProjectionMatrix, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_RotationX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_RotationX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_RotationXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -217,12 +301,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_RotationXAnimation(_In_opt
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_RotationY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_RotationY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_RotationYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -234,12 +326,20 @@ _Check_return_ HRESULT DirectUI::PlaneProjection::put_RotationYAnimation(_In_opt
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::get_RotationZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PlaneProjection::put_RotationZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PlaneProjection_RotationZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PlaneProjection::get_RotationZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -275,67 +375,106 @@ HRESULT DirectUI::PlaneProjectionFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_LocalOffsetXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_LocalOffsetYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_LocalOffsetZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_LocalOffsetZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_RotationXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_RotationYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_RotationZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_RotationZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_CenterOfRotationXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_CenterOfRotationYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_CenterOfRotationZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_CenterOfRotationZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_GlobalOffsetXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_GlobalOffsetYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_GlobalOffsetZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_GlobalOffsetZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PlaneProjectionFactory::get_ProjectionMatrixProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_ProjectionMatrix, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PlaneProjection_ProjectionMatrix, ppValue));
+    });
 }
 
 // Attached properties.

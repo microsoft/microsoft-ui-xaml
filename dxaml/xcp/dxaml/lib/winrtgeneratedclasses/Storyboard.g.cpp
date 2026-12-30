@@ -45,7 +45,11 @@ HRESULT DirectUI::StoryboardGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::StoryboardGenerated::get_Children(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Timeline*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Storyboard_Children, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::StoryboardGenerated::get_IsEssential(_Out_ BOOLEAN* pValue)
 {
@@ -61,6 +65,8 @@ _Check_return_ HRESULT DirectUI::StoryboardGenerated::put_IsEssential(BOOLEAN va
 // Methods.
 IFACEMETHODIMP DirectUI::StoryboardGenerated::Begin()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -82,9 +88,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_Begin", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::GetCurrentState(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::ClockState* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -101,9 +111,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_GetCurrentState", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::GetCurrentTime(_Out_ ABI::Windows::Foundation::TimeSpan* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -120,9 +134,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_GetCurrentTime", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::Pause()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -144,9 +162,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_Pause", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::Resume()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -168,9 +190,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_Resume", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::Seek(ABI::Windows::Foundation::TimeSpan offset)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -186,9 +212,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_Seek", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::SeekAlignedToLastTick(ABI::Windows::Foundation::TimeSpan offset)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -204,9 +234,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_SeekAlignedToLastTick", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::SkipToFill()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -228,9 +262,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_SkipToFill", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::StoryboardGenerated::Stop()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -252,6 +290,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Storyboard_Stop", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::StoryboardFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -290,18 +330,27 @@ _Check_return_ HRESULT DirectUI::StoryboardFactory::SetTargetPropertyStatic(_In_
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::get_TargetPropertyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Storyboard_TargetProperty, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Storyboard_TargetProperty, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::GetTargetProperty(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pElement, _Out_ HSTRING* pPath)
 {
-    RRETURN(GetTargetPropertyStatic(pElement, pPath));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetTargetPropertyStatic(pElement, pPath));
+    });
 }
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::SetTargetProperty(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pElement, _In_opt_ HSTRING path)
 {
-    RRETURN(SetTargetPropertyStatic(pElement, path));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetTargetPropertyStatic(pElement, path));
+    });
 }
 _Check_return_ HRESULT DirectUI::StoryboardFactory::GetTargetNameStatic(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pElement, _Out_ HSTRING* pName)
 {
@@ -316,18 +365,27 @@ _Check_return_ HRESULT DirectUI::StoryboardFactory::SetTargetNameStatic(_In_ ABI
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Storyboard_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Storyboard_TargetName, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::GetTargetName(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pElement, _Out_ HSTRING* pName)
 {
-    RRETURN(GetTargetNameStatic(pElement, pName));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetTargetNameStatic(pElement, pName));
+    });
 }
 
 IFACEMETHODIMP DirectUI::StoryboardFactory::SetTargetName(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pElement, _In_opt_ HSTRING name)
 {
-    RRETURN(SetTargetNameStatic(pElement, name));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetTargetNameStatic(pElement, name));
+    });
 }
 
 // Static properties.
@@ -335,6 +393,8 @@ IFACEMETHODIMP DirectUI::StoryboardFactory::SetTargetName(_In_ ABI::Microsoft::U
 // Static methods.
 IFACEMETHODIMP DirectUI::StoryboardFactory::SetTarget(_In_ ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline* pTimeline, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pTarget)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -350,6 +410,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "Storyboard_SetTarget", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

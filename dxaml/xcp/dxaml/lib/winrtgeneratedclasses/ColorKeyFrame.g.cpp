@@ -43,21 +43,37 @@ HRESULT DirectUI::ColorKeyFrame::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::ColorKeyFrame::get_KeyTime(_Out_ ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorKeyFrame_KeyTime, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorKeyFrame::put_KeyTime(ABI::Microsoft::UI::Xaml::Media::Animation::KeyTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorKeyFrame_KeyTime, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorKeyFrame::get_Value(_Out_ ABI::Windows::UI::Color* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorKeyFrame_Value, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorKeyFrame::put_Value(ABI::Windows::UI::Color value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorKeyFrame_Value, value));
+    });
+
 }
 
 // Events.
@@ -87,6 +103,8 @@ HRESULT DirectUI::ColorKeyFrameFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::ColorKeyFrameFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Animation::IColorKeyFrame** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -107,16 +125,23 @@ IFACEMETHODIMP DirectUI::ColorKeyFrameFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ColorKeyFrameFactory::get_ValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorKeyFrame_Value, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorKeyFrame_Value, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColorKeyFrameFactory::get_KeyTimeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorKeyFrame_KeyTime, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorKeyFrame_KeyTime, ppValue));
+    });
 }
 
 // Attached properties.

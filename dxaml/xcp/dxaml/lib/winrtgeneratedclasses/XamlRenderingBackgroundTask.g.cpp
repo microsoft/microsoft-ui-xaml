@@ -52,6 +52,8 @@ HRESULT DirectUI::XamlRenderingBackgroundTaskGenerated::QueryInterfaceImpl(_In_ 
 // Methods.
 IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskGenerated::OnRun(_In_ ABI::Windows::ApplicationModel::Background::IBackgroundTaskInstance* pTaskInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlRenderingBackgroundTask_OnRun", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::XamlRenderingBackgroundTaskGenerated::OnRunProtected(_In_ ABI::Windows::ApplicationModel::Background::IBackgroundTaskInstance* pTaskInstance)
@@ -117,6 +121,8 @@ _Check_return_ HRESULT DirectUI::XamlRenderingBackgroundTaskFactory::CheckActiva
 // Factory methods.
 IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::IXamlRenderingBackgroundTask** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -125,6 +131,7 @@ IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::CreateInstance(_In_
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableAbstractActivationFactory<DirectUI::XamlRenderingBackgroundTask,ABI::Microsoft::UI::Xaml::Media::Imaging::IXamlRenderingBackgroundTask>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), true /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -134,6 +141,8 @@ IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::CreateInstance(_In_
 // Static properties.
 IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::get_Resources(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IResourceDictionary** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -141,11 +150,15 @@ IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::get_Resources(_Outp
     IFC(get_ResourcesImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::EnableStandaloneHosting()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -160,9 +173,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlRenderingBackgroundTask_EnableStandaloneHosting", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlRenderingBackgroundTaskFactory::SetScalePercentage(UINT percentage)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -177,6 +194,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlRenderingBackgroundTask_SetScalePercentage", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

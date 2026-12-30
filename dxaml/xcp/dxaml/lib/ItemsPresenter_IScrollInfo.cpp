@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemsPresenter.g.h"
 #include "ScrollViewer.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -346,6 +347,9 @@ Cleanup:
             
 IFACEMETHODIMP ItemsPresenter::MouseWheelUp(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
     
@@ -379,10 +383,15 @@ IFACEMETHODIMP ItemsPresenter::MouseWheelUp(_In_ UINT mouseWheelDelta)
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
             
 IFACEMETHODIMP ItemsPresenter::MouseWheelDown(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
     
@@ -416,10 +425,15 @@ IFACEMETHODIMP ItemsPresenter::MouseWheelDown(_In_ UINT mouseWheelDelta)
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
       
 IFACEMETHODIMP ItemsPresenter::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
         BOOLEAN passToScrollOwner = FALSE;
         
@@ -458,10 +472,15 @@ IFACEMETHODIMP ItemsPresenter::MouseWheelLeft(_In_ UINT mouseWheelDelta)
         
 Cleanup:
     RRETURN(hr);
+
+    });
 }
             
 IFACEMETHODIMP ItemsPresenter::MouseWheelRight(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
     
@@ -500,6 +519,8 @@ IFACEMETHODIMP ItemsPresenter::MouseWheelRight(_In_ UINT mouseWheelDelta)
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemsPresenter::SetHorizontalOffsetImpl(_In_ DOUBLE offset)

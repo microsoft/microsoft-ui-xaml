@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -22,6 +23,9 @@ namespace DirectUI
 
         IFACEMETHODIMP Close() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (!m_spOwner)
             {
                 return S_OK;
@@ -34,7 +38,9 @@ namespace DirectUI
             auto pOwner = std::exchange(m_pOwner, nullptr);
             IFC_RETURN(pOwner->EndDeferRefresh());
             return S_OK;
-        }
+
+    });
+}
 
     private:
         Microsoft::WRL::ComPtr<IInspectable> m_spOwner;

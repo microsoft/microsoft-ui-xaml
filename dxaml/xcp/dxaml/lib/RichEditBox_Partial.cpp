@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichEditBox.g.h"
 #include "TextBox.g.h"
 #include "RichEditBoxAutomationPeer.g.h"
@@ -56,12 +57,17 @@ RichEditBox::~RichEditBox()
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerEntered(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerEntered));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -72,12 +78,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerExited(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerExited));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -88,12 +99,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerPressed(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerPressed));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -104,12 +120,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerMoved(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerMoved));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -120,12 +141,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerReleased(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerReleased));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -136,12 +162,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerCaptureLost(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerCaptureLost));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -152,12 +183,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnPointerCanceled(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_PointerCanceled));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -168,12 +204,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnDoubleTapped(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_DoubleTapped));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -184,12 +225,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnTapped(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_Tapped));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -200,12 +246,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnRightTapped(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_RightTapped));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -216,12 +267,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnHolding(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_Holding));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -232,12 +288,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnManipulationStarted(_In_ xaml_input::IManipulationStartedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnManipulationStarted(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_ManipulationStarted));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -248,12 +309,17 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnManipulationCompleted(_In_ xaml_input::IManipulationCompletedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(RichEditBoxGenerated::OnManipulationCompleted(pArgs));
     IFC(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_ManipulationCompleted));
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -264,6 +330,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(RichEditBoxGenerated::OnKeyUp(pArgs));
@@ -271,6 +340,8 @@ IFACEMETHODIMP RichEditBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -281,6 +352,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(RichEditBoxGenerated::OnKeyDown(pArgs));
@@ -288,6 +362,8 @@ IFACEMETHODIMP RichEditBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -298,6 +374,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(RichEditBoxGenerated::OnGotFocus(pArgs));
@@ -305,6 +384,8 @@ IFACEMETHODIMP RichEditBox::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -315,6 +396,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(RichEditBoxGenerated::OnLostFocus(pArgs));
@@ -322,6 +406,8 @@ IFACEMETHODIMP RichEditBox::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     return hr;
+
+    });
 }
 
 
@@ -333,6 +419,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP RichEditBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IRichEditBoxAutomationPeer> spRichEditBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IRichEditBoxAutomationPeerFactory> spRichEditBoxAPFactory;
@@ -350,6 +439,8 @@ IFACEMETHODIMP RichEditBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peer
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -444,10 +535,15 @@ _Check_return_ HRESULT RichEditBox::get_TextDocumentImpl(_COM_Outptr_ mut::IText
 
 IFACEMETHODIMP RichEditBox::add_CandidateWindowBoundsChanged(_In_ wf::ITypedEventHandler<xaml_controls::RichEditBox*, xaml_controls::CandidateWindowBoundsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // This may fail when text services are not functioning
     // TODO: https://task.ms/1887013
     IGNOREHR(static_cast<CTextBoxBase*>(GetHandle())->EnableCandidateWindowBoundsTracking(EventHandle(KnownEventIndex::RichEditBox_CandidateWindowBoundsChanged)));
     return RichEditBoxGenerated::add_CandidateWindowBoundsChanged(pValue, ptToken);
+
+    });
 }
 
 //------------------------------------------------------------------------

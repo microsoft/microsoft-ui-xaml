@@ -44,30 +44,54 @@ HRESULT DirectUI::Viewbox::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** p
 // Properties.
 IFACEMETHODIMP DirectUI::Viewbox::get_Child(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Viewbox_Child, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Viewbox::put_Child(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Viewbox_Child, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Viewbox::get_Stretch(_Out_ ABI::Microsoft::UI::Xaml::Media::Stretch* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Viewbox_Stretch, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Viewbox::put_Stretch(ABI::Microsoft::UI::Xaml::Media::Stretch value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Viewbox_Stretch, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Viewbox::get_StretchDirection(_Out_ ABI::Microsoft::UI::Xaml::Controls::StretchDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Viewbox_StretchDirection, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Viewbox::put_StretchDirection(ABI::Microsoft::UI::Xaml::Controls::StretchDirection value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Viewbox_StretchDirection, value));
+    });
+
 }
 
 // Events.
@@ -96,11 +120,17 @@ HRESULT DirectUI::ViewboxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 
 IFACEMETHODIMP DirectUI::ViewboxFactory::get_StretchProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Viewbox_Stretch, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Viewbox_Stretch, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ViewboxFactory::get_StretchDirectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Viewbox_StretchDirection, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Viewbox_StretchDirection, ppValue));
+    });
 }
 
 // Attached properties.

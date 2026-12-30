@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -23,16 +24,28 @@ namespace DirectUI
 
         IFACEMETHOD(get_Reason)(_Out_ xaml_controls::AutoSuggestionBoxTextChangeReason* outval)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ARG_VALIDRETURNPOINTER(outval);
             *outval = m_reason;
             RRETURN(S_OK);
-        }
+
+
+    });
+}
 
         IFACEMETHOD(put_Reason)(_In_ xaml_controls::AutoSuggestionBoxTextChangeReason inval)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             m_reason = inval;
             RRETURN(S_OK);
-        }
+
+
+    });
+}
 
         virtual _Check_return_ HRESULT CheckCurrentImpl(_Out_ BOOLEAN* pReturnValue)
         {

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "RenderingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::RenderingEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::RenderingEventArgs::get_RenderingTime(_Out_ ABI::Windows::Foundation::TimeSpan* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::RenderingEventArgs::get_RenderingTime(_Out_ ABI::Window
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

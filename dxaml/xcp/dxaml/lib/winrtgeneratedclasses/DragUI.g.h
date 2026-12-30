@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DragUI_GUID "f994a62f-b072-4e48-a337-ea367bc1a208"

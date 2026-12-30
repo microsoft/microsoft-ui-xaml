@@ -43,7 +43,11 @@ HRESULT DirectUI::MenuFlyoutPresenterTemplateSettings::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterTemplateSettings::get_FlyoutContentMinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutPresenterTemplateSettings_FlyoutContentMinWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutPresenterTemplateSettings::put_FlyoutContentMinWidth(DOUBLE value)
 {

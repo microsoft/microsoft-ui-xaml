@@ -43,7 +43,11 @@ HRESULT DirectUI::WindowChromeGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::WindowChromeGenerated::get_CaptionVisibility(_Out_ ABI::Microsoft::UI::Xaml::Visibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::WindowChrome_CaptionVisibility, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::WindowChromeGenerated::put_CaptionVisibility(ABI::Microsoft::UI::Xaml::Visibility value)
 {
@@ -56,6 +60,8 @@ _Check_return_ HRESULT DirectUI::WindowChromeGenerated::put_CaptionVisibility(AB
 // Methods.
 IFACEMETHODIMP DirectUI::WindowChromeGenerated::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pCloseButtonPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pLayoutRootPart;
@@ -64,7 +70,7 @@ IFACEMETHODIMP DirectUI::WindowChromeGenerated::OnApplyTemplate()
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pMinMaxCloseContainerPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pTitleBarMinMaxCloseContainerPart;
 
-    IFC(DirectUI::ContentControl::OnApplyTemplate());
+    IFC(ContentControl::OnApplyTemplate());
 
     // First try to resolve all parts.
     IFC(GetTemplateChild(Microsoft::WRL::Wrappers::HStringReference(L"CloseButton").Get(), &pCloseButtonPart));
@@ -84,6 +90,7 @@ IFACEMETHODIMP DirectUI::WindowChromeGenerated::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 HRESULT DirectUI::WindowChromeFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -109,18 +116,24 @@ HRESULT DirectUI::WindowChromeFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::WindowChromeFactory::CreateInstance(_In_ ABI::Microsoft::UI::Xaml::IWindow* pParent, _Outptr_ ABI::Microsoft::UI::Xaml::IWindowChrome** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pParent, "parent");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(pParent, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::WindowChromeFactory::get_CaptionVisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::WindowChrome_CaptionVisibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::WindowChrome_CaptionVisibility, ppValue));
+    });
 }
 
 // Attached properties.

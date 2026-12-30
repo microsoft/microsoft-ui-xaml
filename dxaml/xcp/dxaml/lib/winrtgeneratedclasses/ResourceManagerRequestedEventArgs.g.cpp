@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ResourceManagerRequestedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,20 +48,28 @@ HRESULT DirectUI::ResourceManagerRequestedEventArgs::QueryInterfaceImpl(_In_ REF
 // Properties.
 IFACEMETHODIMP DirectUI::ResourceManagerRequestedEventArgs::get_CustomResourceManager(_Outptr_result_maybenull_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pCustomResourceManager.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ResourceManagerRequestedEventArgs::put_CustomResourceManager(_In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     SetPtrValue(m_pCustomResourceManager, pValue);
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CalendarViewSelectedDatesChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::CalendarViewSelectedDatesChangedEventArgs::QueryInterfaceImpl(
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewSelectedDatesChangedEventArgs::get_AddedDates(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Windows::Foundation::DateTime>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pAddedDates.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewSelectedDatesChangedEventArgs::put_AddedDates(_In_opt_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Windows::Foundation::DateTime>* pValue)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CalendarViewSelectedDatesChangedEventArgs::get_RemovedDates(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Windows::Foundation::DateTime>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pRemovedDates.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewSelectedDatesChangedEventArgs::put_RemovedDates(_In_opt_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Windows::Foundation::DateTime>* pValue)
 {

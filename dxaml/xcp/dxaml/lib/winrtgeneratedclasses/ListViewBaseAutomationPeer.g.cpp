@@ -47,6 +47,8 @@ HRESULT DirectUI::ListViewBaseAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewBaseAutomationPeerGenerated::get_DropEffect(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,9 +56,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseAutomationPeerGenerated::get_DropEffect(_Ou
     IFC(static_cast<ListViewBaseAutomationPeer*>(this)->get_DropEffectImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseAutomationPeerGenerated::get_DropEffects(_Out_ UINT* pCount, _Out_writes_to_ptr_(*pCount) HSTRING** pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -64,6 +70,8 @@ IFACEMETHODIMP DirectUI::ListViewBaseAutomationPeerGenerated::get_DropEffects(_O
     IFC(static_cast<ListViewBaseAutomationPeer*>(this)->get_DropEffectsImpl(pCount, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -89,12 +97,15 @@ HRESULT DirectUI::ListViewBaseAutomationPeerFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::ListViewBaseAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IListViewBase* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IListViewBaseAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

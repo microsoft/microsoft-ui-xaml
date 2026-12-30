@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ElementFactoryRecycleArgs_GUID "47dd5be5-8a0d-4f61-9219-efc20b6fcaf0"

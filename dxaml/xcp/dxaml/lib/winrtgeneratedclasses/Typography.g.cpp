@@ -47,18 +47,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetAnnotationAlternatesStati
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_AnnotationAlternatesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_AnnotationAlternates, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_AnnotationAlternates, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetAnnotationAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetAnnotationAlternatesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAnnotationAlternatesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetAnnotationAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
 {
-    RRETURN(SetAnnotationAlternatesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAnnotationAlternatesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetEastAsianExpertFormsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -73,18 +82,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetEastAsianExpertFormsStati
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_EastAsianExpertFormsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianExpertForms, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianExpertForms, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetEastAsianExpertForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetEastAsianExpertFormsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetEastAsianExpertFormsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetEastAsianExpertForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetEastAsianExpertFormsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetEastAsianExpertFormsStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetEastAsianLanguageStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontEastAsianLanguage* pValue)
 {
@@ -99,18 +117,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetEastAsianLanguageStatic(_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_EastAsianLanguageProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianLanguage, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianLanguage, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetEastAsianLanguage(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontEastAsianLanguage* pValue)
 {
-    RRETURN(GetEastAsianLanguageStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetEastAsianLanguageStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetEastAsianLanguage(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontEastAsianLanguage value)
 {
-    RRETURN(SetEastAsianLanguageStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetEastAsianLanguageStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetEastAsianWidthsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontEastAsianWidths* pValue)
 {
@@ -125,18 +152,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetEastAsianWidthsStatic(_In
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_EastAsianWidthsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianWidths, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_EastAsianWidths, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetEastAsianWidths(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontEastAsianWidths* pValue)
 {
-    RRETURN(GetEastAsianWidthsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetEastAsianWidthsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetEastAsianWidths(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontEastAsianWidths value)
 {
-    RRETURN(SetEastAsianWidthsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetEastAsianWidthsStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStandardLigaturesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -151,18 +187,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStandardLigaturesStatic(_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StandardLigaturesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StandardLigatures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StandardLigatures, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStandardLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStandardLigaturesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStandardLigaturesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStandardLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStandardLigaturesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStandardLigaturesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetContextualLigaturesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -177,18 +222,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetContextualLigaturesStatic
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_ContextualLigaturesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualLigatures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualLigatures, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetContextualLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetContextualLigaturesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetContextualLigaturesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetContextualLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetContextualLigaturesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetContextualLigaturesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetDiscretionaryLigaturesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -203,18 +257,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetDiscretionaryLigaturesSta
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_DiscretionaryLigaturesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_DiscretionaryLigatures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_DiscretionaryLigatures, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetDiscretionaryLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetDiscretionaryLigaturesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetDiscretionaryLigaturesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetDiscretionaryLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetDiscretionaryLigaturesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetDiscretionaryLigaturesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetHistoricalLigaturesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -229,18 +292,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetHistoricalLigaturesStatic
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_HistoricalLigaturesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_HistoricalLigatures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_HistoricalLigatures, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetHistoricalLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetHistoricalLigaturesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetHistoricalLigaturesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetHistoricalLigatures(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetHistoricalLigaturesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetHistoricalLigaturesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStandardSwashesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
@@ -255,18 +327,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStandardSwashesStatic(_In
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StandardSwashesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StandardSwashes, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StandardSwashes, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStandardSwashes(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetStandardSwashesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStandardSwashesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStandardSwashes(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
 {
-    RRETURN(SetStandardSwashesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStandardSwashesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetContextualSwashesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
@@ -281,18 +362,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetContextualSwashesStatic(_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_ContextualSwashesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualSwashes, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualSwashes, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetContextualSwashes(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetContextualSwashesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetContextualSwashesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetContextualSwashes(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
 {
-    RRETURN(SetContextualSwashesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetContextualSwashesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetContextualAlternatesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -307,18 +397,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetContextualAlternatesStati
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_ContextualAlternatesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualAlternates, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_ContextualAlternates, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetContextualAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetContextualAlternatesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetContextualAlternatesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetContextualAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetContextualAlternatesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetContextualAlternatesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticAlternatesStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
@@ -333,18 +432,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticAlternatesStatic
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticAlternatesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticAlternates, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticAlternates, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetStylisticAlternatesStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticAlternatesStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticAlternates(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, INT value)
 {
-    RRETURN(SetStylisticAlternatesStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticAlternatesStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet1Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -359,18 +467,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet1Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet1Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet1, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet1, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet1(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet1Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet1Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet1(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet1Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet1Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet2Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -385,18 +502,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet2Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet2Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet2, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet2, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet2(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet2Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet2Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet2(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet2Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet2Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet3Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -411,18 +537,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet3Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet3Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet3, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet3, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet3(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet3Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet3Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet3(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet3Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet3Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet4Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -437,18 +572,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet4Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet4Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet4, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet4, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet4(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet4Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet4Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet4(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet4Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet4Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet5Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -463,18 +607,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet5Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet5Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet5, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet5, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet5(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet5Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet5Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet5(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet5Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet5Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet6Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -489,18 +642,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet6Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet6Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet6, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet6, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet6(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet6Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet6Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet6(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet6Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet6Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet7Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -515,18 +677,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet7Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet7Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet7, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet7, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet7(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet7Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet7Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet7(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet7Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet7Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet8Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -541,18 +712,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet8Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet8Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet8, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet8, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet8(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet8Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet8Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet8(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet8Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet8Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet9Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -567,18 +747,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet9Static(_In_ 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet9Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet9, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet9, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet9(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet9Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet9Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet9(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet9Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet9Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet10Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -593,18 +782,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet10Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet10Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet10, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet10, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet10(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet10Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet10Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet10(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet10Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet10Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet11Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -619,18 +817,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet11Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet11Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet11, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet11, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet11(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet11Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet11Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet11(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet11Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet11Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet12Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -645,18 +852,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet12Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet12Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet12, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet12, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet12(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet12Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet12Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet12(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet12Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet12Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet13Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -671,18 +887,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet13Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet13Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet13, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet13, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet13(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet13Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet13Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet13(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet13Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet13Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet14Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -697,18 +922,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet14Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet14Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet14, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet14, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet14(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet14Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet14Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet14(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet14Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet14Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet15Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -723,18 +957,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet15Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet15Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet15, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet15, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet15(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet15Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet15Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet15(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet15Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet15Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet16Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -749,18 +992,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet16Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet16Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet16, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet16, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet16(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet16Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet16Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet16(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet16Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet16Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet17Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -775,18 +1027,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet17Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet17Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet17, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet17, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet17(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet17Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet17Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet17(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet17Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet17Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet18Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -801,18 +1062,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet18Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet18Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet18, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet18, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet18(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet18Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet18Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet18(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet18Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet18Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet19Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -827,18 +1097,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet19Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet19Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet19, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet19, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet19(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet19Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet19Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet19(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet19Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet19Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetStylisticSet20Static(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -853,18 +1132,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetStylisticSet20Static(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_StylisticSet20Property(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet20, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_StylisticSet20, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetStylisticSet20(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetStylisticSet20Static(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetStylisticSet20Static(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetStylisticSet20(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetStylisticSet20Static(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetStylisticSet20Static(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetCapitalsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontCapitals* pValue)
 {
@@ -879,18 +1167,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetCapitalsStatic(_In_ ABI::
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_CapitalsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Capitals, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Capitals, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetCapitals(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontCapitals* pValue)
 {
-    RRETURN(GetCapitalsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCapitalsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetCapitals(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontCapitals value)
 {
-    RRETURN(SetCapitalsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCapitalsStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetCapitalSpacingStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -905,18 +1202,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetCapitalSpacingStatic(_In_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_CapitalSpacingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_CapitalSpacing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_CapitalSpacing, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetCapitalSpacing(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetCapitalSpacingStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCapitalSpacingStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetCapitalSpacing(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetCapitalSpacingStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCapitalSpacingStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetKerningStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -931,18 +1237,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetKerningStatic(_In_ ABI::M
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_KerningProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Kerning, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Kerning, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetKerning(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetKerningStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetKerningStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetKerning(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetKerningStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetKerningStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetCaseSensitiveFormsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -957,18 +1272,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetCaseSensitiveFormsStatic(
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_CaseSensitiveFormsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_CaseSensitiveForms, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_CaseSensitiveForms, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetCaseSensitiveForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetCaseSensitiveFormsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCaseSensitiveFormsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetCaseSensitiveForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetCaseSensitiveFormsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCaseSensitiveFormsStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetHistoricalFormsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -983,18 +1307,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetHistoricalFormsStatic(_In
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_HistoricalFormsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_HistoricalForms, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_HistoricalForms, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetHistoricalForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetHistoricalFormsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetHistoricalFormsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetHistoricalForms(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetHistoricalFormsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetHistoricalFormsStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetFractionStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontFraction* pValue)
 {
@@ -1009,18 +1342,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetFractionStatic(_In_ ABI::
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_FractionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Fraction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Fraction, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetFraction(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontFraction* pValue)
 {
-    RRETURN(GetFractionStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetFractionStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetFraction(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontFraction value)
 {
-    RRETURN(SetFractionStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetFractionStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetNumeralStyleStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontNumeralStyle* pValue)
 {
@@ -1035,18 +1377,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetNumeralStyleStatic(_In_ A
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_NumeralStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_NumeralStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_NumeralStyle, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetNumeralStyle(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontNumeralStyle* pValue)
 {
-    RRETURN(GetNumeralStyleStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetNumeralStyleStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetNumeralStyle(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontNumeralStyle value)
 {
-    RRETURN(SetNumeralStyleStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetNumeralStyleStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetNumeralAlignmentStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontNumeralAlignment* pValue)
 {
@@ -1061,18 +1412,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetNumeralAlignmentStatic(_I
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_NumeralAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_NumeralAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_NumeralAlignment, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetNumeralAlignment(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontNumeralAlignment* pValue)
 {
-    RRETURN(GetNumeralAlignmentStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetNumeralAlignmentStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetNumeralAlignment(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontNumeralAlignment value)
 {
-    RRETURN(SetNumeralAlignmentStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetNumeralAlignmentStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetSlashedZeroStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -1087,18 +1447,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetSlashedZeroStatic(_In_ AB
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_SlashedZeroProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_SlashedZero, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_SlashedZero, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetSlashedZero(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetSlashedZeroStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetSlashedZeroStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetSlashedZero(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetSlashedZeroStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetSlashedZeroStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetMathematicalGreekStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -1113,18 +1482,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetMathematicalGreekStatic(_
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_MathematicalGreekProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_MathematicalGreek, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_MathematicalGreek, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetMathematicalGreek(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetMathematicalGreekStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetMathematicalGreekStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetMathematicalGreek(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, BOOLEAN value)
 {
-    RRETURN(SetMathematicalGreekStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetMathematicalGreekStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::TypographyFactory::GetVariantsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontVariants* pValue)
 {
@@ -1139,18 +1517,27 @@ _Check_return_ HRESULT DirectUI::TypographyFactory::SetVariantsStatic(_In_ ABI::
 
 IFACEMETHODIMP DirectUI::TypographyFactory::get_VariantsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Variants, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Typography_Variants, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::TypographyFactory::GetVariants(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::FontVariants* pValue)
 {
-    RRETURN(GetVariantsStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetVariantsStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TypographyFactory::SetVariants(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FontVariants value)
 {
-    RRETURN(SetVariantsStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetVariantsStatic(pElement, value));
+    });
 }
 
 // Static properties.

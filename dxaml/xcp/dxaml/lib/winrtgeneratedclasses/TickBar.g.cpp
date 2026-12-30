@@ -44,12 +44,20 @@ HRESULT DirectUI::TickBarGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::TickBarGenerated::get_Fill(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TickBar_Fill, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TickBarGenerated::put_Fill(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TickBar_Fill, pValue));
+    });
+
 }
 
 // Events.
@@ -77,7 +85,10 @@ HRESULT DirectUI::TickBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TickBarFactory::get_FillProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TickBar_Fill, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TickBar_Fill, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PrintDocument.g.h"
 #include "PaginateEventArgs.g.h"
 #include "AddPagesEventArgs.g.h"
@@ -224,6 +225,9 @@ IFACEMETHODIMP PrintDocumentSource::GetPreviewPageCollection(
     __RPC__in_opt IPrintDocumentPackageTarget *docPackageTarget,
     __RPC__deref_out_opt IPrintPreviewPageCollection **docPageCollection)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<PrintDocumentInvokeContext> spContext = NULL;
     xaml::Printing::IPrintDocument* pPrintDocument = NULL;
@@ -256,6 +260,8 @@ IFACEMETHODIMP PrintDocumentSource::GetPreviewPageCollection(
 Cleanup:
     ReleaseInterface(pPrintDocument);
     RRETURN(hr);
+
+    });
 }
 
 
@@ -270,6 +276,9 @@ IFACEMETHODIMP PrintDocumentSource::Paginate(
     UINT32 currentJobPage,
     __RPC__in_opt IInspectable *docSettings)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<PrintDocumentInvokeContext> spContext = NULL;
     xaml::Printing::IPrintDocument* pPrintDocument = NULL;
@@ -304,6 +313,8 @@ IFACEMETHODIMP PrintDocumentSource::Paginate(
 Cleanup:
     ReleaseInterface(pPrintDocument);
     RRETURN(hr);
+
+    });
 }
 
 
@@ -318,6 +329,9 @@ IFACEMETHODIMP PrintDocumentSource::MakePage(
     FLOAT  width,
     FLOAT  height)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<PrintDocumentInvokeContext> spContext = NULL;
     xaml::Printing::IPrintDocument* pPrintDocument = NULL;
@@ -347,6 +361,8 @@ IFACEMETHODIMP PrintDocumentSource::MakePage(
 Cleanup:
     ReleaseInterface(pPrintDocument);
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

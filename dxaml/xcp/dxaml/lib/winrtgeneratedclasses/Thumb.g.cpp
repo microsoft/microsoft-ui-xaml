@@ -43,7 +43,11 @@ HRESULT DirectUI::ThumbGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::ThumbGenerated::get_IsDragging(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Thumb_IsDragging, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ThumbGenerated::put_IsDragging(BOOLEAN value)
 {
@@ -91,6 +95,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragCompleted(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragCompletedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragCompletedEventSourceType* pEventSource = nullptr;
 
@@ -103,10 +109,13 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragCompleted(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragCompletedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragCompletedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragCompletedEventHandler*)tToken.value;
@@ -123,6 +132,7 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragCompleted(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ThumbGenerated::GetDragDeltaEventSourceNoRef(_Outptr_ DragDeltaEventSourceType** ppEventSource)
 {
@@ -146,6 +156,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragDelta(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragDeltaEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragDeltaEventSourceType* pEventSource = nullptr;
 
@@ -158,10 +170,13 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragDelta(_In_ ABI::Microsoft::UI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragDelta(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragDeltaEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragDeltaEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragDeltaEventHandler*)tToken.value;
@@ -178,6 +193,7 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragDelta(EventRegistrationToken
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ThumbGenerated::GetDragStartedEventSourceNoRef(_Outptr_ DragStartedEventSourceType** ppEventSource)
 {
@@ -201,6 +217,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragStarted(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragStartedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragStartedEventSourceType* pEventSource = nullptr;
 
@@ -213,10 +231,13 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::add_DragStarted(_In_ ABI::Microsoft::UI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragStartedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragStartedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragStartedEventHandler*)tToken.value;
@@ -233,11 +254,14 @@ IFACEMETHODIMP DirectUI::ThumbGenerated::remove_DragStarted(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ThumbGenerated::CancelDrag()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -253,6 +277,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Thumb_CancelDrag", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ThumbGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -402,7 +428,10 @@ HRESULT DirectUI::ThumbFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ThumbFactory::get_IsDraggingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Thumb_IsDragging, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Thumb_IsDragging, ppValue));
+    });
 }
 
 // Attached properties.

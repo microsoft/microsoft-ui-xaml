@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewItemDataAutomationPeer.g.h"
 #include "ListViewAutomationPeer.g.h"
 #include "ListViewBaseitem.g.h"
@@ -57,12 +58,17 @@ ListViewItemDataAutomationPeer::~ListViewItemDataAutomationPeer()
 
 IFACEMETHODIMP ListViewItemDataAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ListViewItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewItemDataAutomationPeer::ScrollIntoViewImpl()

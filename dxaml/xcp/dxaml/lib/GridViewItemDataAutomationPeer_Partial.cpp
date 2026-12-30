@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridViewItemDataAutomationPeer.g.h"
 #include "GridViewAutomationPeer.g.h"
 #include "ListViewBaseitem.g.h"
@@ -57,12 +58,17 @@ GridViewItemDataAutomationPeer::~GridViewItemDataAutomationPeer()
 
 IFACEMETHODIMP GridViewItemDataAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"GridViewItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT GridViewItemDataAutomationPeer::ScrollIntoViewImpl()

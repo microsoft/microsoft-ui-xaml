@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -621,19 +622,32 @@ public:
 
     IFACEMETHODIMP_(ULONG) AddRef() override
     {
-        return ctl::implements_inspectable<wgr::IGeometrySource2D>::AddRef();
-    }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
+        return implements_inspectable::AddRef();
+
+    });
+}
 
     IFACEMETHODIMP_(ULONG) Release() override
     {
-        return ctl::implements_inspectable<wgr::IGeometrySource2D>::Release();
-    }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
+        return implements_inspectable::Release();
+
+    });
+}
 
     // IUnknown
     IFACEMETHODIMP QueryInterface(
         _In_ REFIID iid,
         _Outptr_ void ** ppvObject) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (iid == __uuidof(wgr::IGeometrySource2DInterop))
         {
             AddRef();
@@ -641,24 +655,36 @@ public:
             return S_OK;
         }
 
-        return ctl::implements_inspectable<wgr::IGeometrySource2D>::QueryInterface(iid, ppvObject);
-    }
+        return implements_inspectable::QueryInterface(iid, ppvObject);
+
+    });
+}
 
     // wgr::IGeometrySource2DInterop
     IFACEMETHODIMP GetGeometry(
         _COM_Outptr_ ID2D1Geometry** value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         SetInterface(*value, m_geometry.Get());
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP TryGetGeometryUsingFactory(
         _In_ ID2D1Factory* /* factory */,
         _COM_Outptr_result_maybenull_ ID2D1Geometry** value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *value = nullptr;
         return E_NOTIMPL;
-    }
+
+    });
+}
 
 protected:
     ~CGeometrySource() override = default;

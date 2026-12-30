@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlRenderingBackgroundTask_GUID "bb0cf59e-1ed3-4815-827e-af00c0185b1b"

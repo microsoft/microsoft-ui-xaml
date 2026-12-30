@@ -99,30 +99,39 @@ _Check_return_ HRESULT DirectUI::XamlSourceFocusNavigationRequestFactory::CheckA
 // Factory methods.
 IFACEMETHODIMP DirectUI::XamlSourceFocusNavigationRequestFactory::CreateInstance(ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason reason, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(reason, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::XamlSourceFocusNavigationRequestFactory::CreateInstanceWithHintRect(ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason reason, ABI::Windows::Foundation::Rect hintRect, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithHintRectImpl(reason, hintRect, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::XamlSourceFocusNavigationRequestFactory::CreateInstanceWithHintRectAndCorrelationId(ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason reason, ABI::Windows::Foundation::Rect hintRect, GUID correlationId, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithHintRectAndCorrelationIdImpl(reason, hintRect, correlationId, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

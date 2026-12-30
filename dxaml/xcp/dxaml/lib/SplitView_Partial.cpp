@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SplitView.g.h"
 
 // Core headers.
@@ -84,7 +85,10 @@ SplitView::PrepareState()
 IFACEMETHODIMP
 SplitView::OnApplyTemplate()
 {
-    IFC_RETURN(__super::OnApplyTemplate());
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(SplitViewGenerated::OnApplyTemplate());
 
     m_tpPaneRoot.Clear();
     m_tpContentRoot.Clear();
@@ -122,12 +126,17 @@ SplitView::OnApplyTemplate()
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 SplitView::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isHandled = FALSE;
 
     IFCPTR_RETURN(pArgs);
@@ -197,6 +206,8 @@ SplitView::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

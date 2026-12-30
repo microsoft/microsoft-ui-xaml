@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FocusManager.g.h"
 #include "focusmgr.h"
 #include "xyfocus.h"
@@ -673,6 +674,9 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_GotFocus(
     _In_ wf::IEventHandler<xaml_input::FocusManagerGotFocusEventArgs*>* pValue,
     _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::FocusManagerGotFocusEventArgs*>, IInspectable, xaml_input::IFocusManagerGotFocusEventArgs>> spEventSource;
 
     ARG_VALIDRETURNPOINTER(pToken);
@@ -688,11 +692,16 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_GotFocus(
     pToken->value = (INT64)pValue;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_GotFocus(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::FocusManagerGotFocusEventArgs*>, IInspectable, xaml_input::IFocusManagerGotFocusEventArgs>> spEventSource;
     wf::IEventHandler<xaml_input::FocusManagerGotFocusEventArgs*>* pValue = (wf::IEventHandler<xaml_input::FocusManagerGotFocusEventArgs*>*)token.value;
 
@@ -714,12 +723,17 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_GotFocus(
     token.value = 0;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::add_LostFocus(
     _In_ wf::IEventHandler<xaml_input::FocusManagerLostFocusEventArgs*>* pValue,
     _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::FocusManagerLostFocusEventArgs*>, IInspectable, xaml_input::IFocusManagerLostFocusEventArgs>> spEventSource;
 
     ARG_VALIDRETURNPOINTER(pToken);
@@ -735,11 +749,16 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_LostFocus(
     pToken->value = (INT64)pValue;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_LostFocus(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::FocusManagerLostFocusEventArgs*>, IInspectable, xaml_input::IFocusManagerLostFocusEventArgs>> spEventSource;
     wf::IEventHandler<xaml_input::FocusManagerLostFocusEventArgs*>* pValue = (wf::IEventHandler<xaml_input::FocusManagerLostFocusEventArgs*>*)token.value;
 
@@ -761,12 +780,17 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_LostFocus(
     token.value = 0;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::add_GettingFocus(
     _In_ wf::IEventHandler<xaml_input::GettingFocusEventArgs*>* pValue,
     _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::GettingFocusEventArgs*>, IInspectable, xaml_input::IGettingFocusEventArgs>> spEventSource;
 
     ARG_VALIDRETURNPOINTER(pToken);
@@ -782,11 +806,16 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_GettingFocus(
     pToken->value = (INT64)pValue;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_GettingFocus(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::GettingFocusEventArgs*>, IInspectable, xaml_input::IGettingFocusEventArgs>> spEventSource;
     wf::IEventHandler<xaml_input::GettingFocusEventArgs*>* pValue = (wf::IEventHandler<xaml_input::GettingFocusEventArgs*>*)token.value;
 
@@ -808,12 +837,17 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_GettingFocus(
     token.value = 0;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::add_LosingFocus(
     _In_ wf::IEventHandler<xaml_input::LosingFocusEventArgs*>* pValue,
     _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::LosingFocusEventArgs*>, IInspectable, xaml_input::ILosingFocusEventArgs>> spEventSource;
 
     ARG_VALIDRETURNPOINTER(pToken);
@@ -829,11 +863,16 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_LosingFocus(
     pToken->value = (INT64)pValue;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_LosingFocus(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<wf::IEventHandler<xaml_input::LosingFocusEventArgs*>, IInspectable, xaml_input::ILosingFocusEventArgs>> spEventSource;
     wf::IEventHandler<xaml_input::LosingFocusEventArgs*>* pValue = (wf::IEventHandler<xaml_input::LosingFocusEventArgs*>*)token.value;
 
@@ -855,10 +894,15 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_LosingFocus(
     token.value = 0;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::add_FocusedElementRemoved(_In_ xaml_input::IFocusedElementRemovedEventHandler* value, _Out_ EventRegistrationToken* token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<xaml_input::IFocusedElementRemovedEventHandler, IInspectable, xaml_input::IFocusedElementRemovedEventArgs>> eventSource;
 
     ARG_VALIDRETURNPOINTER(token);
@@ -874,10 +918,15 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::add_FocusedElementRemoved(_In_ xam
     token->value = (INT64)value;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_FocusedElementRemoved(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CEventSource<xaml_input::IFocusedElementRemovedEventHandler, IInspectable, xaml_input::IFocusedElementRemovedEventArgs>> eventSource;
     xaml_input::IFocusedElementRemovedEventHandler* value = (xaml_input::IFocusedElementRemovedEventHandler*)token.value;
 
@@ -897,6 +946,8 @@ IFACEMETHODIMP DirectUI::FocusManagerFactory::remove_FocusedElementRemoved(Event
     token.value = 0;
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

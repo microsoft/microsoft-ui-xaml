@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Transform3D_GUID "4dfc066b-3bd3-4c61-9af0-e889963a26b3"

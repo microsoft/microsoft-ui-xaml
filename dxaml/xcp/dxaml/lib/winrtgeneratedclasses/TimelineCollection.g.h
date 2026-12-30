@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TimelineCollection_GUID "ad375b68-2393-44f4-91b6-65138f8e55ab"

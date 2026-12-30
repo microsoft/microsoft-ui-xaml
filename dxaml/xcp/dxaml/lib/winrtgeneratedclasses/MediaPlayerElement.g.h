@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "Control.g.h"
 #include "ISupportInitialize.g.h"
@@ -24,22 +25,118 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerElement, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_AreTransportControlsEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_AreTransportControlsEnabled(pValue); }
-        IFACEMETHOD(put_AreTransportControlsEnabled)(BOOLEAN value) override { return This()->put_AreTransportControlsEnabled(value); }
-        IFACEMETHOD(get_AutoPlay)(_Out_ BOOLEAN* pValue) override { return This()->get_AutoPlay(pValue); }
-        IFACEMETHOD(put_AutoPlay)(BOOLEAN value) override { return This()->put_AutoPlay(value); }
-        IFACEMETHOD(get_IsFullWindow)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFullWindow(pValue); }
-        IFACEMETHOD(put_IsFullWindow)(BOOLEAN value) override { return This()->put_IsFullWindow(value); }
-        IFACEMETHOD(get_MediaPlayer)(_Outptr_result_maybenull_ ABI::Windows::Media::Playback::IMediaPlayer** ppValue) override { return This()->get_MediaPlayer(ppValue); }
-        IFACEMETHOD(get_PosterSource)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IImageSource** ppValue) override { return This()->get_PosterSource(ppValue); }
-        IFACEMETHOD(put_PosterSource)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IImageSource* pValue) override { return This()->put_PosterSource(pValue); }
-        IFACEMETHOD(get_Source)(_Outptr_result_maybenull_ ABI::Windows::Media::Playback::IMediaPlaybackSource** ppValue) override { return This()->get_Source(ppValue); }
-        IFACEMETHOD(put_Source)(_In_opt_ ABI::Windows::Media::Playback::IMediaPlaybackSource* pValue) override { return This()->put_Source(pValue); }
-        IFACEMETHOD(get_Stretch)(_Out_ ABI::Microsoft::UI::Xaml::Media::Stretch* pValue) override { return This()->get_Stretch(pValue); }
-        IFACEMETHOD(put_Stretch)(ABI::Microsoft::UI::Xaml::Media::Stretch value) override { return This()->put_Stretch(value); }
-        IFACEMETHOD(get_TransportControls)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls** ppValue) override { return This()->get_TransportControls(ppValue); }
-        IFACEMETHOD(put_TransportControls)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls* pValue) override { return This()->put_TransportControls(pValue); }
-        IFACEMETHOD(SetMediaPlayer)(_In_opt_ ABI::Windows::Media::Playback::IMediaPlayer* pMediaPlayer) override { return This()->SetMediaPlayer(pMediaPlayer); }
+        IFACEMETHOD(get_AreTransportControlsEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_AreTransportControlsEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_AreTransportControlsEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_AreTransportControlsEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_AutoPlay)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_AutoPlay(pValue);
+            });
+        }
+        IFACEMETHOD(put_AutoPlay)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_AutoPlay(value);
+            });
+        }
+        IFACEMETHOD(get_IsFullWindow)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsFullWindow(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsFullWindow)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsFullWindow(value);
+            });
+        }
+        IFACEMETHOD(get_MediaPlayer)(_Outptr_result_maybenull_ ABI::Windows::Media::Playback::IMediaPlayer** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MediaPlayer(ppValue);
+            });
+        }
+        IFACEMETHOD(get_PosterSource)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IImageSource** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_PosterSource(ppValue);
+            });
+        }
+        IFACEMETHOD(put_PosterSource)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IImageSource* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_PosterSource(pValue);
+            });
+        }
+        IFACEMETHOD(get_Source)(_Outptr_result_maybenull_ ABI::Windows::Media::Playback::IMediaPlaybackSource** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Source(ppValue);
+            });
+        }
+        IFACEMETHOD(put_Source)(_In_opt_ ABI::Windows::Media::Playback::IMediaPlaybackSource* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Source(pValue);
+            });
+        }
+        IFACEMETHOD(get_Stretch)(_Out_ ABI::Microsoft::UI::Xaml::Media::Stretch* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Stretch(pValue);
+            });
+        }
+        IFACEMETHOD(put_Stretch)(ABI::Microsoft::UI::Xaml::Media::Stretch value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Stretch(value);
+            });
+        }
+        IFACEMETHOD(get_TransportControls)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_TransportControls(ppValue);
+            });
+        }
+        IFACEMETHOD(put_TransportControls)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_TransportControls(pValue);
+            });
+        }
+        IFACEMETHOD(SetMediaPlayer)(_In_opt_ ABI::Windows::Media::Playback::IMediaPlayer* pMediaPlayer) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->SetMediaPlayer(pMediaPlayer);
+            });
+        }
     };
 }
 #pragma endregion

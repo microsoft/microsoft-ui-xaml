@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CalendarViewDayItemChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::CalendarViewDayItemChangingEventArgsGenerated::QueryInterfaceI
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemChangingEventArgsGenerated::get_InRecycleQueue(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_inRecycleQueue, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewDayItemChangingEventArgsGenerated::put_InRecycleQueue(BOOLEAN value)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemChangingEventArgsGenerated::get_Item(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItem** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pItem.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewDayItemChangingEventArgsGenerated::put_Item(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItem* pValue)
 {
@@ -81,12 +90,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemChangingEventArgsGenerated::get_Phase(_Out_ UINT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_phase, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewDayItemChangingEventArgsGenerated::put_Phase(UINT value)
 {
@@ -134,6 +147,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarViewDayItemChangingEventArgsGenerated::RegisterUpdateCallback(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewDayItemChangingEventArgs*>* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -148,9 +163,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewDayItemChangingEventArgs_RegisterUpdateCallback", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewDayItemChangingEventArgsGenerated::RegisterUpdateCallbackWithPhase(UINT callbackPhase, _In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewDayItemChangingEventArgs*>* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -165,6 +184,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewDayItemChangingEventArgs_RegisterUpdateCallbackWithPhase", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarViewDayItemChangingEventArgsGenerated::ResetLifetime()
 {

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TryStartConnectedAnimationOperation.h"
 #include "ConnectedAnimationService.g.h"
 
@@ -104,8 +105,13 @@ void TryStartConnectedAnimationOperation::OnClose()
 STDMETHODIMP TryStartConnectedAnimationOperation::GetResults(
     _Out_ boolean *result)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *result = m_result;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::GetAnimationElement(_Outptr_ xaml::IUIElement ** animationElement)

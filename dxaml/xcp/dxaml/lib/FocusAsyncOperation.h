@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -28,20 +29,35 @@ namespace DirectUI
 
         IFACEMETHOD(put_Completed)(_In_ wf::IAsyncOperationCompletedHandler<xaml_input::FocusMovementResult*>* completedHandler) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return this->PutOnComplete(completedHandler);
-        }
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_ wf::IAsyncOperationCompletedHandler<xaml_input::FocusMovementResult*>** completedHandler) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return this->GetOnComplete(completedHandler);
-        }
+
+    });
+}
 
         IFACEMETHOD(GetResults)(_Outptr_result_maybenull_ xaml_input::IFocusMovementResult** focusMovementResult)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *focusMovementResult = nullptr;
             IFC_RETURN(m_focusMovementResult.CopyTo(focusMovementResult));
             return S_OK;
-        }
+
+    });
+}
 
         _Check_return_ HRESULT CoreSetResults(_In_ Focus::FocusMovementResult coreFocusMovementResult) override
         {

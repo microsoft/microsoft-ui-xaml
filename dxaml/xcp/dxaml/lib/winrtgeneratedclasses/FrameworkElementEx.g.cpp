@@ -50,87 +50,171 @@ HRESULT DirectUI::FrameworkElementEx::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_ActualHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_ActualHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_ActualWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_ActualWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_Children(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::UIElement*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Children, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_Height(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Height, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_Height(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Height, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_HorizontalAlignment(_Out_ ABI::Microsoft::UI::Xaml::HorizontalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_HorizontalAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_HorizontalAlignment(ABI::Microsoft::UI::Xaml::HorizontalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_HorizontalAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_Margin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Margin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_Margin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Margin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_MaxHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MaxHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_MaxHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MaxHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_MaxWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MaxWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_MaxWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MaxWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_MinHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MinHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_MinHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MinHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_MinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MinWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_MinWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_MinWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_VerticalAlignment(_Out_ ABI::Microsoft::UI::Xaml::VerticalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_VerticalAlignment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_VerticalAlignment(ABI::Microsoft::UI::Xaml::VerticalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_VerticalAlignment, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::get_Width(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Width, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkElementEx::put_Width(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FrameworkElementEx_Width, value));
+    });
+
 }
 
 // Events.
@@ -164,6 +248,8 @@ HRESULT DirectUI::FrameworkElementExFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IFrameworkElementEx** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     if (!Feature_Xaml2018::IsEnabled()) IFC_RETURN(E_NOTIMPL);
 
 #if DBG
@@ -185,52 +271,86 @@ IFACEMETHODIMP DirectUI::FrameworkElementExFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_ActualWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_ActualWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_ActualWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_ActualHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_ActualHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_ActualHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_WidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Width, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Width, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_HeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Height, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Height, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_MinWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MinWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MinWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_MaxWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MaxWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MaxWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_MinHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MinHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MinHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_MaxHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MaxHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_MaxHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_HorizontalAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_HorizontalAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_HorizontalAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_VerticalAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_VerticalAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_VerticalAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::FrameworkElementExFactory::get_MarginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Margin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FrameworkElementEx_Margin, ppValue));
+    });
 }
 
 

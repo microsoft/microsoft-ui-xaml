@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PropertyMetadata_GUID "c967f75b-2b94-4121-b3f1-5486b763364a"

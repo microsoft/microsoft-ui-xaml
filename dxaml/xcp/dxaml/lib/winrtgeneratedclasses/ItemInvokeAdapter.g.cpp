@@ -47,6 +47,8 @@ HRESULT DirectUI::ItemInvokeAdapterGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Methods.
 IFACEMETHODIMP DirectUI::ItemInvokeAdapterGenerated::Invoke()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -61,6 +63,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ItemInvokeAdapter_Invoke", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

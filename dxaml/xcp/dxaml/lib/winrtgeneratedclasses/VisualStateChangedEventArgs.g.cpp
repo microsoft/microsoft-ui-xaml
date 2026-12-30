@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "VisualStateChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::VisualStateChangedEventArgs::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_OldState(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVisualState** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -66,9 +69,13 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_OldState(_Outptr_resul
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_OldState(_In_opt_ ABI::Microsoft::UI::Xaml::IVisualState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -82,9 +89,13 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_OldState(_In_opt_ ABI:
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_NewState(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVisualState** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -100,9 +111,13 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_NewState(_Outptr_resul
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_NewState(_In_opt_ ABI::Microsoft::UI::Xaml::IVisualState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -116,9 +131,13 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_NewState(_In_opt_ ABI:
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_Control(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IControl** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -134,9 +153,13 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::get_Control(_Outptr_result
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_Control(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControl* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -150,6 +173,8 @@ IFACEMETHODIMP DirectUI::VisualStateChangedEventArgs::put_Control(_In_opt_ ABI::
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

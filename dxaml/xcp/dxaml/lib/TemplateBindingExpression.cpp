@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TemplateBindingExpression.h"
 #include "Control.g.h"
 #include "ContentControl.g.h"
@@ -419,12 +420,17 @@ IFACEMETHODIMP TemplateBindingExpression::Invoke(
     _In_ xaml::IDependencyObject* pSender,
     _In_ const CDependencyProperty* pDP)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (pDP->GetIndex() == m_pSourceProperty->GetIndex())
     {
         IFC_RETURN(OnSourcePropertyChanged());
     }
 
     return S_OK;
+
+    });
 }
 
 // QueryInterfaceImpl override to expose IDPChangedEventHandler

@@ -50,88 +50,164 @@ HRESULT DirectUI::SplitViewGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_CompactPaneLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_CompactPaneLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_CompactPaneLength(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_CompactPaneLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_Content(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_Content, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_Content(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_Content, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_DisplayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::SplitViewDisplayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_DisplayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_DisplayMode(ABI::Microsoft::UI::Xaml::Controls::SplitViewDisplayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_DisplayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_IsPaneOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_IsPaneOpen, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_IsPaneOpen(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_IsPaneOpen, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_OpenPaneLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_OpenPaneLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_OpenPaneLength(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_OpenPaneLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_Pane(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_Pane, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_Pane(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_Pane, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_PaneBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_PaneBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_PaneBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_PaneBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_PanePlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::SplitViewPanePlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_PanePlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::put_PanePlacement(ABI::Microsoft::UI::Xaml::Controls::SplitViewPanePlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SplitView_PanePlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SplitViewGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISplitViewTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitView_TemplateSettings, ppValue));
+    });
+
 }
 
 // Events.
@@ -157,6 +233,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneClosed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneClosedEventSourceType* pEventSource = nullptr;
 
@@ -169,10 +247,13 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneClosed(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneClosed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>*)tToken.value;
@@ -189,6 +270,7 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneClosed(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::SplitViewGenerated::GetPaneClosingEventSourceNoRef(_Outptr_ PaneClosingEventSourceType** ppEventSource)
 {
@@ -212,6 +294,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneClosing(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, ABI::Microsoft::UI::Xaml::Controls::SplitViewPaneClosingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneClosingEventSourceType* pEventSource = nullptr;
 
@@ -224,10 +308,13 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneClosing(_In_ ABI::Windows::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneClosing(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneClosingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, ABI::Microsoft::UI::Xaml::Controls::SplitViewPaneClosingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, ABI::Microsoft::UI::Xaml::Controls::SplitViewPaneClosingEventArgs*>*)tToken.value;
@@ -244,6 +331,7 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneClosing(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::SplitViewGenerated::GetPaneOpenedEventSourceNoRef(_Outptr_ PaneOpenedEventSourceType** ppEventSource)
 {
@@ -267,6 +355,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneOpened(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneOpenedEventSourceType* pEventSource = nullptr;
 
@@ -279,10 +369,13 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneOpened(_In_ ABI::Windows::F
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneOpened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneOpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>*)tToken.value;
@@ -299,6 +392,7 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneOpened(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::SplitViewGenerated::GetPaneOpeningEventSourceNoRef(_Outptr_ PaneOpeningEventSourceType** ppEventSource)
 {
@@ -322,6 +416,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneOpening(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneOpeningEventSourceType* pEventSource = nullptr;
 
@@ -334,10 +430,13 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::add_PaneOpening(_In_ ABI::Windows::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneOpening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PaneOpeningEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SplitView*, IInspectable*>*)tToken.value;
@@ -354,11 +453,14 @@ IFACEMETHODIMP DirectUI::SplitViewGenerated::remove_PaneOpening(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::SplitViewGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -375,6 +477,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SplitView_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SplitViewFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -400,6 +504,8 @@ HRESULT DirectUI::SplitViewFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Factory methods.
 IFACEMETHODIMP DirectUI::SplitViewFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISplitView** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -420,48 +526,79 @@ IFACEMETHODIMP DirectUI::SplitViewFactory::CreateInstance(_In_opt_ IInspectable*
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_ContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_Content, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_Content, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_PaneProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_Pane, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_Pane, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_IsPaneOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_IsPaneOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_IsPaneOpen, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_OpenPaneLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_OpenPaneLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_OpenPaneLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_CompactPaneLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_CompactPaneLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_CompactPaneLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_PanePlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_PanePlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_PanePlacement, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_DisplayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_DisplayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_DisplayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_TemplateSettingsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_TemplateSettings, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_TemplateSettings, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_PaneBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_PaneBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_PaneBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SplitViewFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SplitView_LightDismissOverlayMode, ppValue));
+    });
 }
 
 // Attached properties.

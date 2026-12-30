@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DataErrorsChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,20 +48,28 @@ HRESULT DirectUI::DataErrorsChangedEventArgs::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::DataErrorsChangedEventArgs::get_PropertyName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_pPropertyName.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DataErrorsChangedEventArgs::put_PropertyName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(m_pPropertyName.Set(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
@@ -84,12 +93,15 @@ HRESULT DirectUI::DataErrorsChangedEventArgsFactory::QueryInterfaceImpl(_In_ REF
 // Factory methods.
 IFACEMETHODIMP DirectUI::DataErrorsChangedEventArgsFactory::CreateInstance(_In_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(name, "name");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(name, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

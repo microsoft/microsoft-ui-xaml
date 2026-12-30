@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ManipulationDelta_GUID "5ddadc0d-abfc-4738-b4aa-c7fbaad1cb6b"

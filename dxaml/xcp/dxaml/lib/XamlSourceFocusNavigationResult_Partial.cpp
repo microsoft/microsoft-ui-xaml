@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include <NavigateFocusResult.h>
 
@@ -20,10 +21,16 @@ namespace DirectUI
     public:
         IFACEMETHOD(CreateInstance)(_In_ boolean focusMoved, _Outptr_ IXamlSourceFocusNavigationResult** ppInstance)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             wrl::ComPtr<IXamlSourceFocusNavigationResult> result = wrl::Make<NavigateFocusResult>(!!focusMoved);
             IFC_RETURN(result.CopyTo(ppInstance));
             return S_OK;
-        }
+
+
+    });
+}
     };
 
     _Check_return_ IActivationFactory* CreateActivationFactory_XamlSourceFocusNavigationResult()

@@ -43,12 +43,20 @@ HRESULT DirectUI::StateTrigger::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Properties.
 IFACEMETHODIMP DirectUI::StateTrigger::get_IsActive(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::StateTrigger_IsActive, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::StateTrigger::put_IsActive(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::StateTrigger_IsActive, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::StateTriggerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::StateTriggerFactory::get_IsActiveProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::StateTrigger_IsActive, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::StateTrigger_IsActive, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include "MuxcTraceLogging.h"
 #include "common.h"
 #include "TableViewGroupHeader.h"
 #include "TableView.h"
@@ -122,6 +123,9 @@ namespace
         // A detached group element still names its group: once its header recycles, it resolves by identity.
         int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> int32_t
+    {
+
             try
             {
                 if (auto const header = TryBoundHeader().first)
@@ -138,7 +142,9 @@ namespace
             {
                 return -1;
             }
-        }
+
+    });
+}
 
     private:
         winrt::AutomationPeer HeaderPeer()

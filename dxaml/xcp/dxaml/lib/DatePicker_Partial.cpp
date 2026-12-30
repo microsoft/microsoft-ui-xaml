@@ -9,6 +9,7 @@
 //      to provide a standardized, touch-based XAML control for selecting localized dates.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DatePicker.g.h"
 #include "ComboBox.g.h"
 #include "Selector.g.h"
@@ -292,6 +293,9 @@ _Check_return_ HRESULT DatePicker::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArg
 IFACEMETHODIMP
 DatePicker::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ISelector> spDayPicker;
     ctl::ComPtr<ISelector> spMonthPicker;
@@ -504,6 +508,8 @@ DatePicker::OnApplyTemplate()
 Cleanup:
     m_isInitializing = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // Clears the ItemsSource and SelectedItem properties of the selectors.
@@ -2397,6 +2403,9 @@ Cleanup:
 // Create DatePickerAutomationPeer to represent the DatePicker.
 IFACEMETHODIMP DatePicker::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IDatePickerAutomationPeer> spDatePickerAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IDatePickerAutomationPeerFactory> spDatePickerAPFactory;
@@ -2417,6 +2426,8 @@ IFACEMETHODIMP DatePicker::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT DatePicker::GetSelectedDateAsString(_Out_ HSTRING* strPlainText)

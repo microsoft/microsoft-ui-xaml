@@ -77,6 +77,8 @@ _Check_return_ HRESULT DirectUI::XamlOptionalChangesFactory::CheckActivationAllo
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlOptionalChangesFactory::EnableChange(ABI::Microsoft::UI::Xaml::Settings::XamlChangeId changeId, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -92,9 +94,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlOptionalChanges_EnableChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlOptionalChangesFactory::DisableChange(ABI::Microsoft::UI::Xaml::Settings::XamlChangeId changeId, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -110,9 +116,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlOptionalChanges_DisableChange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlOptionalChangesFactory::IsChangeEnabled(ABI::Microsoft::UI::Xaml::Settings::XamlChangeId changeId, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -128,9 +138,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlOptionalChanges_IsChangeEnabled", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlOptionalChangesFactory::Lock(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -146,9 +160,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlOptionalChanges_Lock", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlOptionalChangesFactory::IsLocked(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -164,6 +182,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlOptionalChanges_IsLocked", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

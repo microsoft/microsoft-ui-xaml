@@ -52,18 +52,27 @@ _Check_return_ HRESULT DirectUI::XamlBindingHelperFactoryGenerated::SetDataTempl
 
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::get_DataTemplateComponentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::XamlBindingHelper_DataTemplateComponent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::XamlBindingHelper_DataTemplateComponent, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::GetDataTemplateComponent(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Markup::IDataTemplateComponent** ppValue)
 {
-    RRETURN(GetDataTemplateComponentStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetDataTemplateComponentStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetDataTemplateComponent(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Markup::IDataTemplateComponent* pValue)
 {
-    RRETURN(SetDataTemplateComponentStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetDataTemplateComponentStatic(pElement, pValue));
+    });
 }
 
 // Static properties.
@@ -71,6 +80,8 @@ IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetDataTemplateCompo
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SuspendRendering(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pTarget)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -85,9 +96,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SuspendRendering", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::ResumeRendering(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pTarget)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -102,9 +117,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_ResumeRendering", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::ConvertValue(ABI::Windows::UI::Xaml::Interop::TypeName type, _In_ IInspectable* pValue, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -121,9 +140,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_ConvertValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromString(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, _In_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -140,9 +163,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromString", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromBoolean(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -158,9 +185,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromBoolean", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromChar16(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, WCHAR value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -176,9 +207,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromChar16", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromDateTime(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::Foundation::DateTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -194,9 +229,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromDateTime", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromDouble(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -212,9 +251,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromDouble", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromInt32(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -230,9 +273,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromInt32", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromUInt32(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, UINT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -248,9 +295,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromUInt32", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromInt64(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, INT64 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -266,9 +317,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromInt64", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromUInt64(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, UINT64 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -284,9 +339,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromUInt64", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromSingle(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, FLOAT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -302,9 +361,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromSingle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromPoint(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -320,9 +383,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromRect(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::Foundation::Rect value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -338,9 +405,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromRect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromSize(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::Foundation::Size value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -356,9 +427,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromSize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromTimeSpan(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::Foundation::TimeSpan value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -374,9 +449,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromTimeSpan", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromByte(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, BYTE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -392,9 +471,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromByte", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromUri(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, _In_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -411,9 +494,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromUri", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromObject(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, _In_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -430,9 +517,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromObject", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromThickness(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -448,9 +539,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromThickness", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromCornerRadius(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -466,9 +561,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromCornerRadius", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlBindingHelperFactoryGenerated::SetPropertyFromColor(_In_ IInspectable* pDependencyObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pPropertyToSet, ABI::Windows::UI::Color value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -484,6 +583,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlBindingHelper_SetPropertyFromColor", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

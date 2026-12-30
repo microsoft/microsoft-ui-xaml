@@ -43,30 +43,54 @@ HRESULT DirectUI::SwipeHintThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::get_TargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_TargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::put_TargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_TargetName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::get_ToHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_ToHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::put_ToHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_ToHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::get_ToVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_ToVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationGenerated::put_ToVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SwipeHintThemeAnimation_ToVerticalOffset, value));
+    });
+
 }
 
 // Events.
@@ -94,15 +118,24 @@ HRESULT DirectUI::SwipeHintThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationFactory::get_TargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_TargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_TargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationFactory::get_ToHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_ToHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_ToHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SwipeHintThemeAnimationFactory::get_ToVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_ToVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwipeHintThemeAnimation_ToVerticalOffset, ppValue));
+    });
 }
 
 // Attached properties.

@@ -438,62 +438,102 @@ _Check_return_ HRESULT DesktopWindowImpl::ResolveWindowWeakReference(_Outptr_res
 
 IFACEMETHODIMP DesktopWindowImpl::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UpdateWindowWeakReference());
     IFC_RETURN(m_activatedEventSource.Add(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::remove_Activated(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_activatedEventSource.Remove(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::add_Closed(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UpdateWindowWeakReference());
     IFC_RETURN(m_closedEventSource.Add(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::remove_Closed(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_closedEventSource.Remove(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UpdateWindowWeakReference());
     IFC_RETURN(m_sizeChangedEventSource.Add(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::remove_SizeChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_sizeChangedEventSource.Remove(token));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::add_VisibilityChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UpdateWindowWeakReference());
     IFC_RETURN(m_visibilityChangedEventSource.Add(pHandler, pToken));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::remove_VisibilityChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_visibilityChangedEventSource.Remove(token));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::get_PlacementIdImpl(_Out_ HSTRING* value)
@@ -2572,6 +2612,9 @@ _Check_return_ HRESULT DesktopWindowImpl::SetTitleBarImpl(_In_ xaml::IUIElement*
 
 IFACEMETHODIMP DesktopWindowImpl::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *systemBackdropBrush = nullptr;
 
     if (m_desktopWindowXamlSource)
@@ -2580,13 +2623,20 @@ IFACEMETHODIMP DesktopWindowImpl::get_SystemBackdrop(_Outptr_result_maybenull_ A
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowImpl::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(m_desktopWindowXamlSource->put_SystemBackdrop(systemBackdropBrush));
     IFC_RETURN(SetXamlIslandRootBackground(systemBackdropBrush, nullptr));
     return S_OK;
+
+    });
 }
 
 void DesktopWindowImpl::MakeWindowRTL()

@@ -43,12 +43,20 @@ HRESULT DirectUI::FlipViewGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::FlipViewGenerated::get_UseTouchAnimationsForAllNavigation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::FlipView_UseTouchAnimationsForAllNavigation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::FlipViewGenerated::put_UseTouchAnimationsForAllNavigation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::FlipView_UseTouchAnimationsForAllNavigation, value));
+    });
+
 }
 
 // Events.
@@ -78,6 +86,8 @@ HRESULT DirectUI::FlipViewFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Factory methods.
 IFACEMETHODIMP DirectUI::FlipViewFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IFlipView** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -98,12 +108,16 @@ IFACEMETHODIMP DirectUI::FlipViewFactory::CreateInstance(_In_opt_ IInspectable* 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::FlipViewFactory::get_UseTouchAnimationsForAllNavigationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlipView_UseTouchAnimationsForAllNavigation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::FlipView_UseTouchAnimationsForAllNavigation, ppValue));
+    });
 }
 
 // Attached properties.

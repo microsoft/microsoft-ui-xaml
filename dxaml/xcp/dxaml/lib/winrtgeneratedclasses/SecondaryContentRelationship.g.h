@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __SecondaryContentRelationship_GUID "017b1a2a-1b24-42f2-9474-2051514b13da"

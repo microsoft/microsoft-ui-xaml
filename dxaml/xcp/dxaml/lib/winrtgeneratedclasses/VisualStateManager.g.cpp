@@ -59,6 +59,8 @@ HRESULT DirectUI::VisualStateManagerGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Methods.
 IFACEMETHODIMP DirectUI::VisualStateManagerGenerated::GoToStateCore(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControl* pControl, _In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pTemplateRoot, _In_opt_ HSTRING stateName, _In_opt_ ABI::Microsoft::UI::Xaml::IVisualStateGroup* pGroup, _In_opt_ ABI::Microsoft::UI::Xaml::IVisualState* pState, BOOLEAN useTransitions, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,6 +78,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VisualStateManager_GoToStateCore", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::VisualStateManagerGenerated::GoToStateCoreProtected(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControl* pControl, _In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pTemplateRoot, _In_opt_ HSTRING stateName, _In_opt_ ABI::Microsoft::UI::Xaml::IVisualStateGroup* pGroup, _In_opt_ ABI::Microsoft::UI::Xaml::IVisualState* pState, BOOLEAN useTransitions, _Out_ BOOLEAN* pReturnValue)
@@ -101,6 +105,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::VisualStateManagerGenerated::RaiseCurrentStateChanged(_In_ ABI::Microsoft::UI::Xaml::IVisualStateGroup* pStateGroup, _In_ ABI::Microsoft::UI::Xaml::IVisualState* pOldState, _In_ ABI::Microsoft::UI::Xaml::IVisualState* pNewState, _In_ ABI::Microsoft::UI::Xaml::Controls::IControl* pControl)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -119,9 +125,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VisualStateManager_RaiseCurrentStateChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VisualStateManagerGenerated::RaiseCurrentStateChanging(_In_ ABI::Microsoft::UI::Xaml::IVisualStateGroup* pStateGroup, _In_ ABI::Microsoft::UI::Xaml::IVisualState* pOldState, _In_ ABI::Microsoft::UI::Xaml::IVisualState* pNewState, _In_ ABI::Microsoft::UI::Xaml::Controls::IControl* pControl)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -140,6 +150,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VisualStateManager_RaiseCurrentStateChanging", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::VisualStateManagerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -165,6 +177,8 @@ HRESULT DirectUI::VisualStateManagerFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IVisualStateManager** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -185,6 +199,7 @@ IFACEMETHODIMP DirectUI::VisualStateManagerFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -204,12 +219,18 @@ _Check_return_ HRESULT DirectUI::VisualStateManagerFactory::SetVisualStateGroups
 
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::GetVisualStateGroups(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pObj, _Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::VisualStateGroup*>** ppValue)
 {
-    RRETURN(GetVisualStateGroupsStatic(pObj, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetVisualStateGroupsStatic(pObj, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::SetVisualStateGroups(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pObj, _In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::VisualStateGroup*>* pValue)
 {
-    RRETURN(SetVisualStateGroupsStatic(pObj, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetVisualStateGroupsStatic(pObj, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::VisualStateManagerFactory::GetCustomVisualStateManagerStatic(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pObj, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVisualStateManager** ppValue)
 {
@@ -224,18 +245,27 @@ _Check_return_ HRESULT DirectUI::VisualStateManagerFactory::SetCustomVisualState
 
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::get_CustomVisualStateManagerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VisualStateManager_CustomVisualStateManager, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VisualStateManager_CustomVisualStateManager, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::GetCustomVisualStateManager(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pObj, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVisualStateManager** ppValue)
 {
-    RRETURN(GetCustomVisualStateManagerStatic(pObj, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetCustomVisualStateManagerStatic(pObj, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::SetCustomVisualStateManager(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pObj, _In_opt_ ABI::Microsoft::UI::Xaml::IVisualStateManager* pValue)
 {
-    RRETURN(SetCustomVisualStateManagerStatic(pObj, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetCustomVisualStateManagerStatic(pObj, pValue));
+    });
 }
 
 // Static properties.
@@ -243,6 +273,8 @@ IFACEMETHODIMP DirectUI::VisualStateManagerFactory::SetCustomVisualStateManager(
 // Static methods.
 IFACEMETHODIMP DirectUI::VisualStateManagerFactory::GoToState(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControl* pControl, _In_opt_ HSTRING stateName, BOOLEAN useTransitions, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -258,6 +290,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "VisualStateManager_GoToState", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

@@ -43,30 +43,54 @@ HRESULT DirectUI::PerspectiveTransform3D::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::get_Depth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_Depth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::put_Depth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_Depth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::get_OffsetX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_OffsetX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::put_OffsetX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_OffsetX, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::get_OffsetY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_OffsetY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3D::put_OffsetY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PerspectiveTransform3D_OffsetY, value));
+    });
+
 }
 
 // Events.
@@ -94,15 +118,24 @@ HRESULT DirectUI::PerspectiveTransform3DFactory::QueryInterfaceImpl(_In_ REFIID 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PerspectiveTransform3DFactory::get_DepthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_Depth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_Depth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3DFactory::get_OffsetXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_OffsetX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_OffsetX, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PerspectiveTransform3DFactory::get_OffsetYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_OffsetY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PerspectiveTransform3D_OffsetY, ppValue));
+    });
 }
 
 // Attached properties.

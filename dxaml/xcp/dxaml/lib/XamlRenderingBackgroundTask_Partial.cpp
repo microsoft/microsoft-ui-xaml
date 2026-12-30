@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "XamlRenderingBackgroundTask.g.h"
 #include "BackgroundTaskFrameworkContext.h"
 #include <windows.ui.core.corewindow-defs.h>
@@ -66,6 +67,9 @@ IFACEMETHODIMP
 XamlRenderingBackgroundTask::Run(
     _In_ wab::IBackgroundTaskInstance* pTaskInstance)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_UNEXPECTED, ERROR_XAMLRENDERINGBACKGROUNDTASK_NOT_AVAILABLE_IN_WINUI3));
 
     ctl::ComPtr<wuc::ICoreDispatcher> spCoreDispatcher;
@@ -95,6 +99,8 @@ XamlRenderingBackgroundTask::Run(
     }
 
     return S_OK;
+
+    });
 }
 
 //-------------------------------------------------------------------------

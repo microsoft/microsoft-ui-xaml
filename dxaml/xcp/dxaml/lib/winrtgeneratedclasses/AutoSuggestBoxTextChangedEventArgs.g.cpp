@@ -43,12 +43,20 @@ HRESULT DirectUI::AutoSuggestBoxTextChangedEventArgsGenerated::QueryInterfaceImp
 // Properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxTextChangedEventArgsGenerated::get_Reason(_Out_ ABI::Microsoft::UI::Xaml::Controls::AutoSuggestionBoxTextChangeReason* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBoxTextChangedEventArgs_Reason, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxTextChangedEventArgsGenerated::put_Reason(ABI::Microsoft::UI::Xaml::Controls::AutoSuggestionBoxTextChangeReason value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBoxTextChangedEventArgs_Reason, value));
+    });
+
 }
 
 // Events.
@@ -56,6 +64,8 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxTextChangedEventArgsGenerated::put_Reason
 // Methods.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxTextChangedEventArgsGenerated::CheckCurrent(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -72,6 +82,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "AutoSuggestBoxTextChangedEventArgs_CheckCurrent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::AutoSuggestBoxTextChangedEventArgsFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -95,7 +107,10 @@ HRESULT DirectUI::AutoSuggestBoxTextChangedEventArgsFactory::QueryInterfaceImpl(
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxTextChangedEventArgsFactory::get_ReasonProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBoxTextChangedEventArgs_Reason, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBoxTextChangedEventArgs_Reason, ppValue));
+    });
 }
 
 // Attached properties.

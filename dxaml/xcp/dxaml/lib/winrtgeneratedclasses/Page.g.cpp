@@ -51,16 +51,28 @@ HRESULT DirectUI::PageGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::PageGenerated::get_BottomAppBar(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IAppBar** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Page_BottomAppBar, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PageGenerated::put_BottomAppBar(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IAppBar* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Page_BottomAppBar, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PageGenerated::get_Frame(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IFrame** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Page_Frame, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PageGenerated::put_Frame(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IFrame* pValue)
 {
@@ -69,15 +81,25 @@ _Check_return_ HRESULT DirectUI::PageGenerated::put_Frame(_In_opt_ ABI::Microsof
 }
 IFACEMETHODIMP DirectUI::PageGenerated::get_NavigationCacheMode(_Out_ ABI::Microsoft::UI::Xaml::Navigation::NavigationCacheMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Page_NavigationCacheMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PageGenerated::put_NavigationCacheMode(ABI::Microsoft::UI::Xaml::Navigation::NavigationCacheMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Page_NavigationCacheMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PageGenerated::get_TopAppBar(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IAppBar** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -85,9 +107,13 @@ IFACEMETHODIMP DirectUI::PageGenerated::get_TopAppBar(_Outptr_result_maybenull_ 
     IFC(static_cast<Page*>(this)->get_TopAppBarImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PageGenerated::put_TopAppBar(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IAppBar* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -95,6 +121,8 @@ IFACEMETHODIMP DirectUI::PageGenerated::put_TopAppBar(_In_opt_ ABI::Microsoft::U
     IFC(static_cast<Page*>(this)->put_TopAppBarImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -102,6 +130,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::PageGenerated::OnNavigatedFrom(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigationEventArgs* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -117,6 +147,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Page_OnNavigatedFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::PageGenerated::OnNavigatedFromProtected(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigationEventArgs* pE)
@@ -142,6 +174,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PageGenerated::OnNavigatedTo(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigationEventArgs* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -157,6 +191,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Page_OnNavigatedTo", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::PageGenerated::OnNavigatedToProtected(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigationEventArgs* pE)
@@ -182,6 +218,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PageGenerated::OnNavigatingFrom(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigatingCancelEventArgs* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -197,6 +235,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Page_OnNavigatingFrom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::PageGenerated::OnNavigatingFromProtected(_In_ ABI::Microsoft::UI::Xaml::Navigation::INavigatingCancelEventArgs* pE)
@@ -244,6 +284,8 @@ HRESULT DirectUI::PageFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // Factory methods.
 IFACEMETHODIMP DirectUI::PageFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IPage** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -264,21 +306,31 @@ IFACEMETHODIMP DirectUI::PageFactory::CreateInstance(_In_opt_ IInspectable* pOut
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PageFactory::get_FrameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_Frame, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_Frame, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::PageFactory::get_TopAppBarProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_TopAppBar, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_TopAppBar, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PageFactory::get_BottomAppBarProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_BottomAppBar, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Page_BottomAppBar, ppValue));
+    });
 }
 
 // Attached properties.

@@ -40,6 +40,8 @@ HRESULT DirectUI::XamlReaderFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlReaderFactory::Load(_In_ HSTRING xaml, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -56,9 +58,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlReader_Load", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlReaderFactory::LoadWithInitialTemplateValidation(_In_ HSTRING xaml, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -75,6 +81,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlReader_LoadWithInitialTemplateValidation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

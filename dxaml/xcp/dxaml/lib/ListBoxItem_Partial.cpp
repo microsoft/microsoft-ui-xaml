@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListBoxItem.g.h"
 #include "ListBoxItemAutomationPeer.g.h"
 #include "Selector.g.h"
@@ -68,6 +69,9 @@ Cleanup:
 IFACEMETHODIMP
 ListBoxItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListBoxItemGenerated::OnApplyTemplate());
@@ -77,6 +81,8 @@ ListBoxItem::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
@@ -84,6 +90,9 @@ IFACEMETHODIMP
 ListBoxItem::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bHandled = FALSE;
     BOOLEAN bIsLeftButtonPressed = FALSE;
@@ -114,6 +123,8 @@ ListBoxItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
@@ -121,6 +132,9 @@ IFACEMETHODIMP
 ListBoxItem::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<Selector> spParentSelector;
     GestureModes gestureFollowing = GestureModes::None;
@@ -153,6 +167,8 @@ ListBoxItem::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListBoxItem::OnRightTappedUnhandled(
@@ -209,6 +225,9 @@ IFACEMETHODIMP
 ListBoxItem::OnPointerEntered(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
 
@@ -225,6 +244,8 @@ ListBoxItem::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExited event handler.
@@ -232,6 +253,9 @@ IFACEMETHODIMP
 ListBoxItem::OnPointerExited(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(ListBoxItemGenerated::OnPointerExited(pArgs));
     //No PointerCapture so PointerExit, the item is no longer pressed.
@@ -242,12 +266,17 @@ ListBoxItem::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerCaptureLost event handler.
 IFACEMETHODIMP ListBoxItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(ListBoxItemGenerated::OnPointerCaptureLost(pArgs));
     //No PointerCapture so PointerExit, the item is no longer pressed.
@@ -258,6 +287,8 @@ IFACEMETHODIMP ListBoxItem::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the IsEnabled property changes.
@@ -287,6 +318,9 @@ IFACEMETHODIMP
 ListBoxItem::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -303,6 +337,8 @@ ListBoxItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
@@ -310,6 +346,9 @@ IFACEMETHODIMP
 ListBoxItem::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -326,11 +365,16 @@ ListBoxItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Create ListBoxItemAutomationPeer to represent the ListBoxItem.
 IFACEMETHODIMP ListBoxItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IListBoxItemAutomationPeer> spListBoxItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IListBoxItemAutomationPeerFactory> spListBoxItemAPFactory;
@@ -348,6 +392,8 @@ IFACEMETHODIMP ListBoxItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peer
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when we got or lost focus

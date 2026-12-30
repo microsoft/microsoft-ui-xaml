@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FindNextElementOptions_GUID "c5856b8c-e7dc-473f-8e34-d0c1dae9e482"

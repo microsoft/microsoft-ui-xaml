@@ -49,12 +49,20 @@ HRESULT DirectUI::IconSourceGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Properties.
 IFACEMETHODIMP DirectUI::IconSourceGenerated::get_Foreground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::IconSource_Foreground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::IconSourceGenerated::put_Foreground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::IconSource_Foreground, pValue));
+    });
+
 }
 
 // Events.
@@ -62,6 +70,8 @@ IFACEMETHODIMP DirectUI::IconSourceGenerated::put_Foreground(_In_opt_ ABI::Micro
 // Methods.
 IFACEMETHODIMP DirectUI::IconSourceGenerated::CreateIconElement(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IIconSourceOverrides* pVirtuals = NULL;
 
@@ -80,10 +90,14 @@ IFACEMETHODIMP DirectUI::IconSourceGenerated::CreateIconElement(_Outptr_ ABI::Mi
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::IconSourceGenerated::CreateIconElementCore(_Outptr_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -100,9 +114,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "IconSource_CreateIconElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::IconSourceGenerated::GetIconElementPropertyCore(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pIconSourceProperty, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -120,6 +138,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "IconSource_GetIconElementPropertyCore", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::IconSourceGenerated::GetIconElementPropertyCoreProtected(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pIconSourceProperty, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppReturnValue)
@@ -169,7 +189,10 @@ HRESULT DirectUI::IconSourceFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Dependency properties.
 IFACEMETHODIMP DirectUI::IconSourceFactory::get_ForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconSource_Foreground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::IconSource_Foreground, ppValue));
+    });
 }
 
 // Attached properties.

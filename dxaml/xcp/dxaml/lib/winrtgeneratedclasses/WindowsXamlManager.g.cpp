@@ -130,6 +130,8 @@ _Check_return_ HRESULT DirectUI::WindowsXamlManagerFactory::CheckActivationAllow
 // Static methods.
 IFACEMETHODIMP DirectUI::WindowsXamlManagerFactory::InitializeForCurrentThread(_Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -145,9 +147,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "WindowsXamlManager_InitializeForCurrentThread", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::WindowsXamlManagerFactory::GetForCurrentThread(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -163,6 +169,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "WindowsXamlManager_GetForCurrentThread", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

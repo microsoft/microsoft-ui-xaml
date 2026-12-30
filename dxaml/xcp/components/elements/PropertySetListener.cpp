@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PropertySetListener.h"
 #include <SimpleProperties.h>
 #include <UIElement.h>
@@ -152,6 +153,9 @@ IFACEMETHODIMP PropertySetListener::NotifySinglePropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     float value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     KnownPropertyIndex facadeID = m_propertyMapper.GetFacadeID(propertyId);
 
     switch(facadeID)
@@ -169,6 +173,8 @@ IFACEMETHODIMP PropertySetListener::NotifySinglePropertyChanged(
     m_pUIElementNoRef->UpdateHas3DDepth();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyVector2PropertyChanged(
@@ -176,7 +182,12 @@ IFACEMETHODIMP PropertySetListener::NotifyVector2PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector2 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyVector3PropertyChanged(
@@ -184,6 +195,9 @@ IFACEMETHODIMP PropertySetListener::NotifyVector3PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector3 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     KnownPropertyIndex facadeID = m_propertyMapper.GetFacadeID(propertyId);
 
     switch(facadeID)
@@ -210,6 +224,8 @@ IFACEMETHODIMP PropertySetListener::NotifyVector3PropertyChanged(
     m_pUIElementNoRef->UpdateHas3DDepth();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyVector4PropertyChanged(
@@ -217,7 +233,12 @@ IFACEMETHODIMP PropertySetListener::NotifyVector4PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector4 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyColorPropertyChanged(
@@ -225,7 +246,12 @@ IFACEMETHODIMP PropertySetListener::NotifyColorPropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wu::Color value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyMatrix3x2PropertyChanged(
@@ -233,7 +259,12 @@ IFACEMETHODIMP PropertySetListener::NotifyMatrix3x2PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Matrix3x2 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyMatrix4x4PropertyChanged(
@@ -241,6 +272,9 @@ IFACEMETHODIMP PropertySetListener::NotifyMatrix4x4PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Matrix4x4 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wfn::Matrix4x4 valueMatrix4x4 = *reinterpret_cast<wfn::Matrix4x4*>(&value);
     KnownPropertyIndex facadeID = m_propertyMapper.GetFacadeID(propertyId);
 
@@ -260,6 +294,8 @@ IFACEMETHODIMP PropertySetListener::NotifyMatrix4x4PropertyChanged(
     m_pUIElementNoRef->UpdateHas3DDepth();
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyBooleanPropertyChanged(
@@ -267,12 +303,22 @@ IFACEMETHODIMP PropertySetListener::NotifyBooleanPropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     boolean value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP PropertySetListener::NotifyReferencePropertyChanged(
     ixp::ICompositionObject* pTarget,
     ExpComp::ExpExpressionNotificationProperty propertyId)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }

@@ -48,21 +48,37 @@ HRESULT DirectUI::VirtualizingStackPanelGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::get_AreScrollSnapPointsRegular(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::put_AreScrollSnapPointsRegular(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::get_Orientation(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::VirtualizingStackPanel_Orientation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::put_Orientation(ABI::Microsoft::UI::Xaml::Controls::Orientation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::VirtualizingStackPanel_Orientation, value));
+    });
+
 }
 
 // Events.
@@ -88,6 +104,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::add_CleanUpVirtualizedItemEvent(_In_ ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CleanUpVirtualizedItemEventEventSourceType* pEventSource = nullptr;
 
@@ -100,10 +118,13 @@ IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::add_CleanUpVirtualized
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::remove_CleanUpVirtualizedItemEvent(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CleanUpVirtualizedItemEventEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventHandler*)tToken.value;
@@ -120,11 +141,14 @@ IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::remove_CleanUpVirtuali
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelGenerated::OnCleanUpVirtualizedItem(_In_ ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventArgs* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -140,6 +164,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingStackPanel_OnCleanUpVirtualizedItem", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::VirtualizingStackPanelGenerated::OnCleanUpVirtualizedItemProtected(_In_ ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventArgs* pE)
@@ -243,11 +269,17 @@ HRESULT DirectUI::VirtualizingStackPanelFactory::QueryInterfaceImpl(_In_ REFIID 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::get_AreScrollSnapPointsRegularProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_AreScrollSnapPointsRegular, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::get_OrientationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_Orientation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_Orientation, ppValue));
+    });
 }
 
 // Attached properties.
@@ -264,18 +296,27 @@ _Check_return_ HRESULT DirectUI::VirtualizingStackPanelFactory::SetVirtualizatio
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::get_VirtualizationModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_VirtualizationMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_VirtualizationMode, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::GetVirtualizationMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::Controls::VirtualizationMode* pValue)
 {
-    RRETURN(GetVirtualizationModeStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetVirtualizationModeStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::SetVirtualizationMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::Controls::VirtualizationMode value)
 {
-    RRETURN(SetVirtualizationModeStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetVirtualizationModeStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::VirtualizingStackPanelFactory::GetIsVirtualizingStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pO, _Out_ BOOLEAN* pValue)
 {
@@ -290,18 +331,27 @@ _Check_return_ HRESULT DirectUI::VirtualizingStackPanelFactory::SetIsVirtualizin
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::get_IsVirtualizingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_IsVirtualizing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::VirtualizingStackPanel_IsVirtualizing, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::GetIsVirtualizing(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pO, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetIsVirtualizingStatic(pO, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetIsVirtualizingStatic(pO, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::VirtualizingStackPanelFactory::SetIsVirtualizing(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pO, BOOLEAN value)
 {
-    RRETURN(SetIsVirtualizingStatic(pO, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetIsVirtualizingStatic(pO, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::VirtualizingStackPanelFactory::GetIsContainerGeneratedForInsertStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {

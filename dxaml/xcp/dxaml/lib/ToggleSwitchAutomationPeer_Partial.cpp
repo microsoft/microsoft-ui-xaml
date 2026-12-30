@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ToggleSwitchAutomationPeer.g.h"
 #include "ToggleSwitch.g.h"
 #include "ToggleButtonAutomationPeer.g.h"
@@ -60,6 +61,9 @@ ToggleSwitchAutomationPeer::~ToggleSwitchAutomationPeer()
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Toggle)
@@ -74,27 +78,42 @@ IFACEMETHODIMP ToggleSwitchAutomationPeer::GetPatternCore(_In_ xaml_automation_p
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ToggleSwitch")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // We return Button as ControlType as that's closest and follows same as Toggle Button, there is no ControlType exclusively for ToggleSwitch
     *pReturnValue = xaml_automation_peers::AutomationControlType_Button;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -102,10 +121,15 @@ IFACEMETHODIMP ToggleSwitchAutomationPeer::GetLocalizedControlTypeCore(_Out_ HST
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // If the control has an explicitly set UIA Name, use that
     // Otherwise we construct a Name from the Header text and the On/OffContent
     wrl_wrappers::HString baseName;
@@ -183,14 +207,21 @@ IFACEMETHODIMP ToggleSwitchAutomationPeer::GetNameCore(_Out_ HSTRING* returnValu
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ToggleSwitchAutomationPeer::GetClickablePointCore(_Out_ wf::Point* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml::IUIElement> owner;
     IFC_RETURN(get_Owner(&owner));
     IFC_RETURN(owner.Cast<ToggleSwitch>()->AutomationGetClickablePoint(returnValue));
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ToggleSwitchAutomationPeer::ToggleImpl()

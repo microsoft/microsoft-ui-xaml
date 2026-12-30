@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Hyperlink.h"
 #include "HyperlinkAutomationPeer.g.h"
 #include "HyperLink.g.h"
@@ -17,6 +18,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *ppReturnValue = nullptr;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Invoke)
@@ -30,23 +34,38 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetPatternCore(_In_ xaml_automation_peer
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 
     return (wrl_wrappers::HStringReference(STR_LEN_PAIR(L"Hyperlink")).CopyTo(pReturnValue));
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Hyperlink;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xaml_automation_peers::AccessibilityView accessibilityView = xaml_automation_peers::AccessibilityView_Content;
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -56,17 +75,27 @@ IFACEMETHODIMP HyperlinkAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* retu
     *returnValue = accessibilityView == xaml_automation_peers::AccessibilityView_Content;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::IsControlElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = TRUE;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XUINT32 length = 0;
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     ctl::ComPtr<wf::IUriRuntimeClass> spUri;
@@ -106,25 +135,40 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetNameCore(_Out_ HSTRING* pReturnValue)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetAcceleratorKeyStatic(spOwner.Cast<Hyperlink>(), returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> value;
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     xaml::IDependencyProperty* prop = nullptr;
@@ -150,10 +194,15 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnVa
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
@@ -171,40 +220,60 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* retur
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetHelpTextStatic(spOwner.Cast<Hyperlink>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetItemStatusCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetItemStatusStatic(spOwner.Cast<Hyperlink>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetItemTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetItemTypeStatic(spOwner.Cast<Hyperlink>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetLabeledByCore(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     ctl::ComPtr<IUIElement> spLabeledByUie;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -216,16 +285,23 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetLabeledByCore(_Outptr_ xaml_automatio
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetLiveSettingCore(_Out_ xaml_automation_peers::AutomationLiveSetting* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetLiveSettingStatic(spOwner.Cast<Hyperlink>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 
@@ -266,6 +342,9 @@ _Check_return_ HRESULT HyperlinkAutomationPeer::InvokeImpl()
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CCoreServices *pCore = static_cast<CCoreServices*>(DXamlCore::GetCurrent()->GetHandle());
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -288,16 +367,26 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect*
     returnValue->Height = rect.Height;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = TRUE;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::GetClickablePointCore(_Out_ wf::Point* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
 
     IFC_RETURN(get_Owner(&spOwner));
@@ -351,10 +440,15 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetClickablePointCore(_Out_ wf::Point* p
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // IsOffscreen for a hyperlink should match the value of its containing text element
     ctl::ComPtr<xaml_docs::IHyperlink> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -391,4 +485,6 @@ IFACEMETHODIMP HyperlinkAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnVal
     }
 
     return S_OK;
+
+    });
 }

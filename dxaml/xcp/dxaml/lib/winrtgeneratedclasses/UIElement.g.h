@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "Matrix3D.g.h"
 #include <FeatureFlags.h>
@@ -38,7 +39,13 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IUIElementFeature_Xaml2018, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Interactions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::InteractionBase*>** ppValue) override { return This()->get_Interactions(ppValue); }
+        IFACEMETHOD(get_Interactions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::InteractionBase*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Interactions(ppValue);
+            });
+        }
     };
     
     template<typename impl_type>
@@ -46,22 +53,118 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IUIElementFeature_XamlMotionSystemHoldbacks, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(add_CenterPointChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_CenterPointChanged(pValue, pToken); }
-        IFACEMETHOD(remove_CenterPointChanged)(EventRegistrationToken token) override { return This()->remove_CenterPointChanged(token); }
-        IFACEMETHOD(add_Hidden)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Hidden(pValue, pToken); }
-        IFACEMETHOD(remove_Hidden)(EventRegistrationToken token) override { return This()->remove_Hidden(token); }
-        IFACEMETHOD(add_RotationAxisChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_RotationAxisChanged(pValue, pToken); }
-        IFACEMETHOD(remove_RotationAxisChanged)(EventRegistrationToken token) override { return This()->remove_RotationAxisChanged(token); }
-        IFACEMETHOD(add_RotationChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_RotationChanged(pValue, pToken); }
-        IFACEMETHOD(remove_RotationChanged)(EventRegistrationToken token) override { return This()->remove_RotationChanged(token); }
-        IFACEMETHOD(add_ScaleChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_ScaleChanged(pValue, pToken); }
-        IFACEMETHOD(remove_ScaleChanged)(EventRegistrationToken token) override { return This()->remove_ScaleChanged(token); }
-        IFACEMETHOD(add_Shown)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Shown(pValue, pToken); }
-        IFACEMETHOD(remove_Shown)(EventRegistrationToken token) override { return This()->remove_Shown(token); }
-        IFACEMETHOD(add_TransformMatrixChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_TransformMatrixChanged(pValue, pToken); }
-        IFACEMETHOD(remove_TransformMatrixChanged)(EventRegistrationToken token) override { return This()->remove_TransformMatrixChanged(token); }
-        IFACEMETHOD(add_TranslationChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_TranslationChanged(pValue, pToken); }
-        IFACEMETHOD(remove_TranslationChanged)(EventRegistrationToken token) override { return This()->remove_TranslationChanged(token); }
+        IFACEMETHOD(add_CenterPointChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_CenterPointChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_CenterPointChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_CenterPointChanged(token);
+            });
+        }
+        IFACEMETHOD(add_Hidden)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_Hidden(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_Hidden)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_Hidden(token);
+            });
+        }
+        IFACEMETHOD(add_RotationAxisChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_RotationAxisChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_RotationAxisChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_RotationAxisChanged(token);
+            });
+        }
+        IFACEMETHOD(add_RotationChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_RotationChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_RotationChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_RotationChanged(token);
+            });
+        }
+        IFACEMETHOD(add_ScaleChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_ScaleChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_ScaleChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_ScaleChanged(token);
+            });
+        }
+        IFACEMETHOD(add_Shown)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_Shown(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_Shown)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_Shown(token);
+            });
+        }
+        IFACEMETHOD(add_TransformMatrixChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_TransformMatrixChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_TransformMatrixChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_TransformMatrixChanged(token);
+            });
+        }
+        IFACEMETHOD(add_TranslationChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_TranslationChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_TranslationChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_TranslationChanged(token);
+            });
+        }
     };
 }
 #pragma endregion

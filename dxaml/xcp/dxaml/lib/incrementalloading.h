@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -34,13 +35,23 @@ namespace DirectUI
                 // wf::IAsyncAction<LoadMoreItemsResults> forwarders
                 IFACEMETHOD(put_Completed)(_In_ LoadMoreItemsOperationCompletedHandler *pCompletedHandler) override
                 {
-                    return __super::PutOnComplete(pCompletedHandler);
-                }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+                    return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
                 IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  LoadMoreItemsOperationCompletedHandler **ppCompletedHandler) override
                 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                     return AsyncBase::GetOnComplete(ppCompletedHandler);
-                }
+
+    });
+}
 
                 IFACEMETHOD(GetResults) (
                     _Inout_ xaml_data::LoadMoreItemsResult *results) override;
@@ -59,6 +70,9 @@ namespace DirectUI
 
                 STDMETHOD(RuntimeClassInitialize)(void)
                 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                     HRESULT hr = S_OK;
                     auto id = z_ulUniqueAsyncActionId;
 
@@ -67,7 +81,9 @@ namespace DirectUI
                     AsyncBase::put_Id(id);
                     m_spThis = this;
                     return hr;
-                }
+
+    });
+}
             private:
                 // Used to assign unique ids to AsyncActions
                 static UINT32 z_ulUniqueAsyncActionId;

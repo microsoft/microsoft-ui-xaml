@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarView.g.h"
 #include "Button.g.h"
 #include "FlyoutBase.g.h"
@@ -119,6 +120,9 @@ _Check_return_ HRESULT CalendarDatePicker::OnPropertyChanged2(
 IFACEMETHODIMP
 CalendarDatePicker::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_controls::ICalendarView> spCalendarView;
     ctl::ComPtr<xaml_controls::ITextBlock> spDateText;
     ctl::ComPtr<xaml_controls::IGrid> spRoot;
@@ -234,6 +238,8 @@ CalendarDatePicker::OnApplyTemplate()
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarDatePicker::OnSelectedDatesChanged(
@@ -626,6 +632,9 @@ _Check_return_ HRESULT CalendarDatePicker::ChangeVisualState(_In_ bool useTransi
 IFACEMETHODIMP CalendarDatePicker::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarDatePickerGenerated::OnKeyDown(pArgs));
 
     boolean isHandled = false;
@@ -655,10 +664,15 @@ IFACEMETHODIMP CalendarDatePicker::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarDatePickerGenerated::OnPointerPressed(pArgs));
 
     boolean isHandled = false;
@@ -702,10 +716,15 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerPressed(_In_ xaml_input::IPointerRou
         }
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarDatePickerGenerated::OnPointerReleased(pArgs));
 
     boolean isHandled = false;
@@ -768,6 +787,8 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerReleased(_In_ xaml_input::IPointerRo
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarDatePicker::OnRightTappedUnhandled(
@@ -796,6 +817,9 @@ _Check_return_ HRESULT CalendarDatePicker::OnRightTappedUnhandled(
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isEventSourceTarget = false;
 
     IFC_RETURN(CalendarDatePickerGenerated::OnPointerEntered(pArgs));
@@ -810,10 +834,15 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerEntered(_In_ xaml_input::IPointerRou
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isEventSourceTarget = false;
 
     IFC_RETURN(CalendarDatePickerGenerated::OnPointerMoved(pArgs));
@@ -836,10 +865,15 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerMoved(_In_ xaml_input::IPointerRoute
         IFC_RETURN(UpdateVisualState());
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarDatePickerGenerated::OnPointerExited(pArgs));
 
     m_isPointerOverMain = false;
@@ -848,21 +882,36 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerExited(_In_ xaml_input::IPointerRout
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return UpdateVisualState();
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return UpdateVisualState();
+
+    });
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
     mui::PointerDeviceType nPointerDeviceType = mui::PointerDeviceType_Touch;
@@ -887,6 +936,8 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerCaptureLost(
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 // Called when the IsEnabled property changes.
@@ -1012,6 +1063,9 @@ _Check_return_ HRESULT CalendarDatePicker::SyncDate()
 
 IFACEMETHODIMP CalendarDatePicker::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppAutomationPeer);
     *ppAutomationPeer = nullptr;
 
@@ -1020,6 +1074,8 @@ IFACEMETHODIMP CalendarDatePicker::OnCreateAutomationPeer(_Outptr_result_maybenu
     IFC_RETURN(spAutomationPeer->put_Owner(this));
     *ppAutomationPeer = spAutomationPeer.Detach();
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarDatePicker::GetCurrentFormattedDate(_Out_ HSTRING* value)

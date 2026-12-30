@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -31,28 +32,63 @@ namespace ConnectedAnimationHelpers
 
     public:
         // IGraphicsEffect
-        IFACEMETHODIMP get_Name(_Out_ HSTRING* name) override { return Name.CopyTo(name); }
-        IFACEMETHODIMP put_Name(_In_ HSTRING name) override { return Name.Set(name); }
+        IFACEMETHODIMP get_Name(_Out_ HSTRING* name) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return Name.CopyTo(name);
+    });
+}
+        IFACEMETHODIMP put_Name(_In_ HSTRING name) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return Name.Set(name);
+    });
+}
 
         // IGraphicsEffectD2D1Interop
-        IFACEMETHODIMP GetSourceCount(_Out_ UINT* count) override { *count = 0; return S_OK; }
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT* count) override { *count = 0; return S_OK; }
+        IFACEMETHODIMP GetSourceCount(_Out_ UINT* count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 0; return S_OK;
+    });
+}
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT* count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 0; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetSource(UINT, _Outptr_result_maybenull_ IGraphicsEffectSource**) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT, _Outptr_ IPropertyValue**) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetNamedPropertyMapping(_In_z_ LPCWSTR, _Out_ UINT*,
             _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING*) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
     protected:
         // Invokes a functor with the pointer to the property factory
@@ -87,31 +123,79 @@ namespace ConnectedAnimationHelpers
         InspectableClass(L"n/a", BaseTrust);
 
     public:
-        IFACEMETHODIMP GetEffectId(_Out_ GUID* id) override { *id = CLSID_D2D1CrossFade; return S_OK; }
+        IFACEMETHODIMP GetEffectId(_Out_ GUID* id) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *id = CLSID_D2D1CrossFade; return S_OK;
+    });
+}
 
-        IFACEMETHODIMP get_Weight(_Out_ float* value) override { *value = m_Weight; return S_OK; }
+        IFACEMETHODIMP get_Weight(_Out_ float* value) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *value = m_Weight; return S_OK;
+    });
+}
         IFACEMETHODIMP put_Weight(float value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (!(value >= 0.0f && value <= 1.0f)) { return E_INVALIDARG; }
             m_Weight = value;
             return S_OK;
-        }
 
-        IFACEMETHODIMP get_Source1(_Outptr_result_maybenull_ IGraphicsEffectSource** value) override { return m_Source1.CopyTo(value); }
-        IFACEMETHODIMP put_Source1(_In_ IGraphicsEffectSource* value) override { m_Source1 = value; return S_OK; }
+    });
+}
 
-        IFACEMETHODIMP get_Source2(_Outptr_result_maybenull_ IGraphicsEffectSource** value) override { return m_Source2.CopyTo(value); }
-        IFACEMETHODIMP put_Source2(_In_ IGraphicsEffectSource* value) override { m_Source2 = value; return S_OK; }
+        IFACEMETHODIMP get_Source1(_Outptr_result_maybenull_ IGraphicsEffectSource** value) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return m_Source1.CopyTo(value);
+    });
+}
+        IFACEMETHODIMP put_Source1(_In_ IGraphicsEffectSource* value) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ m_Source1 = value; return S_OK;
+    });
+}
 
-        IFACEMETHODIMP GetSourceCount(_Out_ UINT* count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP get_Source2(_Outptr_result_maybenull_ IGraphicsEffectSource** value) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return m_Source2.CopyTo(value);
+    });
+}
+        IFACEMETHODIMP put_Source2(_In_ IGraphicsEffectSource* value) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ m_Source2 = value; return S_OK;
+    });
+}
+
+        IFACEMETHODIMP GetSourceCount(_Out_ UINT* count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
         IFACEMETHODIMP GetSource(UINT index, _Outptr_result_maybenull_ IGraphicsEffectSource** source) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return index == 0 ? m_Source1.CopyTo(source) : index == 1 ? m_Source2.CopyTo(source) : E_INVALIDARG;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetNamedPropertyMapping(_In_z_ LPCWSTR name, _Out_ UINT* index,
             _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (_wcsicmp(name, L"Weight") == 0)
             {
                 *index = D2D1_CROSSFADE_PROP_WEIGHT;
@@ -119,11 +203,21 @@ namespace ConnectedAnimationHelpers
                 return S_OK;
             }
             return E_INVALIDARG;
-        }
 
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+    });
+}
+
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory([=](IPropertyValueStatics* statics)
             {
                 switch (index)
@@ -132,7 +226,9 @@ namespace ConnectedAnimationHelpers
                     default: return E_INVALIDARG;
                 }
             });
-        }
+
+    });
+}
 
     private:
         float m_Weight = 0.5f;

@@ -11,6 +11,7 @@
 //  whenever MenuFlyout is closed.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MenuFlyoutSubItem.g.h"
 #include "MenuFlyout.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -81,6 +82,9 @@ MenuFlyoutSubItem::DisconnectFrameworkPeerCore()
 IFACEMETHODIMP
 MenuFlyoutSubItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnApplyTemplate.", this));
 #endif // MFSI_DEBUG
@@ -88,6 +92,8 @@ MenuFlyoutSubItem::OnApplyTemplate()
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnApplyTemplate());
     IFC_RETURN(m_menuHelper->OnApplyTemplate());
     return S_OK;
+
+    });
 }
 
 // PointerEntered event handler that shows the MenuFlyoutSubItem
@@ -98,6 +104,9 @@ IFACEMETHODIMP
 MenuFlyoutSubItem::OnPointerEntered(
 _In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnPointerEntered.", this));
 #endif // MFSI_DEBUG
@@ -106,6 +115,8 @@ _In_ xaml_input::IPointerRoutedEventArgs* args)
     IFC_RETURN(UpdateParentOwner(nullptr /*parentMenuFlyoutPresenter*/));
     IFC_RETURN(m_menuHelper->OnPointerEntered(args));
     return S_OK;
+
+    });
 }
 
 // PointerExited event handler that ensures the close MenuFlyoutSubItem
@@ -116,6 +127,9 @@ IFACEMETHODIMP
 MenuFlyoutSubItem::OnPointerExited(
 _In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnPointerExited.", this));
 #endif // MFSI_DEBUG
@@ -133,6 +147,8 @@ _In_ xaml_input::IPointerRoutedEventArgs* args)
 
     IFC_RETURN(m_menuHelper->OnPointerExited(args, parentIsSubMenu));
     return S_OK;
+
+    });
 }
 
 // PointerPressed event handler that ensures the pressed state.
@@ -140,6 +156,9 @@ IFACEMETHODIMP
 MenuFlyoutSubItem::OnPointerPressed(
 _In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnPointerPressed.", this));
 #endif // MFSI_DEBUG
@@ -147,6 +166,8 @@ _In_ xaml_input::IPointerRoutedEventArgs* args)
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnPointerPressed(args));
     IFC_RETURN(m_menuHelper->OnPointerPressed(args));
     return S_OK;
+
+    });
 }
 
 // PointerReleased event handler that shows MenuFlyoutSubItem in
@@ -155,6 +176,9 @@ IFACEMETHODIMP
 MenuFlyoutSubItem::OnPointerReleased(
 _In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnPointerReleased.", this));
 #endif // MFSI_DEBUG
@@ -162,12 +186,17 @@ _In_ xaml_input::IPointerRoutedEventArgs* args)
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnPointerReleased(args));
     IFC_RETURN(m_menuHelper->OnPointerReleased(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutSubItem::OnGotFocus(
 _In_ xaml::IRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnGotFocus.", this));
 #endif // MFSI_DEBUG
@@ -175,12 +204,17 @@ _In_ xaml::IRoutedEventArgs* args)
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnGotFocus(args));
     IFC_RETURN(m_menuHelper->OnGotFocus(args));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutSubItem::OnLostFocus(
 _In_ xaml::IRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnLostFocus.", this));
 #endif // MFSI_DEBUG
@@ -188,6 +222,8 @@ _In_ xaml::IRoutedEventArgs* args)
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnLostFocus(args));
     IFC_RETURN(m_menuHelper->OnLostFocus(args));
     return S_OK;
+
+    });
 }
 
 // KeyDown event handler that handles the keyboard navigation between
@@ -197,6 +233,9 @@ IFACEMETHODIMP
 MenuFlyoutSubItem::OnKeyDown(
 _In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnKeyDown.", this));
 #endif // MFSI_DEBUG
@@ -238,12 +277,17 @@ _In_ xaml_input::IKeyRoutedEventArgs* args)
         IFC_RETURN(args->put_Handled(TRUE));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutSubItem::OnKeyUp(
 _In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: OnKeyUp.", this));
 #endif // MFSI_DEBUG
@@ -251,6 +295,8 @@ _In_ xaml_input::IKeyRoutedEventArgs* args)
     IFC_RETURN(MenuFlyoutSubItemGenerated::OnKeyUp(args));
     IFC_RETURN(m_menuHelper->OnKeyUp(args));
     return S_OK;
+
+    });
 }
 
 // Ensure the creating the popup and menu presenter to show the MenuFlyoutSubItem.
@@ -816,12 +862,17 @@ MenuFlyoutSubItem::OnVisibilityChanged()
 
 IFACEMETHODIMP MenuFlyoutSubItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *ppAutomationPeer = nullptr;
     ctl::ComPtr<MenuFlyoutSubItemAutomationPeer> spAutomationPeer;
     IFC_RETURN(ActivationAPI::ActivateAutomationInstance(KnownTypeIndex::MenuFlyoutSubItemAutomationPeer, GetHandle(), spAutomationPeer.GetAddressOf()));
     IFC_RETURN(spAutomationPeer->put_Owner(this));
     *ppAutomationPeer = spAutomationPeer.Detach();
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

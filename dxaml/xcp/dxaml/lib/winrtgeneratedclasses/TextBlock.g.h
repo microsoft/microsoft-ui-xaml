@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "FrameworkElement.g.h"
 #include "Thickness.g.h"

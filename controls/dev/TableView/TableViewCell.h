@@ -1,3 +1,4 @@
+#include "MuxcTraceLogging.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -65,6 +66,9 @@ public:
 
     HRESULT __stdcall GetExistingPeer(::IInspectable** result) noexcept
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (!result)
         {
             return E_POINTER;
@@ -81,10 +85,15 @@ public:
         {
             return winrt::to_hresult();
         }
-    }
+
+    });
+}
 
     HRESULT __stdcall GetCellOwner(::IInspectable** row, ::IInspectable** column, int32_t* columnIndex) noexcept
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (!row || !column || !columnIndex)
         {
             return E_POINTER;
@@ -105,7 +114,9 @@ public:
         {
             return winrt::to_hresult();
         }
-    }
+
+    });
+}
 
     static winrt::AutomationPeer TryGetExistingPeer(winrt::UIElement const& cell)
     {

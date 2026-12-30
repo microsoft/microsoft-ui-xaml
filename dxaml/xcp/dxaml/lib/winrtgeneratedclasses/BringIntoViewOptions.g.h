@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BringIntoViewOptions_GUID "15e646dd-1e0c-4484-9804-71f998a4a712"

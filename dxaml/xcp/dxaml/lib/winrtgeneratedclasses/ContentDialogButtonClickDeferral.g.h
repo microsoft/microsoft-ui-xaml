@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ContentDialogButtonClickDeferral_GUID "82669f0c-6c28-4bb4-98b5-34b4f9e15bde"

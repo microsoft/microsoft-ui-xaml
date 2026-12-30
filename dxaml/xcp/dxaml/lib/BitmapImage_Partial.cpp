@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BitmapImage.g.h"
 
 using namespace DirectUI;
@@ -55,6 +56,9 @@ _Check_return_ HRESULT BitmapImage::StopImpl()
 IFACEMETHODIMP
 BitmapImage::SetSource(_In_ wsts::IRandomAccessStream* pStreamSource)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pStreamSource);
@@ -65,4 +69,6 @@ BitmapImage::SetSource(_In_ wsts::IRandomAccessStream* pStreamSource)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

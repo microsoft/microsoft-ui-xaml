@@ -43,6 +43,8 @@ HRESULT DirectUI::WriteableBitmapGenerated::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::WriteableBitmapGenerated::get_PixelBuffer(_Outptr_result_maybenull_ ABI::Windows::Storage::Streams::IBuffer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -50,6 +52,8 @@ IFACEMETHODIMP DirectUI::WriteableBitmapGenerated::get_PixelBuffer(_Outptr_resul
     IFC(static_cast<WriteableBitmap*>(this)->get_PixelBufferImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -57,6 +61,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::WriteableBitmapGenerated::Invalidate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -72,6 +78,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "WriteableBitmap_Invalidate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::WriteableBitmapFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -93,12 +101,15 @@ HRESULT DirectUI::WriteableBitmapFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::WriteableBitmapFactory::CreateInstanceWithDimensions(INT pixelWidth, INT pixelHeight, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::IWriteableBitmap** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithDimensionsImpl(pixelWidth, pixelHeight, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

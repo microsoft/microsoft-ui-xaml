@@ -44,16 +44,28 @@ HRESULT DirectUI::TransformGroup::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::TransformGroup::get_Children(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Transform*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TransformGroup_Children, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TransformGroup::put_Children(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Transform*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TransformGroup_Children, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TransformGroup::get_Value(_Out_ ABI::Microsoft::UI::Xaml::Media::Matrix* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TransformGroup_Value, pValue));
+    });
+
 }
 
 // Events.
@@ -81,7 +93,10 @@ HRESULT DirectUI::TransformGroupFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TransformGroupFactory::get_ChildrenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TransformGroup_Children, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TransformGroup_Children, ppValue));
+    });
 }
 
 

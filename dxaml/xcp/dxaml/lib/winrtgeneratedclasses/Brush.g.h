@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks) 
@@ -27,8 +28,20 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Media::IBrushFeature_XamlMotionSystemHoldbacks, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(StartAnimation)(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation) override { return This()->StartAnimation(pAnimation); }
-        IFACEMETHOD(StopAnimation)(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation) override { return This()->StopAnimation(pAnimation); }
+        IFACEMETHOD(StartAnimation)(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->StartAnimation(pAnimation);
+            });
+        }
+        IFACEMETHOD(StopAnimation)(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->StopAnimation(pAnimation);
+            });
+        }
     };
 }
 #pragma endregion

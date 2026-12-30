@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "RoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -51,6 +52,8 @@ CEventArgs* DirectUI::RoutedEventArgsGenerated::CreateCorePeer()
 // Properties.
 IFACEMETHODIMP DirectUI::RoutedEventArgsGenerated::get_OriginalSource(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -58,6 +61,8 @@ IFACEMETHODIMP DirectUI::RoutedEventArgsGenerated::get_OriginalSource(_Outptr_re
     IFC(static_cast<RoutedEventArgs*>(this)->get_OriginalSourceImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RoutedEventArgsGenerated::put_OriginalSource(_In_opt_ IInspectable* pValue)
 {
@@ -90,6 +95,8 @@ HRESULT DirectUI::RoutedEventArgsFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::RoutedEventArgsFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IRoutedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -98,6 +105,7 @@ IFACEMETHODIMP DirectUI::RoutedEventArgsFactory::CreateInstance(_In_opt_ IInspec
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::RoutedEventArgs,ABI::Microsoft::UI::Xaml::IRoutedEventArgs>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

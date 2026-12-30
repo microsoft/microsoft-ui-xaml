@@ -1,0 +1,32 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<Project>
+  <PropertyGroup>
+    <_WinUIAbiProduct Condition="'$(TestCode)' != 'true' and
+      (('$(NativeCode)' == 'true' and $([System.String]::Copy('$(MSBuildProjectDirectory)').StartsWith('$(ProjectRoot)dxaml\xcp\')) and
+        !$([System.String]::Copy('$(MSBuildProjectDirectory)').StartsWith('$(ProjectRoot)dxaml\xcp\tools\'))) or '$(MUXProjectRoot)' != '')">true</_WinUIAbiProduct>
+    <_WinUIAbiTelemetryHeader>$(ProjectRoot)dxaml\xcp\components\base\inc\XamlTelemetry.h</_WinUIAbiTelemetryHeader>
+    <_WinUIAbiTelemetryHeader Condition="'$(MUXProjectRoot)' != ''">$(ProjectRoot)controls\dev\Telemetry\MuxcTraceLogging.h</_WinUIAbiTelemetryHeader>
+  </PropertyGroup>
+
+  <Target Name="InstrumentWinUIAbiSdk"
+          BeforeTargets="ClCompile"
+          Condition="'$(_WinUIAbiProduct)' == 'true' and '@(ClCompile)' != ''">
+    <PropertyGroup>
+      <_WinUIAbiSdkOverlay>$(IntDir)WinUIAbiSdk</_WinUIAbiSdkOverlay>
+    </PropertyGroup>
+    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectRoot)tools\InstrumentWinUIAbi.ps1&quot; -SdkWinRTDirectory &quot;$(WindowsSdkDir)Include\$(WindowsTargetPlatformVersion)\winrt&quot; -OverlayDirectory &quot;$(_WinUIAbiSdkOverlay)&quot; -TelemetryHeader &quot;$(_WinUIAbiTelemetryHeader)&quot;" />
+    <ItemGroup>
+      <ClCompile Update="@(ClCompile)">
+        <AdditionalIncludeDirectories>$(_WinUIAbiSdkOverlay);%(ClCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+        <AdditionalIncludeDirectories Condition="'$(MUXProjectRoot)' == ''">$(_WinUIAbiSdkOverlay);%(ClCompile.AdditionalIncludeDirectories);$(ProjectRoot)dxaml\xcp\components\base\inc;$(ProjectRoot)dxaml\xcp\inc</AdditionalIncludeDirectories>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="InstrumentWinUIAbiProjections"
+          AfterTargets="CppWinRTMakeProjections"
+          BeforeTargets="ClCompile"
+          Condition="'$(_WinUIAbiProduct)' == 'true' and Exists('$(GeneratedFilesDir)winrt\base.h')">
+    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectRoot)tools\InstrumentWinUIAbi.ps1&quot; -ProjectionDirectory &quot;$(GeneratedFilesDir)winrt&quot; -TelemetryHeader &quot;$(_WinUIAbiTelemetryHeader)&quot;" />
+  </Target>
+</Project>

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "calendarviewitem.g.h"
 #include "CalendarView.g.h"
 #include "CalendarViewItemAutomationPeer.g.h"
@@ -14,6 +15,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP CalendarViewItem::OnTapped(
     _In_ ITappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -37,6 +41,8 @@ IFACEMETHODIMP CalendarViewItem::OnTapped(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 
@@ -44,6 +50,9 @@ Cleanup:
 IFACEMETHODIMP CalendarViewItem::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -81,6 +90,8 @@ IFACEMETHODIMP CalendarViewItem::OnKeyDown(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 #if DBG
@@ -98,6 +109,9 @@ Cleanup:
 
 IFACEMETHODIMP CalendarViewItem::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppAutomationPeer);
     *ppAutomationPeer = nullptr;
 
@@ -106,4 +120,6 @@ IFACEMETHODIMP CalendarViewItem::OnCreateAutomationPeer(_Outptr_result_maybenull
     IFC_RETURN(spAutomationPeer->put_Owner(this));
     *ppAutomationPeer = spAutomationPeer.Detach();
     return S_OK;
+
+    });
 }

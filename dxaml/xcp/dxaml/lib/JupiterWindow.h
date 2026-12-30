@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -92,13 +93,23 @@ public:
 
     STDMETHODIMP_(ULONG) AddRef() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return AddRefImpl();
-    }
+
+    });
+}
 
     STDMETHODIMP_(ULONG) Release() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return ReleaseImpl();
-    }
+
+    });
+}
 
     void OnThemeChanged();
 

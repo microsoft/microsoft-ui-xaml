@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Projection_GUID "f91c8299-4647-4c0c-920a-a45640c37516"

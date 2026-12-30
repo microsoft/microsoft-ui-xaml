@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "MuxcTraceLogging.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -99,6 +100,9 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
 
     int32_t __stdcall NonDelegatingQueryInterface(winrt::guid const& riid, void** value) noexcept
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> int32_t
+    {
+
         // In order for the reference tracking mechanism to work, we actually need to hand out XAML's
         // implementation of IWeakReferenceSource. However there are some bugs on RS2 where XAML calls
         // back out to the outer during initialization for IWeakReferenceSource and so our m_inner is null.
@@ -125,7 +129,9 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         }
 
         return S_OK;
-    }
+
+    });
+}
 
     // TODO: Remove once CppWinRT always calls shim for NonDelegatingAddRef/Release
 
@@ -133,6 +139,9 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
 
     HRESULT __stdcall QueryInterface(GUID const& id_abi, void** object) noexcept
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         auto& id = reinterpret_cast<winrt::guid const&>(id_abi);
         if (this->outer())
         {
@@ -140,7 +149,9 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         }
 
         return NonDelegatingQueryInterface(id, object);
-    }
+
+    });
+}
 
     // TEMP-END    
     
@@ -262,7 +273,12 @@ private:
 //      class NavigationViewItem :  public winrt::implementation::NavigationViewItemT<NavigationViewItem, NavigationViewItemBase>
 //      class NavigationViewItemBase : public ReferenceTracker<NavigationViewItemBase, winrt::implementation::NavigationViewItemBaseT, winrt::composable>
 #define ForwardRefToBaseReferenceTracker(baseClass) \
-    HRESULT __stdcall QueryInterface(GUID const& id, void** object) noexcept override \
+    HRESULT __stdcall QueryInterface(GUID const& id, void** object) noexcept override  \
     { \
-        return baseClass::QueryInterface(id, object); \
-    } \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
+    { \
+  \
+        return baseClass::QueryInterface(id, object);  \
+     \
+    }); \
+}  \

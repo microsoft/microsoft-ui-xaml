@@ -44,21 +44,37 @@ HRESULT DirectUI::GeometryGroup::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::GeometryGroup::get_Children(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Geometry*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GeometryGroup_Children, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GeometryGroup::put_Children(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Geometry*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GeometryGroup_Children, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GeometryGroup::get_FillRule(_Out_ ABI::Microsoft::UI::Xaml::Media::FillRule* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GeometryGroup_FillRule, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::GeometryGroup::put_FillRule(ABI::Microsoft::UI::Xaml::Media::FillRule value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::GeometryGroup_FillRule, value));
+    });
+
 }
 
 // Events.
@@ -86,11 +102,17 @@ HRESULT DirectUI::GeometryGroupFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Dependency properties.
 IFACEMETHODIMP DirectUI::GeometryGroupFactory::get_FillRuleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GeometryGroup_FillRule, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GeometryGroup_FillRule, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GeometryGroupFactory::get_ChildrenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GeometryGroup_Children, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::GeometryGroup_Children, ppValue));
+    });
 }
 
 // Attached properties.

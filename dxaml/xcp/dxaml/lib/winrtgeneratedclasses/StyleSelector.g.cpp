@@ -52,6 +52,8 @@ HRESULT DirectUI::StyleSelectorGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Methods.
 IFACEMETHODIMP DirectUI::StyleSelectorGenerated::SelectStyle(_In_opt_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ ABI::Microsoft::UI::Xaml::IStyle** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IStyleSelectorOverrides* pVirtuals = NULL;
 
@@ -70,10 +72,14 @@ IFACEMETHODIMP DirectUI::StyleSelectorGenerated::SelectStyle(_In_opt_ IInspectab
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::StyleSelectorGenerated::SelectStyleCore(_In_opt_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pContainer, _Outptr_ ABI::Microsoft::UI::Xaml::IStyle** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -90,6 +96,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "StyleSelector_SelectStyle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::StyleSelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -111,6 +119,8 @@ HRESULT DirectUI::StyleSelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::StyleSelectorFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -119,6 +129,7 @@ IFACEMETHODIMP DirectUI::StyleSelectorFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::StyleSelector,ABI::Microsoft::UI::Xaml::Controls::IStyleSelector>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

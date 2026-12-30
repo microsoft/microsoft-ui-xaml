@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "HyperLinkButton.g.h"
 #include "HyperlinkButtonAutomationPeer.g.h"
 #include "ContentPresenter.g.h"
@@ -116,6 +117,9 @@ Cleanup:
 // Create HyperlinkButtonAutomationPeer to represent the HyperlinkButton.
 IFACEMETHODIMP HyperlinkButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IHyperlinkButtonAutomationPeer> spHyperlinkButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IHyperlinkButtonAutomationPeerFactory> spHyperlinkButtonAPFactory;
@@ -133,10 +137,15 @@ IFACEMETHODIMP HyperlinkButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HyperlinkButton::MeasureOverride(wf::Size availableSize, _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(HyperlinkButtonGenerated::MeasureOverride(availableSize, returnValue));
 
     // Note that this gets correctly invoked when the theme changes.
@@ -146,6 +155,8 @@ IFACEMETHODIMP HyperlinkButton::MeasureOverride(wf::Size availableSize, _Out_ wf
     IFC_RETURN(SetHyperlinkForegroundOverrideForBackPlate());
 
     return S_OK;
+
+    });
 }
 
 // Raise the Click routed event. Navigates to URI if needed.

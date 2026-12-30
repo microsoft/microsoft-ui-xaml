@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PLMIntegration.h"
 #include "FrameworkApplication.g.h"
 #include "Callback.h"
@@ -532,6 +533,9 @@ namespace PLM
 
     HRESULT STDMETHODCALLTYPE SuspendingDeferralWrapper::Complete()
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         // Complete the wrapped deferral
@@ -542,7 +546,9 @@ namespace PLM
 
     Cleanup:
         RRETURN(hr);
-    }
+
+    });
+}
 
    _Check_return_ HRESULT PLMHandler::OnLeavingBackground(_In_ IInspectable* pSender, _In_ wa::ILeavingBackgroundEventArgs* pArgs)
    {
@@ -601,6 +607,9 @@ namespace PLM
     HRESULT STDMETHODCALLTYPE SuspendingOperationWrapper::GetDeferral(
         /* [out][retval] */ __RPC__deref_out_opt wa::ISuspendingDeferral** ppDeferral)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
         wa::ISuspendingDeferral* pDeferral = NULL;
         wa::ISuspendingDeferral* pWrappedDeferral = NULL;
@@ -626,11 +635,16 @@ namespace PLM
         ReleaseInterface(pWrappedDeferral);
 
         RRETURN(hr);
-    }
+
+    });
+}
 
     HRESULT STDMETHODCALLTYPE SuspendingEventArgsWrapper::get_SuspendingOperation(
         /* [out][retval] */ __RPC__deref_out_opt wa::ISuspendingOperation** ppValue)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
         wa::ISuspendingOperation* pSuspendingOperation = NULL;
 
@@ -641,7 +655,9 @@ namespace PLM
         ReleaseInterface(pSuspendingOperation);
 
         RRETURN(hr);
-    }
+
+    });
+}
 
 }
 

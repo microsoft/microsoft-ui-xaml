@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ExceptionRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::ExceptionRoutedEventArgs::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::ExceptionRoutedEventArgs::get_ErrorMessage(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::ExceptionRoutedEventArgs::get_ErrorMessage(_Out_ HSTRIN
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

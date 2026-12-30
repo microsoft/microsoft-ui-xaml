@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "InlineUIContainer.g.h"
 
 using namespace DirectUI;
@@ -20,6 +21,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP
 InlineUIContainer::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ClearValue(
@@ -29,6 +33,8 @@ InlineUIContainer::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 

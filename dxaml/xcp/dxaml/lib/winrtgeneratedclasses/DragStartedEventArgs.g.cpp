@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DragStartedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::DragStartedEventArgsGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::DragStartedEventArgsGenerated::get_HorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::DragStartedEventArgsGenerated::get_HorizontalOffset(_Ou
     IFC(static_cast<DragStartedEventArgs*>(this)->get_HorizontalOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragStartedEventArgsGenerated::put_HorizontalOffset(DOUBLE value)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragStartedEventArgsGenerated::get_VerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::DragStartedEventArgsGenerated::get_VerticalOffset(_Out_
     IFC(static_cast<DragStartedEventArgs*>(this)->get_VerticalOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragStartedEventArgsGenerated::put_VerticalOffset(DOUBLE value)
 {
@@ -105,12 +114,15 @@ HRESULT DirectUI::DragStartedEventArgsFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Factory methods.
 IFACEMETHODIMP DirectUI::DragStartedEventArgsFactory::CreateInstanceWithHorizontalOffsetAndVerticalOffset(DOUBLE horizontalOffset, DOUBLE verticalOffset, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IDragStartedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithHorizontalOffsetAndVerticalOffsetImpl(horizontalOffset, verticalOffset, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

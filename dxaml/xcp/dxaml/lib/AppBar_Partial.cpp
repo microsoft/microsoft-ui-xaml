@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBar.g.h"
 #include "AppBarAutomationPeer.g.h"
 #include "AppBarTemplateSettings.g.h"
@@ -312,6 +313,9 @@ AppBar::OnVisibilityChanged()
 IFACEMETHODIMP
 AppBar::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_tpContentRoot)
     {
         IFC_RETURN(DetachHandler(m_contentRootSizeChangedEventHandler, m_tpContentRoot));
@@ -335,7 +339,7 @@ AppBar::OnApplyTemplate()
 
     m_hasExpandButtonCustomAutomationName = false;
 
-    IFC_RETURN(__super::OnApplyTemplate());
+    IFC_RETURN(AppBarGenerated::OnApplyTemplate());
 
     ctl::ComPtr<xaml_controls::IGrid> layoutRoot;
     IFC_RETURN(GetTemplatePart<xaml_controls::IGrid>(STR_LEN_PAIR(L"LayoutRoot"), layoutRoot.ReleaseAndGetAddressOf()));
@@ -470,12 +474,17 @@ AppBar::OnApplyTemplate()
     IFC_RETURN(ReevaluateIsOverlayVisible());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 AppBar::MeasureOverride(wf::Size availableSize, _Out_ wf::Size* returnValue)
 {
-    IFC_RETURN(__super::MeasureOverride(availableSize, returnValue));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(AppBarGenerated::MeasureOverride(availableSize, returnValue));
 
     if (m_Mode == AppBarMode_Top || m_Mode == AppBarMode_Bottom)
     {
@@ -538,11 +547,16 @@ AppBar::MeasureOverride(wf::Size availableSize, _Out_ wf::Size* returnValue)
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 AppBar::ArrangeOverride(wf::Size arrangeSize, _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Make sure our returned height matches the configured state.
     wf::Size layoutRootDesiredSize = {};
     if (m_tpLayoutRoot)
@@ -554,11 +568,13 @@ AppBar::ArrangeOverride(wf::Size arrangeSize, _Out_ wf::Size* returnValue)
         layoutRootDesiredSize = arrangeSize;
     }
 
-    IFC_RETURN(__super::ArrangeOverride({ arrangeSize.Width, layoutRootDesiredSize.Height }, returnValue));
+    IFC_RETURN(AppBarGenerated::ArrangeOverride({ arrangeSize.Width, layoutRootDesiredSize.Height }, returnValue));
 
     returnValue->Height = arrangeSize.Height;
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -872,7 +888,10 @@ AppBar::ChangeVisualState(bool useTransitions)
 IFACEMETHODIMP
 AppBar::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
-    IFC_RETURN(__super::OnPointerPressed(pArgs));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(AppBarGenerated::OnPointerPressed(pArgs));
 
     BOOLEAN bIsOpen = FALSE;
     IFC_RETURN(get_IsOpen(&bIsOpen));
@@ -902,13 +921,18 @@ AppBar::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 // When right tapped on the application bar toggle all application bars
 IFACEMETHODIMP
 AppBar::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
 {
-    IFC_RETURN(__super::OnRightTapped(pArgs));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(AppBarGenerated::OnRightTapped(pArgs));
 
     if (m_Mode != AppBarMode_Inline)
     {
@@ -945,6 +969,8 @@ AppBar::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -1103,6 +1129,9 @@ AppBar::OnIsOpenChangedForAutomation(_In_ const PropertyChangedParams& args)
 IFACEMETHODIMP
 AppBar::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_automation_peers::IAppBarAutomationPeer> applicationBarAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IAppBarAutomationPeerFactory> applicationBarAPFactory;
     ctl::ComPtr<IActivationFactory> activationFactory;
@@ -1118,12 +1147,17 @@ AppBar::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer**
     IFC_RETURN(applicationBarAutomationPeer.CopyTo(ppAutomationPeer));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 AppBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
-    IFC_RETURN(__super::OnKeyDown(pArgs));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(AppBarGenerated::OnKeyDown(pArgs));
 
     //Ignore already handled events
     BOOLEAN isHandled = FALSE;
@@ -1178,6 +1212,8 @@ AppBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT AppBar::SetOwner(_In_opt_ Page* pOwner)

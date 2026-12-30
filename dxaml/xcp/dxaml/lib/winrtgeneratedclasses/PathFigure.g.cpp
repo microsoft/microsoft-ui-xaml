@@ -44,39 +44,71 @@ HRESULT DirectUI::PathFigure::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Properties.
 IFACEMETHODIMP DirectUI::PathFigure::get_IsClosed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathFigure_IsClosed, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::put_IsClosed(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathFigure_IsClosed, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::get_IsFilled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathFigure_IsFilled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::put_IsFilled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathFigure_IsFilled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::get_Segments(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::PathSegment*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathFigure_Segments, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::put_Segments(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::PathSegment*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathFigure_Segments, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::get_StartPoint(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathFigure_StartPoint, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathFigure::put_StartPoint(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathFigure_StartPoint, value));
+    });
+
 }
 
 // Events.
@@ -104,19 +136,31 @@ HRESULT DirectUI::PathFigureFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PathFigureFactory::get_SegmentsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_Segments, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_Segments, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PathFigureFactory::get_StartPointProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_StartPoint, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_StartPoint, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PathFigureFactory::get_IsClosedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_IsClosed, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_IsClosed, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PathFigureFactory::get_IsFilledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_IsFilled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathFigure_IsFilled, ppValue));
+    });
 }
 
 // Attached properties.

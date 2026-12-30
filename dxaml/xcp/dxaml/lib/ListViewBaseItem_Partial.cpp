@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBaseItem.g.h"
 #include "ListViewBaseItemAutomationPeer.g.h"
 #include "XamlBehaviorMode.h"
@@ -259,6 +260,9 @@ _Check_return_ HRESULT ListViewBaseItem::OnLoaded(
 // Apply a template to the ListViewBaseItem.
 IFACEMETHODIMP ListViewBaseItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IDependencyObject> spContentContainerValue;
     ctl::ComPtr<IUIElement> spContentContainer;
@@ -308,6 +312,8 @@ IFACEMETHODIMP ListViewBaseItem::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Registers a handler to be called when the ListViewBaseItem completes a transition to the named VisualState.
@@ -408,6 +414,9 @@ Cleanup:
 IFACEMETHODIMP ListViewBaseItem::OnPointerPressed(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     BOOLEAN isVisualStateChangePending = FALSE;
@@ -623,6 +632,8 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user holds a pointer down over the
@@ -630,6 +641,9 @@ Cleanup:
 IFACEMETHODIMP ListViewBaseItem::OnHolding(
     _In_ xaml_input::IHoldingRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN wasHolding = m_isHolding;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -705,12 +719,17 @@ Cleanup:
     }
 
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user releases a pointer over the ListViewBaseItem.
 IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     ctl::ComPtr<IPointer> spPointer;
@@ -843,6 +862,8 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Register the given pointer ID as having a pending tap action. The action will be performed on the next PointerReleased
@@ -896,6 +917,9 @@ _Check_return_ HRESULT ListViewBaseItem::CancelPendingTapInteractionForPointerId
 IFACEMETHODIMP ListViewBaseItem::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -914,12 +938,17 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP ListViewBaseItem::OnPointerCanceled(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IPointer> spPointer;
     UINT pointerId = 0;
@@ -933,12 +962,17 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerCanceled(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when a pointer leaves a ListViewBaseItem.
 IFACEMETHODIMP ListViewBaseItem::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IPointer> spPointer;
     UINT pointerId = 0;
@@ -991,12 +1025,17 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when a pointer moves within a ListViewBaseItem.
 IFACEMETHODIMP ListViewBaseItem::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
     wf::Point newMousePosition;
@@ -1084,12 +1123,17 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerMoved(
     }
 
     return S_OK;
+
+    });
 }
 
 // Called when the ListViewBaseItem or its children lose pointer capture.
 IFACEMETHODIMP ListViewBaseItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IPointer> spPointer;
     UINT pointerId = 0;
@@ -1149,6 +1193,8 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Call our ListViewBase's Primary or Secondary interaction gesture, depending on whether or not the
@@ -1190,6 +1236,9 @@ Cleanup:
 IFACEMETHODIMP ListViewBaseItem::OnRightTapped(
     _In_ IRightTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -1219,6 +1268,8 @@ IFACEMETHODIMP ListViewBaseItem::OnRightTapped(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the value of the IsEnabled property changes.
@@ -1265,6 +1316,9 @@ _Check_return_ HRESULT ListViewBaseItem::OnContextRequestedImpl(
 IFACEMETHODIMP ListViewBaseItem::OnGotFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN hasFocus = FALSE;
     ctl::ComPtr<IInspectable> spOriginalSource;
@@ -1292,12 +1346,17 @@ IFACEMETHODIMP ListViewBaseItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the ListViewBaseItem loses focus.
 IFACEMETHODIMP ListViewBaseItem::OnLostFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN hasFocus = FALSE;
     ctl::ComPtr<IInspectable> spOriginalSource;
@@ -1315,6 +1374,8 @@ IFACEMETHODIMP ListViewBaseItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Update our parent ListView when focus changes so it can manage the currently
@@ -1590,6 +1651,9 @@ IFACEMETHODIMP ListViewBaseItem::GetCurrentTransitionContext(
     _In_ INT layoutTickId,
     _Out_ ThemeTransitionContext* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool handled = false;
     ctl::ComPtr<IDependencyObject> spParentAsDO;
 
@@ -1640,6 +1704,8 @@ IFACEMETHODIMP ListViewBaseItem::GetCurrentTransitionContext(
     }
 
     return S_OK;
+
+    });
 }
 
 
@@ -1647,6 +1713,9 @@ IFACEMETHODIMP ListViewBaseItem::GetCurrentTransitionContext(
 IFACEMETHODIMP ListViewBaseItem::IsCollectionMutatingFast(
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IDependencyObject> spParentAsDO;
 
@@ -1664,6 +1733,8 @@ IFACEMETHODIMP ListViewBaseItem::IsCollectionMutatingFast(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseItem::GetDropOffsetToRoot(
@@ -2051,6 +2122,9 @@ ListViewBaseItem::ClearStateFlags()
 IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isHandled = FALSE;
     ctl::ComPtr<ListViewBase> spListView = GetParentListView();
 
@@ -2141,12 +2215,17 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 // Handles when a key is released on the ListViewBaseItem.
 IFACEMETHODIMP ListViewBaseItem::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN isHandled = FALSE;
     ctl::ComPtr<ListViewBase> spListView = GetParentListView();
 
@@ -2212,6 +2291,8 @@ IFACEMETHODIMP ListViewBaseItem::OnKeyUp(
     }
 
     return S_OK;
+
+    });
 }
 
 // Helper method to call the parent ListViewBase's OnKeyboardReorder.
@@ -2663,6 +2744,9 @@ _Check_return_ HRESULT ListViewBaseItem::IsDragOver(
 IFACEMETHODIMP ListViewBaseItem::OnDragOver(
     _In_ xaml::IDragEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<ListViewBase> spListView = GetParentListView();
 
     if (spListView)
@@ -2690,15 +2774,22 @@ IFACEMETHODIMP ListViewBaseItem::OnDragOver(
     }
 
     return S_OK;
+
+    });
 }
 
 // Called when the user drags out of this ListViewBaseItem
 IFACEMETHODIMP ListViewBaseItem::OnDragLeave(
     _In_ xaml::IDragEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(LeaveDragOver(GetParentListView(), nullptr));
 
     return S_OK;
+
+    });
 }
 
 // Declares this item as no longer being dragged over and instead uses the

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlSourceFocusNavigationRequest_GUID "9ac12b98-d130-43a2-b20d-13516945bbbd"
@@ -22,9 +23,27 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_CorrelationId)(_Out_ GUID* pValue) override { return This()->get_CorrelationId(pValue); }
-        IFACEMETHOD(get_HintRect)(_Out_ ABI::Windows::Foundation::Rect* pValue) override { return This()->get_HintRect(pValue); }
-        IFACEMETHOD(get_Reason)(_Out_ ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason* pValue) override { return This()->get_Reason(pValue); }
+        IFACEMETHOD(get_CorrelationId)(_Out_ GUID* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_CorrelationId(pValue);
+            });
+        }
+        IFACEMETHOD(get_HintRect)(_Out_ ABI::Windows::Foundation::Rect* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_HintRect(pValue);
+            });
+        }
+        IFACEMETHOD(get_Reason)(_Out_ ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Reason(pValue);
+            });
+        }
     };
 }
 #pragma endregion

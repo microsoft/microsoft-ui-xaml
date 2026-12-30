@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "UIElement.g.h"
 #include "Thickness.g.h"
@@ -29,7 +30,13 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IFrameworkElementFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(SetThemeResourceBinding)(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pProperty, _In_ HSTRING resourceKey) override { return This()->SetThemeResourceBinding(pProperty, resourceKey); }
+        IFACEMETHOD(SetThemeResourceBinding)(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pProperty, _In_ HSTRING resourceKey) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->SetThemeResourceBinding(pProperty, resourceKey);
+            });
+        }
     };
 }
 #pragma endregion

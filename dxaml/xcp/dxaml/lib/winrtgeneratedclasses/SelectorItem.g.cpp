@@ -60,6 +60,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::SelectorItemGenerated::get_IsSelected(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -67,9 +69,13 @@ IFACEMETHODIMP DirectUI::SelectorItemGenerated::get_IsSelected(_Out_ BOOLEAN* pV
     IFC(static_cast<SelectorItem*>(this)->get_IsSelectedImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SelectorItemGenerated::put_IsSelected(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -77,6 +83,8 @@ IFACEMETHODIMP DirectUI::SelectorItemGenerated::put_IsSelected(BOOLEAN value)
     IFC(static_cast<SelectorItem*>(this)->put_IsSelectedImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -106,6 +114,8 @@ HRESULT DirectUI::SelectorItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::SelectorItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -126,12 +136,16 @@ IFACEMETHODIMP DirectUI::SelectorItemFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableAbstractCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SelectorItemFactory::get_IsSelectedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SelectorItem_IsSelected, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SelectorItem_IsSelected, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,10 +2,14 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComObjectBase.h"
 
 IFACEMETHODIMP ctl::ComObjectBase::NonDelegatingQueryInterfaceBase(REFIID iid, void **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IUnknown* pInterface = nullptr;
 
     if (InlineIsEqualGUID(iid, IID_IUnknown))
@@ -24,10 +28,15 @@ IFACEMETHODIMP ctl::ComObjectBase::NonDelegatingQueryInterfaceBase(REFIID iid, v
     *ppValue = pInterface;
     pInterface->AddRef();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ctl::ComObjectBase::QueryInterfaceBase(REFIID iid, void **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_pControllingUnknown)
     {
         return m_pControllingUnknown->QueryInterface(iid, ppValue);
@@ -36,6 +45,8 @@ IFACEMETHODIMP ctl::ComObjectBase::QueryInterfaceBase(REFIID iid, void **ppValue
     {
         return QueryInterfaceImplBase(iid, ppValue);
     }
+
+    });
 }
 
 

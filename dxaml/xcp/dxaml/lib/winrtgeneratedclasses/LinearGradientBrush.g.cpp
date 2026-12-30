@@ -164,12 +164,20 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::LinearGradientBrushGenerated::get_EndPoint(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LinearGradientBrush_EndPoint, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::LinearGradientBrushGenerated::put_EndPoint(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::LinearGradientBrush_EndPoint, value));
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::LinearGradientBrushGenerated::get_Rotation(_Out_ DOUBLE* pValue)
 {
@@ -213,12 +221,20 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::LinearGradientBrushGenerated::get_StartPoint(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LinearGradientBrush_StartPoint, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::LinearGradientBrushGenerated::put_StartPoint(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::LinearGradientBrush_StartPoint, value));
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::LinearGradientBrushGenerated::get_TransformMatrix(_Out_ ABI::Windows::Foundation::Numerics::Matrix3x2* pValue)
 {
@@ -953,22 +969,31 @@ HRESULT DirectUI::LinearGradientBrushFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::LinearGradientBrushFactory::CreateInstanceWithGradientStopCollectionAndAngle(_In_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::GradientStop*>* pGradientStopCollection, DOUBLE angle, _Outptr_ ABI::Microsoft::UI::Xaml::Media::ILinearGradientBrush** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pGradientStopCollection, "gradientStopCollection");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithGradientStopCollectionAndAngleImpl(pGradientStopCollection, angle, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::LinearGradientBrushFactory::get_StartPointProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LinearGradientBrush_StartPoint, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LinearGradientBrush_StartPoint, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::LinearGradientBrushFactory::get_EndPointProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LinearGradientBrush_EndPoint, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LinearGradientBrush_EndPoint, ppValue));
+    });
 }
 
 // Attached properties.

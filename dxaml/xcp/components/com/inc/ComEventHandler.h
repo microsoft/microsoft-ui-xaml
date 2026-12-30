@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -24,6 +25,9 @@ namespace ctl
 
         IFACEMETHODIMP Invoke(TSENDER *pSender, TARGS *pArgs) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             // If the event handler has been disabled then
             // cleanup ourselves from the event source
             if (!m_handler)
@@ -35,7 +39,9 @@ namespace ctl
             IFC_RETURN(m_handler(pSender, pArgs));
 
             return S_OK;
-        }
+
+    });
+}
 
         // This method will disable the event handler so future invocations
         // will just do the cleanup. By doing the removal of the event handler this way
@@ -143,6 +149,9 @@ public:
 
     IFACEMETHODIMP Invoke(TSENDER *sender, TARGS *args) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         // If the target is gone, null out m_handler
         auto target = m_targetWeakReference.AsOrNull<IInspectable>();
         if( target == nullptr)
@@ -151,7 +160,9 @@ public:
         }
 
         return base_type::Invoke(sender, args );
-    }
+
+    });
+}
 
 private:
     WeakRefPtr m_targetWeakReference;

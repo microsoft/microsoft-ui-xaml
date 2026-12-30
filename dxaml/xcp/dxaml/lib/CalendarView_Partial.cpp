@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarView.g.h"
 #include "TrackableDateCollection.h"
 #include "CalendarViewGeneratorHost.h"
@@ -566,6 +567,9 @@ _Check_return_ HRESULT CalendarView::OnPropertyChanged2(
 IFACEMETHODIMP
 CalendarView::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_primitives::ICalendarPanel> spMonthViewPanel;
     ctl::ComPtr<xaml_primitives::ICalendarPanel> spYearViewPanel;
@@ -785,6 +789,8 @@ CalendarView::OnApplyTemplate()
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Change to the correct visual state for the control.
@@ -849,6 +855,9 @@ IFACEMETHODIMP CalendarView::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* pDesired)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_calendarChanged)
@@ -875,12 +884,17 @@ IFACEMETHODIMP CalendarView::MeasureOverride(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP CalendarView::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarViewGenerated::ArrangeOverride(finalSize, returnValue));
 
     if (m_tpViewsGrid)
@@ -910,6 +924,8 @@ IFACEMETHODIMP CalendarView::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 // create a list of languages to construct Globalization::Calendar and Globalization::DateTimeFormatter.
@@ -2569,6 +2585,9 @@ _Check_return_ HRESULT CalendarView::ForeachHost(_In_ std::function<HRESULT(_In_
 
 IFACEMETHODIMP CalendarView::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppAutomationPeer);
     *ppAutomationPeer = nullptr;
 
@@ -2577,6 +2596,8 @@ IFACEMETHODIMP CalendarView::OnCreateAutomationPeer(_Outptr_result_maybenull_ xa
     IFC_RETURN(spAutomationPeer->put_Owner(this));
     *ppAutomationPeer = spAutomationPeer.Detach();
     return S_OK;
+
+    });
 }
 
 // Called when the IsEnabled property changes.

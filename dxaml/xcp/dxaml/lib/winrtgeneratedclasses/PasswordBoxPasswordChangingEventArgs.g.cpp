@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "PasswordBoxPasswordChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::PasswordBoxPasswordChangingEventArgs::QueryInterfaceImpl(_In_ 
 // Properties.
 IFACEMETHODIMP DirectUI::PasswordBoxPasswordChangingEventArgs::get_IsContentChanging(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_isContentChanging, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PasswordBoxPasswordChangingEventArgs::put_IsContentChanging(BOOLEAN value)
 {

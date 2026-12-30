@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarViewGeneratorYearViewHost.h"
 #include "CalendarView.g.h"
 #include "CalendarViewItem.g.h"
@@ -36,6 +37,9 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorYearViewHost::PrepareItemCont
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wf::DateTime date;
     ctl::ComPtr<CalendarViewItem> spContainer;
@@ -93,6 +97,8 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorYearViewHost::PrepareItemCont
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorYearViewHost::UpdateLabel(_In_ CalendarViewBaseItem* pItem, _In_ bool isLabelVisible)

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __AutoSuggestBoxTextChangedEventArgs_GUID "360f0fab-8c97-430b-824e-db279240f68c"

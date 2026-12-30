@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "XamlResourceReferenceFailedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::XamlResourceReferenceFailedEventArgs::QueryInterfaceImpl(_In_ 
 // Properties.
 IFACEMETHODIMP DirectUI::XamlResourceReferenceFailedEventArgs::get_Message(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(m_message.CopyTo(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::XamlResourceReferenceFailedEventArgs::put_Message(_In_opt_ HSTRING value)
 {

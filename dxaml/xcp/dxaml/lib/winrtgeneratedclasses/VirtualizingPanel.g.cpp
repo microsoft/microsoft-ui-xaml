@@ -54,6 +54,8 @@ HRESULT DirectUI::VirtualizingPanelGenerated::QueryInterfaceImpl(_In_ REFIID iid
 // Properties.
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::get_ItemContainerGenerator(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IItemContainerGenerator** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -61,6 +63,8 @@ IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::get_ItemContainerGenerator(
     IFC(static_cast<VirtualizingPanel*>(this)->get_ItemContainerGeneratorImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -68,6 +72,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::AddInternalChild(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pChild)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -83,9 +89,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_AddInternalChild", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::BringIndexIntoView(INT index)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -101,6 +111,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_BringIndexIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::VirtualizingPanelGenerated::BringIndexIntoViewProtected(INT index)
@@ -126,6 +138,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::InsertInternalChild(INT index, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pChild)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -141,9 +155,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_InsertInternalChild", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::OnClearChildren()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -159,6 +177,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_OnClearChildren", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::VirtualizingPanelGenerated::OnClearChildrenProtected()
@@ -184,6 +204,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::OnItemsChanged(_In_ IInspectable* pSender, _In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IItemsChangedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -200,6 +222,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_OnItemsChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::VirtualizingPanelGenerated::OnItemsChangedProtected(_In_ IInspectable* pSender, _In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IItemsChangedEventArgs* pArgs)
@@ -225,6 +249,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::VirtualizingPanelGenerated::RemoveInternalChildRange(INT index, INT range)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -240,6 +266,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "VirtualizingPanel_RemoveInternalChildRange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::VirtualizingPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "calendarviewbaseitem.g.h"
 #include "CalendarView.g.h"
 
@@ -12,6 +13,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP CalendarViewBaseItem::OnPointerPressed(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -26,12 +30,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnPointerPressed(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Called when the user releases a pointer over the CalendarViewBaseItem.
 IFACEMETHODIMP CalendarViewBaseItem::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -46,12 +55,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnPointerReleased(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Called when a pointer enters a CalendarViewBaseItem.
 IFACEMETHODIMP CalendarViewBaseItem::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
@@ -70,12 +84,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnPointerEntered(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Called when a pointer leaves a CalendarViewBaseItem.
 IFACEMETHODIMP CalendarViewBaseItem::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CalendarViewBaseItemGenerated::OnPointerExited(pArgs));
@@ -87,12 +106,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnPointerExited(
 Cleanup:
     return hr;
 
+
+    });
 }
 
 // Called when the CalendarViewBaseItem or its children lose pointer capture.
 IFACEMETHODIMP CalendarViewBaseItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CalendarViewBaseItemGenerated::OnPointerCaptureLost(pArgs));
@@ -103,12 +127,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnPointerCaptureLost(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Called when the CalendarViewBaseItem receives focus.
 IFACEMETHODIMP CalendarViewBaseItem::OnGotFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::FocusState focusState = xaml::FocusState_Unfocused;
 
@@ -126,12 +155,17 @@ IFACEMETHODIMP CalendarViewBaseItem::OnGotFocus(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // Called when the CalendarViewBaseItem loses focus.
 IFACEMETHODIMP CalendarViewBaseItem::OnLostFocus(
     _In_ IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CalendarViewBaseItemGenerated::OnLostFocus(pArgs));
@@ -141,11 +175,16 @@ IFACEMETHODIMP CalendarViewBaseItem::OnLostFocus(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewBaseItem::OnRightTapped(
     _In_ IRightTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CalendarViewBaseItemGenerated::OnRightTapped(pArgs));
 
     BOOLEAN isHandled = FALSE;
@@ -159,6 +198,8 @@ IFACEMETHODIMP CalendarViewBaseItem::OnRightTapped(
         IFC_RETURN(pArgs->put_Handled(TRUE));
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewBaseItem::Initialize()

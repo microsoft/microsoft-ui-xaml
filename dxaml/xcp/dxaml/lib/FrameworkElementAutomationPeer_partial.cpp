@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FrameworkElementAutomationPeer.g.h"
 #include "ToolTipService.g.h"
 #include "Popup.g.h"
@@ -74,6 +75,9 @@ FrameworkElementAutomationPeer::put_Owner(
 IFACEMETHODIMP FrameworkElementAutomationPeer::get_Owner(
     _Outptr_ xaml::IUIElement** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     auto spOwner = m_wpOwner.AsOrNull<IUIElement>();
 
     IFCPTR_RETURN(pValue);
@@ -87,6 +91,8 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::get_Owner(
     *pValue = spOwner.Detach();
 
     return S_OK;
+
+    });
 }
 
 // Notify Corresponding core object about managed owner(UI) being dead.
@@ -99,14 +105,22 @@ void FrameworkElementAutomationPeer::NotifyManagedUIElementIsDead()
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
     IFC_RETURN(AutomationProperties::GetAcceleratorKeyStatic(spOwner.Cast<UIElement>(), returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> value;
     ctl::ComPtr<IUIElement> spOwner;
     xaml::IDependencyProperty* prop = nullptr;
@@ -132,10 +146,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* r
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
@@ -153,10 +172,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetAutomationIdCore(_Out_ HSTRING
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetAutomationControlType(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> owner;
     IFC_RETURN(get_Owner(&owner));
 
@@ -172,16 +196,26 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetAutomationControlType(_Out_ xa
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = m_ControlType;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XRECTF rect = {};
     BOOLEAN isOffscreen = true;
     ctl::ComPtr<IUIElement> spOwner;
@@ -236,10 +270,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetBoundingRectangleCore(_Out_ wf
     returnValue->Height = rect.Height;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IVector<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<IUIElement> spOwner;
 
@@ -254,6 +293,8 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVe
     *returnValue = spAPChildren.Detach();
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -317,11 +358,19 @@ _Check_return_ HRESULT FrameworkElementAutomationPeer::GetAutomationPeersForChil
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_ClassName.CopyTo(returnValue);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetClickablePointCore(_Out_ wf::Point* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XPOINTF point{};
     ctl::ComPtr<IUIElement> spOwner;
 
@@ -333,41 +382,61 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetClickablePointCore(_Out_ wf::P
     returnValue->Y = point.y;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetHelpTextStatic(spOwner.Cast<UIElement>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetItemStatusCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetItemStatusStatic(spOwner.Cast<UIElement>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetItemTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetItemTypeStatic(spOwner.Cast<UIElement>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetLabeledByCore(
     _Outptr_ xaml_automation_peers::IAutomationPeer**  returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     ctl::ComPtr<IUIElement> spLabeledByUie;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -379,10 +448,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetLabeledByCore(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetLocalizedControlType(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> owner;
     IFC_RETURN(get_Owner(&owner));
 
@@ -398,10 +472,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetLocalizedControlType(_Out_ HST
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // If it's a standard "Localized Control Type" is required we fetch the data
     // from Core layer for the stadard control types.
     if (m_LocalizedControlType.Get() == nullptr)
@@ -426,19 +505,29 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetLocalizedControlTypeCore(_Out_
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsRequiredForFormCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     *returnValue = FALSE;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
     IFC_RETURN(AutomationProperties::GetIsRequiredForFormStatic(spOwner.Cast<UIElement>(), returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     XUINT32 length = 0;
 
@@ -472,6 +561,8 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetNameCore(_Out_ HSTRING* return
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElementAutomationPeer::GetDefaultPattern(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
@@ -497,12 +588,17 @@ _Check_return_ HRESULT FrameworkElementAutomationPeer::GetDefaultPattern(_In_ xa
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::GetLiveSettingCore(_Out_ xaml_automation_peers::AutomationLiveSetting* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
     IFC_RETURN(AutomationProperties::GetLiveSettingStatic(spOwner.Cast<UIElement>(), returnValue));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElementAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* returnValue)
@@ -557,6 +653,9 @@ _Check_return_ HRESULT FrameworkElementAutomationPeer::GetLocalizedLandmarkTypeC
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xaml_automation_peers::AccessibilityView accessibilityView = xaml_automation_peers::AccessibilityView_Content;
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -566,10 +665,15 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::IsContentElementCore(_Out_ BOOLEA
     *returnValue = accessibilityView == xaml_automation_peers::AccessibilityView_Content;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsControlElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     xaml_automation_peers::AccessibilityView accessibilityView = xaml_automation_peers::AccessibilityView_Content;
     ctl::ComPtr<IUIElement> spOwner;
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
@@ -580,28 +684,50 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::IsControlElementCore(_Out_ BOOLEA
     *returnValue = (accessibilityView == xaml_automation_peers::AccessibilityView_Control) || (accessibilityView == xaml_automation_peers::AccessibilityView_Content);
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<CAutomationPeer*>(GetHandle())->IsEnabledHelper(returnValue));
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<CAutomationPeer*>(GetHandle())->IsKeyboardFocusableHelper(returnValue));
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<CAutomationPeer*>(GetHandle())->IsOffscreenHelper(false /* ignoreClippingOnScrollContentPresenters */, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElementAutomationPeer::SetFocusCore()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(static_cast<CAutomationPeer*>(GetHandle())->SetFocusHelper());
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElementAutomationPeer::ShowContextMenuCoreImpl()

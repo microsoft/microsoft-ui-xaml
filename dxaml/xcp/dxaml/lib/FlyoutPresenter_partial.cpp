@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FlyoutPresenter.g.h"
 #include "FlyoutPresenterAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -34,6 +35,9 @@ HRESULT FlyoutPresenter::put_Flyout(_In_ xaml_primitives::IFlyoutBase * pFlyoutB
 // Create FlyoutPresenterAutomationPeer to represent the FlyoutPresenter.
 IFACEMETHODIMP FlyoutPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IFlyoutPresenterAutomationPeer> spFlyoutPresenterAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IFlyoutPresenterAutomationPeerFactory> spFlyoutPresenterAPFactory;
@@ -54,11 +58,16 @@ IFACEMETHODIMP FlyoutPresenter::OnCreateAutomationPeer(_Outptr_ xaml_automation_
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 FlyoutPresenter::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IScrollViewer> spInnerScrollViewer;
 
     CleanupTemplateParts();
@@ -98,6 +107,8 @@ FlyoutPresenter::OnApplyTemplate()
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

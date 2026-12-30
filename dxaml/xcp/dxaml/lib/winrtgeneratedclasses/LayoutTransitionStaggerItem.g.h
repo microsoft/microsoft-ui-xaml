@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __LayoutTransitionStaggerItem_GUID "7b532db7-0df8-4a1d-b47e-457bbafdb173"

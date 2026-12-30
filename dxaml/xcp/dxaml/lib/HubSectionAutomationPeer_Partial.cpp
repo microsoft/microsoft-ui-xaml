@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "HubSectionAutomationPeer.g.h"
 #include "HubSection.g.h"
 #include "Button.g.h"
@@ -58,6 +59,9 @@ Cleanup:
 IFACEMETHODIMP HubSectionAutomationPeer::GetChildrenCore(
     _Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<IUIElement> spOwner;
     ctl::ComPtr<IButton> spHeaderButtonPart;        // header template part for windows Hub
@@ -130,10 +134,15 @@ IFACEMETHODIMP HubSectionAutomationPeer::GetChildrenCore(
     IFC_RETURN(spAPChildren.MoveTo(ppReturnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP HubSectionAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -167,10 +176,15 @@ IFACEMETHODIMP HubSectionAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubSectionAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
 
@@ -178,20 +192,30 @@ IFACEMETHODIMP HubSectionAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturn
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubSectionAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_ListItem;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP HubSectionAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(ppReturnValue);
@@ -209,6 +233,8 @@ IFACEMETHODIMP HubSectionAutomationPeer::GetPatternCore(_In_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT HubSectionAutomationPeer::ScrollIntoViewImpl()

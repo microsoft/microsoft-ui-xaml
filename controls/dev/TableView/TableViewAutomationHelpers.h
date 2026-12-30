@@ -1,3 +1,4 @@
+#include "MuxcTraceLogging.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -175,6 +176,9 @@ struct TableViewBindingAutomationPeerT :
 
     HRESULT __stdcall GetBoundContainer(::IInspectable** container) noexcept override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         *container = nullptr;
         try
         {
@@ -188,7 +192,9 @@ struct TableViewBindingAutomationPeerT :
         {
             return winrt::to_hresult();
         }
-    }
+
+    });
+}
 
 protected:
     // Current while the container's peer still has this as EventsSource (compared by COM identity).

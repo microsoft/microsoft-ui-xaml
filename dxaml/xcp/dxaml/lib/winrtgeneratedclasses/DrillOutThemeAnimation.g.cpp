@@ -43,39 +43,71 @@ HRESULT DirectUI::DrillOutThemeAnimationGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::get_EntranceTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::put_EntranceTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::get_EntranceTargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::put_EntranceTargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTargetName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::get_ExitTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_ExitTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::put_ExitTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_ExitTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::get_ExitTargetName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_ExitTargetName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationGenerated::put_ExitTargetName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DrillOutThemeAnimation_ExitTargetName, value));
+    });
+
 }
 
 // Events.
@@ -103,19 +135,31 @@ HRESULT DirectUI::DrillOutThemeAnimationFactory::QueryInterfaceImpl(_In_ REFIID 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationFactory::get_EntranceTargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationFactory::get_EntranceTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_EntranceTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationFactory::get_ExitTargetNameProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_ExitTargetName, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_ExitTargetName, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DrillOutThemeAnimationFactory::get_ExitTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_ExitTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DrillOutThemeAnimation_ExitTarget, ppValue));
+    });
 }
 
 // Attached properties.

@@ -43,7 +43,11 @@ HRESULT DirectUI::GridViewItemTemplateSettings::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::GridViewItemTemplateSettings::get_DragItemsCount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::GridViewItemTemplateSettings_DragItemsCount, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::GridViewItemTemplateSettings::put_DragItemsCount(INT value)
 {

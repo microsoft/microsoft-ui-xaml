@@ -43,30 +43,54 @@ HRESULT DirectUI::ScrollBarGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::get_IndicatorMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ScrollingIndicatorMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollBar_IndicatorMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::put_IndicatorMode(ABI::Microsoft::UI::Xaml::Controls::Primitives::ScrollingIndicatorMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollBar_IndicatorMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::get_Orientation(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollBar_Orientation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::put_Orientation(ABI::Microsoft::UI::Xaml::Controls::Orientation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollBar_Orientation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::get_ViewportSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ScrollBar_ViewportSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::put_ViewportSize(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ScrollBar_ViewportSize, value));
+    });
+
 }
 
 // Events.
@@ -92,6 +116,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::add_Scroll(_In_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ScrollEventSourceType* pEventSource = nullptr;
 
@@ -104,10 +130,13 @@ IFACEMETHODIMP DirectUI::ScrollBarGenerated::add_Scroll(_In_ ABI::Microsoft::UI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ScrollBarGenerated::remove_Scroll(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ScrollEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::Primitives::IScrollEventHandler*)tToken.value;
@@ -124,6 +153,7 @@ IFACEMETHODIMP DirectUI::ScrollBarGenerated::remove_Scroll(EventRegistrationToke
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ScrollBarGenerated::GetThumbDragCompletedEventSourceNoRef(_Outptr_ ThumbDragCompletedEventSourceType** ppEventSource)
 {
@@ -315,15 +345,24 @@ HRESULT DirectUI::ScrollBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ScrollBarFactory::get_OrientationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_Orientation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_Orientation, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollBarFactory::get_ViewportSizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_ViewportSize, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_ViewportSize, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ScrollBarFactory::get_IndicatorModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_IndicatorMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ScrollBar_IndicatorMode, ppValue));
+    });
 }
 
 // Attached properties.

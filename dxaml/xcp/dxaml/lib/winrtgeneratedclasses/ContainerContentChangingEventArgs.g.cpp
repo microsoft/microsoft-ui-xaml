@@ -78,29 +78,41 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_handled, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_handled));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_InRecycleQueue(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_inRecycleQueue, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContainerContentChangingEventArgsGenerated::put_InRecycleQueue(BOOLEAN value)
 {
@@ -112,12 +124,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_Item(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pItem.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContainerContentChangingEventArgsGenerated::put_Item(_In_opt_ IInspectable* pValue)
 {
@@ -129,6 +145,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_ItemContainer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorItem** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -136,15 +154,21 @@ IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_ItemCon
     IFC(static_cast<ContainerContentChangingEventArgs*>(this)->get_ItemContainerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_ItemIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_itemIndex, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContainerContentChangingEventArgsGenerated::put_ItemIndex(INT value)
 {
@@ -156,12 +180,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::get_Phase(_Out_ UINT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_phase, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContainerContentChangingEventArgsGenerated::put_Phase(UINT value)
 {
@@ -194,6 +222,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::RegisterUpdateCallback(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ContainerContentChangingEventArgs*>* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -208,9 +238,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContainerContentChangingEventArgs_RegisterUpdateCallback", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ContainerContentChangingEventArgsGenerated::RegisterUpdateCallbackWithPhase(UINT callbackPhase, _In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ListViewBase*, ABI::Microsoft::UI::Xaml::Controls::ContainerContentChangingEventArgs*>* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -225,6 +259,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ContainerContentChangingEventArgs_RegisterUpdateCallbackWithPhase", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ContainerContentChangingEventArgsGenerated::ResetLifetime()
 {

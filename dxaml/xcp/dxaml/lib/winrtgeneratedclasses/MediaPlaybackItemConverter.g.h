@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __MediaPlaybackItemConverter_GUID "44194ce2-3683-4bcc-93a0-9f6c4d1c4152"

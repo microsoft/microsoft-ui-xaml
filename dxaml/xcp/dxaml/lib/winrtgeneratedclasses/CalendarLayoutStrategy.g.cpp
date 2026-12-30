@@ -47,6 +47,8 @@ HRESULT DirectUI::CalendarLayoutStrategyGenerated::QueryInterfaceImpl(_In_ REFII
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::BeginMeasure()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -61,9 +63,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_BeginMeasure", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::EndMeasure()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -78,9 +84,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_EndMeasure", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::EstimateElementBounds(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Microsoft::UI::Xaml::Controls::EstimationReference headerReference, ABI::Microsoft::UI::Xaml::Controls::EstimationReference containerReference, ABI::Windows::Foundation::Rect window, _Out_ ABI::Windows::Foundation::Rect* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -96,9 +106,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_EstimateElementBounds", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::EstimateElementIndex(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, ABI::Microsoft::UI::Xaml::Controls::EstimationReference headerReference, ABI::Microsoft::UI::Xaml::Controls::EstimationReference containerReference, ABI::Windows::Foundation::Rect window, _Out_ ABI::Windows::Foundation::Rect* pTargetRect, _Out_ INT* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -114,9 +128,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_EstimateElementIndex", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::EstimateIndexFromPoint(BOOLEAN requestingInsertionIndex, ABI::Windows::Foundation::Point point, ABI::Microsoft::UI::Xaml::Controls::EstimationReference reference, ABI::Windows::Foundation::Rect windowConstraint, _Out_ ABI::Microsoft::UI::Xaml::Controls::IndexSearchHint* pSearchHint, _Out_ ABI::Microsoft::UI::Xaml::Controls::ElementType* pElementType, _Out_ INT* pElementIndex)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -131,9 +149,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_EstimateIndexFromPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::EstimatePanelExtent(ABI::Microsoft::UI::Xaml::Controls::EstimationReference lastHeaderReference, ABI::Microsoft::UI::Xaml::Controls::EstimationReference lastContainerReference, ABI::Windows::Foundation::Rect windowConstraint, _Out_ ABI::Windows::Foundation::Size* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -149,9 +171,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_EstimatePanelExtent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetElementArrangeBounds(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Windows::Foundation::Rect containerBounds, ABI::Windows::Foundation::Rect windowConstraint, ABI::Windows::Foundation::Size finalSize, _Out_ ABI::Windows::Foundation::Rect* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -167,9 +193,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetElementArrangeBounds", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetElementBounds(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Windows::Foundation::Size containerDesiredSize, ABI::Microsoft::UI::Xaml::Controls::LayoutReference referenceInformation, ABI::Windows::Foundation::Rect windowConstraint, _Out_ ABI::Windows::Foundation::Rect* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -185,9 +215,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetElementBounds", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetElementMeasureSize(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Windows::Foundation::Rect windowConstraint, _Out_ ABI::Windows::Foundation::Size* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -203,9 +237,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetElementMeasureSize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetElementTransitionsBounds(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Windows::Foundation::Rect windowConstraint, _Out_ ABI::Windows::Foundation::Rect* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -221,9 +259,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetElementTransitionsBounds", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetIsWrappingStrategy(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -239,9 +281,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetIsWrappingStrategy", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetPositionOfFirstElement(_Out_ ABI::Windows::Foundation::Point* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -257,9 +303,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetPositionOfFirstElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetRegularSnapPoints(_Out_ FLOAT* pNearOffset, _Out_ FLOAT* pFarOffset, _Out_ FLOAT* pSpacing, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -275,9 +325,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetRegularSnapPoints", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetTargetIndexFromNavigationAction(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Microsoft::UI::Xaml::Controls::KeyNavigationAction action, ABI::Windows::Foundation::Rect windowConstraint, INT itemIndexHintForHeaderNavigation, _Out_ ABI::Microsoft::UI::Xaml::Controls::ElementType* pTargetElementType, _Out_ INT* pTargetElementIndex)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -292,9 +346,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetTargetIndexFromNavigationAction", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::GetVirtualizationDirection(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -310,9 +368,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_GetVirtualizationDirection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::HasIrregularSnapPoints(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -328,9 +390,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_HasIrregularSnapPoints", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::HasSnapPointOnElement(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -346,9 +412,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_HasSnapPointOnElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::IsIndexLayoutBoundary(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Windows::Foundation::Rect windowConstraint, _Out_ BOOLEAN* pIsLeftBoundary, _Out_ BOOLEAN* pIsTopBoundary, _Out_ BOOLEAN* pIsRightBoundary, _Out_ BOOLEAN* pIsBottomBoundary)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -363,9 +433,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_IsIndexLayoutBoundary", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::SetLayoutDataInfoProvider(_In_ ABI::Microsoft::UI::Xaml::Controls::ILayoutDataInfoProvider* pProvider)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -380,9 +454,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_SetLayoutDataInfoProvider", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarLayoutStrategyGenerated::ShouldContinueFillingUpSpace(ABI::Microsoft::UI::Xaml::Controls::ElementType elementType, INT elementIndex, ABI::Microsoft::UI::Xaml::Controls::LayoutReference referenceInformation, ABI::Windows::Foundation::Rect windowToFill, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -398,6 +476,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarLayoutStrategy_ShouldContinueFillingUpSpace", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

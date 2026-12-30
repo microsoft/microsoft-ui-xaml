@@ -43,12 +43,20 @@ HRESULT DirectUI::BackEase::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** 
 // Properties.
 IFACEMETHODIMP DirectUI::BackEase::get_Amplitude(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BackEase_Amplitude, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BackEase::put_Amplitude(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BackEase_Amplitude, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::BackEaseFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::BackEaseFactory::get_AmplitudeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BackEase_Amplitude, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BackEase_Amplitude, ppValue));
+    });
 }
 
 // Attached properties.

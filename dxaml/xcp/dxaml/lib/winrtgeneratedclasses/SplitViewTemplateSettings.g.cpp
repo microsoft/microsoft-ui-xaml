@@ -43,7 +43,11 @@ HRESULT DirectUI::SplitViewTemplateSettings::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_CompactPaneGridLength(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_CompactPaneGridLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_CompactPaneGridLength(ABI::Microsoft::UI::Xaml::GridLength value)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_CompactPaneGridL
 }
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_NegativeOpenPaneLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_NegativeOpenPaneLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_NegativeOpenPaneLength(DOUBLE value)
 {
@@ -61,7 +69,11 @@ _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_NegativeOpenPane
 }
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_NegativeOpenPaneLengthMinusCompactLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_NegativeOpenPaneLengthMinusCompactLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_NegativeOpenPaneLengthMinusCompactLength(DOUBLE value)
 {
@@ -70,7 +82,11 @@ _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_NegativeOpenPane
 }
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_OpenPaneGridLength(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_OpenPaneGridLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_OpenPaneGridLength(ABI::Microsoft::UI::Xaml::GridLength value)
 {
@@ -79,7 +95,11 @@ _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_OpenPaneGridLeng
 }
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_OpenPaneLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_OpenPaneLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_OpenPaneLength(DOUBLE value)
 {
@@ -88,7 +108,11 @@ _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_OpenPaneLength(D
 }
 IFACEMETHODIMP DirectUI::SplitViewTemplateSettings::get_OpenPaneLengthMinusCompactLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SplitViewTemplateSettings_OpenPaneLengthMinusCompactLength, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SplitViewTemplateSettings::put_OpenPaneLengthMinusCompactLength(DOUBLE value)
 {

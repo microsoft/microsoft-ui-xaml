@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "HWRedirectedCompTreeNodeWinRT.g.h"
 

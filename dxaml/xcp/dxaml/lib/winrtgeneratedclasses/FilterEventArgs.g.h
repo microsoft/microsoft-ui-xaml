@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
@@ -28,9 +29,27 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IFilterEventArgs, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Accepted)(_Out_ BOOLEAN* pValue) override { return This()->get_Accepted(pValue); }
-        IFACEMETHOD(put_Accepted)(BOOLEAN value) override { return This()->put_Accepted(value); }
-        IFACEMETHOD(get_Item)(_Outptr_result_maybenull_ IInspectable** ppValue) override { return This()->get_Item(ppValue); }
+        IFACEMETHOD(get_Accepted)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Accepted(pValue);
+            });
+        }
+        IFACEMETHOD(put_Accepted)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Accepted(value);
+            });
+        }
+        IFACEMETHOD(get_Item)(_Outptr_result_maybenull_ IInspectable** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Item(ppValue);
+            });
+        }
     };
 }
 #endif

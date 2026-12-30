@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __XamlOptionalChanges_GUID "baf25863-8d7a-402f-9e09-45d71aeee566"

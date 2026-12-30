@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DragItemsCompletedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::DragItemsCompletedEventArgs::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::DragItemsCompletedEventArgs::get_Items(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pItems.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragItemsCompletedEventArgs::put_Items(_In_opt_ ABI::Windows::Foundation::Collections::IVectorView<IInspectable*>* pValue)
 {
@@ -64,12 +69,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragItemsCompletedEventArgs::get_DropResult(_Out_ ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_dropResult, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragItemsCompletedEventArgs::put_DropResult(ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation value)
 {

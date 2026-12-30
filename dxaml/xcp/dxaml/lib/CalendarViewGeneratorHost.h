@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -100,13 +101,28 @@ namespace DirectUI
             _In_ xaml::IDependencyObject* pContainer,
             _In_ IInspectable* pItem,
             INT itemIndex,
-            wf::Size measureSize) override { return S_OK; }
+            wf::Size measureSize) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
          _Check_return_ IFACEMETHOD(RegisterWorkFromArgs)(
-            _In_ xaml_controls::IContainerContentChangingEventArgs* pArgs) override { return S_OK; }
+            _In_ xaml_controls::IContainerContentChangingEventArgs* pArgs) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(RegisterWorkForContainer)(
-            _In_ xaml::IUIElement* pContainer) override {  return S_OK; }
+            _In_ xaml::IUIElement* pContainer) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+  return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(CanRecycleContainer)(
             _In_ xaml::IDependencyObject* pContainer,
@@ -118,31 +134,66 @@ namespace DirectUI
             _Outptr_ xaml::IDependencyObject** ppContainer) override;
 
         _Check_return_ IFACEMETHOD(ShouldRaiseChoosingItemContainer)(
-            _Out_ BOOLEAN* pShouldRaiseChoosingItemContainer) override { *pShouldRaiseChoosingItemContainer = false; return S_OK; }
+            _Out_ BOOLEAN* pShouldRaiseChoosingItemContainer) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *pShouldRaiseChoosingItemContainer = false; return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(RaiseChoosingItemContainer)(
-            _In_ xaml_controls::IChoosingItemContainerEventArgs* pArgs) override { return S_OK; }
+            _In_ xaml_controls::IChoosingItemContainerEventArgs* pArgs) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(ShouldRaiseChoosingGroupHeaderContainer)(
-            _Out_ BOOLEAN* pShouldRaiseChoosingGroupHeaderContainer) override { *pShouldRaiseChoosingGroupHeaderContainer = false; return S_OK; }
+            _Out_ BOOLEAN* pShouldRaiseChoosingGroupHeaderContainer) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *pShouldRaiseChoosingGroupHeaderContainer = false; return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(RaiseChoosingGroupHeaderContainer)(
-            _In_ xaml_controls::IChoosingGroupHeaderContainerEventArgs* pArgs) override { return S_OK; }
+            _In_ xaml_controls::IChoosingGroupHeaderContainerEventArgs* pArgs) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(RaiseContainerContentChangingOnRecycle)(
             _In_ xaml::IUIElement* pContainer,
-            _In_ IInspectable* pItem) override { return S_OK; }
+            _In_ IInspectable* pItem) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
-        _Check_return_ IFACEMETHOD(VirtualizationFinished)() override { return S_OK; }
+        _Check_return_ IFACEMETHOD(VirtualizationFinished)() override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ return S_OK;
+    });
+}
 
         _Check_return_ IFACEMETHOD(OverrideContainerArrangeBounds)(
             INT index,
             wf::Rect suggestedBounds,
             _Out_ wf::Rect* newBounds) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *newBounds = suggestedBounds;
             return S_OK;
-        }
+
+    });
+}
 
 #pragma endregion
 

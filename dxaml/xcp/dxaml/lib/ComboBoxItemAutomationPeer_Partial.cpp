@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBoxItemAutomationPeer_partial.h"
 #include "ComboBoxItem.g.h"
 #include "ComboBox.g.h"
@@ -60,24 +61,37 @@ ComboBoxItemAutomationPeer::~ComboBoxItemAutomationPeer()
 
 IFACEMETHODIMP ComboBoxItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ComboBoxItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBoxItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_ListItem;
     RRETURN(S_OK);
+
+    });
 }
 
 // This override makes sure to retreive UIA children from the faceplate in case drop down is close for ComboBox
 // and there is a default selection.
 IFACEMETHODIMP ComboBoxItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<IUIElement> spOwner;
@@ -125,6 +139,8 @@ IFACEMETHODIMP ComboBoxItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // In this override we are making sure when an Item is selected and if it this item we always return IsOffScreen as False.
@@ -132,6 +148,9 @@ Cleanup:
 // but as faceplate exists we must override that value with False.
 IFACEMETHODIMP ComboBoxItemAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spOwner;
     ctl::ComPtr<IComboBoxItem> spOwnerAsCBI;
@@ -171,11 +190,16 @@ IFACEMETHODIMP ComboBoxItemAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* pRetur
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // In this override when we have this item as selected and drop down is close we must make sure to retrieve Bounding rect from faceplate.
 IFACEMETHODIMP ComboBoxItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spOwner;
     ctl::ComPtr<IComboBoxItem> spOwnerAsCBI;
@@ -230,4 +254,6 @@ IFACEMETHODIMP ComboBoxItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Re
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

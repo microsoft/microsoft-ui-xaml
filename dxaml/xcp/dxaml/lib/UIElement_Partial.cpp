@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "UIElement.g.h"
 #include "AutomationPeer.g.h"
 #include "ContainerContentChangingEventArgs.g.h"
@@ -82,6 +83,9 @@ void UIElement::ResetAutomationPeer()
 IFACEMETHODIMP UIElement::get_RenderTransform(
     _Outptr_ xaml_media::ITransform** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_media::ITransform> spTransform;
 
@@ -98,6 +102,8 @@ IFACEMETHODIMP UIElement::get_RenderTransform(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT UIElement::get_TranslationImpl(_Out_ wfn::Vector3* translation)
@@ -234,7 +240,12 @@ HRESULT STDMETHODCALLTYPE UIElement::PopulatePropertyInfo(
     WUComp::IAnimationPropertyInfo* animationPropertyInfo
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return PopulatePropertyInfoOverrideProtected(propertyName, animationPropertyInfo);
+
+    });
 }
 
 _Check_return_ HRESULT UIElement::PopulatePropertyInfoOverrideImpl(
@@ -248,7 +259,12 @@ _Check_return_ HRESULT UIElement::PopulatePropertyInfoOverrideImpl(
 
 HRESULT STDMETHODCALLTYPE UIElement::GetVisualInternal(WUComp::IVisual** visual)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return GetElementVisual(visual);
+
+    });
 }
 
 // Gets the size that this UIElement computed during the measure pass of the
@@ -3229,26 +3245,46 @@ _Check_return_ HRESULT UIElement::get_LightsImpl(
 
 IFACEMETHODIMP UIElement::add_PreviewKeyDown(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::add_PreviewKeyDown(pValue, pToken));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP UIElement::add_PreviewKeyUp(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::add_PreviewKeyUp(pValue, pToken));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP UIElement::remove_PreviewKeyDown(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::remove_PreviewKeyDown(token));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP UIElement::remove_PreviewKeyUp(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::remove_PreviewKeyUp(token));
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT UIElement::get_XamlRootImpl(_Outptr_result_maybenull_ xaml::IXamlRoot** ppValue)
@@ -3280,6 +3316,9 @@ _Check_return_ HRESULT UIElement::put_XamlRootImpl(_In_opt_ xaml::IXamlRoot* pVa
 
 _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_Shown(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CUIElement* uie = static_cast<CUIElement*>(GetHandle());
     if (uie->HasImplicitShowAnimation() || uie->HasImplicitHideAnimation())
     {
@@ -3291,10 +3330,15 @@ _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_Shown(_In_ wf::IEventHan
     uie->ShownHiddenHandlerAdded();
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_Shown(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::remove_Shown(token));
 
     if (!HasShownHiddenHandlers())
@@ -3304,10 +3348,15 @@ _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_Shown(EventRegistrati
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_Hidden(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CUIElement* uie = static_cast<CUIElement*>(GetHandle());
     if (uie->HasImplicitShowAnimation() || uie->HasImplicitHideAnimation())
     {
@@ -3319,10 +3368,15 @@ _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::add_Hidden(_In_ wf::IEventHa
     uie->ShownHiddenHandlerAdded();
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_Hidden(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(UIElementGenerated::remove_Hidden(token));
 
     if (!HasShownHiddenHandlers())
@@ -3332,6 +3386,8 @@ _Check_return_ HRESULT STDMETHODCALLTYPE UIElement::remove_Hidden(EventRegistrat
     }
 
     return S_OK;
+
+    });
 }
 #endif
 

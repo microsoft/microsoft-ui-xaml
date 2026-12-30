@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "XamlDiagnostics.h"
 #include "HandleMap.h"
 #include "dependencyLocator\inc\DependencyLocator.h"
@@ -26,6 +27,9 @@ XamlDiagnostics::ReplaceResource(
     _In_ InstanceHandle keyHandle,
     _In_ InstanceHandle newValueHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
 
     std::shared_ptr<RuntimeDictionary> runtimeDictionary;
@@ -36,6 +40,8 @@ XamlDiagnostics::ReplaceResource(
 
     IFC_RETURN(runtimeDictionary->TryReplaceItem(runtimeKey, std::move(runtimeValue)));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -45,6 +51,9 @@ XamlDiagnostics::GetDictionaryItem(
     _In_ BOOL resourceIsImplicitStyle,
     _Out_ InstanceHandle* resourceHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     *resourceHandle = 0;
     std::shared_ptr<RuntimeDictionary> runtimeDictionary;
@@ -59,6 +68,8 @@ XamlDiagnostics::GetDictionaryItem(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -68,6 +79,9 @@ XamlDiagnostics::ResolveResource(
     _In_ ResourceType resourceType,
     _In_ unsigned int propertyIndex)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     std::shared_ptr<RuntimeObject> resolveFor;
     RETURN_HR_IF(E_NOTFOUND, !TryFindObjectFromHandle(resolveForHandle, resolveFor));
@@ -118,6 +132,8 @@ XamlDiagnostics::ResolveResource(
     resolveFor->StoreValue(resolveForProperty, GetRuntimeObject(resolvedValue.Get(), resolveFor));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -126,6 +142,9 @@ XamlDiagnostics::AddDictionaryItem(
     _In_ InstanceHandle resourceKey,
     _In_ InstanceHandle resourceHandle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     std::shared_ptr<RuntimeDictionary> runtimeDictionary;
     RETURN_HR_IF(E_NOTFOUND, !TryFindDictionaryFromHandle(dictionaryHandle, runtimeDictionary));
@@ -138,6 +157,8 @@ XamlDiagnostics::AddDictionaryItem(
     IFC_RETURN(runtimeDictionary->InsertItem(runtimeKey, runtimeValue, &graphKey));
     IFC_RETURN(UpdateDependentItemsOnAdd(graphKey, runtimeDictionary->GetBackingDictionary().Get()));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -145,6 +166,9 @@ XamlDiagnostics::RemoveDictionaryItem(
     _In_ InstanceHandle dictionaryHandle,
     _In_ InstanceHandle resourceKey)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     std::shared_ptr<RuntimeDictionary> runtimeDictionary;
     RETURN_HR_IF(E_NOTFOUND, !TryFindDictionaryFromHandle(dictionaryHandle, runtimeDictionary));
@@ -156,6 +180,8 @@ XamlDiagnostics::RemoveDictionaryItem(
     IFC_RETURN(UpdateDependentItemsOnRemove(graphKey));
 
     return S_OK;
+
+    });
 }
 
 HRESULT XamlDiagnostics::UpdateDependentItemsOnAdd(

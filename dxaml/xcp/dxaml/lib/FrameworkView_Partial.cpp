@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FrameworkView.g.h"
 #include "FrameworkApplication.g.h"
 #include "LaunchActivatedEventArgs.g.h"
@@ -25,6 +26,9 @@ FrameworkView::~FrameworkView()
 
 IFACEMETHODIMP FrameworkView::Initialize(_In_ wac::ICoreApplicationView* pCoreApplicationView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN fIsMainView = FALSE;
 
@@ -64,27 +68,47 @@ Cleanup:
     }
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkView::SetWindow(_In_ wuc::ICoreWindow* pWindow)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(DXamlCore::GetCurrent()->ConfigureJupiterWindow(pWindow));
     IFC_RETURN(FrameworkApplication::GetCurrentNoRef()->InvokeOnWindowCreated());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkView::Load(_In_ HSTRING contentId)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkView::Run()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DXamlCore::GetCurrent()->RunCoreWindowMessageLoop());
+
+    });
 }
 
 IFACEMETHODIMP FrameworkView::Uninitialize()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // if this is the main STA view, release the app object
@@ -118,6 +142,8 @@ Cleanup:
     VERIFYHR(hr);
     // should we return hr as result of Uninitialize?
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkView::OnActivated(

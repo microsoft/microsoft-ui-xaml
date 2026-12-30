@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "SectionsInViewChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::SectionsInViewChangedEventArgsGenerated::QueryInterfaceImpl(_I
 // Properties.
 IFACEMETHODIMP DirectUI::SectionsInViewChangedEventArgsGenerated::get_AddedSections(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::SectionsInViewChangedEventArgsGenerated::get_AddedSecti
     IFC(static_cast<SectionsInViewChangedEventArgs*>(this)->get_AddedSectionsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SectionsInViewChangedEventArgsGenerated::put_AddedSections(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>* pValue)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::SectionsInViewChangedEventArgsGenerated::get_RemovedSections(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::SectionsInViewChangedEventArgsGenerated::get_RemovedSec
     IFC(static_cast<SectionsInViewChangedEventArgs*>(this)->get_RemovedSectionsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SectionsInViewChangedEventArgsGenerated::put_RemovedSections(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>* pValue)
 {

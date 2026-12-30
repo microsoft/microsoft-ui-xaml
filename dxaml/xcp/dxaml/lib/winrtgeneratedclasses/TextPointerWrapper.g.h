@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TextPointerWrapper_GUID "b087bd24-afb0-4aa1-a675-d3465e2114db"

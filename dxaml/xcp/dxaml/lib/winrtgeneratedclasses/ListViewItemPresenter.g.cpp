@@ -44,240 +44,450 @@ HRESULT DirectUI::ListViewItemPresenterGenerated::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxCornerRadius(_Out_ ABI::Microsoft::UI::Xaml::CornerRadius* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxCornerRadius, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxCornerRadius(ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxCornerRadius, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxDisabledBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxDisabledBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxDisabledBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxDisabledBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxPointerOverBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxPointerOverBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxPointerOverBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxPointerOverBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxPressedBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxPressedBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxPressedBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxPressedBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxSelectedBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxSelectedBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxSelectedDisabledBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedDisabledBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxSelectedDisabledBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedDisabledBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxSelectedPointerOverBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPointerOverBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxSelectedPointerOverBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPointerOverBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBoxSelectedPressedBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPressedBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBoxSelectedPressedBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPressedBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckDisabledBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckDisabledBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckDisabledBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckDisabledBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckHintBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckHintBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckHintBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckHintBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ListViewItemPresenterCheckMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckMode(ABI::Microsoft::UI::Xaml::Controls::Primitives::ListViewItemPresenterCheckMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckPressedBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckPressedBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckPressedBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckPressedBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_CheckSelectingBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckSelectingBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_CheckSelectingBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_CheckSelectingBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ContentMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_ContentMargin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ContentMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_ContentMargin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_DisabledOpacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DisabledOpacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_DisabledOpacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DisabledOpacity, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_DragBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_DragBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_DragForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_DragForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_DragOpacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragOpacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_DragOpacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_DragOpacity, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_FocusBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_FocusBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_FocusBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_FocusBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_FocusSecondaryBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_FocusSecondaryBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_FocusSecondaryBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_FocusSecondaryBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresenterHorizontalContentAlignment(_Out_ ABI::Microsoft::UI::Xaml::HorizontalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -285,9 +495,13 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->get_ListViewItemPresenterHorizontalContentAlignmentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresenterHorizontalContentAlignment(ABI::Microsoft::UI::Xaml::HorizontalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -295,9 +509,13 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->put_ListViewItemPresenterHorizontalContentAlignmentImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresenterPadding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -305,9 +523,13 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->get_ListViewItemPresenterPaddingImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresenterPadding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -315,9 +537,13 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->put_ListViewItemPresenterPaddingImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresenterVerticalContentAlignment(_Out_ ABI::Microsoft::UI::Xaml::VerticalAlignment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -325,9 +551,13 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->get_ListViewItemPresenterVerticalContentAlignmentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresenterVerticalContentAlignment(ABI::Microsoft::UI::Xaml::VerticalAlignment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -335,276 +565,518 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ListViewItemPresent
     IFC(static_cast<ListViewItemPresenter*>(this)->put_ListViewItemPresenterVerticalContentAlignmentImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PlaceholderBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PlaceholderBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PlaceholderBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PlaceholderBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PointerOverBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PointerOverBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PointerOverBackgroundMargin(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackgroundMargin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PointerOverBackgroundMargin(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackgroundMargin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PointerOverBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PointerOverBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PointerOverForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PointerOverForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PointerOverForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_PressedBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PressedBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_PressedBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_PressedBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_ReorderHintOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_ReorderHintOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_ReorderHintOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_ReorderHintOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_RevealBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_RevealBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_RevealBackgroundShowsAboveContent(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBackgroundShowsAboveContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_RevealBackgroundShowsAboveContent(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBackgroundShowsAboveContent, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_RevealBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_RevealBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_RevealBorderThickness(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBorderThickness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_RevealBorderThickness(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_RevealBorderThickness, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedBorderThickness(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderThickness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedBorderThickness(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderThickness, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedDisabledBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedDisabledBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedDisabledBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedDisabledBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedInnerBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedInnerBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedInnerBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedInnerBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedPointerOverBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedPointerOverBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedPointerOverBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedPointerOverBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedPressedBackground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBackground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedPressedBackground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBackground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectedPressedBorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectedPressedBorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionCheckMarkVisualEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionCheckMarkVisualEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorCornerRadius(_Out_ ABI::Microsoft::UI::Xaml::CornerRadius* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorCornerRadius, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorCornerRadius(ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorCornerRadius, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorDisabledBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorDisabledBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorDisabledBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorDisabledBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ListViewItemPresenterSelectionIndicatorMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorMode(ABI::Microsoft::UI::Xaml::Controls::Primitives::ListViewItemPresenterSelectionIndicatorMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorPointerOverBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPointerOverBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorPointerOverBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPointerOverBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorPressedBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPressedBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorPressedBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPressedBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::get_SelectionIndicatorVisualEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorVisualEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterGenerated::put_SelectionIndicatorVisualEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorVisualEnabled, value));
+    });
+
 }
 
 // Events.
@@ -634,6 +1106,8 @@ HRESULT DirectUI::ListViewItemPresenterFactory::QueryInterfaceImpl(_In_ REFIID i
 // Factory methods.
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IListViewItemPresenter** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -654,244 +1128,422 @@ IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::CreateInstance(_In_opt_ I
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionCheckMarkVisualEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckHintBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckHintBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckHintBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckSelectingBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckSelectingBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckSelectingBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_DragBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_DragForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_FocusBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_FocusBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_FocusBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PlaceholderBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PlaceholderBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PlaceholderBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PointerOverBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedPointerOverBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedPointerOverBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPointerOverBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedBorderThicknessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderThickness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderThickness, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_DisabledOpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DisabledOpacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DisabledOpacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_DragOpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragOpacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_DragOpacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_ReorderHintOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ReorderHintOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ReorderHintOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_ListViewItemPresenterHorizontalContentAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterHorizontalContentAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterHorizontalContentAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_ListViewItemPresenterVerticalContentAlignmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterVerticalContentAlignment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterVerticalContentAlignment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_ListViewItemPresenterPaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterPadding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ListViewItemPresenterPadding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PointerOverBackgroundMarginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackgroundMargin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBackgroundMargin, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_ContentMarginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ContentMargin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_ContentMargin, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedPressedBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PressedBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PressedBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PressedBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_FocusSecondaryBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_FocusSecondaryBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_FocusSecondaryBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PointerOverForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_RevealBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_RevealBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_RevealBorderThicknessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBorderThickness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBorderThickness, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_RevealBackgroundShowsAboveContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBackgroundShowsAboveContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_RevealBackgroundShowsAboveContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedDisabledBackgroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBackground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBackground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckPressedBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckPressedBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckPressedBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckDisabledBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckDisabledBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckDisabledBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxPointerOverBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxPressedBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxDisabledBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxSelectedBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxSelectedPointerOverBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPointerOverBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPointerOverBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxSelectedPressedBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPressedBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedPressedBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxSelectedDisabledBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedDisabledBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxSelectedDisabledBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxPointerOverBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPointerOverBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxPressedBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxPressedBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxDisabledBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxDisabledBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_CheckBoxCornerRadiusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxCornerRadius, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_CheckBoxCornerRadius, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorCornerRadiusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorCornerRadius, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorCornerRadius, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorVisualEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorVisualEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorVisualEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorPointerOverBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPointerOverBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPointerOverBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorPressedBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPressedBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorPressedBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectionIndicatorDisabledBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorDisabledBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectionIndicatorDisabledBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedPressedBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedPressedBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedDisabledBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedDisabledBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_SelectedInnerBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedInnerBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_SelectedInnerBorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ListViewItemPresenterFactory::get_PointerOverBorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ListViewItemPresenter_PointerOverBorderBrush, ppValue));
+    });
 }
 
 // Attached properties.

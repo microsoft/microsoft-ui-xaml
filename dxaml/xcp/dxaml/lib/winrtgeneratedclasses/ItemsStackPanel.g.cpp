@@ -47,24 +47,42 @@ HRESULT DirectUI::ItemsStackPanelGenerated::QueryInterfaceImpl(_In_ REFIID iid, 
 // Properties.
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_AreStickyGroupHeadersEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_AreStickyGroupHeadersEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_AreStickyGroupHeadersEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_AreStickyGroupHeadersEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_CacheLength(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_CacheLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_CacheLength(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_CacheLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_FirstCacheIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -72,9 +90,13 @@ IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_FirstCacheIndex(_Out_ INT
     IFC(static_cast<ItemsStackPanel*>(this)->get_FirstCacheIndexImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_FirstVisibleIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -82,36 +104,64 @@ IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_FirstVisibleIndex(_Out_ I
     IFC(static_cast<ItemsStackPanel*>(this)->get_FirstVisibleIndexImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_GroupHeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::GroupHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_GroupHeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_GroupHeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::Primitives::GroupHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_GroupHeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_GroupPadding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_GroupPadding, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_GroupPadding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_GroupPadding, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_ItemsUpdatingScrollMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::ItemsUpdatingScrollMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_ItemsUpdatingScrollMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_ItemsUpdatingScrollMode(ABI::Microsoft::UI::Xaml::Controls::ItemsUpdatingScrollMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_ItemsUpdatingScrollMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_LastCacheIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -119,9 +169,13 @@ IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_LastCacheIndex(_Out_ INT*
     IFC(static_cast<ItemsStackPanel*>(this)->get_LastCacheIndexImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_LastVisibleIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -129,18 +183,30 @@ IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_LastVisibleIndex(_Out_ IN
     IFC(static_cast<ItemsStackPanel*>(this)->get_LastVisibleIndexImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_Orientation(_Out_ ABI::Microsoft::UI::Xaml::Controls::Orientation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_Orientation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::put_Orientation(ABI::Microsoft::UI::Xaml::Controls::Orientation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ItemsStackPanel_Orientation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_ScrollingDirection(_Out_ ABI::Microsoft::UI::Xaml::Controls::PanelScrollingDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -148,6 +214,8 @@ IFACEMETHODIMP DirectUI::ItemsStackPanelGenerated::get_ScrollingDirection(_Out_ 
     IFC(static_cast<ItemsStackPanel*>(this)->get_ScrollingDirectionImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -175,24 +243,39 @@ HRESULT DirectUI::ItemsStackPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ItemsStackPanelFactory::get_GroupPaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_GroupPadding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_GroupPadding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelFactory::get_OrientationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_Orientation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_Orientation, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelFactory::get_GroupHeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_GroupHeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_GroupHeaderPlacement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ItemsStackPanelFactory::get_CacheLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_CacheLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_CacheLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ItemsStackPanelFactory::get_AreStickyGroupHeadersEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_AreStickyGroupHeadersEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ItemsStackPanel_AreStickyGroupHeadersEnabled, ppValue));
+    });
 }
 
 // Attached properties.

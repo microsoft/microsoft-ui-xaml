@@ -56,6 +56,8 @@ HRESULT DirectUI::CalendarViewAutomationPeerGenerated::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_CanSelectMultiple(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -63,9 +65,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_CanSelectMulti
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_CanSelectMultipleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_ColumnCount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -73,9 +79,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_ColumnCount(_O
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_ColumnCountImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -83,9 +93,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_IsReadOnly(_Ou
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_IsReadOnlyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_IsSelectionRequired(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -93,9 +107,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_IsSelectionReq
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_IsSelectionRequiredImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_RowCount(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -103,9 +121,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_RowCount(_Out_
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_RowCountImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_RowOrColumnMajor(_Out_ ABI::Microsoft::UI::Xaml::Automation::RowOrColumnMajor* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -113,9 +135,13 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_RowOrColumnMaj
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_RowOrColumnMajorImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_Value(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -123,6 +149,8 @@ IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::get_Value(_Out_ HS
     IFC(static_cast<CalendarViewAutomationPeer*>(this)->get_ValueImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -130,6 +158,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::GetColumnHeaders(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -146,9 +176,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewAutomationPeer_GetColumnHeaders", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::GetItem(INT row, INT column, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -165,9 +199,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewAutomationPeer_GetItem", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::GetRowHeaders(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -184,9 +222,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewAutomationPeer_GetRowHeaders", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::GetSelection(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -203,9 +245,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewAutomationPeer_GetSelection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarViewAutomationPeerGenerated::SetValue(_In_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -221,6 +267,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarViewAutomationPeer_SetValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

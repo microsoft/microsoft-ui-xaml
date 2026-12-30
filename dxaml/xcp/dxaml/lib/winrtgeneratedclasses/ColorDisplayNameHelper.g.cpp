@@ -40,6 +40,8 @@ HRESULT DirectUI::ColorDisplayNameHelperFactory::QueryInterfaceImpl(_In_ REFIID 
 // Static methods.
 IFACEMETHODIMP DirectUI::ColorDisplayNameHelperFactory::ToDisplayName(ABI::Windows::UI::Color color, _Out_ HSTRING* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -55,6 +57,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ColorDisplayNameHelper_ToDisplayName", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

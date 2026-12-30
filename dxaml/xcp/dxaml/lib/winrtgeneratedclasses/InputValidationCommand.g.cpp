@@ -49,21 +49,37 @@ HRESULT DirectUI::InputValidationCommand::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::InputValidationCommand::get_InputValidationKind(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InputValidationCommand_InputValidationKind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InputValidationCommand::put_InputValidationKind(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::InputValidationCommand_InputValidationKind, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InputValidationCommand::get_InputValidationMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InputValidationCommand_InputValidationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InputValidationCommand::put_InputValidationMode(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::InputValidationCommand_InputValidationMode, value));
+    });
+
 }
 
 // Events.
@@ -71,6 +87,8 @@ IFACEMETHODIMP DirectUI::InputValidationCommand::put_InputValidationMode(ABI::Mi
 // Methods.
 IFACEMETHODIMP DirectUI::InputValidationCommand::CanValidate(_In_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl* pValidationControl, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommandOverrides* pVirtuals = NULL;
 
@@ -89,10 +107,14 @@ IFACEMETHODIMP DirectUI::InputValidationCommand::CanValidate(_In_ ABI::Microsoft
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::InputValidationCommand::CanValidateCore(_In_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl* pValidationControl, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -110,9 +132,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "InputValidationCommand_CanValidate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::InputValidationCommand::Validate(_In_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl* pValidationControl)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommandOverrides* pVirtuals = NULL;
 
@@ -131,10 +157,14 @@ IFACEMETHODIMP DirectUI::InputValidationCommand::Validate(_In_ ABI::Microsoft::U
 Cleanup:
     ReleaseInterfaceNoNULL(pVirtuals);
     RRETURN(hr);
+    });
+
 }
 
 IFACEMETHODIMP DirectUI::InputValidationCommand::ValidateCore(_In_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl* pValidationControl)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -150,6 +180,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "InputValidationCommand_Validate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::InputValidationCommandFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -175,6 +207,8 @@ HRESULT DirectUI::InputValidationCommandFactory::QueryInterfaceImpl(_In_ REFIID 
 // Factory methods.
 IFACEMETHODIMP DirectUI::InputValidationCommandFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     if (!Feature_InputValidation::IsEnabled()) IFC_RETURN(E_NOTIMPL);
 
 #if DBG
@@ -196,6 +230,7 @@ IFACEMETHODIMP DirectUI::InputValidationCommandFactory::CreateInstance(_In_opt_ 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

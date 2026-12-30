@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PropertyChangedEventArgs_GUID "9ce9134c-3878-4a0f-9346-044b7c15e3a8"

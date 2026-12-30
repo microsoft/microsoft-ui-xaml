@@ -51,174 +51,326 @@ HRESULT DirectUI::CalendarDatePickerGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_CalendarIdentifier(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_CalendarIdentifier, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_CalendarIdentifier(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_CalendarIdentifier, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_CalendarViewStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_CalendarViewStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_CalendarViewStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_CalendarViewStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_Date(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Date, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_Date(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Date, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_DateFormat(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DateFormat, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_DateFormat(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DateFormat, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_DayOfWeekFormat(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DayOfWeekFormat, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_DayOfWeekFormat(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DayOfWeekFormat, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_DisplayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::CalendarViewDisplayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DisplayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_DisplayMode(ABI::Microsoft::UI::Xaml::Controls::CalendarViewDisplayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_DisplayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_FirstDayOfWeek(_Out_ ABI::Windows::Globalization::DayOfWeek* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_FirstDayOfWeek, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_FirstDayOfWeek(ABI::Windows::Globalization::DayOfWeek value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_FirstDayOfWeek, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_IsCalendarOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_IsCalendarOpen(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_IsGroupLabelVisible(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_IsGroupLabelVisible(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_IsOutOfScopeEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_IsOutOfScopeEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_IsTodayHighlighted(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsTodayHighlighted, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_IsTodayHighlighted(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsTodayHighlighted, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_MaxDate(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_MaxDate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_MaxDate(ABI::Windows::Foundation::DateTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_MaxDate, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_MinDate(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_MinDate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_MinDate(ABI::Windows::Foundation::DateTime value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_MinDate, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, value));
+    });
+
 }
 
 // Events.
@@ -244,6 +396,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_CalendarViewDayItemChanging(_In_ ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CalendarViewDayItemChangingEventSourceType* pEventSource = nullptr;
 
@@ -256,10 +410,13 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_CalendarViewDayItemCha
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_CalendarViewDayItemChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CalendarViewDayItemChangingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventHandler*)tToken.value;
@@ -276,6 +433,7 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_CalendarViewDayItem
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::GetClosedEventSourceNoRef(_Outptr_ ClosedEventSourceType** ppEventSource)
 {
@@ -299,6 +457,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_Closed(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
 
@@ -311,10 +471,13 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_Closed(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_Closed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -331,6 +494,7 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_Closed(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::GetDateChangedEventSourceNoRef(_Outptr_ DateChangedEventSourceType** ppEventSource)
 {
@@ -354,6 +518,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_DateChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DateChangedEventSourceType* pEventSource = nullptr;
 
@@ -366,10 +532,13 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_DateChanged(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_DateChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DateChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs*>*)tToken.value;
@@ -386,6 +555,7 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_DateChanged(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource)
 {
@@ -409,6 +579,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_Opened(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
 
@@ -421,10 +593,13 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::add_Opened(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_Opened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     OpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -441,11 +616,14 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_Opened(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::SetDisplayDate(ABI::Windows::Foundation::DateTime date)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -461,9 +639,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarDatePicker_SetDisplayDate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::SetYearDecadeDisplayDimensions(INT columns, INT rows)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -479,6 +661,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarDatePicker_SetYearDecadeDisplayDimensions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -670,6 +854,8 @@ HRESULT DirectUI::CalendarDatePickerFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -690,84 +876,142 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Date, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Date, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_IsCalendarOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DateFormatProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DateFormat, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DateFormat, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_HeaderPlacement, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_CalendarViewStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_CalendarViewStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_CalendarViewStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_LightDismissOverlayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_MinDateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_MinDate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_MinDate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_MaxDateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_MaxDate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_MaxDate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_IsTodayHighlightedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsTodayHighlighted, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsTodayHighlighted, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DisplayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DisplayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DisplayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_FirstDayOfWeekProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_FirstDayOfWeek, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_FirstDayOfWeek, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DayOfWeekFormatProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DayOfWeekFormat, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_DayOfWeekFormat, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_CalendarIdentifierProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_CalendarIdentifier, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_CalendarIdentifier, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_IsOutOfScopeEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_IsGroupLabelVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, ppValue));
+    });
 }
 
 // Attached properties.

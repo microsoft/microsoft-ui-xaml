@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutomationProperties.h"
 #include "ImageAutomationPeer.g.h"
 #include "Image.g.h"
@@ -41,21 +42,34 @@ _Check_return_ HRESULT ImageAutomationPeerFactory::CreateInstanceWithOwnerImpl(
 
 IFACEMETHODIMP ImageAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"Image")).CopyTo(returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ImageAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_Image;
     
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ImageAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
-    IFC_RETURN(__super::GetNameCore(returnValue));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(ImageAutomationPeerGenerated::GetNameCore(returnValue));
 
     auto length = (*returnValue != nullptr) ? WindowsGetStringLen(*returnValue) : 0;
 
@@ -73,6 +87,8 @@ IFACEMETHODIMP ImageAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ImageAutomationPeer::GetFullDescriptionCoreImpl(_Out_ HSTRING* returnValue)

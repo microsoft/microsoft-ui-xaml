@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TextHighlighterCollection_GUID "924121f4-cb70-4966-9748-6b6a90d47a99"

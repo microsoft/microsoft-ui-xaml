@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SplitViewLightDismissAutomationPeer.g.h"
 #include "SplitView.g.h"
 #include "SplitView.h"
@@ -12,6 +13,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -29,34 +33,56 @@ IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetPatternCore(_In_ xaml_aut
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetClassNameCore(_Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SplitViewLightDismiss")).CopyTo(pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pValue);
     *pValue = xaml_automation_peers::AutomationControlType_Button;
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetNameCore(_Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pValue);
     IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_LIGHTDISMISS_NAME, pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SplitViewLightDismissAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"LightDismiss")).CopyTo(pValue));
     return S_OK;
+
+    });
 }
 
 // Support the IInvokeProvider interface.

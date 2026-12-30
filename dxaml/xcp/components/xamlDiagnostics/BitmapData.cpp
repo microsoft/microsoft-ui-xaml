@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BitmapData.h"
 
 BitmapData::BitmapData()
@@ -79,6 +80,9 @@ BitmapData::CopyBytesTo(
     BYTE *pvBytes,
     unsigned int *numberOfBytesCopied)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pvBytes);
     IFCPTR_RETURN(numberOfBytesCopied);
 
@@ -94,6 +98,8 @@ BitmapData::CopyBytesTo(
     *numberOfBytesCopied = bytesToCopy;
 
     return S_OK;
+
+    });
 }
 
 _Use_decl_annotations_
@@ -101,11 +107,16 @@ IFACEMETHODIMP
 BitmapData::GetStride(
     unsigned int* pStride)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pStride);
 
     *pStride = m_stride;
 
     return S_OK;
+
+    });
 }
 
 _Use_decl_annotations_
@@ -113,11 +124,16 @@ IFACEMETHODIMP
 BitmapData::GetBitmapDescription(
     BitmapDescription *pBitmapDescription)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pBitmapDescription);
 
     *pBitmapDescription = m_bitmapDescription;
 
     return S_OK;
+
+    });
 }
 
 _Use_decl_annotations_
@@ -125,9 +141,14 @@ IFACEMETHODIMP
 BitmapData::GetSourceBitmapDescription(
     BitmapDescription *pBitmapDescription)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pBitmapDescription);
 
     *pBitmapDescription = m_bitmapSourceDescription;
 
     return S_OK;
+
+    });
 }

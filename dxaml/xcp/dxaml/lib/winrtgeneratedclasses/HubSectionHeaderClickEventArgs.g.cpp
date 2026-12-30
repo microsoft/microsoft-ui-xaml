@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "HubSectionHeaderClickEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::HubSectionHeaderClickEventArgs::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::HubSectionHeaderClickEventArgs::get_Section(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IHubSection** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pSection.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::HubSectionHeaderClickEventArgs::put_Section(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IHubSection* pValue)
 {

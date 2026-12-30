@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SplitMenuFlyoutItemAutomationPeer.g.h"
 #include "SplitMenuFlyoutItem.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -58,6 +59,9 @@ Cleanup:
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(returnValue);
@@ -76,30 +80,45 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetPatternCore(_In_ xaml_autom
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SplitMenuFlyoutItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(returnValue);
     *returnValue = xaml_automation_peers::AutomationControlType_MenuItem;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SplitMenuFlyoutItemAutomationPeerGenerated::GetAcceleratorKeyCore(returnValue));
 
     if (!*returnValue)
@@ -115,6 +134,8 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HS
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::SplitMenuFlyoutItemAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* returnValue)
@@ -178,6 +199,9 @@ _Check_return_ HRESULT SplitMenuFlyoutItemAutomationPeer::InvokeImpl()
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::HasKeyboardFocusCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
@@ -195,10 +219,15 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::HasKeyboardFocusCore(_Out_ BOO
 Cleanup:
     ReleaseInterface(pPrimaryButtonPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
@@ -214,12 +243,17 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::IsKeyboardFocusableCore(_Out_ 
 Cleanup:
     ReleaseInterface(pPrimaryButtonPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetPeerFromPointCore(
     _In_ wf::Point point,
     _Outptr_ xaml_automation_peers::IAutomationPeer** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
@@ -256,10 +290,15 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetPeerFromPointCore(
 Cleanup:
     ReleaseInterface(pPrimaryButtonPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
@@ -287,10 +326,15 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetBoundingRectangleCore(_Out_
 Cleanup:
     ReleaseInterface(pPrimaryButtonPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IVector<xaml_automation_peers::AutomationPeer*>> spChildrenPeers;
     ctl::ComPtr<wfc::IVector<xaml_automation_peers::AutomationPeer*>> spFilteredPeers;
@@ -332,6 +376,8 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 xaml_automation_peers::IAutomationPeer* SplitMenuFlyoutItemAutomationPeer::GetPrimaryButtonPeer()

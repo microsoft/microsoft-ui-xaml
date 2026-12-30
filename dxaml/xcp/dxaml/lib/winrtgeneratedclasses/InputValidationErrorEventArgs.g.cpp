@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "InputValidationErrorEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -49,6 +50,8 @@ HRESULT DirectUI::InputValidationErrorEventArgs::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::InputValidationErrorEventArgs::get_Action(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventAction* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -64,6 +67,8 @@ IFACEMETHODIMP DirectUI::InputValidationErrorEventArgs::get_Action(_Out_ ABI::Mi
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::InputValidationErrorEventArgs::put_Action(ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventAction value)
 {
@@ -83,6 +88,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::InputValidationErrorEventArgs::get_Error(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationError** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -98,6 +105,8 @@ IFACEMETHODIMP DirectUI::InputValidationErrorEventArgs::get_Error(_Outptr_result
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::InputValidationErrorEventArgs::put_Error(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationError* pValue)
 {

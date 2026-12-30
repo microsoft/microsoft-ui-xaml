@@ -44,48 +44,88 @@ HRESULT DirectUI::DoubleAnimation::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::DoubleAnimation::get_By(_Out_ ABI::Windows::Foundation::IReference<DOUBLE>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_By, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::put_By(ABI::Windows::Foundation::IReference<DOUBLE>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_By, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::get_EasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_EasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::put_EasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_EasingFunction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::get_EnableDependentAnimation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_EnableDependentAnimation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::put_EnableDependentAnimation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_EnableDependentAnimation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::get_From(_Out_ ABI::Windows::Foundation::IReference<DOUBLE>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_From, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::put_From(ABI::Windows::Foundation::IReference<DOUBLE>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_From, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::get_To(_Out_ ABI::Windows::Foundation::IReference<DOUBLE>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_To, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::DoubleAnimation::put_To(ABI::Windows::Foundation::IReference<DOUBLE>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DoubleAnimation_To, pValue));
+    });
+
 }
 
 // Events.
@@ -113,23 +153,38 @@ HRESULT DirectUI::DoubleAnimationFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::DoubleAnimationFactory::get_FromProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_From, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_From, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationFactory::get_ToProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_To, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_To, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationFactory::get_ByProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_By, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_By, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationFactory::get_EasingFunctionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_EasingFunction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_EasingFunction, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::DoubleAnimationFactory::get_EnableDependentAnimationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_EnableDependentAnimation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DoubleAnimation_EnableDependentAnimation, ppValue));
+    });
 }
 
 // Attached properties.

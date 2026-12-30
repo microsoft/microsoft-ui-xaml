@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DynamicOverflowItemsChangingEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::DynamicOverflowItemsChangingEventArgs::QueryInterfaceImpl(_In_
 // Properties.
 IFACEMETHODIMP DirectUI::DynamicOverflowItemsChangingEventArgs::get_Action(_Out_ ABI::Microsoft::UI::Xaml::Controls::CommandBarDynamicOverflowAction* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_action, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DynamicOverflowItemsChangingEventArgs::put_Action(ABI::Microsoft::UI::Xaml::Controls::CommandBarDynamicOverflowAction value)
 {

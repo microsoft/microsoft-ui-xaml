@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -18,9 +19,14 @@ protected:
 public:
     IFACEMETHOD(get_Request)(_Outptr_ xaml_hosting::IXamlSourceFocusNavigationRequest** result) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFC_RETURN(m_Request.CopyTo(result));
         return S_OK;
-    }
+
+    });
+}
     
 private:
     wrl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationRequest> m_Request;

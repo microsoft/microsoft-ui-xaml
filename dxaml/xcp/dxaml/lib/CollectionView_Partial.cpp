@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CollectionView.g.h"
 #include "CurrentChangingEventArgs.g.h"
 #include "PropertyChangedEventArgs.g.h"
@@ -410,6 +411,9 @@ IFACEMETHODIMP CollectionView::add_VectorChanged(
     _In_ wfc::VectorChangedEventHandler<IInspectable *> *pHandler,
     _Out_ EventRegistrationToken *token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(pHandler, "handler");
@@ -420,12 +424,19 @@ IFACEMETHODIMP CollectionView::add_VectorChanged(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP CollectionView::remove_VectorChanged(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_vectorChangedHandlers.RemoveHandler(token));
+
+    });
 }
 
 // Private methods
@@ -843,6 +854,9 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::CollectionView::add_CurrentChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CurrentChangedEventSourceType* pEventSource = NULL;
 
@@ -857,10 +871,15 @@ IFACEMETHODIMP DirectUI::CollectionView::add_CurrentChanged(_In_ wf::IEventHandl
 Cleanup:
     ctl::release_interface(pEventSource);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::CollectionView::remove_CurrentChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CurrentChangedEventSourceType* pEventSource = NULL;
     wf::IEventHandler<IInspectable*>* pValue = (wf::IEventHandler<IInspectable*>*)tToken.value;
@@ -872,10 +891,15 @@ IFACEMETHODIMP DirectUI::CollectionView::remove_CurrentChanged(EventRegistration
 Cleanup:
     ctl::release_interface(pEventSource);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::CollectionView::add_CurrentChanging(_In_ xaml_data::ICurrentChangingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CurrentChangingEventSourceType* pEventSource = NULL;
 
@@ -890,10 +914,15 @@ IFACEMETHODIMP DirectUI::CollectionView::add_CurrentChanging(_In_ xaml_data::ICu
 Cleanup:
     ctl::release_interface(pEventSource);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::CollectionView::remove_CurrentChanging(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CurrentChangingEventSourceType* pEventSource = NULL;
     xaml_data::ICurrentChangingEventHandler* pValue = (xaml_data::ICurrentChangingEventHandler*)tToken.value;
@@ -905,4 +934,6 @@ IFACEMETHODIMP DirectUI::CollectionView::remove_CurrentChanging(EventRegistratio
 Cleanup:
     ctl::release_interface(pEventSource);
     RRETURN(hr);
+
+    });
 }

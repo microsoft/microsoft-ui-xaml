@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __LayoutTransitionElementUtilities_GUID "fd1cab1a-0f0d-4d69-864e-e5e0a98037cb"

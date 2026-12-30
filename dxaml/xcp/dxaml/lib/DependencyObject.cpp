@@ -94,6 +94,9 @@ public:
 
     IFACEMETHODIMP QueryInterface(_In_ REFIID riid, _Outptr_ void** ppv) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (InlineIsEqualGUID(riid, __uuidof(xaml::ISourceInfoPrivate)))
         {
             *ppv = static_cast<xaml::ISourceInfoPrivate*>(this);
@@ -104,74 +107,141 @@ public:
         {
             return static_cast<xaml::IDependencyObject*>(m_owner)->QueryInterface(riid, ppv);
         }
-    }
+
+    });
+}
 
     IFACEMETHODIMP_(ULONG) AddRef() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->AddRef();
 
-    }
+
+    });
+}
 
     IFACEMETHODIMP_(ULONG) Release() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->Release();
-    }
+
+    });
+}
 
     // IInspectable
     IFACEMETHODIMP GetIids(_Out_ ULONG *iidCount, _Outptr_ IID **iids) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetIids(iidCount, iids);
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetRuntimeClassName(_Out_ HSTRING *pClassName) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetRuntimeClassName(pClassName);
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetTrustLevel(_Out_ TrustLevel *trustLvl) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetTrustLevel(trustLvl);
-    }
+
+    });
+}
 
     // ISourceInfoPrivate
     IFACEMETHODIMP get_Line(_Out_ INT* pValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->GetValueByKnownIndex(KnownPropertyIndex::DependencyObject_Line, pValue);
-    }
+
+    });
+}
 
     IFACEMETHODIMP put_Line(_In_ INT value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->SetValueByKnownIndex(KnownPropertyIndex::DependencyObject_Line, value);
-    }
+
+    });
+}
     IFACEMETHODIMP get_Column(_Out_ INT* pValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->GetValueByKnownIndex(KnownPropertyIndex::DependencyObject_Column, pValue);
-    }
+
+    });
+}
 
     IFACEMETHODIMP put_Column(_In_ INT value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->SetValueByKnownIndex(KnownPropertyIndex::DependencyObject_Column, value);
-    }
+
+    });
+}
 
     IFACEMETHODIMP get_ParseUri(_Out_ HSTRING* pValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->GetValueByKnownIndex(KnownPropertyIndex::DependencyObject_ParseUri, pValue);
-    }
+
+    });
+}
 
     IFACEMETHODIMP put_ParseUri(_In_ HSTRING value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->SetValueByKnownIndex(KnownPropertyIndex::DependencyObject_ParseUri, value);
-    }
+
+    });
+}
 
     IFACEMETHODIMP get_XbfHash(_Out_ HSTRING* pValue) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->GetValueByKnownIndex(KnownPropertyIndex::DependencyObject_XbfHash, pValue);
-    }
+
+    });
+}
 
     IFACEMETHODIMP put_XbfHash(_In_ HSTRING value) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_owner->SetValueByKnownIndex(KnownPropertyIndex::DependencyObject_XbfHash, value);
-    }
+
+    });
+}
 
 private:
     static wil::srwlock s_instanceMapLock;
@@ -241,6 +311,9 @@ public:
 
     IFACEMETHODIMP QueryInterface(_In_ REFIID riid, _Outptr_ void** ppv) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (InlineIsEqualGUID(riid, __uuidof(xaml::IMemoryInfoPrivate)))
         {
             *ppv = static_cast<xaml::IMemoryInfoPrivate*>(this);
@@ -251,38 +324,68 @@ public:
         {
             return static_cast<xaml::IDependencyObject*>(m_owner)->QueryInterface(riid, ppv);
         }
-    }
+
+    });
+}
 
     IFACEMETHODIMP_(ULONG) AddRef() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->AddRef();
 
-    }
+
+    });
+}
 
     IFACEMETHODIMP_(ULONG) Release() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->Release();
-    }
+
+    });
+}
 
 
     // IInspectable
     IFACEMETHODIMP GetIids(_Out_ ULONG *iidCount, _Outptr_ IID **iids) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetIids(iidCount, iids);
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetRuntimeClassName(_Out_ HSTRING *pClassName) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetRuntimeClassName(pClassName);
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetTrustLevel(_Out_ TrustLevel *trustLvl) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return static_cast<xaml::IDependencyObject*>(m_owner)->GetTrustLevel(trustLvl);
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetCountOfDescendantUIElements(_Out_ UINT64* count) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         XamlTelemetry::GetElementCountBegin(m_owner->GetHandle());
 
         DXamlServices::GetDXamlCore()->SetRTWElementCount(0);
@@ -295,10 +398,15 @@ public:
         XamlTelemetry::GetElementCountEnd(m_owner->GetHandle());
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP GetEstimatedSizeOfDescendantImages(_Out_ UINT64* size) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         TraceGetCompressedImageSizeBegin();
 
         DXamlServices::GetDXamlCore()->SetRTWTotalCompressedImageSize(0);
@@ -311,7 +419,9 @@ public:
         TraceGetCompressedImageSizeEnd();
 
         return S_OK;
-    }
+
+    });
+}
 
 private:
     static wil::srwlock s_instanceMapLock;
@@ -3157,10 +3267,15 @@ DependencyObject::SetValue(
     _In_ xaml::IDependencyProperty* pDP,
     _In_ IInspectable* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(SetValue(pActualDP, pValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -3168,20 +3283,30 @@ DependencyObject::GetValue(
     _In_ xaml::IDependencyProperty* pDP,
     _Out_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(GetValue(pActualDP, ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 DependencyObject::ClearValue(
     _In_ xaml::IDependencyProperty* pDP)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(ClearValue(pActualDP));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -3190,10 +3315,15 @@ DependencyObject::RegisterPropertyChangedCallback(
     _In_ xaml::IDependencyPropertyChangedCallback *handler,
     _Out_ INT64 *token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(RegisterPropertyChangedCallback(pActualDP, handler, token));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -3201,10 +3331,15 @@ DependencyObject::UnregisterPropertyChangedCallback(
     _In_ xaml::IDependencyProperty* pDP,
     _In_ INT64 token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(UnregisterPropertyChangedCallback(pActualDP, token));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -3212,10 +3347,15 @@ DependencyObject::ReadLocalValue(
     _In_ xaml::IDependencyProperty* pDP,
     _Out_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(ReadLocalValue(pActualDP, ppValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -3223,10 +3363,15 @@ DependencyObject::GetAnimationBaseValue(
     _In_ xaml::IDependencyProperty* pDP,
     _Out_ IInspectable** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_NOTNULL_RETURN(pDP, "dp");
     const CDependencyProperty* pActualDP = static_cast<DependencyPropertyHandle*>(pDP)->GetDP();
     IFC_RETURN(GetAnimationBaseValue(pActualDP, ppValue));
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -3253,6 +3398,9 @@ DependencyObjectFactory::CreateInstance(
     _Outptr_ IInspectable** ppInner,
     _Outptr_ xaml::IDependencyObject** ppInstance)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::IDependencyObject* pInstance = NULL;
     IInspectable* pInner = NULL;
@@ -3276,6 +3424,8 @@ Cleanup:
     ReleaseInterface(pInstance);
     ReleaseInterface(pInner);
     RRETURN(hr);
+
+    });
 }
 
 KnownTypeIndex DependencyObjectFactory::GetTypeIndex() const
@@ -3436,6 +3586,9 @@ bool DependencyObject::ReferenceTrackerWalk(EReferenceTrackerWalkType walkType, 
 //
 IFACEMETHODIMP DependencyObject::get_Dispatcher(__RPC__deref_out_opt wuc::ICoreDispatcher** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppValue);
     *ppValue = nullptr;
 
@@ -3449,10 +3602,15 @@ IFACEMETHODIMP DependencyObject::get_Dispatcher(__RPC__deref_out_opt wuc::ICoreD
     AddRefInterface(*ppValue);
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DependencyObject::get_DispatcherQueue(__RPC__deref_out_opt msy::IDispatcherQueue** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppValue);
     *ppValue = nullptr;
 
@@ -3476,6 +3634,8 @@ IFACEMETHODIMP DependencyObject::get_DispatcherQueue(__RPC__deref_out_opt msy::I
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DependencyObject::EnterImpl(

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CharacterReceivedRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::CharacterReceivedRoutedEventArgs::QueryInterfaceImpl(_In_ REFI
 // Properties.
 IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_Character(_Out_ WCHAR* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,9 +57,13 @@ IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_Character(_Out_ W
     IFC(static_cast<CharacterReceivedRoutedEventArgs*>(this)->get_CharacterImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_KeyStatus(_Out_ ABI::Windows::UI::Core::CorePhysicalKeyStatus* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -64,9 +71,13 @@ IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_KeyStatus(_Out_ A
     IFC(static_cast<CharacterReceivedRoutedEventArgs*>(this)->get_KeyStatusImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -82,9 +93,13 @@ IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::get_Handled(_Out_ BOO
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -98,6 +113,8 @@ IFACEMETHODIMP DirectUI::CharacterReceivedRoutedEventArgs::put_Handled(BOOLEAN v
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

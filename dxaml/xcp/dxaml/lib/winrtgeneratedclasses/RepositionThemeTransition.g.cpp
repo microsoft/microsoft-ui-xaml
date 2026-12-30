@@ -43,12 +43,20 @@ HRESULT DirectUI::RepositionThemeTransitionGenerated::QueryInterfaceImpl(_In_ RE
 // Properties.
 IFACEMETHODIMP DirectUI::RepositionThemeTransitionGenerated::get_IsStaggeringEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RepositionThemeTransitionGenerated::put_IsStaggeringEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::RepositionThemeTransitionFactory::QueryInterfaceImpl(_In_ REFI
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RepositionThemeTransitionFactory::get_IsStaggeringEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled, ppValue));
+    });
 }
 
 // Attached properties.

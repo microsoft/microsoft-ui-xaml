@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -123,18 +124,33 @@ namespace ctl
             /* [in] */ REFIID riid,
             /* [iid_is][out] */ _COM_Outptr_ void __RPC_FAR *__RPC_FAR *ppvObject) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return iunknown_cast(this->template This_helper<impl_type>())->QueryInterface(riid, ppvObject);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) AddRef(void) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return iunknown_cast(this->template This_helper<impl_type>())->AddRef();
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release(void) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return iunknown_cast(this->template This_helper<impl_type>())->Release();
-        }
+
+    });
+}
     };
 
     template<typename interface_type, typename impl_type>
@@ -149,21 +165,36 @@ namespace ctl
             /* [out] */ __RPC__out ULONG *iidCount,
             /* [size_is][size_is][out] */ __RPC__deref_out_ecount_full_opt(*iidCount) IID **iids) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return iinspectable_cast(this->template This_helper<impl_type>())->GetIids(iidCount, iids);
-        }
+
+    });
+}
 
         #pragma warning(suppress: 6387 28196) // It doesn't like that classname can be null
         IFACEMETHODIMP GetRuntimeClassName(
             /* [out] */ __RPC__deref_out_opt HSTRING *className) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return iinspectable_cast(this->template This_helper<impl_type>())->GetRuntimeClassName(className);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetTrustLevel(
             /* [out] */ __RPC__out TrustLevel *trustLevel) final
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return iinspectable_cast(this->template This_helper<impl_type>())->GetTrustLevel(trustLevel);
-        }
+
+    });
+}
     };
 
     // impl_cast and interface_cast are helpers that allow hopping back and forth between forwarders

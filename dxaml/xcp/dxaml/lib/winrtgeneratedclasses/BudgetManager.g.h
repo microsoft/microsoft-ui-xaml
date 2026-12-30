@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BudgetManager_GUID "39b08c7e-322a-4590-926e-9c7643ddea13"

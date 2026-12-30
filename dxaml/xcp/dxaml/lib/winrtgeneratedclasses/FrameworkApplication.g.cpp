@@ -74,6 +74,8 @@ HRESULT DirectUI::FrameworkApplicationGenerated::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_DebugSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDebugSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -81,6 +83,8 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_DebugSettings(_Outpt
     IFC(static_cast<FrameworkApplication*>(this)->get_DebugSettingsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkApplicationGenerated::get_DispatcherShutdownMode(_Out_ ABI::Microsoft::UI::Xaml::DispatcherShutdownMode* pValue)
 {
@@ -103,6 +107,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_FocusVisualKind(_Out_ ABI::Microsoft::UI::Xaml::FocusVisualKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -110,18 +116,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_FocusVisualKind(_Out
     IFC(static_cast<FrameworkApplication*>(this)->get_FocusVisualKindImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_FocusVisualKind(ABI::Microsoft::UI::Xaml::FocusVisualKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_FocusVisualKindImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_HighContrastAdjustment(_Out_ ABI::Microsoft::UI::Xaml::ApplicationHighContrastAdjustment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -129,18 +143,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_HighContrastAdjustme
     IFC(static_cast<FrameworkApplication*>(this)->get_HighContrastAdjustmentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_HighContrastAdjustment(ABI::Microsoft::UI::Xaml::ApplicationHighContrastAdjustment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_HighContrastAdjustmentImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_RequestedTheme(_Out_ ABI::Microsoft::UI::Xaml::ApplicationTheme* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -148,18 +170,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_RequestedTheme(_Out_
     IFC(static_cast<FrameworkApplication*>(this)->get_RequestedThemeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_RequestedTheme(ABI::Microsoft::UI::Xaml::ApplicationTheme value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_RequestedThemeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_RequiresPointerMode(_Out_ ABI::Microsoft::UI::Xaml::ApplicationRequiresPointerMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -167,18 +197,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_RequiresPointerMode(
     IFC(static_cast<FrameworkApplication*>(this)->get_RequiresPointerModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_RequiresPointerMode(ABI::Microsoft::UI::Xaml::ApplicationRequiresPointerMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_RequiresPointerModeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_Resources(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IResourceDictionary** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -186,18 +224,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_Resources(_Outptr_re
     IFC(static_cast<FrameworkApplication*>(this)->get_ResourcesImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_Resources(_In_opt_ ABI::Microsoft::UI::Xaml::IResourceDictionary* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_ResourcesImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_ShutdownModel(_Out_ ABI::Microsoft::UI::Xaml::ShutdownModel* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -205,18 +251,26 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_ShutdownModel(_Out_ 
     IFC(static_cast<FrameworkApplication*>(this)->get_ShutdownModelImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_ShutdownModel(ABI::Microsoft::UI::Xaml::ShutdownModel value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_ShutdownModelImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_Windows(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Window*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -224,6 +278,8 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::get_Windows(_Outptr_resu
     IFC(static_cast<FrameworkApplication*>(this)->get_WindowsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::FrameworkApplicationGenerated::EventAddPreValidation(_In_ void* const pValue, EventRegistrationToken* const ptToken) const
@@ -242,6 +298,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::CreateIslandRoot(_Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlIslandRoot** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -257,9 +315,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_CreateIslandRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::CreateIslandRootWithContentBridge(_In_ IInspectable* pOwner, _In_opt_ IInspectable* pContentBridge, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlIslandRoot** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -276,9 +338,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_CreateIslandRootWithContentBridge", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::Exit()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -293,10 +359,14 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_Exit", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnActivated(_In_ ABI::Windows::ApplicationModel::Activation::IActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -311,6 +381,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -340,6 +412,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnBackgroundActivated(_In_ ABI::Windows::ApplicationModel::Activation::IBackgroundActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -354,6 +428,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnBackgroundActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -383,6 +459,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnCachedFileUpdaterActivated(_In_ ABI::Windows::ApplicationModel::Activation::ICachedFileUpdaterActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -397,6 +475,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnCachedFileUpdaterActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -426,6 +506,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnFileActivated(_In_ ABI::Windows::ApplicationModel::Activation::IFileActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -440,6 +522,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnFileActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -469,6 +553,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnFileOpenPickerActivated(_In_ ABI::Windows::ApplicationModel::Activation::IFileOpenPickerActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -483,6 +569,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnFileOpenPickerActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -512,6 +600,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnFileSavePickerActivated(_In_ ABI::Windows::ApplicationModel::Activation::IFileSavePickerActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -526,6 +616,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnFileSavePickerActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -554,6 +646,8 @@ Cleanup:
 #endif
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnLaunched(_In_ ABI::Microsoft::UI::Xaml::ILaunchActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -568,6 +662,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnLaunched", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::FrameworkApplicationGenerated::OnLaunchedProtected(_In_ ABI::Microsoft::UI::Xaml::ILaunchActivatedEventArgs* pArgs)
@@ -594,6 +690,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnSearchActivated(_In_ ABI::Windows::ApplicationModel::Activation::ISearchActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -608,6 +706,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnSearchActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -637,6 +737,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnShareTargetActivated(_In_ ABI::Windows::ApplicationModel::Activation::IShareTargetActivatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -651,6 +753,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnShareTargetActivated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -680,6 +784,8 @@ Cleanup:
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::OnWindowCreated(_In_ ABI::Microsoft::UI::Xaml::IWindowCreatedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -694,6 +800,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_OnWindowCreated", hr);
     }
     RRETURN(hr);
+    });
+
 }
 #endif
 
@@ -722,6 +830,8 @@ Cleanup:
 #endif
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::RemoveIsland(_In_ ABI::Microsoft::UI::Xaml::Hosting::IXamlIslandRoot* pIsland)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -736,9 +846,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_RemoveIsland", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::SetSynchronizationWindow(UINT64 commitResizeWindow)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -753,9 +867,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_SetSynchronizationWindow", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::StartOnCurrentThread(_In_opt_ ABI::Microsoft::UI::Xaml::IApplicationInitializationCallback* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -770,6 +888,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "FrameworkApplication_StartOnCurrentThread", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::FrameworkApplicationFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -803,6 +923,8 @@ _Check_return_ HRESULT DirectUI::FrameworkApplicationFactory::CheckActivationAll
 // Factory methods.
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IApplication** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -811,6 +933,7 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::CreateInstance(_In_opt_ II
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::FrameworkApplication,ABI::Microsoft::UI::Xaml::IApplication>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), true /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -821,6 +944,8 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::CreateInstance(_In_opt_ II
 // Static properties.
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::get_Current(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IApplication** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -828,11 +953,15 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::get_Current(_Outptr_result
     IFC(get_CurrentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::Start(_In_opt_ ABI::Microsoft::UI::Xaml::IApplicationInitializationCallback* pCallback)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -847,9 +976,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkApplication_Start", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::LoadComponent(_In_ IInspectable* pComponent, _In_ ABI::Windows::Foundation::IUriRuntimeClass* pResourceLocator)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -865,9 +998,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkApplication_LoadComponent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::LoadComponentWithResourceLocation(_In_ IInspectable* pComponent, _In_ ABI::Windows::Foundation::IUriRuntimeClass* pResourceLocator, ABI::Microsoft::UI::Xaml::Controls::Primitives::ComponentResourceLocation componentResourceLocation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -883,9 +1020,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkApplication_LoadComponentWithResourceLocation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FrameworkApplicationFactory::EnableFailFastOnStowedException()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -900,6 +1041,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FrameworkApplication_EnableFailFastOnStowedException", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

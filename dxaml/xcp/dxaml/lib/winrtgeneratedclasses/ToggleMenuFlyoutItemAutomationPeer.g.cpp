@@ -47,6 +47,8 @@ HRESULT DirectUI::ToggleMenuFlyoutItemAutomationPeerGenerated::QueryInterfaceImp
 // Properties.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemAutomationPeerGenerated::get_ToggleState(_Out_ ABI::Microsoft::UI::Xaml::Automation::ToggleState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -54,6 +56,8 @@ IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemAutomationPeerGenerated::get_Toggle
     IFC(static_cast<ToggleMenuFlyoutItemAutomationPeer*>(this)->get_ToggleStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -61,6 +65,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemAutomationPeerGenerated::Toggle()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -76,6 +82,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleMenuFlyoutItemAutomationPeer_Toggle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::ToggleMenuFlyoutItemAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -97,12 +105,15 @@ HRESULT DirectUI::ToggleMenuFlyoutItemAutomationPeerFactory::QueryInterfaceImpl(
 // Factory methods.
 IFACEMETHODIMP DirectUI::ToggleMenuFlyoutItemAutomationPeerFactory::CreateInstanceWithOwner(_In_ ABI::Microsoft::UI::Xaml::Controls::IToggleMenuFlyoutItem* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IToggleMenuFlyoutItemAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pOwner, "owner");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithOwnerImpl(pOwner, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

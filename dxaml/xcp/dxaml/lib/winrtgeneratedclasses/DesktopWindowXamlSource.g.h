@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DesktopWindowXamlSource_GUID "e6336955-51ed-4e64-9067-506501e80451"
@@ -22,26 +23,110 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Content)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue) override { return This()->get_Content(ppValue); }
-        IFACEMETHOD(put_Content)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue) override { return This()->put_Content(pValue); }
-        IFACEMETHOD(get_HasFocus)(_Out_ BOOLEAN* pValue) override { return This()->get_HasFocus(pValue); }
-        IFACEMETHOD(get_SiteBridge)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IDesktopChildSiteBridge** ppValue) override { return This()->get_SiteBridge(ppValue); }
-        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override { return This()->get_SystemBackdrop(ppValue); }
-        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override { return This()->put_SystemBackdrop(pValue); }
-        IFACEMETHOD(Initialize)(ABI::Microsoft::UI::WindowId parentWindowId) override { return This()->Initialize(parentWindowId); }
-        IFACEMETHOD(NavigateFocus)(_In_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest* pRequest, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationResult** ppResult) override { return This()->NavigateFocus(pRequest, ppResult); }
-        IFACEMETHOD(add_GotFocus)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSource*, ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSourceGotFocusEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_GotFocus(pValue, pToken); }
-        IFACEMETHOD(remove_GotFocus)(EventRegistrationToken token) override { return This()->remove_GotFocus(token); }
-        IFACEMETHOD(add_TakeFocusRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSource*, ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_TakeFocusRequested(pValue, pToken); }
-        IFACEMETHOD(remove_TakeFocusRequested)(EventRegistrationToken token) override { return This()->remove_TakeFocusRequested(token); }
+        IFACEMETHOD(get_Content)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Content(ppValue);
+            });
+        }
+        IFACEMETHOD(put_Content)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Content(pValue);
+            });
+        }
+        IFACEMETHOD(get_HasFocus)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_HasFocus(pValue);
+            });
+        }
+        IFACEMETHOD(get_SiteBridge)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Content::IDesktopChildSiteBridge** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SiteBridge(ppValue);
+            });
+        }
+        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SystemBackdrop(ppValue);
+            });
+        }
+        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_SystemBackdrop(pValue);
+            });
+        }
+        IFACEMETHOD(Initialize)(ABI::Microsoft::UI::WindowId parentWindowId) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->Initialize(parentWindowId);
+            });
+        }
+        IFACEMETHOD(NavigateFocus)(_In_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest* pRequest, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationResult** ppResult) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->NavigateFocus(pRequest, ppResult);
+            });
+        }
+        IFACEMETHOD(add_GotFocus)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSource*, ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSourceGotFocusEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_GotFocus(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_GotFocus)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_GotFocus(token);
+            });
+        }
+        IFACEMETHOD(add_TakeFocusRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSource*, ABI::Microsoft::UI::Xaml::Hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_TakeFocusRequested(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_TakeFocusRequested)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_TakeFocusRequested(token);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource2, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_ShouldConstrainPopupsToWorkArea)(_Out_ BOOLEAN* pValue) override { return This()->get_ShouldConstrainPopupsToWorkArea(pValue); }
-        IFACEMETHOD(put_ShouldConstrainPopupsToWorkArea)(BOOLEAN value) override { return This()->put_ShouldConstrainPopupsToWorkArea(value); }
+        IFACEMETHOD(get_ShouldConstrainPopupsToWorkArea)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_ShouldConstrainPopupsToWorkArea(pValue);
+            });
+        }
+        IFACEMETHOD(put_ShouldConstrainPopupsToWorkArea)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_ShouldConstrainPopupsToWorkArea(value);
+            });
+        }
     };
 }
 #pragma endregion

@@ -43,11 +43,19 @@ HRESULT DirectUI::SwapChainPanelGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::get_CompositionScaleX(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SwapChainPanel_CompositionScaleX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::get_CompositionScaleY(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SwapChainPanel_CompositionScaleY, pValue));
+    });
+
 }
 
 // Events.
@@ -73,6 +81,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::add_CompositionScaleChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SwapChainPanel*, IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompositionScaleChangedEventSourceType* pEventSource = nullptr;
 
@@ -85,10 +95,13 @@ IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::add_CompositionScaleChanged(_I
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::remove_CompositionScaleChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompositionScaleChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SwapChainPanel*, IInspectable*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::SwapChainPanel*, IInspectable*>*)tToken.value;
@@ -105,11 +118,14 @@ IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::remove_CompositionScaleChanged
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::SwapChainPanelGenerated::CreateCoreIndependentInputSource(ABI::Microsoft::UI::Input::InputPointerSourceDeviceKinds deviceKinds, _Outptr_ ABI::Microsoft::UI::Input::IInputPointerSource** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -125,6 +141,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SwapChainPanel_CreateCoreIndependentInputSource", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SwapChainPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -150,6 +168,8 @@ HRESULT DirectUI::SwapChainPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::SwapChainPanelFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISwapChainPanel** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -170,16 +190,23 @@ IFACEMETHODIMP DirectUI::SwapChainPanelFactory::CreateInstance(_In_opt_ IInspect
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SwapChainPanelFactory::get_CompositionScaleXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwapChainPanel_CompositionScaleX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwapChainPanel_CompositionScaleX, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SwapChainPanelFactory::get_CompositionScaleYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwapChainPanel_CompositionScaleY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SwapChainPanel_CompositionScaleY, ppValue));
+    });
 }
 
 // Attached properties.

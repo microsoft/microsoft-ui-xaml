@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __LoadedImageSurface_GUID "8bea419f-558b-4bb7-8471-9ec1e89a267d"

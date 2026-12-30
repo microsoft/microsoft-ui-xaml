@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TriggerActionCollection_GUID "3144770e-fd38-48a1-8f6b-a2dca36c7009"

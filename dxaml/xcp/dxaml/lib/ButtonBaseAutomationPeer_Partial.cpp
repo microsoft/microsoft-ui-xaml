@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ButtonBaseAutomationPeer.g.h"
 #include "ButtonBase.g.h"
 
@@ -58,6 +59,9 @@ ButtonBaseAutomationPeer::~ButtonBaseAutomationPeer()
 
 IFACEMETHODIMP ButtonBaseAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     xaml::IUIElement* pOwner = NULL;
@@ -78,6 +82,8 @@ Cleanup:
     ReleaseInterface(pContent);
 
     RRETURN(hr);
+
+    });
 }
 
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Thumb.g.h"
 #include "ToggleSwitch.g.h"
 #include "ToggleSwitchAutomationPeer.g.h"
@@ -126,6 +127,9 @@ ToggleSwitch::ChangeVisualState(_In_ bool useTransitions)
 IFACEMETHODIMP
 ToggleSwitch::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<xaml::IDependencyObject> spCurtainIDependencyObject;
@@ -283,6 +287,8 @@ ToggleSwitch::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -558,6 +564,9 @@ IFACEMETHODIMP
 ToggleSwitch::OnCreateAutomationPeer(
     _Outptr_ xaml_automation_peers::IAutomationPeer **ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IToggleSwitchAutomationPeer> spToggleSwitchAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IToggleSwitchAutomationPeerFactory> spToggleSwitchAPFactory;
@@ -576,6 +585,8 @@ ToggleSwitch::OnCreateAutomationPeer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -667,6 +678,9 @@ _Check_return_ HRESULT ToggleSwitch::OnOnContentChangedImpl(
 IFACEMETHODIMP
 ToggleSwitch::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ToggleSwitchGenerated::OnGotFocus(pArgs));
@@ -675,11 +689,16 @@ ToggleSwitch::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 ToggleSwitch::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ToggleSwitchGenerated::OnLostFocus(pArgs));
@@ -688,6 +707,8 @@ ToggleSwitch::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -704,6 +725,9 @@ Cleanup:
 IFACEMETHODIMP
 ToggleSwitch::OnPointerEntered(_In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ToggleSwitchGenerated::OnPointerEntered(pArgs));
@@ -713,12 +737,17 @@ ToggleSwitch::OnPointerEntered(_In_ IPointerRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP
 ToggleSwitch::OnPointerExited(_In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ToggleSwitchGenerated::OnPointerExited(pArgs));
@@ -728,6 +757,8 @@ ToggleSwitch::OnPointerExited(_In_ IPointerRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // We need to add this event handler because in the "Vertical Pan" case, the pointer would most likely
@@ -736,6 +767,9 @@ Cleanup:
 IFACEMETHODIMP
 ToggleSwitch::OnPointerCaptureLost(_In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ToggleSwitchGenerated::OnPointerCaptureLost(pArgs));
 
     // We are checking to make sure dragging has finished before resetting the PointerOver state,
@@ -749,6 +783,8 @@ ToggleSwitch::OnPointerCaptureLost(_In_ IPointerRoutedEventArgs* pArgs)
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 // We don't perform any action in OnKeyDown because we wait for the key to be
@@ -759,6 +795,9 @@ ToggleSwitch::OnPointerCaptureLost(_In_ IPointerRoutedEventArgs* pArgs)
 IFACEMETHODIMP
 ToggleSwitch::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     wsy::VirtualKey key = wsy::VirtualKey_None;
@@ -781,11 +820,16 @@ ToggleSwitch::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 ToggleSwitch::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     wsy::VirtualKey key = wsy::VirtualKey_None;
@@ -801,6 +845,8 @@ ToggleSwitch::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

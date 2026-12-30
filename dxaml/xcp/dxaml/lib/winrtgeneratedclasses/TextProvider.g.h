@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TextProvider_GUID "0c09cbb5-887a-46f1-bb42-7f2fa741959c"

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarElementContainer.g.h"
 #include "CommandBar.g.h"
 
@@ -21,5 +22,10 @@ _Check_return_ HRESULT AppBarElementContainer::get_IsInOverflowImpl(_Out_ BOOLEA
 
 IFACEMETHODIMP AppBarElementContainer::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }

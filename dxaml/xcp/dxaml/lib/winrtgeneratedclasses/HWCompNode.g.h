@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __HWCompNode_GUID "f2e8c53e-eca5-46f4-a375-ff79f362e64e"

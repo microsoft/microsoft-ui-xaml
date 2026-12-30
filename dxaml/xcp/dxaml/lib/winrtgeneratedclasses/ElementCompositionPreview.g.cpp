@@ -42,6 +42,8 @@ HRESULT DirectUI::ElementCompositionPreviewFactory::QueryInterfaceImpl(_In_ REFI
 // Static methods.
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::GetElementVisual(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Microsoft::UI::Composition::IVisual** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -58,9 +60,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_GetElementVisual", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::GetElementChildVisual(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Microsoft::UI::Composition::IVisual** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -77,9 +83,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_GetElementChildVisual", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::SetElementChildVisual(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ ABI::Microsoft::UI::Composition::IVisual* pVisual)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -94,9 +104,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_SetElementChildVisual", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::GetScrollViewerManipulationPropertySet(_In_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewer* pScrollViewer, _Outptr_ ABI::Microsoft::UI::Composition::ICompositionPropertySet** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -113,9 +127,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_GetScrollViewerManipulationPropertySet", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::SetImplicitShowAnimation(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -130,9 +148,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_SetImplicitShowAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::SetImplicitHideAnimation(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -147,9 +169,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_SetImplicitHideAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::SetIsTranslationEnabled(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -164,9 +190,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_SetIsTranslationEnabled", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementCompositionPreviewFactory::GetPointerPositionPropertySet(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pTargetElement, _Outptr_ ABI::Microsoft::UI::Composition::ICompositionPropertySet** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -183,6 +213,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementCompositionPreview_GetPointerPositionPropertySet", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

@@ -6,12 +6,14 @@
 <#@ import namespace="OM" #>
 IFACEMETHODIMP <#= AsCppType(Model.GeneratedClassFullName) #>::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
 <# foreach (var part in Model.TemplateParts.OrderBy(part => part.VarName)) { #>
     ctl::ComPtr<<#= Helper.PrefixAbiIfNeeded($"{Helper.GetRootNamespaceCpp()}::IDependencyObject") #>> <#= part.VarName #>;
 <# } #>
 
-    IFC(<#= GetBaseClassName(Model) #>::OnApplyTemplate());
+    IFC(<#= GetBaseClassName(Model).Split('<')[0].Split(':').Last() #>::OnApplyTemplate());
 
     // First try to resolve all parts.
 <# foreach (var part in Model.TemplateParts.OrderBy(part => part.VarName)) { #>
@@ -25,4 +27,5 @@ IFACEMETHODIMP <#= AsCppType(Model.GeneratedClassFullName) #>::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }

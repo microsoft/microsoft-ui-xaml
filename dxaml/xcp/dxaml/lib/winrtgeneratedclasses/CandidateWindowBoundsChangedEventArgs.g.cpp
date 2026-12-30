@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CandidateWindowBoundsChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::CandidateWindowBoundsChangedEventArgs::QueryInterfaceImpl(_In_
 // Properties.
 IFACEMETHODIMP DirectUI::CandidateWindowBoundsChangedEventArgs::get_Bounds(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::CandidateWindowBoundsChangedEventArgs::get_Bounds(_Out_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CandidateWindowBoundsChangedEventArgs::put_Bounds(ABI::Windows::Foundation::Rect value)
 {

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "ComboBoxTextSubmittedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::ComboBoxTextSubmittedEventArgs::QueryInterfaceImpl(_In_ REFIID
 // Properties.
 IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::get_Text(_Out_ HSTRING*
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -80,9 +87,13 @@ IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::get_Handled(_Out_ BOOLE
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -96,6 +107,8 @@ IFACEMETHODIMP DirectUI::ComboBoxTextSubmittedEventArgs::put_Handled(BOOLEAN val
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.

@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -26,6 +27,9 @@ namespace DirectUI
             UINT keyboardModifiers,
             bool* handled) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (m_ownerNoRef == nullptr)
             {
                 return S_OK;
@@ -37,7 +41,9 @@ namespace DirectUI
                 keyboardModifiers,
                 true,
                 handled);
-        }
+
+    });
+}
 
         IFACEMETHODIMP OnTreeMessage(
             mui::IInputPreTranslateKeyboardSourceInterop* source,
@@ -45,6 +51,9 @@ namespace DirectUI
             UINT keyboardModifiers,
             bool* handled) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (m_ownerNoRef == nullptr)
             {
                 return S_OK;
@@ -56,7 +65,9 @@ namespace DirectUI
                 keyboardModifiers,
                 false,
                 handled);
-        }
+
+    });
+}
 
     private:
         T* m_ownerNoRef = nullptr;

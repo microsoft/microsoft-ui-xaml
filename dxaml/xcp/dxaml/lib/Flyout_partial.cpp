@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Flyout_partial.h"
 #include "FlyoutPresenter.g.h"
 #include "PropertyChangedParamsHelper.h"
@@ -77,6 +78,9 @@ Cleanup:
 IFACEMETHODIMP Flyout::CreatePresenter(
     _Outptr_ IControl** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<FlyoutPresenter> spPresenter;
     ctl::ComPtr<IUIElement> spContent;
@@ -97,6 +101,8 @@ IFACEMETHODIMP Flyout::CreatePresenter(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Flyout::OnProcessKeyboardAcceleratorsImpl(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs)

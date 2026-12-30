@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBaseHeaderItem.g.h"
 #include "ListViewBaseHeaderItemAutomationPeer.g.h"
 #include "ListViewBase.g.h"
@@ -37,6 +38,9 @@ Cleanup:
 
 IFACEMETHODIMP ListViewBaseHeaderItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseHeaderItemGenerated::OnApplyTemplate());
@@ -44,11 +48,16 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseHeaderItem::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IListViewBase> spParent;
 
@@ -64,11 +73,16 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseHeaderItem::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IListViewBase> spParent;
 
@@ -84,11 +98,16 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseHeaderItem::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IListViewBase> spParent;
 
@@ -127,12 +146,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handle Key Up for gamepad and toggle
 IFACEMETHODIMP ListViewBaseHeaderItem::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IListViewBase> spParent;
 
@@ -162,12 +186,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnKeyUp(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user presses a pointer down over the ListViewBaseHeaderItem.
 IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerPressed(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseHeaderItemGenerated::OnPointerPressed(pArgs));
@@ -181,12 +210,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user releases a pointer over the ListViewBaseHeaderItem.
 IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerReleased(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ListViewBase> spParent;
 
@@ -212,15 +246,20 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the ListViewBaseHeaderItem or its children lose pointer capture.
 IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerCaptureLost(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
-    IFC(__super::OnPointerCaptureLost(pArgs));
+    IFC(ListViewBaseHeaderItemGenerated::OnPointerCaptureLost(pArgs));
 
     m_IsPressed = false;
     m_IsPointerOver = false;
@@ -229,12 +268,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when a pointer enters a ListViewBaseHeaderItem.
 IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseHeaderItemGenerated::OnPointerEntered(pArgs));
@@ -245,12 +289,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when a pointer exits a ListViewBaseHeaderItem.
 IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseHeaderItemGenerated::OnPointerExited(pArgs));
@@ -262,6 +311,8 @@ IFACEMETHODIMP ListViewBaseHeaderItem::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseHeaderItem::ChangeVisualState(
@@ -317,6 +368,9 @@ IFACEMETHODIMP ListViewBaseHeaderItem::GetCurrentTransitionContext(
     _In_ INT layoutTickId,
     _Out_ ThemeTransitionContext* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IDependencyObject> spParentAsDO;
     ctl::ComPtr<IChildTransitionContextProvider> spContextProviderPanel;
@@ -334,12 +388,17 @@ IFACEMETHODIMP ListViewBaseHeaderItem::GetCurrentTransitionContext(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // determines if mutations are going fast
 IFACEMETHODIMP ListViewBaseHeaderItem::IsCollectionMutatingFast(
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IDependencyObject> spParentAsDO;
 
@@ -357,6 +416,8 @@ IFACEMETHODIMP ListViewBaseHeaderItem::IsCollectionMutatingFast(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseHeaderItem::GetDropOffsetToRoot(
@@ -397,6 +458,9 @@ IFACEMETHODIMP ListViewBaseHeaderItem::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ListViewBaseHeaderItemGenerated::ArrangeOverride(arrangeSize, returnValue));
@@ -404,6 +468,8 @@ IFACEMETHODIMP ListViewBaseHeaderItem::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseHeaderItem::GetGroupBounds(

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
@@ -27,29 +28,131 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindow2, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_AppWindow)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindow** ppValue) override { return This()->get_AppWindow(ppValue); }
-        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override { return This()->get_SystemBackdrop(ppValue); }
-        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override { return This()->put_SystemBackdrop(pValue); }
+        IFACEMETHOD(get_AppWindow)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Windowing::IAppWindow** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_AppWindow(ppValue);
+            });
+        }
+        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SystemBackdrop(ppValue);
+            });
+        }
+        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_SystemBackdrop(pValue);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override { return This()->get_Height(pValue); }
-        IFACEMETHOD(put_Height)(DOUBLE value) override { return This()->put_Height(value); }
-        IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MaxHeight(pValue); }
-        IFACEMETHOD(put_MaxHeight)(DOUBLE value) override { return This()->put_MaxHeight(value); }
-        IFACEMETHOD(get_MaxWidth)(_Out_ DOUBLE* pValue) override { return This()->get_MaxWidth(pValue); }
-        IFACEMETHOD(put_MaxWidth)(DOUBLE value) override { return This()->put_MaxWidth(value); }
-        IFACEMETHOD(get_MinHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MinHeight(pValue); }
-        IFACEMETHOD(put_MinHeight)(DOUBLE value) override { return This()->put_MinHeight(value); }
-        IFACEMETHOD(get_MinWidth)(_Out_ DOUBLE* pValue) override { return This()->get_MinWidth(pValue); }
-        IFACEMETHOD(put_MinWidth)(DOUBLE value) override { return This()->put_MinWidth(value); }
-        IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override { return This()->get_PlacementId(pValue); }
-        IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
-        IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
-        IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Height(pValue);
+            });
+        }
+        IFACEMETHOD(put_Height)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Height(value);
+            });
+        }
+        IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MaxHeight(pValue);
+            });
+        }
+        IFACEMETHOD(put_MaxHeight)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_MaxHeight(value);
+            });
+        }
+        IFACEMETHOD(get_MaxWidth)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MaxWidth(pValue);
+            });
+        }
+        IFACEMETHOD(put_MaxWidth)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_MaxWidth(value);
+            });
+        }
+        IFACEMETHOD(get_MinHeight)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MinHeight(pValue);
+            });
+        }
+        IFACEMETHOD(put_MinHeight)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_MinHeight(value);
+            });
+        }
+        IFACEMETHOD(get_MinWidth)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MinWidth(pValue);
+            });
+        }
+        IFACEMETHOD(put_MinWidth)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_MinWidth(value);
+            });
+        }
+        IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_PlacementId(pValue);
+            });
+        }
+        IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_PlacementId(value);
+            });
+        }
+        IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Width(pValue);
+            });
+        }
+        IFACEMETHOD(put_Width)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Width(value);
+            });
+        }
     };
 }
 #pragma endregion
@@ -203,7 +306,7 @@ namespace DirectUI
         
         
         
-
+        
 
         // Attached properties.
 

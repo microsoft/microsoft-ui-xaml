@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBoxItem.g.h"
 #include "ComboBoxItemAutomationPeer.g.h"
 #include "ComboBox.g.h"
@@ -21,6 +22,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnPointerReleased(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
     GestureModes gestureFollowing = GestureModes::None;
@@ -58,6 +62,8 @@ ComboBoxItem::OnPointerReleased(
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ComboBoxItem::OnRightTappedUnhandled(
@@ -130,6 +136,9 @@ Cleanup:
 IFACEMETHODIMP 
 ComboBoxItem::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IFrameworkElement> spContentPresenterAsFE;
 
@@ -154,6 +163,8 @@ ComboBoxItem::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the user presses the left mouse button over the ComboBoxItem.
@@ -161,6 +172,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bHandled = FALSE;
     ctl::ComPtr<Selector> spParentSelector;
@@ -208,6 +222,8 @@ ComboBoxItem::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the mouse or pointer enters the bounds of this element.
@@ -215,6 +231,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
 
@@ -230,6 +249,8 @@ ComboBoxItem::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the mouse or pointer leaves the bounds of this element.
@@ -237,6 +258,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(ComboBoxItemGenerated::OnPointerExited(pArgs));
     //No PointerCapture so PointerExit, the item is no longer pressed.
@@ -245,12 +269,17 @@ ComboBoxItem::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);  
+
+    });
 }
 
 // PointerCaptureLost event handler.
 IFACEMETHODIMP ComboBoxItem::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(ComboBoxItemGenerated::OnPointerCaptureLost(pArgs));
     //No PointerCapture so PointerExit, the item is no longer pressed.
@@ -259,6 +288,8 @@ IFACEMETHODIMP ComboBoxItem::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);  
+
+    });
 }
 
 
@@ -288,6 +319,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource; 
     BOOLEAN hasFocus = FALSE;
@@ -304,6 +338,8 @@ ComboBoxItem::OnGotFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // LostFocus event handler.
@@ -311,6 +347,9 @@ IFACEMETHODIMP
 ComboBoxItem::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -326,11 +365,16 @@ ComboBoxItem::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Create ListBoxItemAutomationPeer to represent the ComboBoxItem.
 IFACEMETHODIMP ComboBoxItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IComboBoxItemAutomationPeer> spComboBoxItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IComboBoxItemAutomationPeerFactory> spComboBoxItemAPFactory;
@@ -348,6 +392,8 @@ IFACEMETHODIMP ComboBoxItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when we got or lost focus

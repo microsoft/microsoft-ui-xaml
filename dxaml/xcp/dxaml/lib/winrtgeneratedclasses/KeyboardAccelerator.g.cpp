@@ -43,39 +43,71 @@ HRESULT DirectUI::KeyboardAcceleratorGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::get_IsEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_IsEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::put_IsEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_IsEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::get_Key(_Out_ ABI::Windows::System::VirtualKey* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_Key, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::put_Key(ABI::Windows::System::VirtualKey value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_Key, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::get_Modifiers(_Out_ ABI::Windows::System::VirtualKeyModifiers* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_Modifiers, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::put_Modifiers(ABI::Windows::System::VirtualKeyModifiers value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_Modifiers, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::get_ScopeOwner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_ScopeOwner, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::put_ScopeOwner(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::KeyboardAccelerator_ScopeOwner, pValue));
+    });
+
 }
 
 // Events.
@@ -101,6 +133,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::add_Invoked(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Input::KeyboardAccelerator*, ABI::Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     InvokedEventSourceType* pEventSource = nullptr;
 
@@ -113,10 +147,13 @@ IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::add_Invoked(_In_ ABI::Win
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::remove_Invoked(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     InvokedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Input::KeyboardAccelerator*, ABI::Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Input::KeyboardAccelerator*, ABI::Microsoft::UI::Xaml::Input::KeyboardAcceleratorInvokedEventArgs*>*)tToken.value;
@@ -133,6 +170,7 @@ IFACEMETHODIMP DirectUI::KeyboardAcceleratorGenerated::remove_Invoked(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -160,6 +198,8 @@ HRESULT DirectUI::KeyboardAcceleratorFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IKeyboardAccelerator** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -180,24 +220,37 @@ IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::CreateInstance(_In_opt_ IIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::get_KeyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_Key, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_Key, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::get_ModifiersProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_Modifiers, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_Modifiers, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::get_IsEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_IsEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_IsEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::KeyboardAcceleratorFactory::get_ScopeOwnerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_ScopeOwner, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::KeyboardAccelerator_ScopeOwner, ppValue));
+    });
 }
 
 // Attached properties.

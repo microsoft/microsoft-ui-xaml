@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -45,10 +46,15 @@ namespace RichTextServices
                 _Out_ uint32_t* textLength
                 ) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *textString = &textString_[textPosition];
                 *textLength = textLength_ - textPosition;
                 return S_OK;
-            }
+
+    });
+}
 
 
             HRESULT STDMETHODCALLTYPE GetTextBeforePosition(
@@ -57,10 +63,15 @@ namespace RichTextServices
                 _Out_ uint32_t* textLength
                 ) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 *textString = &textString_[0];
                 *textLength = textPosition - 0; // text length is valid from current position backward
                 return S_OK;
-            }
+
+    });
+}
 
 
             DWRITE_READING_DIRECTION STDMETHODCALLTYPE GetParagraphReadingDirection() noexcept override
@@ -75,6 +86,9 @@ namespace RichTextServices
                 _Out_ wchar_t const** localeName
                 ) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 // The pointer returned should remain valid until the next call,
                 // or until analysis ends. Since only one locale name is supported,
                 // the text length is valid from the current position forward to
@@ -84,7 +98,9 @@ namespace RichTextServices
                 *textLength = textLength_ - textPosition;
 
                 return S_OK;
-            }
+
+    });
+}
 
 
             HRESULT STDMETHODCALLTYPE GetNumberSubstitution(
@@ -93,6 +109,9 @@ namespace RichTextServices
                 _Outptr_result_maybenull_ IDWriteNumberSubstitution** numberSubstitution
                 ) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (numberSubstitution_ != nullptr)
                     numberSubstitution_->AddRef();
 
@@ -100,7 +119,9 @@ namespace RichTextServices
                 *textLength = textLength_ - textPosition;
 
                 return S_OK;
-            }
+
+    });
+}
 
             BOOL STDMETHODCALLTYPE SupportsGetLocaleNameList() override
             {
@@ -113,22 +134,40 @@ namespace RichTextServices
                 _Out_ wchar_t const** localeName
                 ) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return E_NOTIMPL;
-            }
+
+    });
+}
 
             // This class is a stack local variable, so the count can only be one.
             unsigned long STDMETHODCALLTYPE AddRef() noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
                 return 1;
-            }
+
+    });
+}
 
             unsigned long STDMETHODCALLTYPE Release() noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
                 return 1;
-            }
+
+    });
+}
 
             HRESULT STDMETHODCALLTYPE QueryInterface(IID const& iid, _Out_ void** object) noexcept override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 if (iid == __uuidof(IUnknown)
                 ||  iid == __uuidof(IDWriteTextAnalysisSource)
                     )
@@ -143,7 +182,9 @@ namespace RichTextServices
 
                 AddRef();
                 return S_OK;
-            }
+
+    });
+}
 
             uint32_t GetTextLength() const
             {

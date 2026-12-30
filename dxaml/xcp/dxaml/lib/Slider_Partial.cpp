@@ -6,6 +6,7 @@
 //      by moving a Thumb control along a track.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Slider.g.h"
 #include "Thumb.g.h"
 #include "SliderAutomationPeer.g.h"
@@ -227,6 +228,9 @@ Cleanup:
 IFACEMETHODIMP Slider::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(SliderGenerated::OnGotFocus(pArgs));
     IFC_RETURN(UpdateVisualState(TRUE));
 
@@ -254,12 +258,17 @@ IFACEMETHODIMP Slider::OnGotFocus(
     }
 
     return S_OK;
+
+    });
 }
 
 // LostFocus event handler.
 IFACEMETHODIMP Slider::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(SliderGenerated::OnLostFocus(pArgs));
@@ -268,12 +277,17 @@ IFACEMETHODIMP Slider::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // KeyDown event handler.
 IFACEMETHODIMP Slider::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
     BOOLEAN enabled = FALSE;
@@ -315,12 +329,17 @@ IFACEMETHODIMP Slider::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PreviewKeyUp event handler.
 IFACEMETHODIMP Slider::OnPreviewKeyDownImpl(
     _In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wsy::VirtualKey key = wsy::VirtualKey_None;
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(args)->get_OriginalKey(&key));
 
@@ -355,12 +374,17 @@ IFACEMETHODIMP Slider::OnPreviewKeyDownImpl(
     }
 
     return S_OK;
+
+    });
 }
 
 // PreviewKeyUp event handler.
 IFACEMETHODIMP Slider::OnPreviewKeyUpImpl(
     _In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wsy::VirtualKey key = wsy::VirtualKey_None;
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(args)->get_OriginalKey(&key));
 
@@ -381,12 +405,17 @@ IFACEMETHODIMP Slider::OnPreviewKeyUpImpl(
     }
 
     return S_OK;
+
+    });
 }
 
 // PointerEnter event handler.
 IFACEMETHODIMP Slider::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<Thumb> spThumb;
     BOOLEAN isDragging = FALSE;
@@ -429,12 +458,17 @@ IFACEMETHODIMP Slider::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExited event handler.
 IFACEMETHODIMP Slider::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<Thumb> spThumb;
     BOOLEAN isDragging = FALSE;
@@ -476,6 +510,8 @@ IFACEMETHODIMP Slider::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
@@ -692,6 +728,9 @@ Slider::OnPointerCaptureLost(
 // Create SliderAutomationPeer to represent the Slider.
 IFACEMETHODIMP Slider::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if(m_isSeekSlider)
@@ -724,6 +763,8 @@ IFACEMETHODIMP Slider::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IA
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -835,6 +876,9 @@ _Check_return_ HRESULT Slider::ChangeVisualState(
 // Apply a template to the Slider.
 IFACEMETHODIMP Slider::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<xaml::IDependencyObject> spElementHorizontalTemplateAsDO;
@@ -1082,6 +1126,8 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the Value value changed.
@@ -1089,6 +1135,9 @@ IFACEMETHODIMP Slider::OnValueChanged(
     _In_ DOUBLE oldValue,
     _In_ DOUBLE newValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(SliderGenerated::OnValueChanged(oldValue, newValue));
@@ -1099,6 +1148,8 @@ IFACEMETHODIMP Slider::OnValueChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the Minimum value changed.
@@ -1106,6 +1157,9 @@ IFACEMETHODIMP Slider::OnMinimumChanged(
     _In_ DOUBLE oldMinimum,
     _In_ DOUBLE newMinimum)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(SliderGenerated::OnMinimumChanged(oldMinimum, newMinimum));
@@ -1113,6 +1167,8 @@ IFACEMETHODIMP Slider::OnMinimumChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the Maximum value changed.
@@ -1120,6 +1176,9 @@ IFACEMETHODIMP Slider::OnMaximumChanged(
     _In_ DOUBLE oldMaximum,
     _In_ DOUBLE newMaximum)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(SliderGenerated::OnMaximumChanged(oldMaximum, newMaximum));
@@ -1127,6 +1186,8 @@ IFACEMETHODIMP Slider::OnMaximumChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called whenever the Thumb drag operation is started.
@@ -1882,6 +1943,9 @@ DefaultDisambiguationUIConverter::Convert(
     _In_ HSTRING language,
     _Outptr_ IInspectable **returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wf::IPropertyValue> spValue;
     ctl::ComPtr<ISlider> spSlider;
@@ -1951,6 +2015,8 @@ DefaultDisambiguationUIConverter::Convert(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Helper function to translate the thumb based on an input point.

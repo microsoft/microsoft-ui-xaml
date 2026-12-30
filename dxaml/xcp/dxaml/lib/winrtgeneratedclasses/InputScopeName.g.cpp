@@ -43,12 +43,20 @@ HRESULT DirectUI::InputScopeName::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::InputScopeName::get_NameValue(_Out_ ABI::Microsoft::UI::Xaml::Input::InputScopeNameValue* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::InputScopeName_NameValue, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::InputScopeName::put_NameValue(ABI::Microsoft::UI::Xaml::Input::InputScopeNameValue value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::InputScopeName_NameValue, value));
+    });
+
 }
 
 // Events.
@@ -74,12 +82,15 @@ HRESULT DirectUI::InputScopeNameFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::InputScopeNameFactory::CreateInstance(ABI::Microsoft::UI::Xaml::Input::InputScopeNameValue nameValue, _Outptr_ ABI::Microsoft::UI::Xaml::Input::IInputScopeName** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(nameValue, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

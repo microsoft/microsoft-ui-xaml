@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __InlineCollection_GUID "c13ae71b-0fe7-4d63-95a8-6a2d35aba929"

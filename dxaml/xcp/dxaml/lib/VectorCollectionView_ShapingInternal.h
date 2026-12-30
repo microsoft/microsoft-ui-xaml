@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -995,17 +996,27 @@ namespace DirectUI::ShapingEngine
         // INotifyPropertyChanged
         IFACEMETHODIMP add_PropertyChanged(_In_ xaml_data::IPropertyChangedEventHandler* pHandler, _Out_ EventRegistrationToken* pToken) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ARG_NOTNULL_RETURN(pHandler, "handler");
             ARG_VALIDRETURNPOINTER(pToken);
             m_propertyChangedHandlers.AddHandler(pHandler, pToken);
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP remove_PropertyChanged(EventRegistrationToken token) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(m_propertyChangedHandlers.RemoveHandler(token));
             return S_OK;
-        }
+
+    });
+}
 
         _Check_return_ HRESULT SetLeaf(UINT index, _In_opt_ IInspectable* pItem)
         {
@@ -1016,47 +1027,75 @@ namespace DirectUI::ShapingEngine
         // ICollectionViewGroup
         IFACEMETHODIMP get_Group(_Outptr_ IInspectable** ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *ppValue = ctl::as_iinspectable(this);
             (*ppValue)->AddRef();
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP get_GroupItems(_Outptr_ wfc::IObservableVector<IInspectable*>** ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ctl::ComPtr<IInspectable> spItems = m_tpSubgroupList ? ctl::as_iinspectable(m_tpSubgroupList.Get()) : ctl::as_iinspectable(this);
             ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spVector;
             IFC_RETURN(spItems.As(&spVector));
             *ppValue = spVector.Detach();
             return S_OK;
-        }
+
+    });
+}
 
         // ICollectionViewGroup2 (WPF: CollectionViewGroup.ItemCount and IsBottomLevel)
         IFACEMETHODIMP get_ItemCount(_Out_ INT32* pValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ARG_VALIDRETURNPOINTER(pValue);
             *pValue = static_cast<INT32>(LeafCount());
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP get_IsBottomLevel(_Out_ BOOLEAN* pValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ARG_VALIDRETURNPOINTER(pValue);
             *pValue = IsBottomLevel();
             return S_OK;
-        }
+
+    });
+}
 
         // ICustomPropertyProvider
         IFACEMETHODIMP get_Type(_Out_ wxaml_interop::TypeName* pValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             wxaml_interop::TypeName typeName = {};
             typeName.Kind = wxaml_interop::TypeKind_Primitive;
             IFC_RETURN(WindowsCreateString(STR_LEN_PAIR(L"Object"), &typeName.Name));
             *pValue = typeName;
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetCustomProperty(_In_ HSTRING name, _Outptr_ xaml_data::ICustomProperty** ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *ppValue = nullptr;
             if (wrl_wrappers::HStringReference(L"Key") == name || wrl_wrappers::HStringReference(L"Name") == name)
             {
@@ -1087,23 +1126,35 @@ namespace DirectUI::ShapingEngine
                 }, ppValue));
             }
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetIndexedProperty(_In_ HSTRING name, _In_ wxaml_interop::TypeName type, _Outptr_ xaml_data::ICustomProperty** ppValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *ppValue = nullptr;
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetStringRepresentation(_Out_ HSTRING* pValue) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *pValue = nullptr;
             if (m_tpKey)
             {
                 IFC_RETURN(FrameworkElement::GetStringFromObject(m_tpKey.Get(), pValue));
             }
             return S_OK;
-        }
+
+    });
+}
 
     protected:
         CollectionViewGroupInternal() = default;

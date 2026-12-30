@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "PointerRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::PointerRoutedEventArgsGenerated::QueryInterfaceImpl(_In_ REFII
 // Properties.
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_Pointer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::IPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_Pointer(_Outptr_re
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_KeyModifiers(_Out_ ABI::Windows::System::VirtualKeyModifiers* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -80,6 +87,8 @@ IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_KeyModifiers(_Out_
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PointerRoutedEventArgsGenerated::get_GestureFollowing(_Out_ DirectUI::GestureModes* pValue)
 {
@@ -101,6 +110,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -116,9 +127,13 @@ IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_Handled(_Out_ BOOL
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -132,9 +147,13 @@ IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::put_Handled(BOOLEAN va
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_IsGenerated(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -150,11 +169,15 @@ IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::get_IsGenerated(_Out_ 
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::GetCurrentPoint(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pRelativeTo, _Outptr_ ABI::Microsoft::UI::Input::IPointerPoint** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -170,9 +193,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PointerRoutedEventArgs_GetCurrentPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointerRoutedEventArgsGenerated::GetIntermediatePoints(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pRelativeTo, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Input::PointerPoint*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -188,6 +215,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PointerRoutedEventArgs_GetIntermediatePoints", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

@@ -69,6 +69,8 @@ _Check_return_ HRESULT DirectUI::SecondaryContentRelationship::put_ShouldTargetC
 // Methods.
 IFACEMETHODIMP DirectUI::SecondaryContentRelationship::Apply()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -90,9 +92,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SecondaryContentRelationship_Apply", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationship::PrepareForCurveUpdate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -114,9 +120,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SecondaryContentRelationship_PrepareForCurveUpdate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationship::Remove()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -138,9 +148,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SecondaryContentRelationship_Remove", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationship::SetAuxiliaryDependencyPropertyHolder(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pAuxiliaryDependencyPropertyHolder)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -163,6 +177,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SecondaryContentRelationship_SetAuxiliaryDependencyPropertyHolder", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SecondaryContentRelationship::SetPrimaryContent(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pPrimaryContent)
 {
@@ -216,6 +232,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationship::UpdateDependencyProperties()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -237,6 +255,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SecondaryContentRelationship_UpdateDependencyProperties", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::SecondaryContentRelationshipFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -269,6 +289,8 @@ HRESULT DirectUI::SecondaryContentRelationshipFactory::QueryInterfaceImpl(_In_ R
 // Static methods.
 IFACEMETHODIMP DirectUI::SecondaryContentRelationshipFactory::CreateStickyHeaderRelationship(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pScrollViewer, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pPanelObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pPanelTransform, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pHeaderTransform, DOUBLE groupTopY, DOUBLE groupBottomY, DOUBLE headerHeight, _Outptr_ ABI::Microsoft::UI::Xaml::Internal::ISecondaryContentRelationship** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -288,9 +310,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SecondaryContentRelationship_CreateStickyHeaderRelationship", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationshipFactory::CreateClipTransformRelationship(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pScrollViewer, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pClipOwner, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pClipTransform, DOUBLE listExtentHeight, DOUBLE listViewportHeight, _Outptr_ ABI::Microsoft::UI::Xaml::Internal::ISecondaryContentRelationship** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -309,9 +335,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SecondaryContentRelationship_CreateClipTransformRelationship", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationshipFactory::CreateParallaxRelationship(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pScrollViewer, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pHeaderObject, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pHeaderTransform, _In_ UINT primaryOffsetsCount, _In_reads_(primaryOffsetsCount) DOUBLE primaryOffsets[], _In_ UINT secondaryOffsetsCount, _In_reads_(secondaryOffsetsCount) DOUBLE secondaryOffsets[], _Outptr_ ABI::Microsoft::UI::Xaml::Internal::ISecondaryContentRelationship** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -330,9 +360,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SecondaryContentRelationship_CreateParallaxRelationship", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SecondaryContentRelationshipFactory::CreateStaticElementRelationship(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pScrollViewer, _In_ ABI::Microsoft::UI::Xaml::IUIElement* pStaticElement, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElementTransform, BOOLEAN isHorizontallyStatic, BOOLEAN isInverted, _Outptr_ ABI::Microsoft::UI::Xaml::Internal::ISecondaryContentRelationship** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -351,6 +385,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SecondaryContentRelationship_CreateStaticElementRelationship", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

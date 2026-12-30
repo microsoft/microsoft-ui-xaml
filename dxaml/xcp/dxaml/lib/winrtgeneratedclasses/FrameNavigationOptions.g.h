@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FrameNavigationOptions_GUID "50ac0c23-ca18-4f64-a9fd-d94db1b73814"

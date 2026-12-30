@@ -43,6 +43,8 @@ HRESULT DirectUI::AccessKeyManagerFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Static properties.
 IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::get_IsDisplayModeEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,9 +52,13 @@ IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::get_IsDisplayModeEnabled(_Out_
     IFC(get_IsDisplayModeEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::get_AreKeyTipsEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -60,20 +66,28 @@ IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::get_AreKeyTipsEnabled(_Out_ BO
     IFC(get_AreKeyTipsEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::put_AreKeyTipsEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_AreKeyTipsEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::ExitDisplayMode()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -88,9 +102,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "AccessKeyManager_ExitDisplayMode", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::AccessKeyManagerFactory::EnterDisplayModeForXamlRoot(_In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -105,6 +123,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "AccessKeyManager_EnterDisplayModeForXamlRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

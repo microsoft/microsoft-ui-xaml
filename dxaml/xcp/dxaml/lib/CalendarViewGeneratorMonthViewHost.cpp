@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarViewGeneratorMonthViewHost.h"
 #include "CalendarView.g.h"
 #include "CalendarViewItem.g.h"
@@ -47,6 +48,9 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::PrepareItemCon
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wf::DateTime date;
     ctl::ComPtr<CalendarViewDayItem> spContainer;
@@ -116,6 +120,8 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::PrepareItemCon
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorMonthViewHost::UpdateLabel(_In_ CalendarViewBaseItem* pItem, _In_ bool isLabelVisible)
@@ -154,6 +160,9 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::ClearContainer
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ctl::ComPtr<CalendarViewDayItem> spContainer = static_cast<CalendarViewDayItem*>(pContainer);
@@ -184,6 +193,8 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::ClearContainer
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorMonthViewHost::GetIsFirstItemInScope(_In_ int index, _Out_ bool* pIsFirstItemInScope)

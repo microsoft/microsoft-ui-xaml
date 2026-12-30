@@ -40,6 +40,8 @@ HRESULT DirectUI::InputManagerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Static methods.
 IFACEMETHODIMP DirectUI::InputManagerFactory::GetLastInputDeviceType(_Out_ ABI::Microsoft::UI::Xaml::Input::LastInputDeviceType* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -55,6 +57,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "InputManager_GetLastInputDeviceType", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

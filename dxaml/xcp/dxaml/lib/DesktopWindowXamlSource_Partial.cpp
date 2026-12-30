@@ -287,6 +287,9 @@ wsy::VirtualKeyModifiers GetVirtualKeyModifiers()
 // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
 IFACEMETHODIMP DesktopWindowXamlSource::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(systemBackdropBrush);
     *systemBackdropBrush = nullptr;
 
@@ -295,15 +298,22 @@ IFACEMETHODIMP DesktopWindowXamlSource::get_SystemBackdrop(_Outptr_result_mayben
     IFC_RETURN(m_xamlIsland->get_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DesktopWindowXamlSource::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
 
     IFC_RETURN(m_xamlIsland->put_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** iSystemBackdrop)
@@ -383,6 +393,9 @@ _Check_return_ xaml_hosting::IXamlIslandRoot* DesktopWindowXamlSource::GetXamlIs
 
 IFACEMETHODIMP DesktopWindowXamlSource::Close()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_bClosed)
     {
         return S_OK;
@@ -449,6 +462,8 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
     m_contentBridgeDW = nullptr;
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DesktopWindowXamlSource::UpdateContentIsland(bool initialize)

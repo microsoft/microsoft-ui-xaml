@@ -43,7 +43,11 @@ HRESULT DirectUI::AppBarButtonTemplateSettings::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::AppBarButtonTemplateSettings::get_KeyboardAcceleratorTextMinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AppBarButtonTemplateSettings::put_KeyboardAcceleratorTextMinWidth(DOUBLE value)
 {

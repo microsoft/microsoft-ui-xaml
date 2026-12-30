@@ -102,15 +102,25 @@ HRESULT DirectUI::UIElementGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_AccessKey(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_AccessKey, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_AccessKey(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_AccessKey, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_AccessKeyScopeOwner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -118,9 +128,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_AccessKeyScopeOwner(_Outptr_res
     IFC(static_cast<UIElement*>(this)->get_AccessKeyScopeOwnerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_AccessKeyScopeOwner(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -128,9 +142,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_AccessKeyScopeOwner(_In_opt_ AB
     IFC(static_cast<UIElement*>(this)->put_AccessKeyScopeOwnerImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ActualOffset(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -138,9 +156,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_ActualOffset(_Out_ ABI::Windows
     IFC(static_cast<UIElement*>(this)->get_ActualOffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ActualSize(_Out_ ABI::Windows::Foundation::Numerics::Vector2* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -148,15 +170,25 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_ActualSize(_Out_ ABI::Windows::
     IFC(static_cast<UIElement*>(this)->get_ActualSizeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_AllowDrop(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_AllowDrop, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_AllowDrop(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_AllowDrop, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_AnimatedCenterPoint(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
@@ -274,30 +306,54 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_CacheMode(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ICacheMode** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_CacheMode, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_CacheMode(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ICacheMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_CacheMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_CanBeScrollAnchor(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_CanBeScrollAnchor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_CanBeScrollAnchor(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_CanBeScrollAnchor, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_CanDrag(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_CanDrag, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_CanDrag(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_CanDrag, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_CanvasOffset(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -309,6 +365,8 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_CanvasOffset(_In_opt_ I
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_CenterPoint(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -316,9 +374,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_CenterPoint(_Out_ ABI::Windows:
     IFC(static_cast<UIElement*>(this)->get_CenterPointImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_CenterPoint(ABI::Windows::Foundation::Numerics::Vector3 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -326,6 +388,8 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_CenterPoint(ABI::Windows::Found
     IFC(static_cast<UIElement*>(this)->put_CenterPointImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_ChildrenInternal(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::UIElement*>** ppValue)
 {
@@ -337,33 +401,59 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_ChildrenInternal(_In_op
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Clip(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IRectangleGeometry** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Clip, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Clip(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IRectangleGeometry* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Clip, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_CompositeMode(_Out_ ABI::Microsoft::UI::Xaml::Media::ElementCompositeMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_CompositeMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_CompositeMode(ABI::Microsoft::UI::Xaml::Media::ElementCompositeMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_CompositeMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ContextFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_ContextFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_ContextFlyout(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_ContextFlyout, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_DesiredSize(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -371,6 +461,8 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_DesiredSize(_Out_ ABI::Windows:
     IFC(static_cast<UIElement*>(this)->get_DesiredSizeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_DirectManipulationContainer(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -382,16 +474,28 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_DirectManipulationConta
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ExitDisplayModeOnAccessKeyInvoked(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_ExitDisplayModeOnAccessKeyInvoked, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_ExitDisplayModeOnAccessKeyInvoked(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_ExitDisplayModeOnAccessKeyInvoked, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_FocusState(_Out_ ABI::Microsoft::UI::Xaml::FocusState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_FocusState, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_GlobalScaleFactor(_Out_ FLOAT* pValue)
 {
@@ -427,12 +531,20 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_HandOffVisualTransformM
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_HighContrastAdjustment(_Out_ ABI::Microsoft::UI::Xaml::ElementHighContrastAdjustment* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_HighContrastAdjustment, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_HighContrastAdjustment(ABI::Microsoft::UI::Xaml::ElementHighContrastAdjustment value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_HighContrastAdjustment, value));
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::UIElementGenerated::get_Interactions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::InteractionBase*>** ppValue)
 {
@@ -446,21 +558,37 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsAccessKeyScope(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsAccessKeyScope, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsAccessKeyScope(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsAccessKeyScope, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsDoubleTapEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsDoubleTapEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsDoubleTapEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsDoubleTapEnabled, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_IsGamepadFocusCandidate(_Out_ BOOLEAN* pValue)
 {
@@ -472,48 +600,88 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_IsGamepadFocusCandidate
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsHitTestVisible(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsHitTestVisible, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsHitTestVisible(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsHitTestVisible, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsHoldingEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsHoldingEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsHoldingEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsHoldingEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsRightTapEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsRightTapEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsRightTapEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsRightTapEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsTabStop(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsTabStop, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsTabStop(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsTabStop, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_IsTapEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_IsTapEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_IsTapEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_IsTapEnabled, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_KeepAliveCount(_Out_ INT* pValue)
 {
@@ -536,64 +704,118 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyboardAcceleratorPlacementMode(_Out_ ABI::Microsoft::UI::Xaml::Input::KeyboardAcceleratorPlacementMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyboardAcceleratorPlacementMode(ABI::Microsoft::UI::Xaml::Input::KeyboardAcceleratorPlacementMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyboardAcceleratorPlacementTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyboardAcceleratorPlacementTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyboardAccelerators(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Input::KeyboardAccelerator*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyboardAccelerators, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyTipHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyTipHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyTipPlacementMode(_Out_ ABI::Microsoft::UI::Xaml::Input::KeyTipPlacementMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipPlacementMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyTipPlacementMode(ABI::Microsoft::UI::Xaml::Input::KeyTipPlacementMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipPlacementMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyTipTarget(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipTarget, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyTipTarget(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipTarget, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_KeyTipVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_KeyTipVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_KeyTipVerticalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Lights(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::XamlLight*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -601,15 +823,25 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_Lights(_Outptr_result_maybenull
     IFC(static_cast<UIElement*>(this)->get_LightsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ManipulationMode(_Out_ ABI::Microsoft::UI::Xaml::Input::ManipulationModes* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_ManipulationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_ManipulationMode(ABI::Microsoft::UI::Xaml::Input::ManipulationModes value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_ManipulationMode, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_OffsetXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -629,12 +861,20 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_OffsetYAnimation(_In_op
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Opacity(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Opacity, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Opacity(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Opacity, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_OpacityAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -654,16 +894,28 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_OpacityExpression(_In_o
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_OpacityTransition(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IScalarTransition** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_OpacityTransition, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_OpacityTransition(_In_opt_ ABI::Microsoft::UI::Xaml::IScalarTransition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(StrictOnlyApiCheck(this, L"OpacityTransition"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_OpacityTransition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_PointerCaptures(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Input::Pointer*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_PointerCaptures, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::put_PointerCaptures(_In_opt_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Input::Pointer*>* pValue)
 {
@@ -672,24 +924,42 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_PointerCaptures(_In_opt
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Projection(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IProjection** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Projection, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Projection(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IProjection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"Projection"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Projection, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ProtectedCursor(_Outptr_result_maybenull_ ABI::Microsoft::UI::Input::IInputCursor** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_ProtectedCursor, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_ProtectedCursor(_In_opt_ ABI::Microsoft::UI::Input::IInputCursor* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_ProtectedCursor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RasterizationScale(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -697,9 +967,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_RasterizationScale(_Out_ DOUBLE
     IFC(static_cast<UIElement*>(this)->get_RasterizationScaleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_RasterizationScale(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -707,31 +981,55 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_RasterizationScale(DOUBLE value
     IFC(static_cast<UIElement*>(this)->put_RasterizationScaleImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RenderSize(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_RenderSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RenderTransform(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ITransform** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_RenderTransform, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_RenderTransform(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ITransform* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"RenderTransform"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_RenderTransform, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RenderTransformOrigin(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_RenderTransformOrigin, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_RenderTransformOrigin(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"RenderTransformOrigin"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_RenderTransformOrigin, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Rotation(_Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -739,9 +1037,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_Rotation(_Out_ FLOAT* pValue)
     IFC(static_cast<UIElement*>(this)->get_RotationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Rotation(FLOAT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -749,9 +1051,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_Rotation(FLOAT value)
     IFC(static_cast<UIElement*>(this)->put_RotationImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RotationAxis(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -759,9 +1065,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_RotationAxis(_Out_ ABI::Windows
     IFC(static_cast<UIElement*>(this)->get_RotationAxisImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_RotationAxis(ABI::Windows::Foundation::Numerics::Vector3 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -769,18 +1079,30 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_RotationAxis(ABI::Windows::Foun
     IFC(static_cast<UIElement*>(this)->put_RotationAxisImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_RotationTransition(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IScalarTransition** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_RotationTransition, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_RotationTransition(_In_opt_ ABI::Microsoft::UI::Xaml::IScalarTransition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(StrictOnlyApiCheck(this, L"RotationTransition"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_RotationTransition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Scale(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -788,9 +1110,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_Scale(_Out_ ABI::Windows::Found
     IFC(static_cast<UIElement*>(this)->get_ScaleImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Scale(ABI::Windows::Foundation::Numerics::Vector3 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -798,42 +1124,76 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_Scale(ABI::Windows::Foundation:
     IFC(static_cast<UIElement*>(this)->put_ScaleImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_ScaleTransition(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVector3Transition** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_ScaleTransition, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_ScaleTransition(_In_opt_ ABI::Microsoft::UI::Xaml::IVector3Transition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(StrictOnlyApiCheck(this, L"ScaleTransition"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_ScaleTransition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Shadow(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IShadow** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Shadow, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Shadow(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IShadow* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Shadow, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_TabFocusNavigation(_Out_ ABI::Microsoft::UI::Xaml::Input::KeyboardNavigationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_TabFocusNavigation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_TabFocusNavigation(ABI::Microsoft::UI::Xaml::Input::KeyboardNavigationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_TabFocusNavigation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_TabIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_TabIndex, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_TabIndex(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_TabIndex, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_ThemeShadowReceiverCount(_Out_ INT* pValue)
 {
@@ -847,15 +1207,25 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_ThemeShadowReceiverCoun
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Transform3D(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Media3D::ITransform3D** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Transform3D, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Transform3D(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Media3D::ITransform3D* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(NonStrictOnlyApiCheck(this, L"Transform3D"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Transform3D, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_TransformMatrix(_Out_ ABI::Windows::Foundation::Numerics::Matrix4x4* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -863,9 +1233,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_TransformMatrix(_Out_ ABI::Wind
     IFC(static_cast<UIElement*>(this)->get_TransformMatrixImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_TransformMatrix(ABI::Windows::Foundation::Numerics::Matrix4x4 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -873,15 +1247,25 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_TransformMatrix(ABI::Windows::F
     IFC(static_cast<UIElement*>(this)->put_TransformMatrixImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Transitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Transitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Transitions(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::Animation::Transition*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Transitions, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::get_TransitionTarget(_Outptr_result_maybenull_ DirectUI::TransitionTarget** ppValue)
 {
@@ -893,6 +1277,8 @@ _Check_return_ HRESULT DirectUI::UIElementGenerated::put_TransitionTarget(_In_op
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Translation(_Out_ ABI::Windows::Foundation::Numerics::Vector3* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -900,9 +1286,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_Translation(_Out_ ABI::Windows:
     IFC(static_cast<UIElement*>(this)->get_TranslationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Translation(ABI::Windows::Foundation::Numerics::Vector3 value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -910,45 +1300,81 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_Translation(ABI::Windows::Found
     IFC(static_cast<UIElement*>(this)->put_TranslationImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_TranslationTransition(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IVector3Transition** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_TranslationTransition, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_TranslationTransition(_In_opt_ ABI::Microsoft::UI::Xaml::IVector3Transition* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(StrictOnlyApiCheck(this, L"TranslationTransition"));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_TranslationTransition, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_UseLayoutRounding(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_UseLayoutRounding, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_UseLayoutRounding(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_UseLayoutRounding, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_UseSystemFocusVisuals(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_UseSystemFocusVisuals, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_UseSystemFocusVisuals(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_UseSystemFocusVisuals, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_Visibility(_Out_ ABI::Microsoft::UI::Xaml::Visibility* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_Visibility, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_Visibility(ABI::Microsoft::UI::Xaml::Visibility value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_Visibility, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XamlRoot(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IXamlRoot** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -956,9 +1382,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::get_XamlRoot(_Outptr_result_maybenu
     IFC(static_cast<UIElement*>(this)->get_XamlRootImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XamlRoot(_In_opt_ ABI::Microsoft::UI::Xaml::IXamlRoot* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -966,87 +1396,161 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::put_XamlRoot(_In_opt_ ABI::Microsof
     IFC(static_cast<UIElement*>(this)->put_XamlRootImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusDown(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusDown, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusDown(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusDown, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusDownNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusDownNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusDownNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusDownNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusKeyboardNavigation(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusKeyboardNavigationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusKeyboardNavigation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusKeyboardNavigation(ABI::Microsoft::UI::Xaml::Input::XYFocusKeyboardNavigationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusKeyboardNavigation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusLeft(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusLeft, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusLeft(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusLeft, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusLeftNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusLeftNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusLeftNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusLeftNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusRight(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusRight, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusRight(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusRight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusRightNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusRightNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusRightNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusRightNavigationStrategy, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusUp(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusUp, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusUp(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusUp, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::get_XYFocusUpNavigationStrategy(_Out_ ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusUpNavigationStrategy, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::put_XYFocusUpNavigationStrategy(ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::UIElement_XYFocusUpNavigationStrategy, value));
+    });
+
 }
 
 // Events.
@@ -1072,6 +1576,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyDisplayDismissed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayDismissedEventSourceType* pEventSource = nullptr;
 
@@ -1084,10 +1590,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyDisplayDismissed(_In_ 
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyDisplayDismissed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayDismissedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>*)tToken.value;
@@ -1104,6 +1613,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyDisplayDismissed(Ev
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetAccessKeyDisplayRequestedEventSourceNoRef(_Outptr_ AccessKeyDisplayRequestedEventSourceType** ppEventSource)
 {
@@ -1127,6 +1637,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyDisplayRequested(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayRequestedEventSourceType* pEventSource = nullptr;
 
@@ -1139,10 +1651,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyDisplayRequested(_In_ 
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyDisplayRequested(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayRequestedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>*)tToken.value;
@@ -1159,6 +1674,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyDisplayRequested(Ev
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetAccessKeyInvokedEventSourceNoRef(_Outptr_ AccessKeyInvokedEventSourceType** ppEventSource)
 {
@@ -1182,6 +1698,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyInvoked(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyInvokedEventSourceType* pEventSource = nullptr;
 
@@ -1194,10 +1712,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_AccessKeyInvoked(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyInvoked(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyInvokedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>*)tToken.value;
@@ -1214,6 +1735,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_AccessKeyInvoked(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 void DirectUI::UIElementGenerated::SimplePropertyChangedHandler_AnimatedCenterPointChanged(SimpleProperty::objid_t obj)
 {
@@ -1621,6 +2143,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_BringIntoViewRequested(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::BringIntoViewRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BringIntoViewRequestedEventSourceType* pEventSource = nullptr;
 
@@ -1633,10 +2157,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_BringIntoViewRequested(_In_ ABI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_BringIntoViewRequested(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     BringIntoViewRequestedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::BringIntoViewRequestedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::BringIntoViewRequestedEventArgs*>*)tToken.value;
@@ -1653,6 +2180,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_BringIntoViewRequested(Event
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks)
 void DirectUI::UIElementGenerated::SimplePropertyChangedHandler_CenterPointChanged(SimpleProperty::objid_t obj)
@@ -1743,6 +2271,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_CharacterReceived(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::CharacterReceivedRoutedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CharacterReceivedEventSourceType* pEventSource = nullptr;
 
@@ -1755,10 +2285,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_CharacterReceived(_In_ ABI::Win
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_CharacterReceived(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CharacterReceivedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::CharacterReceivedRoutedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::CharacterReceivedRoutedEventArgs*>*)tToken.value;
@@ -1775,6 +2308,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_CharacterReceived(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetContextCanceledEventSourceNoRef(_Outptr_ ContextCanceledEventSourceType** ppEventSource)
 {
@@ -1798,6 +2332,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ContextCanceled(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::RoutedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextCanceledEventSourceType* pEventSource = nullptr;
 
@@ -1810,10 +2346,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ContextCanceled(_In_ ABI::Windo
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ContextCanceled(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextCanceledEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::RoutedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::RoutedEventArgs*>*)tToken.value;
@@ -1830,6 +2369,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ContextCanceled(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetContextRequestedEventSourceNoRef(_Outptr_ ContextRequestedEventSourceType** ppEventSource)
 {
@@ -1853,6 +2393,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ContextRequested(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ContextRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextRequestedEventSourceType* pEventSource = nullptr;
 
@@ -1865,10 +2407,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ContextRequested(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ContextRequested(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextRequestedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ContextRequestedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ContextRequestedEventArgs*>*)tToken.value;
@@ -1885,6 +2430,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ContextRequested(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDoubleTappedEventSourceNoRef(_Outptr_ DoubleTappedEventSourceType** ppEventSource)
 {
@@ -1908,6 +2454,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DoubleTapped(_In_ ABI::Microsoft::UI::Xaml::Input::IDoubleTappedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DoubleTappedEventSourceType* pEventSource = nullptr;
 
@@ -1920,10 +2468,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DoubleTapped(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DoubleTapped(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DoubleTappedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IDoubleTappedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IDoubleTappedEventHandler*)tToken.value;
@@ -1940,6 +2491,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DoubleTapped(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDragEnterEventSourceNoRef(_Outptr_ DragEnterEventSourceType** ppEventSource)
 {
@@ -1963,6 +2515,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragEnter(_In_ ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragEnterEventSourceType* pEventSource = nullptr;
 
@@ -1975,10 +2529,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragEnter(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragEnter(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragEnterEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IDragEventHandler*)tToken.value;
@@ -1995,6 +2552,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragEnter(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDragLeaveEventSourceNoRef(_Outptr_ DragLeaveEventSourceType** ppEventSource)
 {
@@ -2018,6 +2576,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragLeave(_In_ ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragLeaveEventSourceType* pEventSource = nullptr;
 
@@ -2030,10 +2590,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragLeave(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragLeave(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragLeaveEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IDragEventHandler*)tToken.value;
@@ -2050,6 +2613,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragLeave(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDragOverEventSourceNoRef(_Outptr_ DragOverEventSourceType** ppEventSource)
 {
@@ -2073,6 +2637,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragOver(_In_ ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragOverEventSourceType* pEventSource = nullptr;
 
@@ -2085,10 +2651,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragOver(_In_ ABI::Microsoft::U
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragOver(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragOverEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IDragEventHandler*)tToken.value;
@@ -2105,9 +2674,12 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragOver(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragStarting(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DragStartingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragStartingEventSourceType* pEventSource = nullptr;
 
@@ -2120,10 +2692,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DragStarting(_In_ ABI::Windows:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragStarting(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DragStartingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DragStartingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DragStartingEventArgs*>*)tToken.value;
@@ -2140,6 +2715,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DragStarting(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDropEventSourceNoRef(_Outptr_ DropEventSourceType** ppEventSource)
 {
@@ -2163,6 +2739,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_Drop(_In_ ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropEventSourceType* pEventSource = nullptr;
 
@@ -2175,10 +2753,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_Drop(_In_ ABI::Microsoft::UI::X
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Drop(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IDragEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IDragEventHandler*)tToken.value;
@@ -2195,6 +2776,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Drop(EventRegistrationToken 
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetDropCompletedEventSourceNoRef(_Outptr_ DropCompletedEventSourceType** ppEventSource)
 {
@@ -2218,6 +2800,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_DropCompleted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DropCompletedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropCompletedEventSourceType* pEventSource = nullptr;
 
@@ -2230,10 +2814,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_DropCompleted(_In_ ABI::Windows
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DropCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropCompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DropCompletedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::DropCompletedEventArgs*>*)tToken.value;
@@ -2250,6 +2837,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_DropCompleted(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetGettingFocusEventSourceNoRef(_Outptr_ GettingFocusEventSourceType** ppEventSource)
 {
@@ -2273,6 +2861,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_GettingFocus(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::GettingFocusEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GettingFocusEventSourceType* pEventSource = nullptr;
 
@@ -2285,10 +2875,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_GettingFocus(_In_ ABI::Windows:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_GettingFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GettingFocusEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::GettingFocusEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::GettingFocusEventArgs*>*)tToken.value;
@@ -2305,6 +2898,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_GettingFocus(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetGotFocusEventSourceNoRef(_Outptr_ GotFocusEventSourceType** ppEventSource)
 {
@@ -2328,6 +2922,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_GotFocus(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GotFocusEventSourceType* pEventSource = nullptr;
 
@@ -2340,10 +2936,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_GotFocus(_In_ ABI::Microsoft::U
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_GotFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     GotFocusEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -2360,6 +2959,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_GotFocus(EventRegistrationTo
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks)
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetHiddenEventSourceNoRef(_Outptr_ HiddenEventSourceType** ppEventSource)
@@ -2440,6 +3040,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_Holding(_In_ ABI::Microsoft::UI::Xaml::Input::IHoldingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HoldingEventSourceType* pEventSource = nullptr;
 
@@ -2452,10 +3054,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_Holding(_In_ ABI::Microsoft::UI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Holding(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HoldingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IHoldingEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IHoldingEventHandler*)tToken.value;
@@ -2472,6 +3077,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Holding(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetKeyDownEventSourceNoRef(_Outptr_ KeyDownEventSourceType** ppEventSource)
 {
@@ -2495,6 +3101,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_KeyDown(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     KeyDownEventSourceType* pEventSource = nullptr;
 
@@ -2507,10 +3115,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_KeyDown(_In_ ABI::Microsoft::UI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_KeyDown(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     KeyDownEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler*)tToken.value;
@@ -2527,6 +3138,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_KeyDown(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetKeyUpEventSourceNoRef(_Outptr_ KeyUpEventSourceType** ppEventSource)
 {
@@ -2550,6 +3162,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_KeyUp(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     KeyUpEventSourceType* pEventSource = nullptr;
 
@@ -2562,10 +3176,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_KeyUp(_In_ ABI::Microsoft::UI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_KeyUp(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     KeyUpEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler*)tToken.value;
@@ -2582,6 +3199,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_KeyUp(EventRegistrationToken
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetLosingFocusEventSourceNoRef(_Outptr_ LosingFocusEventSourceType** ppEventSource)
 {
@@ -2605,6 +3223,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_LosingFocus(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::LosingFocusEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LosingFocusEventSourceType* pEventSource = nullptr;
 
@@ -2617,10 +3237,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_LosingFocus(_In_ ABI::Windows::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_LosingFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LosingFocusEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::LosingFocusEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::LosingFocusEventArgs*>*)tToken.value;
@@ -2637,6 +3260,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_LosingFocus(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetLostFocusEventSourceNoRef(_Outptr_ LostFocusEventSourceType** ppEventSource)
 {
@@ -2660,6 +3284,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_LostFocus(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LostFocusEventSourceType* pEventSource = nullptr;
 
@@ -2672,10 +3298,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_LostFocus(_In_ ABI::Microsoft::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_LostFocus(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     LostFocusEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -2692,6 +3321,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_LostFocus(EventRegistrationT
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetManipulationCompletedEventSourceNoRef(_Outptr_ ManipulationCompletedEventSourceType** ppEventSource)
 {
@@ -2715,6 +3345,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationCompleted(_In_ ABI::Microsoft::UI::Xaml::Input::IManipulationCompletedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationCompletedEventSourceType* pEventSource = nullptr;
 
@@ -2727,10 +3359,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationCompleted(_In_ ABI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationCompletedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IManipulationCompletedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IManipulationCompletedEventHandler*)tToken.value;
@@ -2747,6 +3382,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationCompleted(EventR
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetManipulationDeltaEventSourceNoRef(_Outptr_ ManipulationDeltaEventSourceType** ppEventSource)
 {
@@ -2770,6 +3406,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationDelta(_In_ ABI::Microsoft::UI::Xaml::Input::IManipulationDeltaEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationDeltaEventSourceType* pEventSource = nullptr;
 
@@ -2782,10 +3420,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationDelta(_In_ ABI::Mic
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationDelta(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationDeltaEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IManipulationDeltaEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IManipulationDeltaEventHandler*)tToken.value;
@@ -2802,6 +3443,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationDelta(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetManipulationInertiaStartingEventSourceNoRef(_Outptr_ ManipulationInertiaStartingEventSourceType** ppEventSource)
 {
@@ -2825,6 +3467,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationInertiaStarting(_In_ ABI::Microsoft::UI::Xaml::Input::IManipulationInertiaStartingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationInertiaStartingEventSourceType* pEventSource = nullptr;
 
@@ -2837,10 +3481,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationInertiaStarting(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationInertiaStarting(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationInertiaStartingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IManipulationInertiaStartingEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IManipulationInertiaStartingEventHandler*)tToken.value;
@@ -2857,6 +3504,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationInertiaStarting(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetManipulationStartedEventSourceNoRef(_Outptr_ ManipulationStartedEventSourceType** ppEventSource)
 {
@@ -2880,6 +3528,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationStarted(_In_ ABI::Microsoft::UI::Xaml::Input::IManipulationStartedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationStartedEventSourceType* pEventSource = nullptr;
 
@@ -2892,10 +3542,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationStarted(_In_ ABI::M
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationStartedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IManipulationStartedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IManipulationStartedEventHandler*)tToken.value;
@@ -2912,6 +3565,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationStarted(EventReg
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetManipulationStartingEventSourceNoRef(_Outptr_ ManipulationStartingEventSourceType** ppEventSource)
 {
@@ -2935,6 +3589,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationStarting(_In_ ABI::Microsoft::UI::Xaml::Input::IManipulationStartingEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationStartingEventSourceType* pEventSource = nullptr;
 
@@ -2947,10 +3603,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ManipulationStarting(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationStarting(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ManipulationStartingEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IManipulationStartingEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IManipulationStartingEventHandler*)tToken.value;
@@ -2967,6 +3626,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ManipulationStarting(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetNoFocusCandidateFoundEventSourceNoRef(_Outptr_ NoFocusCandidateFoundEventSourceType** ppEventSource)
 {
@@ -2990,6 +3650,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_NoFocusCandidateFound(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::NoFocusCandidateFoundEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     NoFocusCandidateFoundEventSourceType* pEventSource = nullptr;
 
@@ -3002,10 +3664,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_NoFocusCandidateFound(_In_ ABI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_NoFocusCandidateFound(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     NoFocusCandidateFoundEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::NoFocusCandidateFoundEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::NoFocusCandidateFoundEventArgs*>*)tToken.value;
@@ -3022,6 +3687,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_NoFocusCandidateFound(EventR
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerCanceledEventSourceNoRef(_Outptr_ PointerCanceledEventSourceType** ppEventSource)
 {
@@ -3045,6 +3711,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerCanceled(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerCanceledEventSourceType* pEventSource = nullptr;
 
@@ -3057,10 +3725,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerCanceled(_In_ ABI::Micro
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerCanceled(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerCanceledEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3077,6 +3748,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerCanceled(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerCaptureLostEventSourceNoRef(_Outptr_ PointerCaptureLostEventSourceType** ppEventSource)
 {
@@ -3100,6 +3772,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerCaptureLost(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerCaptureLostEventSourceType* pEventSource = nullptr;
 
@@ -3112,10 +3786,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerCaptureLost(_In_ ABI::Mi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerCaptureLost(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerCaptureLostEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3132,6 +3809,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerCaptureLost(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerEnteredEventSourceNoRef(_Outptr_ PointerEnteredEventSourceType** ppEventSource)
 {
@@ -3155,6 +3833,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerEntered(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerEnteredEventSourceType* pEventSource = nullptr;
 
@@ -3167,10 +3847,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerEntered(_In_ ABI::Micros
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerEntered(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerEnteredEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3187,6 +3870,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerEntered(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerExitedEventSourceNoRef(_Outptr_ PointerExitedEventSourceType** ppEventSource)
 {
@@ -3210,6 +3894,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerExited(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerExitedEventSourceType* pEventSource = nullptr;
 
@@ -3222,10 +3908,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerExited(_In_ ABI::Microso
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerExited(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerExitedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3242,6 +3931,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerExited(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerMovedEventSourceNoRef(_Outptr_ PointerMovedEventSourceType** ppEventSource)
 {
@@ -3265,6 +3955,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerMoved(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerMovedEventSourceType* pEventSource = nullptr;
 
@@ -3277,10 +3969,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerMoved(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerMoved(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerMovedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3297,6 +3992,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerMoved(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerPressedEventSourceNoRef(_Outptr_ PointerPressedEventSourceType** ppEventSource)
 {
@@ -3320,6 +4016,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerPressed(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerPressedEventSourceType* pEventSource = nullptr;
 
@@ -3332,10 +4030,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerPressed(_In_ ABI::Micros
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerPressed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerPressedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3352,6 +4053,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerPressed(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerReleasedEventSourceNoRef(_Outptr_ PointerReleasedEventSourceType** ppEventSource)
 {
@@ -3375,6 +4077,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerReleased(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerReleasedEventSourceType* pEventSource = nullptr;
 
@@ -3387,10 +4091,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerReleased(_In_ ABI::Micro
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerReleased(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerReleasedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3407,6 +4114,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerReleased(EventRegistr
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPointerWheelChangedEventSourceNoRef(_Outptr_ PointerWheelChangedEventSourceType** ppEventSource)
 {
@@ -3430,6 +4138,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerWheelChanged(_In_ ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerWheelChangedEventSourceType* pEventSource = nullptr;
 
@@ -3442,10 +4152,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PointerWheelChanged(_In_ ABI::M
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerWheelChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PointerWheelChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IPointerEventHandler*)tToken.value;
@@ -3462,6 +4175,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PointerWheelChanged(EventReg
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPreviewKeyDownEventSourceNoRef(_Outptr_ PreviewKeyDownEventSourceType** ppEventSource)
 {
@@ -3485,6 +4199,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PreviewKeyDown(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PreviewKeyDownEventSourceType* pEventSource = nullptr;
 
@@ -3497,10 +4213,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PreviewKeyDown(_In_ ABI::Micros
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PreviewKeyDown(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PreviewKeyDownEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler*)tToken.value;
@@ -3517,6 +4236,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PreviewKeyDown(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetPreviewKeyUpEventSourceNoRef(_Outptr_ PreviewKeyUpEventSourceType** ppEventSource)
 {
@@ -3540,6 +4260,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_PreviewKeyUp(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PreviewKeyUpEventSourceType* pEventSource = nullptr;
 
@@ -3552,10 +4274,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_PreviewKeyUp(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PreviewKeyUp(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PreviewKeyUpEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IKeyEventHandler*)tToken.value;
@@ -3572,6 +4297,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_PreviewKeyUp(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetProcessKeyboardAcceleratorsEventSourceNoRef(_Outptr_ ProcessKeyboardAcceleratorsEventSourceType** ppEventSource)
 {
@@ -3595,6 +4321,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_ProcessKeyboardAccelerators(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ProcessKeyboardAcceleratorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ProcessKeyboardAcceleratorsEventSourceType* pEventSource = nullptr;
 
@@ -3607,10 +4335,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_ProcessKeyboardAccelerators(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ProcessKeyboardAccelerators(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ProcessKeyboardAcceleratorsEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ProcessKeyboardAcceleratorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::UIElement*, ABI::Microsoft::UI::Xaml::Input::ProcessKeyboardAcceleratorEventArgs*>*)tToken.value;
@@ -3627,6 +4358,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_ProcessKeyboardAccelerators(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetRightTappedEventSourceNoRef(_Outptr_ RightTappedEventSourceType** ppEventSource)
 {
@@ -3650,6 +4382,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_RightTapped(_In_ ABI::Microsoft::UI::Xaml::Input::IRightTappedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     RightTappedEventSourceType* pEventSource = nullptr;
 
@@ -3662,10 +4396,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_RightTapped(_In_ ABI::Microsoft
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_RightTapped(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     RightTappedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::IRightTappedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::IRightTappedEventHandler*)tToken.value;
@@ -3682,6 +4419,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_RightTapped(EventRegistratio
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks)
 void DirectUI::UIElementGenerated::SimplePropertyChangedHandler_RotationAxisChanged(SimpleProperty::objid_t obj)
@@ -3963,6 +4701,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::add_Tapped(_In_ ABI::Microsoft::UI::Xaml::Input::ITappedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TappedEventSourceType* pEventSource = nullptr;
 
@@ -3975,10 +4715,13 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::add_Tapped(_In_ ABI::Microsoft::UI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Tapped(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TappedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Input::ITappedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Input::ITappedEventHandler*)tToken.value;
@@ -3995,6 +4738,7 @@ IFACEMETHODIMP DirectUI::UIElementGenerated::remove_Tapped(EventRegistrationToke
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks)
 void DirectUI::UIElementGenerated::SimplePropertyChangedHandler_TransformMatrixChanged(SimpleProperty::objid_t obj)
@@ -4134,6 +4878,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::UIElementGenerated::AddHandler(_In_ ABI::Microsoft::UI::Xaml::IRoutedEvent* pRoutedEvent, _In_ IInspectable* pHandler, BOOLEAN handledEventsToo)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4150,9 +4896,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_AddHandler", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::Arrange(ABI::Windows::Foundation::Rect finalRect)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4168,9 +4918,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_Arrange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::CancelDirectManipulations(_Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4187,6 +4941,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_CancelDirectManipulations", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::CaptureMouse(_Out_ BOOLEAN* pReturnValue)
 {
@@ -4208,6 +4964,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::CapturePointer(_In_ ABI::Microsoft::UI::Xaml::Input::IPointer* pValue, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4225,9 +4983,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_CapturePointer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::FindSubElementsForTouchTargeting(ABI::Windows::Foundation::Point point, ABI::Windows::Foundation::Rect boundingRect, _Outptr_ ABI::Windows::Foundation::Collections::IIterable<ABI::Windows::Foundation::Collections::IIterable<ABI::Windows::Foundation::Point>*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4244,6 +5006,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_FindSubElementsForTouchTargeting", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::FindSubElementsForTouchTargetingProtected(ABI::Windows::Foundation::Point point, ABI::Windows::Foundation::Rect boundingRect, _Outptr_ ABI::Windows::Foundation::Collections::IIterable<ABI::Windows::Foundation::Collections::IIterable<ABI::Windows::Foundation::Point>*>** ppReturnValue)
@@ -4269,6 +5033,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::Focus(ABI::Microsoft::UI::Xaml::FocusState value, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4285,9 +5051,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_Focus", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::FocusNoActivate(ABI::Microsoft::UI::Xaml::FocusState value, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4304,9 +5074,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_FocusNoActivate", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::GetChildrenInTabFocusOrder(_Outptr_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::DependencyObject*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4323,6 +5097,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_GetChildrenInTabFocusOrder", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::GetChildrenInTabFocusOrderProtected(_Outptr_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::DependencyObject*>** ppReturnValue)
@@ -4348,6 +5124,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::InvalidateArrange()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4363,9 +5141,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_InvalidateArrange", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::InvalidateMeasure()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4381,6 +5163,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_InvalidateMeasure", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::LayoutRound(FLOAT value, _Out_ FLOAT* pReturnValue)
 {
@@ -4411,6 +5195,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::Measure(ABI::Windows::Foundation::Size availableSize)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4426,9 +5212,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_Measure", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::OnBringIntoViewRequested(_In_ ABI::Microsoft::UI::Xaml::IBringIntoViewRequestedEventArgs* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4444,6 +5234,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_OnBringIntoViewRequested", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::OnBringIntoViewRequestedProtected(_In_ ABI::Microsoft::UI::Xaml::IBringIntoViewRequestedEventArgs* pE)
@@ -4469,6 +5261,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::OnCreateAutomationPeer(_Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4485,6 +5279,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_OnCreateAutomationPeer", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::OnCreateAutomationPeerProtected(_Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppReturnValue)
@@ -4510,6 +5306,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::OnDisconnectVisualChildren()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4525,6 +5323,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_OnDisconnectVisualChildren", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::OnDisconnectVisualChildrenProtected()
@@ -4550,6 +5350,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::OnKeyboardAcceleratorInvoked(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyboardAcceleratorInvokedEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4565,6 +5367,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_OnKeyboardAcceleratorInvoked", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::OnKeyboardAcceleratorInvokedProtected(_In_ ABI::Microsoft::UI::Xaml::Input::IKeyboardAcceleratorInvokedEventArgs* pArgs)
@@ -4590,6 +5394,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::OnProcessKeyboardAccelerators(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4605,6 +5411,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_OnProcessKeyboardAccelerators", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::OnProcessKeyboardAcceleratorsProtected(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
@@ -4630,6 +5438,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::PauseNewDispatchIfAvailable()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4645,9 +5455,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_PauseNewDispatchIfAvailable", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::PopulatePropertyInfoOverride(_In_ HSTRING propertyName, _In_ ABI::Microsoft::UI::Composition::IAnimationPropertyInfo* pAnimationPropertyInfo)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4664,6 +5478,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_PopulatePropertyInfoOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::PopulatePropertyInfoOverrideProtected(_In_ HSTRING propertyName, _In_ ABI::Microsoft::UI::Composition::IAnimationPropertyInfo* pAnimationPropertyInfo)
@@ -4706,6 +5522,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::ReleasePointerCapture(_In_ ABI::Microsoft::UI::Xaml::Input::IPointer* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4728,9 +5546,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_ReleasePointerCapture", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::ReleasePointerCaptures()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4752,9 +5574,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_ReleasePointerCaptures", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::RemoveHandler(_In_ ABI::Microsoft::UI::Xaml::IRoutedEvent* pRoutedEvent, _In_ IInspectable* pHandler)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4771,6 +5597,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_RemoveHandler", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementGenerated::ResetGlobalScaleFactor()
 {
@@ -4797,6 +5625,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::ResumeNewDispatchIfAvailable()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4812,9 +5642,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_ResumeNewDispatchIfAvailable", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::StartAnimation(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4830,9 +5664,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_StartAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::StartBringIntoView()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4848,9 +5686,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_StartBringIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::StartBringIntoViewWithOptions(_In_ ABI::Microsoft::UI::Xaml::IBringIntoViewOptions* pOptions)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4866,9 +5708,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_StartBringIntoViewWithOptions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::StartDragAsync(_In_ ABI::Microsoft::UI::Input::IPointerPoint* pPointerPoint, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4886,9 +5732,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_StartDragAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::StopAnimation(_In_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4904,9 +5754,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_StopAnimation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::TransformToVisual(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pVisual, _Outptr_ ABI::Microsoft::UI::Xaml::Media::IGeneralTransform** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4923,9 +5777,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_TransformToVisual", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::TryInvokeKeyboardAccelerator(_In_ ABI::Microsoft::UI::Xaml::Input::IProcessKeyboardAcceleratorEventArgs* pArgs)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4941,9 +5799,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_TryInvokeKeyboardAccelerator", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementGenerated::UpdateLayout()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -4965,6 +5827,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "UIElement_UpdateLayout", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::UIElementGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -6288,19 +7152,31 @@ HRESULT DirectUI::UIElementFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_AllowDropProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AllowDrop, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AllowDrop, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_OpacityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Opacity, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Opacity, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ClipProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Clip, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Clip, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_RenderTransformProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_RenderTransform, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_RenderTransform, ppValue));
+    });
 }
 
 
@@ -6310,153 +7186,261 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_RenderTransformProperty(_Out_ ABI
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ProjectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Projection, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Projection, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_Transform3DProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Transform3D, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Transform3D, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_RenderTransformOriginProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_RenderTransformOrigin, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_RenderTransformOrigin, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsHitTestVisibleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsHitTestVisible, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsHitTestVisible, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_VisibilityProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Visibility, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Visibility, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_UseLayoutRoundingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_UseLayoutRounding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_UseLayoutRounding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_TransitionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Transitions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Transitions, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_CacheModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CacheMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CacheMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsTapEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsTapEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsTapEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsDoubleTapEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsDoubleTapEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsDoubleTapEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_CanDragProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CanDrag, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CanDrag, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsRightTapEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsRightTapEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsRightTapEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsHoldingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsHoldingEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsHoldingEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ManipulationMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ManipulationMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerCapturesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_PointerCaptures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_PointerCaptures, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ContextFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ContextFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ContextFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_CompositeModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CompositeMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CompositeMode, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_LightsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Lights, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Lights, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_CanBeScrollAnchorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CanBeScrollAnchor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_CanBeScrollAnchor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ExitDisplayModeOnAccessKeyInvokedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ExitDisplayModeOnAccessKeyInvoked, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_ExitDisplayModeOnAccessKeyInvoked, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsAccessKeyScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsAccessKeyScope, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsAccessKeyScope, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_AccessKeyScopeOwnerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AccessKeyScopeOwner, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AccessKeyScopeOwner, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_AccessKeyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AccessKey, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_AccessKey, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyTipPlacementModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipPlacementMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipPlacementMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyTipHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyTipVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipVerticalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyTipTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyTipTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusKeyboardNavigationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusKeyboardNavigation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusKeyboardNavigation, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusUpNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusUpNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusUpNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusDownNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusDownNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusDownNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusLeftNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusLeftNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusLeftNavigationStrategy, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusRightNavigationStrategyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusRightNavigationStrategy, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusRightNavigationStrategy, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyboardAcceleratorPlacementTargetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementTarget, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementTarget, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyboardAcceleratorPlacementModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_KeyboardAcceleratorPlacementMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_HighContrastAdjustmentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_HighContrastAdjustment, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_HighContrastAdjustment, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_TabFocusNavigationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_TabFocusNavigation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_TabFocusNavigation, ppValue));
+    });
 }
 
 
@@ -6466,39 +7450,66 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_TabFocusNavigationProperty(_Out_ 
 
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ShadowProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Shadow, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_Shadow, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_FocusStateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_FocusState, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_FocusState, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_UseSystemFocusVisualsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_UseSystemFocusVisuals, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_UseSystemFocusVisuals, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusLeftProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusLeft, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusLeft, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusRightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusRight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusRight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusUpProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusUp, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusUp, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_XYFocusDownProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusDown, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_XYFocusDown, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_IsTabStopProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsTabStop, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_IsTabStop, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_TabIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_TabIndex, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::UIElement_TabIndex, ppValue));
+    });
 }
 
 // Attached properties.
@@ -6506,6 +7517,8 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_TabIndexProperty(_Out_ ABI::Micro
 // Static properties.
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyDownEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6513,9 +7526,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyDownEvent(_Outptr_result_maybe
     IFC(get_KeyDownEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyUpEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6523,9 +7540,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_KeyUpEvent(_Outptr_result_maybenu
     IFC(get_KeyUpEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerEnteredEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6533,9 +7554,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerEnteredEvent(_Outptr_resul
     IFC(get_PointerEnteredEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerPressedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6543,9 +7568,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerPressedEvent(_Outptr_resul
     IFC(get_PointerPressedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerMovedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6553,9 +7582,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerMovedEvent(_Outptr_result_
     IFC(get_PointerMovedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerReleasedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6563,9 +7596,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerReleasedEvent(_Outptr_resu
     IFC(get_PointerReleasedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerExitedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6573,9 +7610,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerExitedEvent(_Outptr_result
     IFC(get_PointerExitedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerCaptureLostEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6583,9 +7624,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerCaptureLostEvent(_Outptr_r
     IFC(get_PointerCaptureLostEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerCanceledEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6593,9 +7638,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerCanceledEvent(_Outptr_resu
     IFC(get_PointerCanceledEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerWheelChangedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6603,9 +7652,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PointerWheelChangedEvent(_Outptr_
     IFC(get_PointerWheelChangedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_TappedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6613,9 +7666,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_TappedEvent(_Outptr_result_mayben
     IFC(get_TappedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_DoubleTappedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6623,9 +7680,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_DoubleTappedEvent(_Outptr_result_
     IFC(get_DoubleTappedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_HoldingEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6633,9 +7694,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_HoldingEvent(_Outptr_result_maybe
     IFC(get_HoldingEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_RightTappedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6643,6 +7708,8 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_RightTappedEvent(_Outptr_result_m
     IFC(get_RightTappedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::UIElementFactory::get_RightTappedUnhandledEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
@@ -6656,6 +7723,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationStartingEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6663,9 +7732,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationStartingEvent(_Outptr
     IFC(get_ManipulationStartingEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationInertiaStartingEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6673,9 +7746,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationInertiaStartingEvent(
     IFC(get_ManipulationInertiaStartingEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationStartedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6683,9 +7760,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationStartedEvent(_Outptr_
     IFC(get_ManipulationStartedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationDeltaEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6693,9 +7774,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationDeltaEvent(_Outptr_re
     IFC(get_ManipulationDeltaEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationCompletedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6703,9 +7788,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ManipulationCompletedEvent(_Outpt
     IFC(get_ManipulationCompletedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_DragEnterEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6713,9 +7802,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_DragEnterEvent(_Outptr_result_may
     IFC(get_DragEnterEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_DragLeaveEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6723,9 +7816,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_DragLeaveEvent(_Outptr_result_may
     IFC(get_DragLeaveEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_DragOverEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6733,9 +7830,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_DragOverEvent(_Outptr_result_mayb
     IFC(get_DragOverEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_DropEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6743,9 +7844,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_DropEvent(_Outptr_result_maybenul
     IFC(get_DropEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_GettingFocusEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6753,9 +7858,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_GettingFocusEvent(_Outptr_result_
     IFC(get_GettingFocusEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_LosingFocusEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6763,9 +7872,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_LosingFocusEvent(_Outptr_result_m
     IFC(get_LosingFocusEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_NoFocusCandidateFoundEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6773,9 +7886,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_NoFocusCandidateFoundEvent(_Outpt
     IFC(get_NoFocusCandidateFoundEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PreviewKeyDownEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6783,9 +7900,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PreviewKeyDownEvent(_Outptr_resul
     IFC(get_PreviewKeyDownEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_CharacterReceivedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6793,9 +7914,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_CharacterReceivedEvent(_Outptr_re
     IFC(get_CharacterReceivedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_PreviewKeyUpEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6803,9 +7928,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_PreviewKeyUpEvent(_Outptr_result_
     IFC(get_PreviewKeyUpEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_BringIntoViewRequestedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6813,9 +7942,13 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_BringIntoViewRequestedEvent(_Outp
     IFC(get_BringIntoViewRequestedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::get_ContextRequestedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -6823,11 +7956,15 @@ IFACEMETHODIMP DirectUI::UIElementFactory::get_ContextRequestedEvent(_Outptr_res
     IFC(get_ContextRequestedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::UIElementFactory::TryStartDirectManipulation(_In_ ABI::Microsoft::UI::Xaml::Input::IPointer* pValue, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -6844,9 +7981,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "UIElement_TryStartDirectManipulation", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::RegisterAsScrollPort(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -6861,9 +8002,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "UIElement_RegisterAsScrollPort", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::InvalidateViewport(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -6878,9 +8023,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "UIElement_InvalidateViewport", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::InternalGetIsEnabled(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -6897,9 +8046,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "UIElement_InternalGetIsEnabled", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::UIElementFactory::InternalPutIsEnabled(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -6914,6 +8067,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "UIElement_InternalPutIsEnabled", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

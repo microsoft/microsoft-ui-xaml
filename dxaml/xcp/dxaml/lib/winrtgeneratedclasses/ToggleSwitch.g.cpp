@@ -55,79 +55,147 @@ HRESULT DirectUI::ToggleSwitchGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_IsOn(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_IsOn, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_IsOn(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_IsOn, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_OffContent(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OffContent, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_OffContent(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OffContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_OffContentTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OffContentTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_OffContentTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OffContentTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_OnContent(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OnContent, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_OnContent(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OnContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_OnContentTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OnContentTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::put_OnContentTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_OnContentTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IToggleSwitchTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleSwitch_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ToggleSwitchGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IToggleSwitchTemplateSettings* pValue)
 {
@@ -158,6 +226,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::add_Toggled(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ToggledEventSourceType* pEventSource = nullptr;
 
@@ -170,10 +240,13 @@ IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::add_Toggled(_In_ ABI::Microsoft:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::remove_Toggled(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ToggledEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -190,11 +263,14 @@ IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::remove_Toggled(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::OnHeaderChanged(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -210,6 +286,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleSwitch_OnHeaderChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ToggleSwitchGenerated::OnHeaderChangedProtected(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
@@ -235,6 +313,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::OnOffContentChanged(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -250,6 +330,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleSwitch_OnOffContentChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ToggleSwitchGenerated::OnOffContentChangedProtected(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
@@ -275,6 +357,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::OnOnContentChanged(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -290,6 +374,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleSwitch_OnOnContentChanged", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ToggleSwitchGenerated::OnOnContentChangedProtected(_In_opt_ IInspectable* pOldContent, _In_opt_ IInspectable* pNewContent)
@@ -315,6 +401,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchGenerated::OnToggled()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -330,6 +418,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleSwitch_OnToggled", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ToggleSwitchGenerated::OnToggledProtected()
@@ -439,36 +529,60 @@ HRESULT DirectUI::ToggleSwitchFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_IsOnProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_IsOn, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_IsOn, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_OnContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OnContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OnContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_OnContentTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OnContentTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OnContentTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_OffContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OffContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OffContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_OffContentTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OffContentTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_OffContentTemplate, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToggleSwitchFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleSwitch_HeaderPlacement, ppValue));
+    });
 }
 
 // Attached properties.

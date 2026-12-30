@@ -694,6 +694,9 @@ Cleanup:
 IFACEMETHODIMP FrameworkElement::get_Parent(
     _Outptr_ xaml::IDependencyObject** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // Don't return the parent unless we're in the live tree.
@@ -707,6 +710,8 @@ IFACEMETHODIMP FrameworkElement::get_Parent(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElement::HasParent(_Out_ BOOLEAN* pHasParent)
@@ -1027,6 +1032,9 @@ IFACEMETHODIMP FrameworkElement::add_LayoutUpdated(
         _In_ wf::IEventHandler<IInspectable*>* pHandler,
     _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     LayoutUpdatedEventSourceType* pLayoutUpdatedEventSource = nullptr;
 
@@ -1047,11 +1055,16 @@ IFACEMETHODIMP FrameworkElement::add_LayoutUpdated(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElement::remove_LayoutUpdated(
     EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<LayoutUpdatedEventSourceType> layoutUpdatedEventSource;
 
     {
@@ -1076,6 +1089,8 @@ IFACEMETHODIMP FrameworkElement::remove_LayoutUpdated(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElement::RaiseLayoutUpdated(
@@ -1163,6 +1178,9 @@ IFACEMETHODIMP FrameworkElement::add_SizeChanged(
     _In_ xaml::ISizeChangedEventHandler* pHandler,
     _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     SizeChangedEventSourceType* pSizeChangedEventSource = nullptr;
 
@@ -1178,11 +1196,16 @@ IFACEMETHODIMP FrameworkElement::add_SizeChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkElement::remove_SizeChanged(
     EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     SizeChangedEventSourceType* pSizeChangedEventSource = nullptr;
 
@@ -1198,6 +1221,8 @@ IFACEMETHODIMP FrameworkElement::remove_SizeChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Raise the SizeChanged event
@@ -1487,6 +1512,9 @@ Cleanup:
 IFACEMETHODIMP
 FrameworkElement::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // Clear the DataContext
@@ -1507,6 +1535,8 @@ FrameworkElement::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
@@ -1626,6 +1656,9 @@ bool FrameworkElement::IsHeightSpecified()
 
 IFACEMETHODIMP FrameworkElement::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_FALSE;
     INT nAutomationPeerFactoryIndex = 0;
     IFC_RETURN(get_AutomationPeerFactoryIndex(&nAutomationPeerFactoryIndex));
@@ -1646,6 +1679,8 @@ IFACEMETHODIMP FrameworkElement::OnCreateAutomationPeer(_Outptr_ xaml_automation
         }
     }
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT FrameworkElement::get_AutomationPeerFactoryIndex(_Out_ INT* pValue)

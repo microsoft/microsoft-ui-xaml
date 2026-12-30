@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BrushTransition_GUID "8711bf52-367e-4ae7-adf2-3c1e4087ee89"

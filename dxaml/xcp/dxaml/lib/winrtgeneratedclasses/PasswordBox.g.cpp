@@ -65,59 +65,109 @@ HRESULT DirectUI::PasswordBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_CanPasteClipboardContent(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_CanPasteClipboardContent, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_ErrorTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ErrorTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_ErrorTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ErrorTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_HasValidationErrors(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_HasValidationErrors, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_InputScope(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::IInputScope** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -125,9 +175,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_InputScope(_Outptr_result_may
     IFC(static_cast<PasswordBox*>(this)->get_InputScopeImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_InputScope(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IInputScope* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -135,136 +189,254 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_InputScope(_In_opt_ ABI::Micr
     IFC(static_cast<PasswordBox*>(this)->put_InputScopeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_InputValidationKind(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_InputValidationKind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_InputValidationKind(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_InputValidationKind, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_InputValidationMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_InputValidationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_InputValidationMode(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_InputValidationMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_IsPasswordRevealButtonEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_IsPasswordRevealButtonEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_IsPasswordRevealButtonEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_IsPasswordRevealButtonEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_MaxLength(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_MaxLength, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_MaxLength(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_MaxLength, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_Password(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Password, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_Password(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_Password, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_PasswordChar(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PasswordChar, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_PasswordChar(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PasswordChar, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_PasswordRevealMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::PasswordRevealMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PasswordRevealMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_PasswordRevealMode(ABI::Microsoft::UI::Xaml::Controls::PasswordRevealMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PasswordRevealMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PlaceholderText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_PreventKeyboardDisplayOnProgrammaticFocus(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PreventKeyboardDisplayOnProgrammaticFocus, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_PreventKeyboardDisplayOnProgrammaticFocus(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_PreventKeyboardDisplayOnProgrammaticFocus, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_SelectionFlyout(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_SelectionFlyout, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_SelectionFlyout(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_SelectionFlyout, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_SelectionHighlightColor(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_SelectionHighlightColor, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_SelectionHighlightColor(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISolidColorBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_SelectionHighlightColor, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_TextReadingOrder(_Out_ ABI::Microsoft::UI::Xaml::TextReadingOrder* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_TextReadingOrder, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_TextReadingOrder(ABI::Microsoft::UI::Xaml::TextReadingOrder value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_TextReadingOrder, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_ValidationCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ValidationCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_ValidationCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ValidationCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_ValidationContext(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ValidationContext, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::put_ValidationContext(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ValidationContext, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::get_ValidationErrors(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::InputValidationError*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PasswordBox_ValidationErrors, ppValue));
+    });
+
 }
 
 // Events.
@@ -290,6 +462,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_ContextMenuOpening(_In_ ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
 
@@ -302,10 +476,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_ContextMenuOpening(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_ContextMenuOpening(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ContextMenuOpeningEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::IContextMenuOpeningEventHandler*)tToken.value;
@@ -322,6 +499,7 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_ContextMenuOpening(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::PasswordBoxGenerated::GetHasValidationErrorsChangedEventSourceNoRef(_Outptr_ HasValidationErrorsChangedEventSourceType** ppEventSource)
@@ -346,6 +524,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_HasValidationErrorsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
 
@@ -358,10 +538,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_HasValidationErrorsChanged(_I
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_HasValidationErrorsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>*)tToken.value;
@@ -378,6 +561,7 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_HasValidationErrorsChanged
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 _Check_return_ HRESULT DirectUI::PasswordBoxGenerated::GetPasswordChangedEventSourceNoRef(_Outptr_ PasswordChangedEventSourceType** ppEventSource)
@@ -402,6 +586,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_PasswordChanged(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasswordChangedEventSourceType* pEventSource = nullptr;
 
@@ -414,10 +600,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_PasswordChanged(_In_ ABI::Mic
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_PasswordChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasswordChangedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -434,6 +623,7 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_PasswordChanged(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::PasswordBoxGenerated::GetPasswordChangingEventSourceNoRef(_Outptr_ PasswordChangingEventSourceType** ppEventSource)
 {
@@ -457,6 +647,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_PasswordChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::PasswordBox*, ABI::Microsoft::UI::Xaml::Controls::PasswordBoxPasswordChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasswordChangingEventSourceType* pEventSource = nullptr;
 
@@ -469,10 +661,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_PasswordChanging(_In_ ABI::Wi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_PasswordChanging(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasswordChangingEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::PasswordBox*, ABI::Microsoft::UI::Xaml::Controls::PasswordBoxPasswordChangingEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::PasswordBox*, ABI::Microsoft::UI::Xaml::Controls::PasswordBoxPasswordChangingEventArgs*>*)tToken.value;
@@ -489,6 +684,7 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_PasswordChanging(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::PasswordBoxGenerated::GetPasteEventSourceNoRef(_Outptr_ PasteEventSourceType** ppEventSource)
 {
@@ -512,6 +708,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
 
@@ -524,10 +722,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_Paste(_In_ ABI::Microsoft::UI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_Paste(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     PasteEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventHandler*)tToken.value;
@@ -544,6 +745,7 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_Paste(EventRegistrationTok
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::PasswordBoxGenerated::GetValidationErrorEventSourceNoRef(_Outptr_ ValidationErrorEventSourceType** ppEventSource)
@@ -568,6 +770,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_ValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
 
@@ -580,10 +784,13 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::add_ValidationError(_In_ ABI::Win
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_ValidationError(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>*)tToken.value;
@@ -600,12 +807,15 @@ IFACEMETHODIMP DirectUI::PasswordBoxGenerated::remove_ValidationError(EventRegis
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 
 // Methods.
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::PasteFromClipboard()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -621,9 +831,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PasswordBox_PasteFromClipboard", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PasswordBoxGenerated::SelectAll()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -645,6 +859,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "PasswordBox_SelectAll", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::PasswordBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -674,67 +890,115 @@ HRESULT DirectUI::PasswordBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_PasswordProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Password, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Password, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_PasswordCharProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PasswordChar, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PasswordChar, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_IsPasswordRevealButtonEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_IsPasswordRevealButtonEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_IsPasswordRevealButtonEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_MaxLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_MaxLength, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_MaxLength, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_SelectionHighlightColorProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_SelectionHighlightColor, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_SelectionHighlightColor, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_PreventKeyboardDisplayOnProgrammaticFocusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PreventKeyboardDisplayOnProgrammaticFocus, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_PasswordRevealModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PasswordRevealMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_PasswordRevealMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_TextReadingOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_TextReadingOrder, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_TextReadingOrder, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_InputScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_InputScope, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_InputScope, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_CanPasteClipboardContentProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_CanPasteClipboardContent, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_CanPasteClipboardContent, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_SelectionFlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_SelectionFlyout, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_SelectionFlyout, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PasswordBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PasswordBox_HeaderPlacement, ppValue));
+    });
 }
 
 

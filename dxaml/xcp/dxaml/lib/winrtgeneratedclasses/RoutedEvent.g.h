@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __RoutedEvent_GUID "06dcc762-9c8a-4f91-8317-afaa9c1d7939"

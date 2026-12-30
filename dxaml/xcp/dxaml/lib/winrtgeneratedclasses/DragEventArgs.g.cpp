@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DragEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::DragEventArgsGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pVal
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -78,6 +85,8 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::put_Handled(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragEventArgsGenerated::get_FilePaths(_Out_ HSTRING* pValue)
 {
@@ -132,6 +141,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Data(_Outptr_result_maybenull_ ABI::Windows::ApplicationModel::DataTransfer::IDataPackage** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -139,18 +150,26 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Data(_Outptr_result_maybenu
     IFC(static_cast<DragEventArgs*>(this)->get_DataImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::put_Data(_In_opt_ ABI::Windows::ApplicationModel::DataTransfer::IDataPackage* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
     IFC(static_cast<DragEventArgs*>(this)->put_DataImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_DataView(_Outptr_result_maybenull_ ABI::Windows::ApplicationModel::DataTransfer::IDataPackageView** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -158,9 +177,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_DataView(_Outptr_result_may
     IFC(static_cast<DragEventArgs*>(this)->get_DataViewImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_DragUIOverride(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDragUIOverride** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -168,9 +191,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_DragUIOverride(_Outptr_resu
     IFC(static_cast<DragEventArgs*>(this)->get_DragUIOverrideImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Modifiers(_Out_ ABI::Windows::ApplicationModel::DataTransfer::DragDrop::DragDropModifiers* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -178,9 +205,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_Modifiers(_Out_ ABI::Window
     IFC(static_cast<DragEventArgs*>(this)->get_ModifiersImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_AcceptedOperation(_Out_ ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -196,9 +227,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_AcceptedOperation(_Out_ ABI
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::put_AcceptedOperation(ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -212,9 +247,13 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::put_AcceptedOperation(ABI::Wind
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_AllowedOperations(_Out_ ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -230,6 +269,8 @@ IFACEMETHODIMP DirectUI::DragEventArgsGenerated::get_AllowedOperations(_Out_ ABI
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DragEventArgsGenerated::put_AllowedOperations(ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation value)
 {
@@ -251,6 +292,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::GetDeferral(_Outptr_ ABI::Microsoft::UI::Xaml::IDragOperationDeferral** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -266,9 +309,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DragEventArgs_GetDeferral", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::DragEventArgsGenerated::GetPosition(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pRelativeTo, _Out_ ABI::Windows::Foundation::Point* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -293,6 +340,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "DragEventArgs_GetPosition", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

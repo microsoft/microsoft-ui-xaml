@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ScrollBar.g.h"
 #include "ScrollBarAutomationPeer.g.h"
 #include "Thumb.g.h"
@@ -107,6 +108,9 @@ Cleanup:
 // Apply a template to the ScrollBar.
 IFACEMETHODIMP ScrollBar::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     wrl_wrappers::HString strAutomationName;
@@ -477,6 +481,8 @@ IFACEMETHODIMP ScrollBar::OnApplyTemplate()
 Cleanup:
     m_suspendVisualStateUpdates = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // Retrieves a reference to a child template object given its name
@@ -530,6 +536,9 @@ Cleanup:
 IFACEMETHODIMP ScrollBar::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isDragging = FALSE;
 
@@ -544,12 +553,17 @@ IFACEMETHODIMP ScrollBar::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExited event handler.
 IFACEMETHODIMP ScrollBar::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isDragging = FALSE;
 
@@ -564,12 +578,17 @@ IFACEMETHODIMP ScrollBar::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
 IFACEMETHODIMP ScrollBar::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
     ctl::ComPtr<ixp::IPointerPointProperties> spPointerProperties;
@@ -600,12 +619,17 @@ IFACEMETHODIMP ScrollBar::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP ScrollBar::OnPointerReleased(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
 
@@ -619,12 +643,17 @@ IFACEMETHODIMP ScrollBar::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 /// PointerCaptureLost event handler.
 IFACEMETHODIMP ScrollBar::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnPointerCaptureLost(pArgs));
@@ -632,11 +661,16 @@ IFACEMETHODIMP ScrollBar::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ScrollBar::OnDoubleTapped(
     _In_ xaml_input::IDoubleTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnDoubleTapped(pArgs));
@@ -644,11 +678,16 @@ IFACEMETHODIMP ScrollBar::OnDoubleTapped(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ScrollBar::OnTapped(
     _In_ xaml_input::ITappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnTapped(pArgs));
@@ -656,12 +695,17 @@ IFACEMETHODIMP ScrollBar::OnTapped(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 // Create ScrollBarAutomationPeer to represent the ScrollBar.
 IFACEMETHODIMP ScrollBar::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IScrollBarAutomationPeer> spScrollBarAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IScrollBarAutomationPeerFactory> spScrollBarAPFactory;
@@ -679,6 +723,8 @@ IFACEMETHODIMP ScrollBar::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers:
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Change to the correct visual state for the button.
@@ -896,6 +942,9 @@ IFACEMETHODIMP ScrollBar::OnValueChanged(
     _In_ DOUBLE oldValue,
     _In_ DOUBLE newValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnValueChanged(oldValue, newValue));
@@ -903,6 +952,8 @@ IFACEMETHODIMP ScrollBar::OnValueChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the Minimum value changed.
@@ -910,6 +961,9 @@ IFACEMETHODIMP ScrollBar::OnMinimumChanged(
     _In_ DOUBLE oldMinimum,
     _In_ DOUBLE newMinimum)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnMinimumChanged(oldMinimum, newMinimum));
@@ -917,6 +971,8 @@ IFACEMETHODIMP ScrollBar::OnMinimumChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the Maximum value changed.
@@ -924,6 +980,9 @@ IFACEMETHODIMP ScrollBar::OnMaximumChanged(
     _In_ DOUBLE oldMaximum,
     _In_ DOUBLE newMaximum)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ScrollBarGenerated::OnMaximumChanged(oldMaximum, newMaximum));
@@ -931,6 +990,8 @@ IFACEMETHODIMP ScrollBar::OnMaximumChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Gets a value indicating whether the ScrollBar is currently dragging.

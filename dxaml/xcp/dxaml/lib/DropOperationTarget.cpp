@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DropOperationTarget.h"
 #include "DragDropInternal.h"
 #include "ListViewBase.g.h"
@@ -102,6 +103,9 @@ DropOperationTarget::EnterAsync(
     mui::DragDrop::IDragUIOverride* pDragUIOverride,
     wf::IAsyncOperation<wadt::DataPackageOperation>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pDragInfo);
     IFCPTR_RETURN(pDragUIOverride);
 
@@ -112,6 +116,8 @@ DropOperationTarget::EnterAsync(
     IFC_RETURN(RaiseDragDropEventOperationAsync(DragDropMessageType::DragEnter, pDragInfo, pDragUIOverride, ppReturnValue));
 
     return S_OK;
+
+    });
 }
 
 
@@ -128,6 +134,9 @@ DropOperationTarget::OverAsync(
     mui::DragDrop::IDragUIOverride* pDragUIOverride,
     wf::IAsyncOperation<wadt::DataPackageOperation>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pDragInfo);
@@ -137,6 +146,8 @@ DropOperationTarget::OverAsync(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 //--------------------------------- ----------------------------------------
@@ -151,6 +162,9 @@ DropOperationTarget::LeaveAsync(
     mui::DragDrop::IDragInfo* pDragInfo,
     wf::IAsyncAction** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pDragInfo);
@@ -159,6 +173,8 @@ DropOperationTarget::LeaveAsync(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 
@@ -174,6 +190,9 @@ DropOperationTarget::DropAsync(
     mui::DragDrop::IDragInfo* pDragInfo,
     wf::IAsyncOperation<wadt::DataPackageOperation>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pDragInfo);
@@ -182,6 +201,8 @@ DropOperationTarget::DropAsync(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 // This is called by EnterAsync, OverAsync and DropAsync

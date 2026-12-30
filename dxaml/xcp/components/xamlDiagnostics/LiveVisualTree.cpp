@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "XamlDiagnostics.h"
 #include "wil\resource.h"
 #include "HandleMap.h"
@@ -181,6 +182,9 @@ IFACEMETHODIMP
 XamlDiagnostics::AdviseVisualTreeChange(
     _In_ IVisualTreeServiceCallback* pCallback)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     // We only support advising once
     IFCEXPECT_RETURN(m_visualTreeCallback == nullptr);
@@ -202,12 +206,17 @@ XamlDiagnostics::AdviseVisualTreeChange(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 XamlDiagnostics::UnadviseVisualTreeChange(
     _In_ IVisualTreeServiceCallback* pCallback)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     SuspendFailFastOnStowedException suspender;
     IFCPTR_RETURN(pCallback);
 
@@ -216,6 +225,8 @@ XamlDiagnostics::UnadviseVisualTreeChange(
     m_visualTreeCallback.Reset();
 
     return S_OK;
+
+    });
 }
 
 wil::unique_sourceinfo

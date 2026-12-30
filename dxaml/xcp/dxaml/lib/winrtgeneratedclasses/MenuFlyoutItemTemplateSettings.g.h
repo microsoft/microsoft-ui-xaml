@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __MenuFlyoutItemTemplateSettings_GUID "c0c8200d-8072-450f-a7a4-500df815e7ec"

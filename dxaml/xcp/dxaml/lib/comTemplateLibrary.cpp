@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include <Indexes.g.h> // uses KnownTypeIndex::UnknownType
 #include <RuntimeEnabledFeatures.h>
 #include <DependencyLocator.h>
@@ -95,11 +96,16 @@ IActivationFactory* ctl::BetterActivationFactoryCreator::GetForDO(KnownTypeIndex
 
 IFACEMETHODIMP ctl::BetterCoreObjectActivationFactory::ActivateInstance(_Outptr_ IInspectable** ppInstance)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(CheckActivationAllowed());
     IFC(ActivationAPI::ActivateInstance(GetTypeIndex(), ppInstance));
 Cleanup:
     return hr;
+
+    });
 }
 
 KnownTypeIndex ctl::BetterCoreObjectActivationFactory::GetTypeIndex() const

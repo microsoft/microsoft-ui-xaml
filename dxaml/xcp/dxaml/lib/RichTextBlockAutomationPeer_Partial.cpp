@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichTextBlockAutomationPeer.g.h"
 #include "RichTextBlock.g.h"
 #include "TextAdapter.g.h"
@@ -64,6 +65,9 @@ RichTextBlockAutomationPeer::~RichTextBlockAutomationPeer()
 
 IFACEMETHODIMP RichTextBlockAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Text)
@@ -91,29 +95,44 @@ IFACEMETHODIMP RichTextBlockAutomationPeer::GetPatternCore(_In_ xaml_automation_
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RichTextBlockAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"RichTextBlock")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RichTextBlockAutomationPeer::GetAutomationControlTypeCore(
     _Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_Text;
     RRETURN(S_OK);
+
+    });
 }
 
 // We populate automation peer childrens from its block collection recursively
 // Here we need to eliminate all text elements which are overflowing to next RichTextBlockOverflow if any
 IFACEMETHODIMP RichTextBlockAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT count = 0;
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -174,4 +193,6 @@ Cleanup:
         ReleaseInterface(*ppReturnValue);
     }
     RRETURN(hr);
+
+    });
 }

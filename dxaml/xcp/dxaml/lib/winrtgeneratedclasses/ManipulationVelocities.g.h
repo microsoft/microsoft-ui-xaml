@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ManipulationVelocities_GUID "da49c6f7-6615-464f-8c47-539e5f26bac1"

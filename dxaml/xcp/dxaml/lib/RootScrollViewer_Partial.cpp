@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RootScrollViewer.g.h"
 #include "FlyoutBase.g.h"
 #include "ContentDialog.g.h"
@@ -211,5 +212,10 @@ RootScrollViewer::UpdateInputPaneTransition()
 IFACEMETHODIMP 
 RootScrollViewer::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(S_OK);
+
+    });
 }

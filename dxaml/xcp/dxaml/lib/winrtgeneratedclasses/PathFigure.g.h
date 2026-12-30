@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PathFigure_GUID "2c77c8d3-1140-4a8f-95e8-0f668f5c6be8"

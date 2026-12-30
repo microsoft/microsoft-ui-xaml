@@ -42,6 +42,8 @@ HRESULT DirectUI::RectHelperFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Static properties.
 IFACEMETHODIMP DirectUI::RectHelperFactory::get_Empty(_Out_ ABI::Windows::Foundation::Rect* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -49,11 +51,15 @@ IFACEMETHODIMP DirectUI::RectHelperFactory::get_Empty(_Out_ ABI::Windows::Founda
     IFC(get_EmptyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::RectHelperFactory::FromCoordinatesAndDimensions(FLOAT x, FLOAT y, FLOAT width, FLOAT height, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -69,9 +75,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_FromCoordinatesAndDimensions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::FromPoints(ABI::Windows::Foundation::Point point1, ABI::Windows::Foundation::Point point2, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -87,9 +97,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_FromPoints", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::FromLocationAndSize(ABI::Windows::Foundation::Point location, ABI::Windows::Foundation::Size size, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -105,9 +119,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_FromLocationAndSize", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::GetIsEmpty(ABI::Windows::Foundation::Rect target, _Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -123,9 +141,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_GetIsEmpty", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::GetBottom(ABI::Windows::Foundation::Rect target, _Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -141,9 +163,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_GetBottom", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::GetLeft(ABI::Windows::Foundation::Rect target, _Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -159,9 +185,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_GetLeft", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::GetRight(ABI::Windows::Foundation::Rect target, _Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -177,9 +207,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_GetRight", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::GetTop(ABI::Windows::Foundation::Rect target, _Out_ FLOAT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -195,9 +229,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_GetTop", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::Contains(ABI::Windows::Foundation::Rect target, ABI::Windows::Foundation::Point point, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -213,9 +251,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_Contains", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::Equals(ABI::Windows::Foundation::Rect target, ABI::Windows::Foundation::Rect value, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -231,9 +273,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_Equals", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::Intersect(ABI::Windows::Foundation::Rect target, ABI::Windows::Foundation::Rect rect, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -249,9 +295,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_Intersect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::UnionWithPoint(ABI::Windows::Foundation::Rect target, ABI::Windows::Foundation::Point point, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -267,9 +317,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_UnionWithPoint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::UnionWithRect(ABI::Windows::Foundation::Rect target, ABI::Windows::Foundation::Rect rect, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -285,9 +339,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_UnionWithRect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RectHelperFactory::DipsRectToPhysicalRect(ABI::Windows::Foundation::Rect dipsRect, _Out_ ABI::Windows::Foundation::Rect* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -303,6 +361,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "RectHelper_DipsRectToPhysicalRect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

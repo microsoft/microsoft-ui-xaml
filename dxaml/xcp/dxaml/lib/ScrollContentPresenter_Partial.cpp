@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ScrollContentPresenter.g.h"
 #include "ScrollViewer.g.h"
 #include "ItemsPresenter.g.h"
@@ -651,6 +652,9 @@ _Check_return_ HRESULT ScrollContentPresenter::MouseWheelUpImpl()
 IFACEMETHODIMP
 ScrollContentPresenter::MouseWheelUp(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isScrollClient = FALSE;
 
@@ -685,6 +689,8 @@ ScrollContentPresenter::MouseWheelUp(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one line to the bottom.
@@ -697,6 +703,9 @@ _Check_return_ HRESULT ScrollContentPresenter::MouseWheelDownImpl()
 IFACEMETHODIMP
 ScrollContentPresenter::MouseWheelDown(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isScrollClient = FALSE;
 
@@ -731,6 +740,8 @@ ScrollContentPresenter::MouseWheelDown(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one page to the left.
@@ -743,6 +754,9 @@ _Check_return_ HRESULT ScrollContentPresenter::MouseWheelLeftImpl()
 IFACEMETHODIMP
 ScrollContentPresenter::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isScrollClient = FALSE;
 
@@ -767,6 +781,8 @@ ScrollContentPresenter::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Scroll content by one page to the right.
@@ -779,6 +795,9 @@ _Check_return_ HRESULT ScrollContentPresenter::MouseWheelRightImpl()
 IFACEMETHODIMP
 ScrollContentPresenter::MouseWheelRight(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isScrollClient = FALSE;
 
@@ -803,6 +822,8 @@ ScrollContentPresenter::MouseWheelRight(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Set the HorizontalOffset to the passed value.
@@ -1627,6 +1648,9 @@ IFACEMETHODIMP ScrollContentPresenter::MeasureOverride(
     // The desired size of the control.
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spChild;
     ctl::ComPtr<IScrollOwner> spScrollOwner;
@@ -2098,6 +2122,8 @@ Cleanup:
     }
 
     RRETURN(hr);
+
+    });
 }
 
 // Provides the behavior for the Arrange pass of layout.  Classes can override
@@ -2108,6 +2134,9 @@ IFACEMETHODIMP ScrollContentPresenter::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
 #ifdef DM_DEBUG
@@ -2520,6 +2549,8 @@ IFACEMETHODIMP ScrollContentPresenter::ArrangeOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Determine how down we need to scroll to accommodate the desired view.
@@ -2592,6 +2623,9 @@ Cleanup:
 // Apply a template to the ScrollContentPresenter.
 IFACEMETHODIMP ScrollContentPresenter::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_isChildActualWidthUsedAsExtent)
@@ -2627,6 +2661,8 @@ IFACEMETHODIMP ScrollContentPresenter::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Returns an offset coerced into the [0, Extent - Viewport] range.

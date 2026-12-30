@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DragVisual_partial.h"
 #include "StartDragAsyncOperation.h"
 #include "UIElement.g.h"
@@ -189,18 +190,28 @@ StartDragAsyncOperation::DoCancel()
 STDMETHODIMP
 StartDragAsyncOperation::Cancel(void)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_spCoreDragOperationAsyncInfo)
     {
         IFC_RETURN(m_spCoreDragOperationAsyncInfo->Cancel());
     }
-    return __super::Cancel();
+    return DXamlAsyncBaseImpl::Cancel();
+
+    });
 }
 
 STDMETHODIMP
 StartDragAsyncOperation::GetResults(_Inout_ wadt::DataPackageOperation* result)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *result = m_result;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_Xaml2018) 

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BindingExpressionBase_GUID "dee7b57c-1574-4a67-9941-d17687d0a50d"

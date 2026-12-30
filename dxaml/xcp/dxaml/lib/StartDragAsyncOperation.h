@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -20,13 +21,23 @@ namespace DirectUI
         // wf::IAsyncOperation<DataPackageOperation> forwarders
         IFACEMETHOD(put_Completed)(_In_ StartDragAsyncOperationCompletedHandler *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  StartDragAsyncOperationCompletedHandler **ppCompletedHandler) override
         {
-            return __super::GetOnComplete(ppCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::GetOnComplete(ppCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(Cancel)(void) override;
 
@@ -37,6 +48,9 @@ namespace DirectUI
             _In_ ctl::WeakRefPtr wrUIElement,
             _In_ mui::DragDrop::IDragOperation* dragOperation)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             auto id = z_ulUniqueAsyncActionId;
 
             InterlockedIncrement(&z_ulUniqueAsyncActionId);
@@ -46,7 +60,9 @@ namespace DirectUI
             m_wrUIElement = wrUIElement;
 
             return S_OK;
-        }
+
+    });
+}
 
         _Check_return_ HRESULT SetVisual(_In_ bool hasAnchorPoint, _In_ wf::Point anchorPoint, _In_opt_ DragVisual* dragVisual);
         _Check_return_ HRESULT StartIfNeeded(_In_ CDependencyObject* anchorElement, _In_ ixp::IPointerPoint* pointerPoint);

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RepeatBehavior.g.h"
 
 using namespace DirectUI;
@@ -20,6 +21,9 @@ RepeatBehaviorFactory::Equals(
     xaml_animation::RepeatBehavior value,
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -52,6 +56,8 @@ RepeatBehaviorFactory::Equals(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -66,6 +72,9 @@ RepeatBehaviorFactory::FromCount(
     DOUBLE count,
     _Out_ xaml_animation::RepeatBehavior* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wf::TimeSpan duration = {0};
 
@@ -83,6 +92,8 @@ RepeatBehaviorFactory::FromCount(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -97,6 +108,9 @@ RepeatBehaviorFactory::FromDuration(
     wf::TimeSpan duration,
     _Out_ xaml_animation::RepeatBehavior* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -113,6 +127,8 @@ RepeatBehaviorFactory::FromDuration(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -127,6 +143,9 @@ RepeatBehaviorFactory::GetHasCount(
     xaml_animation::RepeatBehavior target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -134,6 +153,8 @@ RepeatBehaviorFactory::GetHasCount(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -148,6 +169,9 @@ RepeatBehaviorFactory::GetHasDuration(
     xaml_animation::RepeatBehavior target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -155,6 +179,8 @@ RepeatBehaviorFactory::GetHasDuration(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -168,7 +194,12 @@ IFACEMETHODIMP
 RepeatBehaviorFactory::get_Forever(
     _Out_ xaml_animation::RepeatBehavior *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(RepeatBehaviorHelper::GetForever(pValue));
+
+    });
 }
 
 //------------------------------------------------------------------------

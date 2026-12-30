@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutoSuggestBoxAutomationPeer.g.h"
 #include "AutoSuggestBoxAutomationPeer_Partial.h"
 #include "AutoSuggestBox.g.h"
@@ -60,25 +61,38 @@ IFACEMETHODIMP
 AutoSuggestBoxAutomationPeer::GetClassNameCore(
     _Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"AutoSuggestBox")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP 
 AutoSuggestBoxAutomationPeer::GetAutomationControlTypeCore(
     _Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Group;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP
 AutoSuggestBoxAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (patternInterface == xaml_automation_peers::PatternInterface_Invoke)
     {
         *returnValue = ctl::as_iinspectable(this);
@@ -86,10 +100,12 @@ AutoSuggestBoxAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::Pattern
     }
     else
     {
-        IFC_RETURN(__super::GetPatternCore(patternInterface, returnValue));
+        IFC_RETURN(AutoSuggestBoxAutomationPeerGenerated::GetPatternCore(patternInterface, returnValue));
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT AutoSuggestBoxAutomationPeer::InvokeImpl()

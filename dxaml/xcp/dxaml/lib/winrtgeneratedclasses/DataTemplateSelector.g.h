@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DataTemplateSelector_GUID "37dcb56e-5a34-499d-974d-d0a00b1c5188"

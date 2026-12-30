@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include <FeatureFlags.h>
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
@@ -27,25 +28,139 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::ICollectionViewSourceFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Culture)(_Out_ HSTRING* pValue) override { return This()->get_Culture(pValue); }
-        IFACEMETHOD(put_Culture)(_In_opt_ HSTRING value) override { return This()->put_Culture(value); }
-        IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override { return This()->get_CustomSort(ppValue); }
-        IFACEMETHOD(put_CustomSort)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue) override { return This()->put_CustomSort(pValue); }
-        IFACEMETHOD(get_GroupDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::GroupDescription*>** ppValue) override { return This()->get_GroupDescriptions(ppValue); }
-        IFACEMETHOD(get_IsLiveFilteringRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveFilteringRequested(pValue); }
-        IFACEMETHOD(put_IsLiveFilteringRequested)(BOOLEAN value) override { return This()->put_IsLiveFilteringRequested(value); }
-        IFACEMETHOD(get_IsLiveGroupingRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveGroupingRequested(pValue); }
-        IFACEMETHOD(put_IsLiveGroupingRequested)(BOOLEAN value) override { return This()->put_IsLiveGroupingRequested(value); }
-        IFACEMETHOD(get_IsLiveSortingRequested)(_Out_ BOOLEAN* pValue) override { return This()->get_IsLiveSortingRequested(pValue); }
-        IFACEMETHOD(put_IsLiveSortingRequested)(BOOLEAN value) override { return This()->put_IsLiveSortingRequested(value); }
-        IFACEMETHOD(get_LiveFilteringProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override { return This()->get_LiveFilteringProperties(ppValue); }
-        IFACEMETHOD(get_LiveGroupingProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override { return This()->get_LiveGroupingProperties(ppValue); }
-        IFACEMETHOD(get_LiveSortingProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override { return This()->get_LiveSortingProperties(ppValue); }
-        IFACEMETHOD(get_SortDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>** ppValue) override { return This()->get_SortDescriptions(ppValue); }
-        IFACEMETHOD(DeferRefresh)(_Outptr_ ABI::Windows::Foundation::IClosable** ppReturnValue) override { return This()->DeferRefresh(ppReturnValue); }
-        IFACEMETHOD(Refresh)() override { return This()->Refresh(); }
-        IFACEMETHOD(add_Filter)(_In_ ABI::Microsoft::UI::Xaml::Data::IFilterEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_Filter(pValue, pToken); }
-        IFACEMETHOD(remove_Filter)(EventRegistrationToken token) override { return This()->remove_Filter(token); }
+        IFACEMETHOD(get_Culture)(_Out_ HSTRING* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Culture(pValue);
+            });
+        }
+        IFACEMETHOD(put_Culture)(_In_opt_ HSTRING value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Culture(value);
+            });
+        }
+        IFACEMETHOD(get_CustomSort)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_CustomSort(ppValue);
+            });
+        }
+        IFACEMETHOD(put_CustomSort)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::ICollectionViewComparer* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_CustomSort(pValue);
+            });
+        }
+        IFACEMETHOD(get_GroupDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::GroupDescription*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_GroupDescriptions(ppValue);
+            });
+        }
+        IFACEMETHOD(get_IsLiveFilteringRequested)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsLiveFilteringRequested(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsLiveFilteringRequested)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsLiveFilteringRequested(value);
+            });
+        }
+        IFACEMETHOD(get_IsLiveGroupingRequested)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsLiveGroupingRequested(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsLiveGroupingRequested)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsLiveGroupingRequested(value);
+            });
+        }
+        IFACEMETHOD(get_IsLiveSortingRequested)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsLiveSortingRequested(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsLiveSortingRequested)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsLiveSortingRequested(value);
+            });
+        }
+        IFACEMETHOD(get_LiveFilteringProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_LiveFilteringProperties(ppValue);
+            });
+        }
+        IFACEMETHOD(get_LiveGroupingProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_LiveGroupingProperties(ppValue);
+            });
+        }
+        IFACEMETHOD(get_LiveSortingProperties)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<HSTRING>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_LiveSortingProperties(ppValue);
+            });
+        }
+        IFACEMETHOD(get_SortDescriptions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Data::SortDescription*>** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SortDescriptions(ppValue);
+            });
+        }
+        IFACEMETHOD(DeferRefresh)(_Outptr_ ABI::Windows::Foundation::IClosable** ppReturnValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->DeferRefresh(ppReturnValue);
+            });
+        }
+        IFACEMETHOD(Refresh)() override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->Refresh();
+            });
+        }
+        IFACEMETHOD(add_Filter)(_In_ ABI::Microsoft::UI::Xaml::Data::IFilterEventHandler* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_Filter(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_Filter)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_Filter(token);
+            });
+        }
     };
 }
 #pragma endregion

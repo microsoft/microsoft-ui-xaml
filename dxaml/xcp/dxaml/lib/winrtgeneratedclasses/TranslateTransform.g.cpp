@@ -43,12 +43,20 @@ HRESULT DirectUI::TranslateTransform::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Properties.
 IFACEMETHODIMP DirectUI::TranslateTransform::get_X(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TranslateTransform_X, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TranslateTransform::put_X(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TranslateTransform_X, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TranslateTransform::get_XAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::TranslateTransform::put_XAnimation(_In_opt_ IIn
 }
 IFACEMETHODIMP DirectUI::TranslateTransform::get_Y(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TranslateTransform_Y, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TranslateTransform::put_Y(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TranslateTransform_Y, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TranslateTransform::get_YAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -101,12 +117,18 @@ HRESULT DirectUI::TranslateTransformFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TranslateTransformFactory::get_XProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TranslateTransform_X, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TranslateTransform_X, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::TranslateTransformFactory::get_YProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TranslateTransform_Y, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TranslateTransform_Y, ppValue));
+    });
 }
 
 

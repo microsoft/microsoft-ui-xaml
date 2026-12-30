@@ -47,7 +47,11 @@ HRESULT DirectUI::SetterBaseCollection::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::SetterBaseCollection::get_IsSealed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SetterBaseCollection_IsSealed, pValue));
+    });
+
 }
 
 // Events.

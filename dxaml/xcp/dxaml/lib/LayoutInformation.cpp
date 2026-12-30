@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "LayoutInformation.h"
 #include "FrameworkElement.g.h"
 
@@ -31,6 +32,9 @@ LayoutInformation::GetLayoutExceptionElement(
     _In_ IInspectable* pDispatcher,
     _Outptr_ xaml::IUIElement** ppElement)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     CValue value;
     CDependencyObject* pCoreDO = NULL;
@@ -57,6 +61,8 @@ LayoutInformation::GetLayoutExceptionElement(
 Cleanup:
     ctl::release_interface(pDO);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -64,6 +70,9 @@ LayoutInformation::GetLayoutSlot(
     _In_ xaml::IFrameworkElement* pElement,
     _Out_ wf::Rect* pSlot)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pElement);
     IFCPTR_RETURN(pSlot);
 
@@ -76,6 +85,8 @@ LayoutInformation::GetLayoutSlot(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -83,6 +94,9 @@ LayoutInformation::GetAvailableSize(
     _In_ xaml::IUIElement* element,
     _Out_ wf::Size* availableSize)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *availableSize = { 0, 0 };
     if (element)
     {
@@ -101,6 +115,8 @@ LayoutInformation::GetAvailableSize(
     }
 
     return S_OK;
+
+    });
 }
 
 namespace DirectUI

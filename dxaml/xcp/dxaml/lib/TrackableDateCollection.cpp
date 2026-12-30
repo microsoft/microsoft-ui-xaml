@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TrackableDateCollection.h"
 #include "CalendarView_Partial.h"
 #include "DateComparer.h"
@@ -55,6 +56,9 @@ void TrackableDateCollection::FetchAndResetChange(
 
 IFACEMETHODIMP TrackableDateCollection::RemoveAt(UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemRemoving, wf::DateTime()));
 
     wf::DateTime date;
@@ -62,13 +66,18 @@ IFACEMETHODIMP TrackableDateCollection::RemoveAt(UINT index)
     IFC_RETURN(GetAt(index, &date));
     m_removedDates.emplace(date);
 
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::RemoveAt(index));
+    IFC_RETURN(ValueTypeObservableCollection::RemoveAt(index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TrackableDateCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::Resetting, wf::DateTime()));
 
     unsigned size = 0;
@@ -83,24 +92,34 @@ IFACEMETHODIMP TrackableDateCollection::Clear()
         m_removedDates.emplace(date);
     }
 
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::Clear());
+    IFC_RETURN(ValueTypeObservableCollection::Clear());
 
     return S_OK;
 
+
+    });
 }
 
 IFACEMETHODIMP TrackableDateCollection::Append(_In_ wf::DateTime item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemInserting, item));
 
     m_addedDates.emplace(item);
 
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::Append(item));
+    IFC_RETURN(ValueTypeObservableCollection::Append(item));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TrackableDateCollection::SetAt(UINT index, _In_ wf::DateTime item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemChanging, item));
 
     wf::DateTime date;
@@ -117,24 +136,34 @@ IFACEMETHODIMP TrackableDateCollection::SetAt(UINT index, _In_ wf::DateTime item
         m_removedDates.emplace(date);
     }
     
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::SetAt(index, item));
+    IFC_RETURN(ValueTypeObservableCollection::SetAt(index, item));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TrackableDateCollection::InsertAt(UINT index, _In_ wf::DateTime item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RaiseCollectionChanging(TrackableDateCollection_CollectionChanging::ItemInserting, item));
 
     m_addedDates.emplace(item);
 
-    IFC_RETURN(ValueTypeObservableCollection<wf::DateTime>::InsertAt(index, item));
+    IFC_RETURN(ValueTypeObservableCollection::InsertAt(index, item));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TrackableDateCollection::IndexOf(_In_ wf::DateTime value, _Out_ UINT *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *index = 0;
     *found = FALSE;
 
@@ -151,6 +180,8 @@ IFACEMETHODIMP TrackableDateCollection::IndexOf(_In_ wf::DateTime value, _Out_ U
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT TrackableDateCollection::CountOf(_In_ wf::DateTime value, _Out_ unsigned* pCount)

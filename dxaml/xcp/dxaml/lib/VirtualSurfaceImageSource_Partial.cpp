@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VirtualSurfaceImageSource.g.h"
 
 using namespace DirectUI;
@@ -56,6 +57,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::SetDevice(_In_ IDXGIDevice* pDevice)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -64,6 +68,8 @@ VirtualSurfaceImageSource::SetDevice(_In_ IDXGIDevice* pDevice)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
@@ -76,6 +82,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::BeginDraw(_In_ RECT updateRect, _Outptr_ IDXGISurface** ppSurface, _Out_ POINT* pOffset)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IUnknown *pUnknown = NULL;
@@ -107,6 +116,8 @@ Cleanup:
     ReleaseInterface(pUnknown);
 
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -118,6 +129,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::EndDraw()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -128,6 +142,8 @@ VirtualSurfaceImageSource::EndDraw()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
@@ -140,6 +156,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::Invalidate(_In_ RECT updateRect)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XRECT xrect = {};
 
@@ -154,6 +173,8 @@ VirtualSurfaceImageSource::Invalidate(_In_ RECT updateRect)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -165,6 +186,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::GetUpdateRectCount(_Out_ DWORD *pCount)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -174,6 +198,8 @@ VirtualSurfaceImageSource::GetUpdateRectCount(_Out_ DWORD *pCount)
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -185,6 +211,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::GetUpdateRects(_Out_writes_(count) RECT *pRects,_In_ DWORD count)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XRECT *pXRects = NULL;
 
@@ -211,6 +240,8 @@ Cleanup:
     delete[] pXRects;
 
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -222,6 +253,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::GetVisibleBounds(_Out_ RECT *pBounds)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XRECT_RB xBounds = {};
 
@@ -236,6 +270,8 @@ VirtualSurfaceImageSource::GetVisibleBounds(_Out_ RECT *pBounds)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -247,6 +283,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::Resize(_In_ INT newWidth, _In_ INT newHeight)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(CheckThread());
@@ -260,6 +299,8 @@ VirtualSurfaceImageSource::Resize(_In_ INT newWidth, _In_ INT newHeight)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -272,6 +313,9 @@ Cleanup:
 IFACEMETHODIMP
 VirtualSurfaceImageSource::RegisterForUpdatesNeeded(_In_opt_ IVirtualSurfaceUpdatesCallbackNative *pNewCallback)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IVirtualSurfaceUpdatesCallbackNative *pOldCallback = m_pUpdatesCallback;
 
@@ -303,6 +347,8 @@ VirtualSurfaceImageSource::RegisterForUpdatesNeeded(_In_opt_ IVirtualSurfaceUpda
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 

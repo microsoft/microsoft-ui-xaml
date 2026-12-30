@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -91,15 +92,23 @@ namespace DirectUI
 
         IFACEMETHODIMP get_Current(_Out_ T_abi *current) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
             IFCPTR_RETURN(current);
             IFCEXPECT_RETURN(m_nCurrentIndex > 0);
             IFC_RETURN(GetCurrent(current));
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP get_HasCurrent(_Out_ BOOLEAN *hasCurrent) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
             IFCPTR_RETURN(hasCurrent);
 
@@ -107,10 +116,15 @@ namespace DirectUI
             IFC_RETURN(m_tpView->get_Size(&nSize));
             *hasCurrent = (m_nCurrentIndex > 0 && m_nCurrentIndex <= nSize);
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP MoveNext(_Out_ BOOLEAN *hasCurrent) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             unsigned nSize;
 
             IFC_RETURN(CheckThread());
@@ -137,7 +151,9 @@ namespace DirectUI
                 m_nCurrentIndex = nSize + 1;
             }
             return S_OK;
-        }
+
+    });
+}
 
     protected:
         _Check_return_ HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override
@@ -385,6 +401,9 @@ namespace DirectUI
 
         IFACEMETHODIMP get_Size(_Out_ UINT *size) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(CheckThread());
@@ -392,10 +411,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetAt(UINT index, _Out_ T_abi *item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             UINT nPosition = 0;
 
@@ -415,11 +439,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         // IIterable<T> implementation
         IFACEMETHODIMP First(_Outptr_result_maybenull_ wfc::IIterator<T> **first) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             Iterator<T>* pIterator = NULL;
 
@@ -433,7 +462,9 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pIterator);
             RRETURN(hr);
-        }
+
+    });
+}
 
     protected:
         std::list<T_abi> m_list;
@@ -451,6 +482,9 @@ namespace DirectUI
     public:
         IFACEMETHODIMP IndexOf(_In_opt_ T_abi value, _Out_ UINT *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             UINT nPosition = 0;
 
@@ -471,7 +505,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
     };
 
     template<>
@@ -605,22 +641,35 @@ namespace DirectUI
     public:
         IFACEMETHODIMP get_Size(_Out_ UINT *size) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
             *size = static_cast<CCollection*>(GetHandle())->GetCount();
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetView(_Outptr_result_maybenull_ wfc::IVectorView<T> **view) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (view)
             {
                 return (ctl::do_query_interface(*view, this));
             }
             return E_NOTIMPL;
-        }
+
+    });
+}
 
         IFACEMETHODIMP SetAt(UINT index, _In_ T_abi item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
             UINT size = 0;
             IFC_RETURN(get_Size(&size));
@@ -631,10 +680,15 @@ namespace DirectUI
             IFC_RETURN(this->InsertAt(index, item));
             IFC_RETURN(RemoveAt(index + 1));
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP RemoveAt(UINT index) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
 
             UINT size = 0;
@@ -643,10 +697,15 @@ namespace DirectUI
 
             IFC_RETURN(CoreImports::Collection_RemoveAt(static_cast<CCollection*>(GetHandle()), index));
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP RemoveAtEnd() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             UINT size = 0;
 
             IFC_RETURN(CheckThread());
@@ -655,14 +714,21 @@ namespace DirectUI
 
             IFC_RETURN(RemoveAt(size - 1));
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP Clear() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(CheckThread());
             IFC_RETURN(CoreImports::Collection_Clear(static_cast<CCollection*>(GetHandle())));
             return S_OK;
-        }
+
+    });
+}
 
         //  The method moves the element from "index" position to the position immediately before the element at position "position".
         //  Move (pos, pos) is NoOp
@@ -684,13 +750,18 @@ namespace DirectUI
 
         IFACEMETHODIMP First(_Outptr_result_maybenull_ wfc::IIterator<T>** first) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             Iterator<T>* pIterator = nullptr;
             IFC_RETURN(CheckThread());
             IFC_RETURN(ctl::ComObject<Iterator<T>>::CreateInstance(&pIterator));
             IFC_RETURN(pIterator->SetView(this));
             *first = pIterator;
             return S_OK;
-        }
+
+    });
+}
     };
 
     template <class T>
@@ -707,6 +778,9 @@ namespace DirectUI
     public:
         IFACEMETHODIMP Append(_In_opt_ T_abi item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             BoxerBuffer buffer;
@@ -722,10 +796,15 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetAt(UINT index, _Out_ T_abi *item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue value;
             XINT32 nIndex = static_cast<XINT32>(index);
@@ -736,10 +815,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP IndexOf(_In_opt_ T_abi value, _Out_ UINT *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             XINT32 coreIndex = -1;
@@ -767,10 +851,15 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP InsertAt(UINT index, _In_opt_ T_abi item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             BoxerBuffer buffer;
@@ -793,10 +882,15 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedAppend)(_In_ IInspectable* pItem) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             T_abi pTypedItem = NULL;
 
@@ -807,19 +901,29 @@ namespace DirectUI
         Cleanup:
             ReleaseInterface(pTypedItem);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedGetSize)(
             _Out_ unsigned int* pSize) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(this->CheckThread());
             return this->get_Size(pSize);
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedGetAt)(
             _In_ unsigned int index,
             _COM_Outptr_ IInspectable** ppItem) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             wrl::ComPtr<typename std::remove_pointer<T_abi>::type> spTypedItem;
 
             *ppItem = nullptr;
@@ -828,10 +932,15 @@ namespace DirectUI
             IFC_RETURN(spTypedItem.CopyTo(ppItem));
 
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedInsertAt)(_In_ unsigned int index, _In_ IInspectable* pItem) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             wrl::ComPtr<IInspectable> spItem (pItem);
             wrl::ComPtr<typename std::remove_pointer<T_abi>::type> spTypedItem;
 
@@ -840,23 +949,35 @@ namespace DirectUI
             IFC_RETURN(this->InsertAt(index, spTypedItem.Get()));
 
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedRemoveAt)(_In_ unsigned int index) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(this->CheckThread());
             IFC_RETURN(this->RemoveAt(index));
 
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHOD(UntypedClear)() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IFC_RETURN(this->CheckThread());
             IFC_RETURN(this->Clear());
 
             return S_OK;
-        }
+
+    });
+}
 
     protected:
         _Check_return_ HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override
@@ -926,6 +1047,9 @@ namespace DirectUI
 
         IFACEMETHODIMP add_VectorChanged(_In_ wfc::VectorChangedEventHandler<T>* pHandler, _Out_ EventRegistrationToken* ptToken) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             VectorChangedEventSourceType* pEventSource = NULL;
 
@@ -937,10 +1061,15 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pEventSource);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP remove_VectorChanged(EventRegistrationToken tToken) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             VectorChangedEventSourceType* pEventSource = NULL;
             wfc::VectorChangedEventHandler<T>* pHandler = (wfc::VectorChangedEventHandler<T>*)tToken.value;
@@ -953,7 +1082,9 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pEventSource);
             RRETURN(hr);
-        }
+
+    });
+}
 
     protected:
         _Check_return_ HRESULT GetVectorChangedEventSource(_Out_ VectorChangedEventSourceType** ppEventSource)
@@ -991,6 +1122,9 @@ namespace DirectUI
     public:
         IFACEMETHODIMP Append(_In_opt_ T_abi item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             BoxerBuffer buffer;
@@ -1006,10 +1140,15 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetAt(UINT index, _Out_ T_abi *item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue value;
             XINT32 nIndex = static_cast<XINT32>(index);
@@ -1020,10 +1159,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP IndexOf(_In_opt_ T_abi value, _Out_ UINT *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             BoxerBuffer buffer;
@@ -1081,10 +1225,15 @@ namespace DirectUI
             ReleaseInterface(pCurrentValue);
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP InsertAt(UINT index, _In_opt_ T_abi item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             CValue boxedValue;
             BoxerBuffer buffer;
@@ -1107,7 +1256,9 @@ namespace DirectUI
         Cleanup:
             ctl::release_interface(pMOR);
             RRETURN(hr);
-        }
+
+    });
+}
     };
 
     // This exists because in codegen TextElementCollection used to be a separate
@@ -1297,6 +1448,9 @@ namespace DirectUI
 
         IFACEMETHODIMP get_Size(_Out_ UINT *size) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(CheckThread());
@@ -1304,10 +1458,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetAt(UINT index, _Out_ T *item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(CheckThread());
@@ -1323,11 +1482,17 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
         // IIterable<T> implementation
         IFACEMETHODIMP First(_Outptr_result_maybenull_ wfc::IIterator<T> **first) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<ValueTypeIterator<T>> spIterator;
 
@@ -1339,7 +1504,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     protected:
         std::vector<T> m_vector;
@@ -1356,6 +1523,9 @@ namespace DirectUI
     public:
         IFACEMETHODIMP IndexOf(_In_ T value, _Out_ UINT *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             *index = 0;
@@ -1377,7 +1547,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
     };
 
     template <typename T>
@@ -1412,30 +1584,54 @@ namespace DirectUI
 
         IFACEMETHODIMP GetAt(UINT index, _Out_ T *item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(ValueTypeView<T>::GetAt(index, item));
-        }
+
+
+    });
+}
 
         IFACEMETHODIMP get_Size(_Out_ UINT *size) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(ValueTypeView<T>::get_Size(size));
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetView(_Outptr_result_maybenull_ wfc::IVectorView<T>** view) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             if (view)
             {
                 RRETURN(ctl::do_query_interface(*view, this));
             }
             RRETURN(E_NOTIMPL);
-        }
+
+    });
+}
 
         IFACEMETHODIMP IndexOf(_In_ T value, _Out_ UINT *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(ValueTypeView<T>::IndexOf(value, index, found));
-        }
+
+    });
+}
 
         IFACEMETHODIMP SetAt(UINT index, _In_ T item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1454,10 +1650,15 @@ namespace DirectUI
             IFC(RaiseVectorChanged(wfc::CollectionChange_ItemChanged, index));
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP InsertAt(UINT index, _In_ T item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1470,10 +1671,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
         IFACEMETHODIMP RemoveAt(UINT index) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1485,10 +1692,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
         IFACEMETHODIMP Append(_In_ T item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1498,10 +1711,15 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP RemoveAtEnd() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             UINT size = this->m_vector.size();
 
             IFCEXPECTRC_RETURN(size > 0, E_BOUNDS);
@@ -1509,10 +1727,15 @@ namespace DirectUI
             IFC_RETURN(RemoveAt(size - 1));
 
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP Clear() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1521,7 +1744,10 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+
+    });
+}
 
     protected:
         virtual _Check_return_ HRESULT RaiseVectorChanged(_In_ wfc::CollectionChange action, UINT index)
@@ -1567,6 +1793,9 @@ namespace DirectUI
         /*eventadd*/
         IFACEMETHODIMP add_VectorChanged(_In_opt_ wfc::VectorChangedEventHandler<T>* handler, _Out_ EventRegistrationToken *token) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1580,11 +1809,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         /*eventremove*/
         IFACEMETHODIMP remove_VectorChanged(EventRegistrationToken token) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFC(this->CheckThread());
@@ -1603,7 +1837,9 @@ namespace DirectUI
             IFC(E_FAIL);
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     protected:
         _Check_return_ HRESULT RaiseVectorChanged(_In_ wfc::CollectionChange action, UINT index) override

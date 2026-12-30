@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SelectorItem.g.h"
 #include "SelectorItemAutomationPeer.g.h"
 #include "Selector.g.h"
@@ -87,6 +88,9 @@ IFACEMETHODIMP SelectorItem::OnContentChanged(
     _In_ IInspectable* oldContent,
     _In_ IInspectable* newContent)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<Selector> spSelector = NULL;
 
@@ -102,6 +106,8 @@ IFACEMETHODIMP SelectorItem::OnContentChanged(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Change to the correct visual state for the SelectorItem.

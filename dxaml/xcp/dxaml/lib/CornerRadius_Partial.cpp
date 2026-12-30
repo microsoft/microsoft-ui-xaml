@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CornerRadius.g.h"
 
 using namespace DirectUI;
@@ -22,6 +23,9 @@ CornerRadiusFactory::FromRadii(
     DOUBLE bottomLeft,
     _Out_ xaml::CornerRadius* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 
     HRESULT hr = S_OK;
 
@@ -42,6 +46,8 @@ CornerRadiusFactory::FromRadii(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -56,6 +62,11 @@ CornerRadiusFactory::FromUniformRadius(
     DOUBLE uniformRadius,
     _Out_ xaml::CornerRadius* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(FromRadii(uniformRadius, uniformRadius, uniformRadius, uniformRadius, pReturnValue));
+
+    });
 }
 

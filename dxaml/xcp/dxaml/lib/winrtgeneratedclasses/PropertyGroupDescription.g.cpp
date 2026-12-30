@@ -109,30 +109,39 @@ HRESULT DirectUI::PropertyGroupDescriptionFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::PropertyGroupDescriptionFactory::CreateInstanceWithPropertyName(_In_opt_ HSTRING propertyName, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithPropertyNameImpl(propertyName, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::PropertyGroupDescriptionFactory::CreateInstanceWithConverter(_In_opt_ HSTRING propertyName, _In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pConverter, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithConverterImpl(propertyName, pConverter, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::PropertyGroupDescriptionFactory::CreateInstanceWithConverterAndStringComparison(_In_opt_ HSTRING propertyName, _In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pConverter, ABI::Microsoft::UI::Xaml::Data::CollectionViewStringComparison stringComparison, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithConverterAndStringComparisonImpl(propertyName, pConverter, stringComparison, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

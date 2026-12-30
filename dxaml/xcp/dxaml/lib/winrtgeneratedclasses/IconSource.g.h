@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __IconSource_GUID "88ff135c-c572-4613-81af-714261917d2b"

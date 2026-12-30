@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "xamlbinarywriter.h"
 #include "XBFXamlTypeWrapper.h"
 
@@ -25,6 +26,9 @@ HRESULT XamlBinaryWriterFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 
 IFACEMETHODIMP XamlBinaryWriterFactory::Write(_In_ wfc::IVector<wsts::IRandomAccessStream*>* inputStreams, _In_ wfc::IVector<wsts::IRandomAccessStream*>* outputStreams, _In_ xaml_markup::IXamlMetadataProvider* xamlMetadataProvider, _Out_ xaml_markup::XamlBinaryWriterErrorInformation* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(returnValue);
@@ -34,6 +38,8 @@ IFACEMETHODIMP XamlBinaryWriterFactory::Write(_In_ wfc::IVector<wsts::IRandomAcc
     IFC(WriteImpl(inputStreams, outputStreams, xamlMetadataProvider, returnValue));
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_

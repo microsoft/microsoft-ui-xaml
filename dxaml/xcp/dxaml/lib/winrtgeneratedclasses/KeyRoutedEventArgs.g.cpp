@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "KeyRoutedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::KeyRoutedEventArgsGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_Key(_Out_ ABI::Windows::System::VirtualKey* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,9 +65,13 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_Key(_Out_ ABI::Windows
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_KeyStatus(_Out_ ABI::Windows::UI::Core::CorePhysicalKeyStatus* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -72,6 +79,8 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_KeyStatus(_Out_ ABI::W
     IFC(static_cast<KeyRoutedEventArgs*>(this)->get_KeyStatusImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::KeyRoutedEventArgsGenerated::get_Shift(_Out_ BOOLEAN* pValue)
 {
@@ -143,6 +152,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -158,9 +169,13 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_Handled(_Out_ BOOLEAN*
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -174,9 +189,13 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::put_Handled(BOOLEAN value)
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_OriginalKey(_Out_ ABI::Windows::System::VirtualKey* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -192,9 +211,13 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_OriginalKey(_Out_ ABI:
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_DeviceId(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -210,6 +233,8 @@ IFACEMETHODIMP DirectUI::KeyRoutedEventArgsGenerated::get_DeviceId(_Out_ HSTRING
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::KeyRoutedEventArgsGenerated::get_HandledShouldNotImpedeTextInput(_Out_ BOOLEAN* pValue)
 {

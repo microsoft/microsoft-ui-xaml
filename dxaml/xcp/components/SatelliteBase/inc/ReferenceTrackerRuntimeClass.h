@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -82,6 +83,9 @@ namespace Private
         _Check_return_
         STDMETHOD(QueryInterface)(_In_ REFIID riid, _Outptr_ void** ppInterface) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             // If we had used WinRtClassicComMix, we will limit the number of interfaces we can
             // let derived classes use. To avoid that, we implement the QI for supported
             // COM interfaces here.
@@ -121,7 +125,9 @@ namespace Private
             }
 
             return S_OK;
-        }
+
+    });
+}
 
         _Check_return_
         virtual bool QueryInterfaceOverride(_In_ REFIID /*riid*/, _Outptr_ void** ppInterface)
@@ -133,14 +139,22 @@ namespace Private
         // Non-delegating AddRef
         STDMETHOD_(ULONG, AddRef)() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             ULONG refCount = RuntimeClassT::AddRef();
             // LifetimeTrace(L"WUXExt DO AddRef \t\tcount: %lu\tthis: %p (%s)", refCount, this, s_typeName);
             return refCount;
-        }
+
+    });
+}
 
         // Non-delegating Release
         STDMETHOD_(ULONG, Release)() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             ULONG refCount = RuntimeClassT::InternalRelease();
             // LifetimeTrace(L"WUXExt DO Release \tcount: %lu\tthis: %p (%s)", refCount, this, s_typeName);
 
@@ -177,7 +191,9 @@ namespace Private
             }
 
             return refCount;
-        }
+
+    });
+}
 
         void DeleteThis()
         {

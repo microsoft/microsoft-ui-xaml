@@ -2777,7 +2777,12 @@ IFACEMETHODIMP
     _In_ xaml::IDependencyObject* container,
     _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(ItemContainerGeneratorGenerated::ItemFromContainer(container, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP
@@ -2785,7 +2790,12 @@ IFACEMETHODIMP
     _In_opt_ IInspectable* item,
     _Outptr_ xaml::IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(ItemContainerGeneratorGenerated::ContainerFromItem(item, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP
@@ -2793,7 +2803,12 @@ IFACEMETHODIMP
     _In_ xaml::IDependencyObject* container,
     _Out_ INT* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(ItemContainerGeneratorGenerated::IndexFromContainer(container, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP
@@ -2801,7 +2816,12 @@ IFACEMETHODIMP
     _In_ INT index,
     _Outptr_ xaml::IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(ItemContainerGeneratorGenerated::ContainerFromIndex(index, returnValue));
+
+    });
 }
 
 bool

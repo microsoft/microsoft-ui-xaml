@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SymbolIcon.g.h"
 
 using namespace DirectUI;
@@ -19,17 +20,27 @@ SymbolIcon::~SymbolIcon()
 // Apply a template to the icon.
 IFACEMETHODIMP SymbolIcon::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     IFC(SymbolIconGenerated::OnApplyTemplate());
     
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::SymbolIcon::put_Symbol(_In_ xaml_controls::Symbol value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DependencyObject::SetValueByKnownIndex(KnownPropertyIndex::SymbolIcon_Symbol, value));
+
+    });
 }
 
 void DirectUI::SymbolIcon::SetFontSize(_In_ float fontSize)

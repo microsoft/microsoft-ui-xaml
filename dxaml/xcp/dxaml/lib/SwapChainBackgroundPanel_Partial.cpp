@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SwapChainBackgroundPanel.g.h"
 
 using namespace DirectUI;
@@ -43,6 +44,9 @@ _Check_return_ HRESULT SwapChainBackgroundPanel::QueryInterfaceImpl(_In_ REFIID 
 IFACEMETHODIMP
 SwapChainBackgroundPanel::SetSwapChain(_In_opt_ IDXGISwapChain* pSwapChain)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IUnknown *pSwapChainIUnknown = NULL;
@@ -83,6 +87,8 @@ Cleanup:
     ReleaseInterface(pSwapChain1);
 
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

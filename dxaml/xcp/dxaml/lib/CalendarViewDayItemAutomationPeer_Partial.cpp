@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Grid.g.h"
 #include "CalendarViewDayItemAutomationPeer.g.h"
 #include "CalendarViewDayItem.g.h"
@@ -14,6 +15,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -28,18 +32,28 @@ IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetPatternCore(_In_ xaml_autom
         IFC_RETURN(CalendarViewDayItemAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_DataItem;
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(returnValue);
 
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -47,17 +61,27 @@ IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetNameCore(_Out_ HSTRING* ret
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetAutomationName(returnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewDayItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"CalendarViewDayItem")).CopyTo(pReturnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewDayItemAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     ctl::ComPtr<xaml::IUIElement> spOwner;
     IFC_RETURN(get_Owner(&spOwner));
@@ -75,6 +99,8 @@ IFACEMETHODIMP CalendarViewDayItemAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* p
         IFC_RETURN(CalendarViewDayItemAutomationPeerGenerated::IsEnabledCore(pReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::GetColumnHeaderItemsImpl(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) xaml_automation::Provider::IIRawElementProviderSimple*** ppReturnValue)

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBoxView.g.h"
 #include "ScrollViewer.g.h"
 #include "TextBoxView.h"
@@ -463,6 +464,9 @@ Cleanup:
 IFACEMETHODIMP
 TextBoxView::MouseWheelUp(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
     IScrollViewer* pViewer = NULL;
@@ -491,6 +495,8 @@ TextBoxView::MouseWheelUp(_In_ UINT mouseWheelDelta)
 Cleanup:
     ReleaseInterface(pViewer);
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -502,6 +508,9 @@ Cleanup:
 IFACEMETHODIMP
 TextBoxView::MouseWheelDown(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN passToScrollOwner = FALSE;
     IScrollViewer* pViewer = NULL;
@@ -529,6 +538,8 @@ TextBoxView::MouseWheelDown(_In_ UINT mouseWheelDelta)
 Cleanup:
     ReleaseInterface(pViewer);
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -540,6 +551,9 @@ Cleanup:
 IFACEMETHODIMP
 TextBoxView::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::FlowDirection scrollOwnerFlowDirection = xaml::FlowDirection_LeftToRight;
     CTextBoxView_ScrollCommand scrollCommand = CTextBoxView_ScrollCommand::MouseWheelLeft;
@@ -553,6 +567,8 @@ TextBoxView::MouseWheelLeft(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -564,6 +580,9 @@ Cleanup:
 IFACEMETHODIMP
 TextBoxView::MouseWheelRight(_In_ UINT mouseWheelDelta)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml::FlowDirection scrollOwnerFlowDirection = xaml::FlowDirection_LeftToRight;
     CTextBoxView_ScrollCommand scrollCommand = CTextBoxView_ScrollCommand::MouseWheelRight;
@@ -577,6 +596,8 @@ TextBoxView::MouseWheelRight(_In_ UINT mouseWheelDelta)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------

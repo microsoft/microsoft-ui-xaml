@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextAlternativesAsyncOperation.h"
 #include "TextBoxBase.h"
 
@@ -196,9 +197,14 @@ void TextAlternativesOperation::OnClose()
 STDMETHODIMP TextAlternativesOperation::GetResults(
     _Inout_ wfc::IVectorView<HSTRING>* *results)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *results = m_pAlternatives;
 
     RRETURN(S_OK);
+
+    });
 }
 
 void TextAlternativesOperation::SetResults(_In_ wfc::IVectorView<HSTRING>* results)
@@ -259,6 +265,9 @@ IFACEMETHODIMP TextAlternativesAsyncCompleteHandler::Invoke(
     _In_ wf::IAsyncOperation<wfc::IVectorView<HSTRING>*>* asyncInfo,
     _In_ wf::AsyncStatus status)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     wfc::IVectorView<HSTRING>* result;
     HRESULT hr = asyncInfo->GetResults(&result);
     VERIFYHR(hr);
@@ -272,6 +281,8 @@ IFACEMETHODIMP TextAlternativesAsyncCompleteHandler::Invoke(
     }
 
     return S_OK;
+
+    });
 }
 
 void TextAlternativesAsyncCompleteHandler::SetLinguisticCallback(

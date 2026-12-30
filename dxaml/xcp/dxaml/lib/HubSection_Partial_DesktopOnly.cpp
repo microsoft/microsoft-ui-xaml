@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "HubSection.g.h"
 #include "Hub.g.h"
 #include "Button.g.h"
@@ -21,6 +22,9 @@ IFACEMETHODIMP
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(HubSectionGenerated::ArrangeOverride(finalSize, returnValue));
@@ -28,6 +32,8 @@ IFACEMETHODIMP
 
 Cleanup:
     return hr;
+
+    });
 }
 
 

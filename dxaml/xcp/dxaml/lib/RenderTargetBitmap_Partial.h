@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "XamlTelemetry.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -99,13 +100,23 @@ namespace DirectUI
         // wf::IAsyncOperation<TRESULT> forwarders
         IFACEMETHOD(put_Completed)(_In_ wf::IAsyncOperationCompletedHandler<wsts::IBuffer*> *pCompletedHandler) override
         {
-            return __super::PutOnComplete(pCompletedHandler);
-        }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+            return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
         IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  wf::IAsyncOperationCompletedHandler<wsts::IBuffer*> **ppCompletedHandler) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return AsyncBase::GetOnComplete(ppCompletedHandler);
-        }
+
+    });
+}
 
         IFACEMETHOD(GetResults) (_Outptr_result_maybenull_ wsts::IBuffer **results) override;
 

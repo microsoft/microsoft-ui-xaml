@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -31,13 +32,23 @@ namespace DirectUI
 
             IFACEMETHOD(put_Completed)(_In_ TryStartConnectedAnimationOperationCompletedHandler *pCompletedHandler) override
             {
-                return __super::PutOnComplete(pCompletedHandler);
-            }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+                return DXamlAsyncBaseImpl::PutOnComplete(pCompletedHandler);
+
+    });
+}
 
             IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_  TryStartConnectedAnimationOperationCompletedHandler **ppCompletedHandler) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return AsyncBase::GetOnComplete(ppCompletedHandler);
-            }
+
+    });
+}
 
             IFACEMETHOD(GetResults) (_Out_ boolean *results) override;
 
@@ -45,10 +56,15 @@ namespace DirectUI
 
             STDMETHOD(RuntimeClassInitialize)(void)
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 auto id = InterlockedIncrement(&z_ulUniqueAsyncActionId);
                 IFC_RETURN(AsyncBase::put_Id(id));
                 return S_OK;
-            }
+
+    });
+}
 
         protected:
             // wf::IAsyncAction overrides

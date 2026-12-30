@@ -43,21 +43,37 @@ HRESULT DirectUI::RepeatButtonGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::RepeatButtonGenerated::get_Delay(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RepeatButton_Delay, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RepeatButtonGenerated::put_Delay(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RepeatButton_Delay, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RepeatButtonGenerated::get_Interval(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RepeatButton_Interval, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RepeatButtonGenerated::put_Interval(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RepeatButton_Interval, value));
+    });
+
 }
 
 // Events.
@@ -85,11 +101,17 @@ HRESULT DirectUI::RepeatButtonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RepeatButtonFactory::get_DelayProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepeatButton_Delay, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepeatButton_Delay, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RepeatButtonFactory::get_IntervalProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepeatButton_Interval, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RepeatButton_Interval, ppValue));
+    });
 }
 
 // Attached properties.

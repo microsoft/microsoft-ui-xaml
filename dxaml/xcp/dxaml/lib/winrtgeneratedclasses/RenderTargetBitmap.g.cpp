@@ -44,11 +44,19 @@ HRESULT DirectUI::RenderTargetBitmapGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::get_PixelHeight(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RenderTargetBitmap_PixelHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::get_PixelWidth(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RenderTargetBitmap_PixelWidth, pValue));
+    });
+
 }
 
 // Events.
@@ -56,6 +64,8 @@ IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::get_PixelWidth(_Out_ INT* 
 // Methods.
 IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::GetPixelsAsync(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Storage::Streams::IBuffer*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -72,9 +82,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RenderTargetBitmap_GetPixelsAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::RenderAsync(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_ ABI::Windows::Foundation::IAsyncAction** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -91,9 +105,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RenderTargetBitmap_RenderAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::RenderTargetBitmapGenerated::RenderToSizeAsync(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, INT scaledWidth, INT scaledHeight, _Outptr_ ABI::Windows::Foundation::IAsyncAction** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -110,6 +128,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RenderTargetBitmap_RenderToSizeAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::RenderTargetBitmapFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -133,11 +153,17 @@ HRESULT DirectUI::RenderTargetBitmapFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RenderTargetBitmapFactory::get_PixelWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RenderTargetBitmap_PixelWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RenderTargetBitmap_PixelWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RenderTargetBitmapFactory::get_PixelHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RenderTargetBitmap_PixelHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RenderTargetBitmap_PixelHeight, ppValue));
+    });
 }
 
 // Attached properties.

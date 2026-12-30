@@ -45,6 +45,8 @@ HRESULT DirectUI::ConnectedAnimationGenerated::QueryInterfaceImpl(_In_ REFIID ii
 // Properties.
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::get_Configuration(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimationConfiguration** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -52,9 +54,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::get_Configuration(_Outptr_
     IFC(static_cast<ConnectedAnimation*>(this)->get_ConfigurationImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::put_Configuration(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IConnectedAnimationConfiguration* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -62,9 +68,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::put_Configuration(_In_opt_
     IFC(static_cast<ConnectedAnimation*>(this)->put_ConfigurationImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::get_IsScaleAnimationEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -72,9 +82,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::get_IsScaleAnimationEnable
     IFC(static_cast<ConnectedAnimation*>(this)->get_IsScaleAnimationEnabledImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::put_IsScaleAnimationEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -82,6 +96,8 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::put_IsScaleAnimationEnable
     IFC(static_cast<ConnectedAnimation*>(this)->put_IsScaleAnimationEnabledImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -107,6 +123,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::add_Completed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Animation::ConnectedAnimation*, IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompletedEventSourceType* pEventSource = nullptr;
 
@@ -119,10 +137,13 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::add_Completed(_In_ ABI::Wi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::remove_Completed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CompletedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Animation::ConnectedAnimation*, IInspectable*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Media::Animation::ConnectedAnimation*, IInspectable*>*)tToken.value;
@@ -139,11 +160,14 @@ IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::remove_Completed(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::Cancel()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -159,9 +183,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimation_Cancel", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::SetAnimationComponent(ABI::Microsoft::UI::Xaml::Media::Animation::ConnectedAnimationComponent component, _In_opt_ ABI::Microsoft::UI::Composition::ICompositionAnimationBase* pAnimation)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -177,9 +205,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimation_SetAnimationComponent", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::TryStart(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pDestination, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -197,9 +229,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimation_TryStart", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ConnectedAnimationGenerated::TryStartWithCoordinatedElements(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pDestination, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::UIElement*>* pCoordinatedElements, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -218,6 +254,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ConnectedAnimation_TryStartWithCoordinatedElements", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

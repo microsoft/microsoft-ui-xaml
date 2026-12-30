@@ -44,6 +44,8 @@ HRESULT DirectUI::Setter::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** pp
 // Properties.
 IFACEMETHODIMP DirectUI::Setter::get_Property(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -51,9 +53,13 @@ IFACEMETHODIMP DirectUI::Setter::get_Property(_Outptr_result_maybenull_ ABI::Mic
     IFC(static_cast<Setter*>(this)->get_PropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::Setter::put_Property(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -61,24 +67,42 @@ IFACEMETHODIMP DirectUI::Setter::put_Property(_In_opt_ ABI::Microsoft::UI::Xaml:
     IFC(static_cast<Setter*>(this)->put_PropertyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::Setter::get_Target(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ITargetPropertyPath** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Setter_Target, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Setter::put_Target(_In_opt_ ABI::Microsoft::UI::Xaml::ITargetPropertyPath* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Setter_Target, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Setter::get_Value(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Setter_Value, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Setter::put_Value(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Setter_Value, pValue));
+    });
+
 }
 
 // Events.
@@ -108,6 +132,8 @@ HRESULT DirectUI::SetterFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Factory methods.
 IFACEMETHODIMP DirectUI::SetterFactory::CreateInstance(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pTargetProperty, _In_ IInspectable* pValue, _Outptr_ ABI::Microsoft::UI::Xaml::ISetter** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pTargetProperty, "targetProperty");
     ARG_NOTNULL(pValue, "value");
@@ -115,13 +141,17 @@ IFACEMETHODIMP DirectUI::SetterFactory::CreateInstance(_In_ ABI::Microsoft::UI::
     IFC(CreateInstanceImpl(pTargetProperty, pValue, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::SetterFactory::get_ValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Setter_Value, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Setter_Value, ppValue));
+    });
 }
 
 

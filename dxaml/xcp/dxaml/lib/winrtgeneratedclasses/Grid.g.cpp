@@ -46,74 +46,138 @@ HRESULT DirectUI::Grid::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
 // Properties.
 IFACEMETHODIMP DirectUI::Grid::get_BackgroundSizing(_Out_ ABI::Microsoft::UI::Xaml::Controls::BackgroundSizing* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_BackgroundSizing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_BackgroundSizing(ABI::Microsoft::UI::Xaml::Controls::BackgroundSizing value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_BackgroundSizing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_BorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_BorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_BorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_BorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_BorderThickness(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_BorderThickness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_BorderThickness(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_BorderThickness, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_ColumnDefinitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::ColumnDefinition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_ColumnDefinitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_ColumnSpacing(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_ColumnSpacing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_ColumnSpacing(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_ColumnSpacing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_CornerRadius(_Out_ ABI::Microsoft::UI::Xaml::CornerRadius* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_CornerRadius, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_CornerRadius(ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_CornerRadius, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_Padding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_Padding, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_Padding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_Padding, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_RowDefinitions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::RowDefinition*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_RowDefinitions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::get_RowSpacing(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_RowSpacing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Grid::put_RowSpacing(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_RowSpacing, value));
+    });
+
 }
 
 // Events.
@@ -143,6 +207,8 @@ HRESULT DirectUI::GridFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // Factory methods.
 IFACEMETHODIMP DirectUI::GridFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IGrid** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -163,6 +229,7 @@ IFACEMETHODIMP DirectUI::GridFactory::CreateInstance(_In_opt_ IInspectable* pOut
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -170,31 +237,52 @@ IFACEMETHODIMP DirectUI::GridFactory::CreateInstance(_In_opt_ IInspectable* pOut
 
 IFACEMETHODIMP DirectUI::GridFactory::get_BackgroundSizingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BackgroundSizing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BackgroundSizing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_BorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_BorderThicknessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BorderThickness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_BorderThickness, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_CornerRadiusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_CornerRadius, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_CornerRadius, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_PaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Padding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Padding, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_RowSpacingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_RowSpacing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_RowSpacing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::GridFactory::get_ColumnSpacingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ColumnSpacing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ColumnSpacing, ppValue));
+    });
 }
 
 // Attached properties.
@@ -211,18 +299,27 @@ _Check_return_ HRESULT DirectUI::GridFactory::SetRowStatic(_In_ ABI::Microsoft::
 
 IFACEMETHODIMP DirectUI::GridFactory::get_RowProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Row, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Row, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::GridFactory::GetRow(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetRowStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetRowStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::GridFactory::SetRow(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
-    RRETURN(SetRowStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetRowStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::GridFactory::GetColumnStatic(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
@@ -237,18 +334,27 @@ _Check_return_ HRESULT DirectUI::GridFactory::SetColumnStatic(_In_ ABI::Microsof
 
 IFACEMETHODIMP DirectUI::GridFactory::get_ColumnProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Column, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_Column, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::GridFactory::GetColumn(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetColumnStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetColumnStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::GridFactory::SetColumn(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
-    RRETURN(SetColumnStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetColumnStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::GridFactory::GetRowSpanStatic(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
@@ -263,18 +369,27 @@ _Check_return_ HRESULT DirectUI::GridFactory::SetRowSpanStatic(_In_ ABI::Microso
 
 IFACEMETHODIMP DirectUI::GridFactory::get_RowSpanProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_RowSpan, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_RowSpan, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::GridFactory::GetRowSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetRowSpanStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetRowSpanStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::GridFactory::SetRowSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
-    RRETURN(SetRowSpanStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetRowSpanStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::GridFactory::GetColumnSpanStatic(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
@@ -289,18 +404,27 @@ _Check_return_ HRESULT DirectUI::GridFactory::SetColumnSpanStatic(_In_ ABI::Micr
 
 IFACEMETHODIMP DirectUI::GridFactory::get_ColumnSpanProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ColumnSpan, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ColumnSpan, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::GridFactory::GetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue)
 {
-    RRETURN(GetColumnSpanStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetColumnSpanStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::GridFactory::SetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
-    RRETURN(SetColumnSpanStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetColumnSpanStatic(pElement, value));
+    });
 }
 
 // Static properties.

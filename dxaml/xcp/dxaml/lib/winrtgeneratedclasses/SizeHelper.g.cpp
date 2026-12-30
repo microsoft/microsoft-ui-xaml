@@ -38,6 +38,8 @@ HRESULT DirectUI::SizeHelperFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Static properties.
 IFACEMETHODIMP DirectUI::SizeHelperFactory::get_Empty(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -45,11 +47,15 @@ IFACEMETHODIMP DirectUI::SizeHelperFactory::get_Empty(_Out_ ABI::Windows::Founda
     IFC(get_EmptyImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::SizeHelperFactory::FromDimensions(FLOAT width, FLOAT height, _Out_ ABI::Windows::Foundation::Size* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -65,9 +71,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SizeHelper_FromDimensions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SizeHelperFactory::GetIsEmpty(ABI::Windows::Foundation::Size target, _Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -83,9 +93,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SizeHelper_GetIsEmpty", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SizeHelperFactory::Equals(ABI::Windows::Foundation::Size target, ABI::Windows::Foundation::Size value, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -101,6 +115,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "SizeHelper_Equals", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

@@ -51,6 +51,8 @@ HRESULT DirectUI::MarkupExtension::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Methods.
 IFACEMETHODIMP DirectUI::MarkupExtension::ProvideValue(_Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MarkupExtension_ProvideValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::MarkupExtension::ProvideValueProtected(_Outptr_ IInspectable** ppReturnValue)
@@ -91,6 +95,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::MarkupExtension::ProvideValueWithIXamlServiceProvider(_In_ ABI::Microsoft::UI::Xaml::IXamlServiceProvider* pServiceProvider, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -107,6 +113,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MarkupExtension_ProvideValueWithIXamlServiceProvider", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::MarkupExtension::ProvideValueWithIXamlServiceProviderProtected(_In_ ABI::Microsoft::UI::Xaml::IXamlServiceProvider* pServiceProvider, _Outptr_ IInspectable** ppReturnValue)
@@ -150,6 +158,8 @@ HRESULT DirectUI::MarkupExtensionFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Factory methods.
 IFACEMETHODIMP DirectUI::MarkupExtensionFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Markup::IMarkupExtension** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -158,6 +168,7 @@ IFACEMETHODIMP DirectUI::MarkupExtensionFactory::CreateInstance(_In_opt_ IInspec
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::MarkupExtension,ABI::Microsoft::UI::Xaml::Markup::IMarkupExtension>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

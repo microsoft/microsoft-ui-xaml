@@ -53,15 +53,25 @@ HRESULT DirectUI::MenuFlyoutPresenterGenerated::QueryInterfaceImpl(_In_ REFIID i
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_IsDefaultShadowEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_IsDefaultShadowEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_Owner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ISubMenuOwner** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -69,9 +79,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_Owner(_Outptr_result_
     IFC(static_cast<MenuFlyoutPresenter*>(this)->get_OwnerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_Owner(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ISubMenuOwner* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -79,9 +93,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_Owner(_In_opt_ ABI::M
     IFC(static_cast<MenuFlyoutPresenter*>(this)->put_OwnerImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_OwningMenu(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenu** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -89,9 +107,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_OwningMenu(_Outptr_re
     IFC(static_cast<MenuFlyoutPresenter*>(this)->get_OwningMenuImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_OwningMenu(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMenu* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -99,9 +121,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_OwningMenu(_In_opt_ A
     IFC(static_cast<MenuFlyoutPresenter*>(this)->put_OwningMenuImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_SubPresenter(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenuPresenter** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -109,9 +135,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_SubPresenter(_Outptr_
     IFC(static_cast<MenuFlyoutPresenter*>(this)->get_SubPresenterImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_SubPresenter(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IMenuPresenter* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -119,6 +149,8 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::put_SubPresenter(_In_opt_
     IFC(static_cast<MenuFlyoutPresenter*>(this)->put_SubPresenterImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutPresenterGenerated::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue)
 {
@@ -131,7 +163,11 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MenuFlyoutPresenterGenerated:
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutPresenterTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutPresenter_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutPresenterGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutPresenterTemplateSettings* pValue)
 {
@@ -144,6 +180,8 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutPresenterGenerated::put_TemplateSetti
 // Methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterGenerated::CloseSubMenu()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -159,6 +197,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MenuFlyoutPresenter_CloseSubMenu", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::MenuFlyoutPresenterFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -188,6 +228,8 @@ HRESULT DirectUI::MenuFlyoutPresenterFactory::QueryInterfaceImpl(_In_ REFIID iid
 // Factory methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -208,17 +250,24 @@ IFACEMETHODIMP DirectUI::MenuFlyoutPresenterFactory::CreateInstance(_In_opt_ IIn
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterFactory::get_IsDefaultShadowEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutPresenterFactory::get_SystemBackdropProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutPresenter_SystemBackdrop, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutPresenter_SystemBackdrop, ppValue));
+    });
 }
 
 // Attached properties.

@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "MuxcTraceLogging.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 // This is a header-only implementation of Win2D-like effects descriptions,
@@ -143,24 +144,49 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
         void Name(winrt::hstring const& value) { m_Name = value; }
 
         // IGraphicsEffectD2D1Interop
-        IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override { *count = 0; return S_OK; }
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT* count) override { *count = 0; return S_OK; }
+        IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 0; return S_OK;
+    });
+}
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT* count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 0; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetSource(UINT, _Outptr_ abi::IGraphicsEffectSource**) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT, _Outptr_ abi::IPropertyValue**) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
         IFACEMETHODIMP GetNamedPropertyMapping(LPCWSTR, _Out_ UINT*,
             _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING*) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_INVALIDARG;
-        }
+
+    });
+}
 
     protected:
         // Invokes a functor with the pointer to the property factory
@@ -223,7 +249,12 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 #pragma push_macro("DECLARE_D2D_GUID")
 #undef DECLARE_D2D_GUID
 #define DECLARE_D2D_GUID(Guid) \
-    IFACEMETHODIMP GetEffectId(_Out_ GUID * id) override { *id = Guid; return S_OK; }
+    IFACEMETHODIMP GetEffectId(_Out_ GUID * id) override { \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
+    { \
+ *id = Guid; return S_OK;  \
+    }); \
+}
 
 #pragma push_macro("DECLARE_POD_PROPERTY")
 #undef DECLARE_POD_PROPERTY
@@ -248,38 +279,63 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 #pragma push_macro("DECLARE_SINGLE_SOURCE")
 #undef DECLARE_SINGLE_SOURCE
 #define DECLARE_SINGLE_SOURCE(Name) \
-    DECLARE_SOURCE(Name) \
-    IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override { *count = 1; return S_OK; } \
-    IFACEMETHODIMP GetSource(UINT index, _Outptr_ abi::IGraphicsEffectSource ** source) override try \
+    DECLARE_SOURCE(Name)  \
+    IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override { \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
     { \
-        if (index == 0) to_winrt(*source) = m_##Name; \
-        else throw winrt::hresult_invalid_argument(); \
-        MUX_CATCH_RETURN; \
-    }
+ *count = 1; return S_OK;  \
+    }); \
+}  \
+    IFACEMETHODIMP GetSource(UINT index, _Outptr_ abi::IGraphicsEffectSource ** source) override { \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
+    { \
+try  \
+    {  \
+        if (index == 0) to_winrt(*source) = m_##Name;  \
+        else throw winrt::hresult_invalid_argument();  \
+        MUX_CATCH_RETURN;  \
+    } \
+    }); \
+}
 
 #pragma push_macro("DECLARE_DUAL_SOURCES")
 #undef DECLARE_DUAL_SOURCES
 #define DECLARE_DUAL_SOURCES(Name1, Name2) \
-    DECLARE_SOURCE(Name1) \
-    DECLARE_SOURCE(Name2) \
-    IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override { *count = 2; return S_OK; } \
-    IFACEMETHODIMP GetSource(UINT index, _Outptr_ abi::IGraphicsEffectSource ** source) override try \
+    DECLARE_SOURCE(Name1)  \
+    DECLARE_SOURCE(Name2)  \
+    IFACEMETHODIMP GetSourceCount(_Out_ UINT * count) override { \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
     { \
-        if (index == 0) to_winrt(*source) = m_##Name1; \
-        else if (index == 1) to_winrt(*source) = m_##Name2; \
-        else throw winrt::hresult_invalid_argument(); \
-        MUX_CATCH_RETURN; \
-    }
+ *count = 2; return S_OK;  \
+    }); \
+}  \
+    IFACEMETHODIMP GetSource(UINT index, _Outptr_ abi::IGraphicsEffectSource ** source) override { \
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
+    { \
+try  \
+    {  \
+        if (index == 0) to_winrt(*source) = m_##Name1;  \
+        else if (index == 1) to_winrt(*source) = m_##Name2;  \
+        else throw winrt::hresult_invalid_argument();  \
+        MUX_CATCH_RETURN;  \
+    } \
+    }); \
+}
 
 #pragma push_macro("DECLARE_NAMED_PROPERTY_MAPPING")
 #undef DECLARE_NAMED_PROPERTY_MAPPING
 #define DECLARE_NAMED_PROPERTY_MAPPING(...) \
-    IFACEMETHODIMP GetNamedPropertyMapping(LPCWSTR name, _Out_ UINT * index, \
-        _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING * mapping) override \
+    IFACEMETHODIMP GetNamedPropertyMapping(LPCWSTR name, _Out_ UINT * index,  \
+        _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING * mapping) override  \
     { \
-        static const NamedProperty s_Properties[] = { __VA_ARGS__ }; \
-        return GetNamedPropertyMappingImpl(s_Properties, _countof(s_Properties), name, index, mapping); \
-    }
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT \
+    { \
+  \
+        static const NamedProperty s_Properties[] = { __VA_ARGS__ };  \
+        return GetNamedPropertyMappingImpl(s_Properties, _countof(s_Properties), name, index, mapping);  \
+     \
+    }); \
+}
     
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -313,10 +369,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampOutput", D2D1_ARITHMETICCOMPOSITE_PROP_CLAMP_OUTPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -332,7 +396,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                         throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -348,10 +414,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Mode", D2D1_BLEND_PROP_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -360,7 +434,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -378,10 +454,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ExtendY", D2D1_BORDER_PROP_EDGE_MODE_Y, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -391,7 +475,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                 default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -411,10 +497,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampOutput", D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 3; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 3; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -437,7 +531,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                 }
                 throw winrt::hresult_invalid_argument();
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -452,10 +548,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Color", D2D1_FLOOD_PROP_COLOR, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR4 });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -464,7 +568,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -483,10 +589,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Mode", D2D1_COMPOSITE_PROP_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -495,7 +609,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -513,10 +629,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampSource", D2D1_CONTRAST_PROP_CLAMP_INPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -526,7 +650,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -542,10 +668,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Weight", D2D1_CROSSFADE_PROP_WEIGHT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -554,7 +688,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -583,10 +719,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_DISTANTDIFFUSE_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT }, );
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 7; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 7; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -602,7 +746,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -633,10 +779,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_DISTANTSPECULAR_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT },);
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 8; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 8; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -653,7 +807,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -669,10 +825,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Exposure", D2D1_EXPOSURE_PROP_EXPOSURE_VALUE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -681,7 +845,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -729,10 +895,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampOutput", D2D1_GAMMATRANSFER_PROP_CLAMP_OUTPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 17; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 17; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -757,7 +931,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -776,10 +952,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"BorderMode", D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 3; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 3; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -790,7 +974,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -816,10 +1002,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Angle", D2D1_HUEROTATION_PROP_ANGLE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -829,7 +1023,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -879,10 +1075,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampOutput", D2D1_LINEARTRANSFER_PROP_CLAMP_OUTPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT } );
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 13; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 13; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -903,7 +1107,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -929,10 +1135,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Opacity", D2D1_OPACITY_PROP_OPACITY, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -941,7 +1155,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -968,10 +1184,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_POINTDIFFUSE_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT },);
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 6; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 6; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -987,7 +1211,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1016,10 +1242,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_POINTSPECULAR_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT },);
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 7; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 7; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1036,7 +1270,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1056,10 +1292,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"BlueValueCount", D2D1_POSTERIZE_PROP_BLUE_VALUE_COUNT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1070,7 +1314,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1096,10 +1342,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Saturation", D2D1_SATURATION_PROP_SATURATION, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 1; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 1; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1108,7 +1362,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1126,10 +1382,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"AlphaMode", D2D1_SEPIA_PROP_ALPHA_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1151,7 +1415,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                 }
                 throw winrt::hresult_invalid_argument();
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1184,10 +1450,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_SPOTDIFFUSE_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT },);
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 9; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 9; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1208,7 +1482,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1243,10 +1519,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"HeightMapInterpolationMode", D2D1_SPOTSPECULAR_PROP_SCALE_MODE, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT },);
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 10; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 10; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1268,7 +1552,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1286,10 +1572,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Tint", D2D1_TEMPERATUREANDTINT_PROP_TINT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1299,7 +1593,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1317,10 +1613,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"ClampOutput", D2D1_TINT_PROP_CLAMP_OUTPUT, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 2; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 2; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1330,7 +1634,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------
@@ -1352,10 +1658,18 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
             { L"Sharpness", D2D1_2DAFFINETRANSFORM_PROP_SHARPNESS, PropertyMapping::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT });
 
     public:
-        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override { *count = 4; return S_OK; }
+        IFACEMETHODIMP GetPropertyCount(_Out_ UINT * count) override {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+ *count = 4; return S_OK;
+    });
+}
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
@@ -1368,7 +1682,9 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                     default: throw winrt::hresult_invalid_argument();
                 }
             });
-        }
+
+    });
+}
     };
 
     //-----------------------------------------------------------------------------------------------------------------

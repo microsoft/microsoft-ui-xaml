@@ -52,21 +52,37 @@ _Check_return_ HRESULT DirectUI::TargetPropertyPath::put_CachedStyleSetterProper
 }
 IFACEMETHODIMP DirectUI::TargetPropertyPath::get_Path(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IPropertyPath** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TargetPropertyPath_Path, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TargetPropertyPath::put_Path(_In_opt_ ABI::Microsoft::UI::Xaml::IPropertyPath* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TargetPropertyPath_Path, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TargetPropertyPath::get_Target(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TargetPropertyPath_Target, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TargetPropertyPath::put_Target(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TargetPropertyPath_Target, pValue));
+    });
+
 }
 
 // Events.
@@ -92,12 +108,15 @@ HRESULT DirectUI::TargetPropertyPathFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::TargetPropertyPathFactory::CreateInstance(_In_ ABI::Microsoft::UI::Xaml::IDependencyProperty* pTargetProperty, _Outptr_ ABI::Microsoft::UI::Xaml::ITargetPropertyPath** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pTargetProperty, "targetProperty");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(pTargetProperty, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

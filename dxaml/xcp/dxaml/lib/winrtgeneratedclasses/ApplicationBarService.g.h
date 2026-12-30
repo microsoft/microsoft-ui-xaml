@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ApplicationBarService_GUID "33ac1788-ad8a-43d8-9d3d-2eba28017d39"

@@ -64,173 +64,325 @@ HRESULT DirectUI::AutoSuggestBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_AutoMaximizeSuggestionArea(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_AutoMaximizeSuggestionArea, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_AutoMaximizeSuggestionArea(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_AutoMaximizeSuggestionArea, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_ErrorTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ErrorTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_ErrorTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ErrorTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_HasValidationErrors(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_HasValidationErrors, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_InputValidationKind(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_InputValidationKind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_InputValidationKind(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_InputValidationKind, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_InputValidationMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_InputValidationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_InputValidationMode(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_InputValidationMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_IsSuggestionListOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_IsSuggestionListOpen, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_IsSuggestionListOpen(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_IsSuggestionListOpen, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_MaxSuggestionListHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_MaxSuggestionListHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_MaxSuggestionListHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_MaxSuggestionListHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_PlaceholderText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_QueryIcon(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_QueryIcon, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_QueryIcon(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IIconElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_QueryIcon, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Text, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_Text(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_Text, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_TextBoxStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_TextBoxStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_TextBoxStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_TextBoxStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_TextMemberPath(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_TextMemberPath, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_TextMemberPath(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_TextMemberPath, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_UpdateTextOnSelect(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_UpdateTextOnSelect, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_UpdateTextOnSelect(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_UpdateTextOnSelect, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_ValidationCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ValidationCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_ValidationCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ValidationCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_ValidationContext(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ValidationContext, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::put_ValidationContext(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ValidationContext, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::get_ValidationErrors(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::InputValidationError*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBox_ValidationErrors, ppValue));
+    });
+
 }
 
 // Events.
@@ -257,6 +409,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_HasValidationErrorsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
 
@@ -269,10 +423,13 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_HasValidationErrorsChanged
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_HasValidationErrorsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>*)tToken.value;
@@ -289,6 +446,7 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_HasValidationErrorsChan
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxGenerated::GetQuerySubmittedEventSourceNoRef(_Outptr_ QuerySubmittedEventSourceType** ppEventSource)
@@ -313,6 +471,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_QuerySubmitted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     QuerySubmittedEventSourceType* pEventSource = nullptr;
 
@@ -325,10 +485,13 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_QuerySubmitted(_In_ ABI::W
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_QuerySubmitted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     QuerySubmittedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs*>*)tToken.value;
@@ -345,6 +508,7 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_QuerySubmitted(EventReg
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxGenerated::GetSuggestionChosenEventSourceNoRef(_Outptr_ SuggestionChosenEventSourceType** ppEventSource)
 {
@@ -368,6 +532,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_SuggestionChosen(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxSuggestionChosenEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SuggestionChosenEventSourceType* pEventSource = nullptr;
 
@@ -380,10 +546,13 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_SuggestionChosen(_In_ ABI:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_SuggestionChosen(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     SuggestionChosenEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxSuggestionChosenEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxSuggestionChosenEventArgs*>*)tToken.value;
@@ -400,6 +569,7 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_SuggestionChosen(EventR
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxGenerated::GetTextChangedEventSourceNoRef(_Outptr_ TextChangedEventSourceType** ppEventSource)
 {
@@ -423,6 +593,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_TextChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
 
@@ -435,10 +607,13 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_TextChanged(_In_ ABI::Wind
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_TextChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBox*, ABI::Microsoft::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs*>*)tToken.value;
@@ -455,6 +630,7 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_TextChanged(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxGenerated::GetValidationErrorEventSourceNoRef(_Outptr_ ValidationErrorEventSourceType** ppEventSource)
@@ -479,6 +655,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_ValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
 
@@ -491,10 +669,13 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::add_ValidationError(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_ValidationError(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>*)tToken.value;
@@ -511,6 +692,7 @@ IFACEMETHODIMP DirectUI::AutoSuggestBoxGenerated::remove_ValidationError(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 
@@ -669,55 +851,94 @@ HRESULT DirectUI::AutoSuggestBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Dependency properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_MaxSuggestionListHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_MaxSuggestionListHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_MaxSuggestionListHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_IsSuggestionListOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_IsSuggestionListOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_IsSuggestionListOpen, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_TextMemberPathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_TextMemberPath, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_TextMemberPath, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_TextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Text, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Text, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_UpdateTextOnSelectProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_UpdateTextOnSelect, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_UpdateTextOnSelect, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_AutoMaximizeSuggestionAreaProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_AutoMaximizeSuggestionArea, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_AutoMaximizeSuggestionArea, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_TextBoxStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_TextBoxStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_TextBoxStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_QueryIconProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_QueryIcon, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_QueryIcon, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_LightDismissOverlayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutoSuggestBox_HeaderPlacement, ppValue));
+    });
 }
 
 

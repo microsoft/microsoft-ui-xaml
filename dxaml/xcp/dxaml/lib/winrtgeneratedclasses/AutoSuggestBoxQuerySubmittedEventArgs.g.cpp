@@ -43,7 +43,11 @@ HRESULT DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::QueryInterfaceImpl(_In_
 // Properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::get_ChosenSuggestion(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBoxQuerySubmittedEventArgs_ChosenSuggestion, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::put_ChosenSuggestion(_In_opt_ IInspectable* pValue)
 {
@@ -52,7 +56,11 @@ _Check_return_ HRESULT DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::put_Chos
 }
 IFACEMETHODIMP DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::get_QueryText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBoxQuerySubmittedEventArgs_QueryText, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxQuerySubmittedEventArgs::put_QueryText(_In_opt_ HSTRING value)
 {

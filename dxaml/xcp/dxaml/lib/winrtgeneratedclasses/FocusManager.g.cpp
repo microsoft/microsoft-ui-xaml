@@ -47,6 +47,8 @@ HRESULT DirectUI::FocusManagerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Static methods.
 IFACEMETHODIMP DirectUI::FocusManagerFactory::TryFocusAsync(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FocusState value, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Input::FocusMovementResult*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -63,9 +65,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_TryFocusAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::TryMoveFocusAsync(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Input::FocusMovementResult*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -81,9 +87,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_TryMoveFocusAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::TryMoveFocusWithOptionsAsync(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ ABI::Microsoft::UI::Xaml::Input::IFindNextElementOptions* pFocusNavigationOptions, _Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Microsoft::UI::Xaml::Input::FocusMovementResult*>** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -100,9 +110,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_TryMoveFocusWithOptionsAsync", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::TryMoveFocusWithOptions(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ ABI::Microsoft::UI::Xaml::Input::IFindNextElementOptions* pFocusNavigationOptions, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -119,9 +133,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_TryMoveFocusWithOptions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextElement(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -137,9 +155,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindFirstFocusableElement(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pSearchScope, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -155,9 +177,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindFirstFocusableElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindLastFocusableElement(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pSearchScope, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -173,9 +199,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindLastFocusableElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextElementWithOptions(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ ABI::Microsoft::UI::Xaml::Input::IFindNextElementOptions* pFocusNavigationOptions, _Outptr_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -192,9 +222,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextElementWithOptions", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextFocusableElement(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _Outptr_ ABI::Microsoft::UI::Xaml::IUIElement** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -210,9 +244,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextFocusableElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextFocusableElementWithHint(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, ABI::Windows::Foundation::Rect hintRect, _Outptr_ ABI::Microsoft::UI::Xaml::IUIElement** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -228,9 +266,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextFocusableElementWithHint", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::TryMoveFocus(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _Out_ BOOLEAN* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -246,9 +288,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_TryMoveFocus", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::GetFocusedElement(_Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -264,9 +310,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_GetFocusedElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::GetFocusedElementWithRoot(_In_ ABI::Microsoft::UI::Xaml::IXamlRoot* pXamlRoot, _Outptr_result_maybenull_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -283,9 +333,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_GetFocusedElementWithRoot", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextFocusWithSearchRootIgnoreEngagement(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ IInspectable* pSearchRoot, _Outptr_ IInspectable** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -302,9 +356,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextFocusWithSearchRootIgnoreEngagement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextFocusWithSearchRootIgnoreEngagementWithHintRect(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ IInspectable* pSearchRoot, ABI::Windows::Foundation::Rect hintRect, ABI::Windows::Foundation::Rect exclusionRect, _Outptr_ IInspectable** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -321,9 +379,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextFocusWithSearchRootIgnoreEngagementWithHintRect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::FindNextFocusWithSearchRootIgnoreEngagementWithClip(ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, _In_ IInspectable* pSearchRoot, BOOLEAN ignoreClipping, BOOLEAN ignoreCone, _Outptr_ IInspectable** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -340,9 +402,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_FindNextFocusWithSearchRootIgnoreEngagementWithClip", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::SetEngagedControl(_In_ IInspectable* pEngagedControl)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -357,9 +423,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_SetEngagedControl", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::FocusManagerFactory::SetFocusedElementWithDirection(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, ABI::Microsoft::UI::Xaml::FocusState focusState, BOOLEAN animateIfBringIntoView, BOOLEAN forceBringIntoView, ABI::Microsoft::UI::Xaml::Input::FocusNavigationDirection focusNavigationDirection, BOOLEAN requestInputActivation, _Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -376,6 +446,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "FocusManager_SetFocusedElementWithDirection", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

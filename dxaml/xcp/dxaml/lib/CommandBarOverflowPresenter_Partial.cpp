@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CommandBarOverflowPresenter.g.h"
 
 using namespace DirectUI;
@@ -15,11 +16,16 @@ CommandBarOverflowPresenter::CommandBarOverflowPresenter()
 
 IFACEMETHODIMP CommandBarOverflowPresenter::OnApplyTemplate()
 {
-    IFC_RETURN(__super::OnApplyTemplate());
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(CommandBarOverflowPresenterGenerated::OnApplyTemplate());
 
     IFC_RETURN(UpdateVisualState(false));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CommandBarOverflowPresenter::SetDisplayModeState(bool isFullWidth, bool isOpenUp)

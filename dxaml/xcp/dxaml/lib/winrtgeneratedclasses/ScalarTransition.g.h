@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ScalarTransition_GUID "1c025b3d-11ae-466e-8d95-587103dc1a8e"

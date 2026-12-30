@@ -118,6 +118,9 @@ Cleanup:
 IFACEMETHODIMP MenuFlyout::CreatePresenter(
     _Outptr_ IControl** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<MenuFlyoutPresenter> presenter;
     ctl::ComPtr<IStyle> style;
 
@@ -132,6 +135,8 @@ IFACEMETHODIMP MenuFlyout::CreatePresenter(
     IFC_RETURN(presenter.MoveTo(ppReturnValue));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT MenuFlyout::ShowAtCore(

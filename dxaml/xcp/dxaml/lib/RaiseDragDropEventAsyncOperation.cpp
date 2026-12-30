@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RaiseDragDropEventAsyncOperation.h"
 #include "DragDropInternal.h"
 #include "ListViewBase.g.h"
@@ -208,6 +209,11 @@ RaiseDragDropEventAsyncOperation::SetAcceptedOperation(
 _In_ IInspectable* source,
 _In_ wadt::DataPackageOperation acceptedOperation)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_spDropTarget->SetAcceptedOperation(source, acceptedOperation);
     return S_OK;
+
+    });
 }

@@ -45,33 +45,59 @@ HRESULT DirectUI::MenuFlyoutItemGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_Command(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Input::ICommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Command, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_Command(_In_opt_ ABI::Microsoft::UI::Xaml::Input::ICommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Command, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_CommandParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_CommandParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_CommandParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_CommandParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_Icon(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IIconElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Icon, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_Icon(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IIconElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Icon, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_KeyboardAcceleratorTextOverride(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -79,9 +105,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_KeyboardAcceleratorTextOve
     IFC(static_cast<MenuFlyoutItem*>(this)->get_KeyboardAcceleratorTextOverrideImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_KeyboardAcceleratorTextOverride(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -89,6 +119,8 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_KeyboardAcceleratorTextOve
     IFC(static_cast<MenuFlyoutItem*>(this)->put_KeyboardAcceleratorTextOverrideImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::get_PreventDismissOnPointer(_Out_ BOOLEAN* pValue)
 {
@@ -100,7 +132,11 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::put_PreventDismissOnPo
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutItemTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutItemTemplateSettings* pValue)
 {
@@ -109,12 +145,20 @@ _Check_return_ HRESULT DirectUI::MenuFlyoutItemGenerated::put_TemplateSettings(_
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Text, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::put_Text(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::MenuFlyoutItem_Text, value));
+    });
+
 }
 
 // Events.
@@ -140,6 +184,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::add_Click(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
 
@@ -152,10 +198,13 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::add_Click(_In_ ABI::Microsoft:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::remove_Click(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ClickEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -172,6 +221,7 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemGenerated::remove_Click(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -257,6 +307,8 @@ HRESULT DirectUI::MenuFlyoutItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Factory methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -277,28 +329,44 @@ IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::CreateInstance(_In_opt_ IInspect
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_TextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Text, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Text, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_CommandProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Command, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Command, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_CommandParameterProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_CommandParameter, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_CommandParameter, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_IconProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Icon, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_Icon, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutItemFactory::get_KeyboardAcceleratorTextOverrideProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_KeyboardAcceleratorTextOverride, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MenuFlyoutItem_KeyboardAcceleratorTextOverride, ppValue));
+    });
 }
 
 

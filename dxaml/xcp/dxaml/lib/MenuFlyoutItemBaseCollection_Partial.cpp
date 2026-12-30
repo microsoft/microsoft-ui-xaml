@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MenuFlyoutItemBaseCollection.g.h"
 #include "MenuFlyout.g.h"
 #include "MenuFlyoutSubItem.g.h"
@@ -13,88 +14,136 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::SetAt(_In_ UINT index, _In_ IMenuFlyoutItemBase* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemBaseCollectionGenerated::SetAt(index, item));
     IFC_RETURN(NotifyMenuFlyoutOfCollectionChange());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::InsertAt(_In_ UINT index, _In_opt_ IMenuFlyoutItemBase* item)
-{;
+{
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+;
     IFC_RETURN(MenuFlyoutItemBaseCollectionGenerated::InsertAt(index, item));
     IFC_RETURN(NotifyMenuFlyoutOfCollectionChange());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::RemoveAt(_In_ UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemBaseCollectionGenerated::RemoveAt(index));
     IFC_RETURN(NotifyMenuFlyoutOfCollectionChange());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::Append(_In_opt_ IMenuFlyoutItemBase* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemBaseCollectionGenerated::Append(item));
     IFC_RETURN(NotifyMenuFlyoutOfCollectionChange());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XUINT32 size = 0;
     IFC_RETURN(get_Size(&size));
     IFC_RETURN(RemoveAt(size - 1));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 MenuFlyoutItemBaseCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(MenuFlyoutItemBaseCollectionGenerated::Clear());
     IFC_RETURN(NotifyMenuFlyoutOfCollectionChange());
 
     return S_OK;
+
+    });
 }
 
 // IIterator<IInspectable*> implementation
 IFACEMETHODIMP MenuFlyoutItemBaseCollectionIterator::get_Current(
     _Outptr_ IInspectable** current)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IMenuFlyoutItemBase> spCurrentItem;
 
-    IFC_RETURN(TrackerIterator<xaml_controls::MenuFlyoutItemBase*>::get_Current(&spCurrentItem));
+    IFC_RETURN(TrackerIterator::get_Current(&spCurrentItem));
     IFC_RETURN(spCurrentItem.MoveTo(current));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutItemBaseCollectionIterator::get_HasCurrent(
     _Out_ BOOLEAN *hasCurrent)
 {
-    IFC_RETURN(TrackerIterator<xaml_controls::MenuFlyoutItemBase*>::get_HasCurrent(hasCurrent));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(TrackerIterator::get_HasCurrent(hasCurrent));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutItemBaseCollectionIterator::MoveNext(
     _Out_ BOOLEAN *hasCurrent)
 {
-    IFC_RETURN(TrackerIterator<xaml_controls::MenuFlyoutItemBase*>::MoveNext(hasCurrent));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(TrackerIterator::MoveNext(hasCurrent));
     return S_OK;
+
+    });
 }
 
 // IIterable<IInspectable*> implementation
 IFACEMETHODIMP MenuFlyoutItemBaseCollection::First(
     _Outptr_ wfc::IIterator<IInspectable*> **iterator)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IIterator<IInspectable*>> spResult;
 
     IFC_RETURN(CheckThread());
@@ -105,6 +154,8 @@ IFACEMETHODIMP MenuFlyoutItemBaseCollection::First(
 
     IFC_RETURN(spResult.MoveTo(iterator));
     return S_OK;
+
+    });
 }
 
 
@@ -112,6 +163,9 @@ IFACEMETHODIMP MenuFlyoutItemBaseCollection::First(
 IFACEMETHODIMP MenuFlyoutItemBaseCollection::First(
     _Outptr_ wfc::IIterator<xaml_controls::MenuFlyoutItemBase*> **iterator)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<wfc::IIterator<xaml_controls::MenuFlyoutItemBase*>> spResult;
 
     IFC_RETURN(CheckThread());
@@ -122,6 +176,8 @@ IFACEMETHODIMP MenuFlyoutItemBaseCollection::First(
 
     IFC_RETURN(spResult.MoveTo(iterator));
     return S_OK;
+
+    });
 }
 
 // Ensures the item type is valid based on the type of the content property.

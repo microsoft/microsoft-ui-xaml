@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DependencyObjectCollection.g.h"
 #include "VectorChangedEventArgs.g.h"
 
@@ -17,6 +18,9 @@ DependencyObjectCollection::SetAt(
     _In_ UINT index,
     _In_opt_ xaml::IDependencyObject* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT size = 0;
     CValue boxedValue;
@@ -39,6 +43,8 @@ DependencyObjectCollection::SetAt(
 Cleanup:
     ctl::release_interface(pMOR);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -46,6 +52,9 @@ DependencyObjectCollection::InsertAt(
     _In_ UINT index,
     _In_opt_ xaml::IDependencyObject* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     UINT size = 0;
@@ -60,12 +69,17 @@ DependencyObjectCollection::InsertAt(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 DependencyObjectCollection::RemoveAt(
     _In_ UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT size = 0;
 
@@ -79,30 +93,45 @@ DependencyObjectCollection::RemoveAt(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 DependencyObjectCollection::Append(
     _In_opt_ xaml::IDependencyObject* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(DependencyObjectCollectionGenerated::Append(pItem));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 DependencyObjectCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(DependencyObjectCollectionGenerated::Clear());
+
+    });
 }
 
 IFACEMETHODIMP DependencyObjectCollection::add_VectorChanged(
     _In_ wfc::VectorChangedEventHandler<xaml::DependencyObject*> *pHandler,
     _Out_ EventRegistrationToken *token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(pHandler, "handler");
@@ -113,12 +142,19 @@ IFACEMETHODIMP DependencyObjectCollection::add_VectorChanged(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP DependencyObjectCollection::remove_VectorChanged(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_vectorChangedHandlers.RemoveHandler(token));
+
+    });
 }
 
 _Check_return_ HRESULT

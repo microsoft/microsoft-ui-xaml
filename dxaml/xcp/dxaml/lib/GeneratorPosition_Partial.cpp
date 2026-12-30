@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GeneratorPosition.g.h"
 
 using namespace DirectUI;
@@ -21,6 +22,9 @@ GeneratorPositionFactory::FromIndexAndOffset(
     INT offset,
     _Out_ xaml_primitives::GeneratorPosition* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -30,5 +34,7 @@ GeneratorPositionFactory::FromIndexAndOffset(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

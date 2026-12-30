@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "GroupDescription.g.h"
 #include <FeatureFlags.h>
@@ -29,12 +30,48 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_Converter)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IValueConverter** ppValue) override { return This()->get_Converter(ppValue); }
-        IFACEMETHOD(put_Converter)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pValue) override { return This()->put_Converter(pValue); }
-        IFACEMETHOD(get_PropertyName)(_Out_ HSTRING* pValue) override { return This()->get_PropertyName(pValue); }
-        IFACEMETHOD(put_PropertyName)(_In_opt_ HSTRING value) override { return This()->put_PropertyName(value); }
-        IFACEMETHOD(get_StringComparison)(_Out_ ABI::Microsoft::UI::Xaml::Data::CollectionViewStringComparison* pValue) override { return This()->get_StringComparison(pValue); }
-        IFACEMETHOD(put_StringComparison)(ABI::Microsoft::UI::Xaml::Data::CollectionViewStringComparison value) override { return This()->put_StringComparison(value); }
+        IFACEMETHOD(get_Converter)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IValueConverter** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Converter(ppValue);
+            });
+        }
+        IFACEMETHOD(put_Converter)(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Converter(pValue);
+            });
+        }
+        IFACEMETHOD(get_PropertyName)(_Out_ HSTRING* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_PropertyName(pValue);
+            });
+        }
+        IFACEMETHOD(put_PropertyName)(_In_opt_ HSTRING value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_PropertyName(value);
+            });
+        }
+        IFACEMETHOD(get_StringComparison)(_Out_ ABI::Microsoft::UI::Xaml::Data::CollectionViewStringComparison* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_StringComparison(pValue);
+            });
+        }
+        IFACEMETHOD(put_StringComparison)(ABI::Microsoft::UI::Xaml::Data::CollectionViewStringComparison value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_StringComparison(value);
+            });
+        }
     };
 }
 #endif

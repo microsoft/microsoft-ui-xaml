@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemAutomationPeer.g.h"
 #include "ItemsControlAutomationPeer.g.h"
 #include "ItemsControl.g.h"
@@ -152,6 +153,9 @@ Cleanup:
 IFACEMETHODIMP ItemAutomationPeer::get_Item(
     _Outptr_ IInspectable** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -166,12 +170,17 @@ IFACEMETHODIMP ItemAutomationPeer::get_Item(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 // Retrieve the parent ItemsControlAutomationPeer
 IFACEMETHODIMP ItemAutomationPeer::get_ItemsControlAutomationPeer(
     _Outptr_ xaml_automation_peers::IItemsControlAutomationPeer** ppItemsControlAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     auto spItemsControlAutomationPeer = m_wpItemsControlAutomationPeer.AsOrNull<IItemsControlAutomationPeer>();
@@ -187,6 +196,8 @@ IFACEMETHODIMP ItemAutomationPeer::get_ItemsControlAutomationPeer(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemAutomationPeer::GetContainer(_Outptr_ xaml::IUIElement** ppContainer)
@@ -276,6 +287,9 @@ Cleanup:
 
 IFACEMETHODIMP ItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_VirtualizedItem)
@@ -308,11 +322,16 @@ IFACEMETHODIMP ItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::Pa
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP ItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -329,10 +348,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetAcceleratorKeyCore(_Out_ HSTRING* returnVa
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -348,10 +372,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -367,10 +396,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_autom
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -386,10 +420,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* returnValu
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -405,10 +444,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* retu
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -424,10 +468,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_au
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -443,10 +492,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetClickablePointCore(_Out_ wf::Point* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
     IFC(GetContainerPeer(&pContainerPeer));
@@ -461,10 +515,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetClickablePointCore(_Out_ wf::Point* return
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -480,10 +539,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetHelpTextCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetItemStatusCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -499,10 +563,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetItemStatusCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetItemTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -518,10 +587,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetItemTypeCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetLabeledByCore(_Outptr_ IAutomationPeer** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -537,10 +611,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetLabeledByCore(_Outptr_ IAutomationPeer** p
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -556,10 +635,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetLocalizedControlTypeCore(_Out_ HSTRING* re
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -583,10 +667,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetOrientationCore(_Out_ xaml_automation_peers::AutomationOrientation* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -602,10 +691,15 @@ IFACEMETHODIMP ItemAutomationPeer::GetOrientationCore(_Out_ xaml_automation_peer
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::GetLiveSettingCore(_Out_ xaml_automation_peers::AutomationLiveSetting* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -621,6 +715,8 @@ IFACEMETHODIMP ItemAutomationPeer::GetLiveSettingCore(_Out_ xaml_automation_peer
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemAutomationPeer::GetControlledPeersCoreImpl(_Outptr_ wfc::IVectorView<xaml_automation_peers::AutomationPeer*>** returnValue)
@@ -644,6 +740,9 @@ Cleanup:
 
 IFACEMETHODIMP ItemAutomationPeer::HasKeyboardFocusCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -659,10 +758,15 @@ IFACEMETHODIMP ItemAutomationPeer::HasKeyboardFocusCore(_Out_ BOOLEAN* returnVal
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -678,10 +782,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsContentElementCore(_Out_ BOOLEAN* returnVal
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsControlElementCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -697,10 +806,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsControlElementCore(_Out_ BOOLEAN* returnVal
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -716,10 +830,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -735,10 +854,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* return
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -754,10 +878,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsOffscreenCore(_Out_ BOOLEAN* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsPasswordCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -773,10 +902,15 @@ IFACEMETHODIMP ItemAutomationPeer::IsPasswordCore(_Out_ BOOLEAN* returnValue)
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ItemAutomationPeer::IsRequiredForFormCore(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -792,6 +926,8 @@ IFACEMETHODIMP ItemAutomationPeer::IsRequiredForFormCore(_Out_ BOOLEAN* returnVa
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 // NavigateCore override is not required for ItemAutomationPeer as it can't be consumed by overrides and there's no plan to do so.
@@ -837,6 +973,9 @@ Cleanup:
 
 IFACEMETHODIMP ItemAutomationPeer::SetFocusCore()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     xaml_automation_peers::IAutomationPeer* pContainerPeer = NULL;
 
@@ -849,6 +988,8 @@ IFACEMETHODIMP ItemAutomationPeer::SetFocusCore()
 Cleanup:
     ReleaseInterface(pContainerPeer);
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ItemAutomationPeer::ShowContextMenuCoreImpl()

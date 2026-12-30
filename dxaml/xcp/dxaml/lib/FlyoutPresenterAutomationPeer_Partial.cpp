@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FlyoutPresenterAutomationPeer.g.h"
 #include "FlyoutPresenter.g.h"
 
@@ -53,6 +54,9 @@ Cleanup:
 
 IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(ppReturnValue);
     *ppReturnValue = NULL;
@@ -69,20 +73,30 @@ IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetPatternCore(_In_ xaml_automatio
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"Flyout")).CopyTo(pReturnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetAutomationIdCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     INT length = 0;
 
@@ -103,14 +117,21 @@ IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetAutomationIdCore(_Out_ HSTRING*
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP FlyoutPresenterAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Pane;
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

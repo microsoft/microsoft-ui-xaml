@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Window.g.h"
 #include <limits>
 #include <DependencyLocator.h>
@@ -95,6 +96,9 @@ UWPWindowImpl::~UWPWindowImpl()
 
 IFACEMETHODIMP UWPWindowImpl::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     *pToken = {0};
@@ -109,10 +113,15 @@ IFACEMETHODIMP UWPWindowImpl::add_Activated(_In_ wf::ITypedEventHandler<IInspect
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::remove_Activated(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // TODO: for now, no-op if we don't have a CoreWindow
@@ -125,10 +134,15 @@ IFACEMETHODIMP UWPWindowImpl::remove_Activated(EventRegistrationToken token)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::add_Closed(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCCHECK(m_pCoreWindowWrapper);
@@ -137,10 +151,15 @@ IFACEMETHODIMP UWPWindowImpl::add_Closed(_In_ wf::ITypedEventHandler<IInspectabl
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::remove_Closed(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCCHECK(m_pCoreWindowWrapper);
@@ -149,10 +168,15 @@ IFACEMETHODIMP UWPWindowImpl::remove_Closed(EventRegistrationToken token)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_pCoreWindowWrapper)
@@ -166,10 +190,15 @@ IFACEMETHODIMP UWPWindowImpl::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspe
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::remove_SizeChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_pCoreWindowWrapper)
@@ -183,10 +212,15 @@ IFACEMETHODIMP UWPWindowImpl::remove_SizeChanged(EventRegistrationToken token)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::add_VisibilityChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowVisibilityChangedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCCHECK(m_pCoreWindowWrapper);
@@ -195,10 +229,15 @@ IFACEMETHODIMP UWPWindowImpl::add_VisibilityChanged(_In_ wf::ITypedEventHandler<
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::remove_VisibilityChanged(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCCHECK(m_pCoreWindowWrapper);
@@ -207,6 +246,8 @@ IFACEMETHODIMP UWPWindowImpl::remove_VisibilityChanged(EventRegistrationToken to
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT UWPWindowImpl::get_BoundsImpl(_Out_ wf::Rect* pValue)
@@ -1024,6 +1065,9 @@ bool UWPWindowImpl::ShouldShrinkApplicationViewVisibleBounds() const
 
 IFACEMETHODIMP UWPWindowImpl::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *systemBackdropBrush = nullptr;
 
     auto xamlCore = GetDXamlCore();
@@ -1048,10 +1092,15 @@ IFACEMETHODIMP UWPWindowImpl::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP UWPWindowImpl::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     auto xamlCore = GetDXamlCore();
     if (xamlCore == nullptr)
     {
@@ -1074,6 +1123,8 @@ IFACEMETHODIMP UWPWindowImpl::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Comp
     IFC_RETURN(put_TransparentBackgroundImpl(systemBackdropBrush != nullptr));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT UWPWindowImpl::get_WindowHandle(_Out_ HWND* pValue)

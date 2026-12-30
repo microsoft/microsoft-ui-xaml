@@ -44,21 +44,37 @@ HRESULT DirectUI::Polygon::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** p
 // Properties.
 IFACEMETHODIMP DirectUI::Polygon::get_FillRule(_Out_ ABI::Microsoft::UI::Xaml::Media::FillRule* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Polygon_FillRule, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Polygon::put_FillRule(ABI::Microsoft::UI::Xaml::Media::FillRule value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Polygon_FillRule, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Polygon::get_Points(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Windows::Foundation::Point>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Polygon_Points, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::Polygon::put_Points(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Windows::Foundation::Point>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Polygon_Points, pValue));
+    });
+
 }
 
 // Events.
@@ -86,11 +102,17 @@ HRESULT DirectUI::PolygonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PolygonFactory::get_FillRuleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Polygon_FillRule, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Polygon_FillRule, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PolygonFactory::get_PointsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Polygon_Points, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Polygon_Points, ppValue));
+    });
 }
 
 // Attached properties.

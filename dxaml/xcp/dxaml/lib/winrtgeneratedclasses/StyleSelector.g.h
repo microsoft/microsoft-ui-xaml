@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __StyleSelector_GUID "26c5d894-49a7-4d33-aad5-cb6437e4937c"

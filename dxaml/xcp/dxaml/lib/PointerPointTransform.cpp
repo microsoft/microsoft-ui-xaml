@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PointerPointTransform.h"
 #include "UIElement.g.h"
 
@@ -32,6 +33,9 @@ IFACEMETHODIMP
 PointerPointTransform::get_Inverse(
     mui::IPointerPointTransform **ppPointerPointTransform)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     PointerPointTransform* pPointerPointTransform = NULL;
     IGeneralTransform* pInvertedTransform = NULL;
@@ -54,6 +58,8 @@ Cleanup:
     ReleaseInterface(pInvertedTransform);
 
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -70,6 +76,9 @@ PointerPointTransform::TryTransform(
     wf::Point *pOutPoint,
     BOOLEAN *pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pOutPoint);
@@ -95,6 +104,8 @@ PointerPointTransform::TryTransform(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -111,6 +122,9 @@ PointerPointTransform::TryTransformBounds(
     wf::Rect *pOutRect,
     BOOLEAN *pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     *pReturnValue = FALSE;
 
@@ -143,6 +157,8 @@ PointerPointTransform::TryTransformBounds(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

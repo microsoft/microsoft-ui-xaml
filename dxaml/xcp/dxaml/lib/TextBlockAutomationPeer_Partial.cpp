@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBlockAutomationPeer.g.h"
 #include "TextBlock.g.h"
 #include "TextAdapter.g.h"
@@ -65,6 +66,9 @@ TextBlockAutomationPeer::~TextBlockAutomationPeer()
 
 IFACEMETHODIMP TextBlockAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (patternInterface == xaml_automation_peers::PatternInterface_Text)
     {
         ctl::ComPtr<IInspectable> spPattern;
@@ -93,27 +97,42 @@ IFACEMETHODIMP TextBlockAutomationPeer::GetPatternCore(_In_ xaml_automation_peer
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP TextBlockAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"TextBlock")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP TextBlockAutomationPeer::GetAutomationControlTypeCore(
     _Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_Text;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP TextBlockAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT count = 0;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
@@ -141,4 +160,6 @@ IFACEMETHODIMP TextBlockAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xa
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -135,28 +136,48 @@ namespace DirectUI
                 _In_ unsigned itemIndex,
                 _In_ IInspectable* pItem) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(E_UNEXPECTED);
-            }
+
+    });
+}
 
             IFACEMETHODIMP InsertAt(
                 _In_ unsigned itemIndex,
                 _In_ IInspectable* pItem) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(E_UNEXPECTED);
-            }
+
+    });
+}
 
             IFACEMETHOD(RemoveAt)(_In_ unsigned position) override;
 
             IFACEMETHODIMP Append(
                 _In_ IInspectable* pItem) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(E_UNEXPECTED);
-            }
+
+    });
+}
 
             IFACEMETHODIMP RemoveAtEnd() override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 RRETURN(E_UNEXPECTED);
-            }
+
+    });
+}
 
             IFACEMETHOD(Clear)() override;
 

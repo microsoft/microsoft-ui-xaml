@@ -45,6 +45,8 @@ HRESULT DirectUI::TextPointerGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::TextPointerGenerated::get_LogicalDirection(_Out_ ABI::Microsoft::UI::Xaml::Documents::LogicalDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -52,9 +54,13 @@ IFACEMETHODIMP DirectUI::TextPointerGenerated::get_LogicalDirection(_Out_ ABI::M
     IFC(static_cast<TextPointer*>(this)->get_LogicalDirectionImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextPointerGenerated::get_Offset(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -62,9 +68,13 @@ IFACEMETHODIMP DirectUI::TextPointerGenerated::get_Offset(_Out_ INT* pValue)
     IFC(static_cast<TextPointer*>(this)->get_OffsetImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextPointerGenerated::get_Parent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -72,9 +82,13 @@ IFACEMETHODIMP DirectUI::TextPointerGenerated::get_Parent(_Outptr_result_maybenu
     IFC(static_cast<TextPointer*>(this)->get_ParentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextPointerGenerated::get_VisualParent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IFrameworkElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -82,6 +96,8 @@ IFACEMETHODIMP DirectUI::TextPointerGenerated::get_VisualParent(_Outptr_result_m
     IFC(static_cast<TextPointer*>(this)->get_VisualParentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -89,6 +105,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::TextPointerGenerated::GetCharacterRect(ABI::Microsoft::UI::Xaml::Documents::LogicalDirection direction, _Out_ ABI::Windows::Foundation::Rect* pReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -104,9 +122,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextPointer_GetCharacterRect", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextPointerGenerated::GetPositionAtOffset(INT offset, ABI::Microsoft::UI::Xaml::Documents::LogicalDirection direction, _Outptr_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -122,6 +144,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextPointer_GetPositionAtOffset", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

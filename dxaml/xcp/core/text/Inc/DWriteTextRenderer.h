@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -70,6 +71,9 @@ public:
 
     HRESULT STDMETHODCALLTYPE QueryInterface(IID const& iid, _Out_ void** object) noexcept override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (iid == __uuidof(IUnknown)
         ||  iid == __uuidof(IDWriteTextRenderer)
             )
@@ -84,17 +88,29 @@ public:
 
         AddRef();
         return S_OK;
-    }
+
+    });
+}
 
     unsigned long STDMETHODCALLTYPE AddRef() noexcept override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
         return 1; // Static stack class
-    }
+
+    });
+}
 
     unsigned long STDMETHODCALLTYPE Release() noexcept override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
         return 1; // Static stack class
-    }
+
+    });
+}
     xref::weakref_ptr<CTextBlock> m_pForegroundBrushSource;
     xref_ptr<D2DTextDrawingContext> m_pTextDrawingContext;
 };

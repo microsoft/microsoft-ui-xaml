@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __WindowVisibilityChangedEventArgs_GUID "159060e1-bae1-45bd-b686-67cac50dcb27"

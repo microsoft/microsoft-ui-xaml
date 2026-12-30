@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "SelectionChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::SelectionChangedEventArgsGenerated::QueryInterfaceImpl(_In_ RE
 // Properties.
 IFACEMETHODIMP DirectUI::SelectionChangedEventArgsGenerated::get_AddedItems(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::SelectionChangedEventArgsGenerated::get_AddedItems(_Out
     IFC(static_cast<SelectionChangedEventArgs*>(this)->get_AddedItemsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SelectionChangedEventArgsGenerated::put_AddedItems(_In_opt_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>* pValue)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::SelectionChangedEventArgsGenerated::get_RemovedItems(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::SelectionChangedEventArgsGenerated::get_RemovedItems(_O
     IFC(static_cast<SelectionChangedEventArgs*>(this)->get_RemovedItemsImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SelectionChangedEventArgsGenerated::put_RemovedItems(_In_opt_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>* pValue)
 {
@@ -105,6 +114,8 @@ HRESULT DirectUI::SelectionChangedEventArgsFactory::QueryInterfaceImpl(_In_ REFI
 // Factory methods.
 IFACEMETHODIMP DirectUI::SelectionChangedEventArgsFactory::CreateInstanceWithRemovedItemsAndAddedItems(_In_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>* pRemovedItems, _In_ ABI::Windows::Foundation::Collections::IVector<IInspectable*>* pAddedItems, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISelectionChangedEventArgs** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pRemovedItems, "removedItems");
     ARG_NOTNULL(pAddedItems, "addedItems");
@@ -112,6 +123,7 @@ IFACEMETHODIMP DirectUI::SelectionChangedEventArgsFactory::CreateInstanceWithRem
     IFC(CreateInstanceWithRemovedItemsAndAddedItemsImpl(pRemovedItems, pAddedItems, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Geometry_GUID "72f9e035-f735-489c-8b95-b4cbfb5c2473"

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutomationProperties.h"
 #include "UIElement.g.h"
 
@@ -46,7 +47,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::get_AcceleratorKeyPropert
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAcceleratorKey(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAcceleratorKeyStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAcceleratorKeyStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -61,7 +67,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::SetAcceleratorKeyStatic(_
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetAcceleratorKey(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_AcceleratorKey, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessKeyPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -72,12 +83,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessKeyPropertyStati
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_AccessKeyProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_AccessKey, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAccessKey(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAccessKeyStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessKeyStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -87,7 +108,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessKeyStatic(_In_ x
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetAccessKey(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return SetAccessKeyStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::SetAccessKeyStatic(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
@@ -103,12 +129,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationIdPropertySt
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_AutomationIdProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_AutomationId, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAutomationId(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAutomationIdStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationIdStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -118,7 +154,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationIdStatic(_In
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetAutomationId(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::SetAutomationIdStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::SetAutomationIdStatic(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
@@ -134,12 +175,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetHelpTextPropertyStatic
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_HelpTextProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_HelpText, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetHelpText(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetHelpTextStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetHelpTextStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -149,7 +200,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetHelpTextStatic(_In_ xa
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetHelpText(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_HelpText, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::SetHelpTextStatic(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
@@ -165,12 +221,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsRequiredForFormPrope
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_IsRequiredForFormProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_IsRequiredForForm, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetIsRequiredForForm(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetIsRequiredForFormStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsRequiredForFormStatic(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
@@ -180,7 +246,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsRequiredForFormStati
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetIsRequiredForForm(_In_ xaml::IDependencyObject* element, _In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_IsRequiredForForm, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemStatusPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -191,12 +262,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemStatusPropertyStat
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_ItemStatusProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_ItemStatus, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetItemStatus(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetItemStatusStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemStatusStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -206,7 +287,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemStatusStatic(_In_ 
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetItemStatus(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_ItemStatus, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemTypePropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -217,12 +303,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemTypePropertyStatic
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_ItemTypeProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_ItemType, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetItemType(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetItemTypeStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemTypeStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -232,7 +328,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetItemTypeStatic(_In_ xa
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetItemType(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_ItemType, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLabeledByPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -243,12 +344,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLabeledByPropertyStati
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LabeledByProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_LabeledBy, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLabeledBy(_In_ xaml::IDependencyObject* element, _Outptr_ xaml::IUIElement** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLabeledByStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLabeledByStatic(_In_ xaml::IDependencyObject* element, _Outptr_ xaml::IUIElement** pValue)
@@ -258,7 +369,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLabeledByStatic(_In_ x
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLabeledBy(_In_ xaml::IDependencyObject* element, _In_ xaml::IUIElement* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_LabeledBy, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetNamePropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -269,12 +385,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetNamePropertyStatic(_Ou
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_NameProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_Name, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetName(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetNameStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetNameStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -284,7 +410,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetNameStatic(_In_ xaml::
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetName(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::SetNameStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::SetNameStatic(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
@@ -300,12 +431,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLiveSettingPropertySta
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LiveSettingProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_LiveSetting, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLiveSetting(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationLiveSetting* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLiveSettingStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLiveSettingStatic(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationLiveSetting* returnValue)
@@ -315,7 +456,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLiveSettingStatic(_In_
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLiveSetting(_In_ xaml::IDependencyObject* element, _In_ xaml_automation_peers::AutomationLiveSetting value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_LiveSetting, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessibilityViewPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -326,12 +472,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessibilityViewPrope
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_AccessibilityViewProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_AccessibilityView, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAccessibilityView(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AccessibilityView* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAccessibilityViewStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessibilityViewStatic(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AccessibilityView* returnValue)
@@ -341,7 +497,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAccessibilityViewStati
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetAccessibilityView(_In_ xaml::IDependencyObject* element, _In_ xaml_automation_peers::AccessibilityView value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_AccessibilityView, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetControlledPeersPropertyStatic(_Outptr_ const CDependencyProperty** ppValue)
@@ -352,7 +513,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetControlledPeersPropert
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_ControlledPeersProperty(_Outptr_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_ControlledPeers, ppValue));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetControlledPeersStatic(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::UIElement*>** returnValue)
@@ -384,7 +550,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetControlledPeersStatic(
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetControlledPeers(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::UIElement*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return GetControlledPeersStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetPositionInSetPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -395,12 +566,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetPositionInSetPropertyS
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_PositionInSetProperty(_Out_ xaml::IDependencyProperty **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_PositionInSet, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetPositionInSet(_In_ xaml::IDependencyObject *element, _Out_ INT *value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetPositionInSetStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetPositionInSetStatic(_In_ xaml::IDependencyObject* element, _Out_ INT *value)
@@ -410,7 +591,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetPositionInSetStatic(_I
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetPositionInSet(_In_ xaml::IDependencyObject *element, _In_ INT value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_PositionInSet, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetSizeOfSetPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -421,12 +607,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetSizeOfSetPropertyStati
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_SizeOfSetProperty(_Out_ xaml::IDependencyProperty **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_SizeOfSet, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetSizeOfSet(_In_ xaml::IDependencyObject *element, _Out_ INT *value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetSizeOfSetStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetSizeOfSetStatic(_In_ xaml::IDependencyObject* element, _Out_ INT *value)
@@ -436,7 +632,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetSizeOfSetStatic(_In_ x
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetSizeOfSet(_In_ xaml::IDependencyObject *element, _In_ INT value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_SizeOfSet, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLevelPropertyStatic(_Out_ const CDependencyProperty** ppValue)
@@ -447,12 +648,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLevelPropertyStatic(_O
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LevelProperty(_Out_ xaml::IDependencyProperty **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_Level, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLevel(_In_ xaml::IDependencyObject *element, _Out_ INT *value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLevelStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLevelStatic(_In_ xaml::IDependencyObject* element, _Out_ INT *value)
@@ -462,7 +673,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLevelStatic(_In_ xaml:
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLevel(_In_ xaml::IDependencyObject *element, _In_ INT value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_Level, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAnnotationsPropertyStatic(_Outptr_ const CDependencyProperty** ppValue)
@@ -473,12 +689,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAnnotationsPropertySta
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_AnnotationsProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_Annotations, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAnnotations(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml_automation::AutomationAnnotation*>** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAnnotationsStatic(element, ppValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAnnotationsStatic(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml_automation::AutomationAnnotation*>** ppValue)
@@ -494,12 +720,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLandmarkTypePropertySt
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LandmarkTypeProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_LandmarkType, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLandmarkType(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationLandmarkType *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLandmarkTypeStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLandmarkTypeStatic(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationLandmarkType *pValue)
@@ -509,7 +745,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLandmarkTypeStatic(_In
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLandmarkType(_In_ xaml::IDependencyObject* element, _In_ xaml_automation_peers::AutomationLandmarkType value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_LandmarkType, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedLandmarkTypePropertyStatic(_Outptr_ const CDependencyProperty** ppValue)
@@ -520,12 +761,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedLandmarkTypeP
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LocalizedLandmarkTypeProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_LocalizedLandmarkType, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLocalizedLandmarkType(_In_ xaml::IDependencyObject* element, _Out_ HSTRING *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLocalizedLandmarkTypeStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedLandmarkTypeStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -535,7 +786,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedLandmarkTypeS
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLocalizedLandmarkType(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_LocalizedLandmarkType, value));
+
+    });
 }
 
 // IsPeripheral
@@ -547,12 +803,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsPeripheralPropertySt
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_IsPeripheralProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_IsPeripheral, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetIsPeripheral(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetIsPeripheralStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsPeripheralStatic(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
@@ -562,7 +828,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsPeripheralStatic(_In
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetIsPeripheral(_In_ xaml::IDependencyObject* element, _In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_IsPeripheral, value));
+
+    });
 }
 
 // IsDataValidForForm
@@ -574,12 +845,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDataValidForFormProp
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_IsDataValidForFormProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_IsDataValidForForm, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetIsDataValidForForm(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetIsDataValidForFormStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDataValidForFormStatic(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
@@ -589,7 +870,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDataValidForFormStat
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetIsDataValidForForm(_In_ xaml::IDependencyObject* element, _In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_IsDataValidForForm, value));
+
+    });
 }
 
 // LocalizedControlType
@@ -601,12 +887,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedControlTypePr
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_LocalizedControlTypeProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_LocalizedControlType, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetLocalizedControlType(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetLocalizedControlTypeStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedControlTypeStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -616,7 +912,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetLocalizedControlTypeSt
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetLocalizedControlType(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_LocalizedControlType, value));
+
+    });
 }
 
 // FullDescription
@@ -628,12 +929,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetFullDescriptionPropert
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_FullDescriptionProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_FullDescription, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetFullDescription(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetFullDescriptionStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetFullDescriptionStatic(_In_ xaml::IDependencyObject* element, _Out_ HSTRING* pValue)
@@ -643,7 +954,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetFullDescriptionStatic(
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetFullDescription(_In_ xaml::IDependencyObject* element, _In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_FullDescription, value));
+
+    });
 }
 
 // GetDescribedBy
@@ -655,12 +971,22 @@ static _Check_return_ HRESULT GetDescribedByPropertyStatic(_Out_ const CDependen
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_DescribedByProperty(_Outptr_ xaml::IDependencyProperty** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_DescribedBy, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetDescribedBy(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetDescribedByStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetDescribedByStatic(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
@@ -699,12 +1025,22 @@ static _Check_return_ HRESULT GetFlowsToPropertyStatic(_Out_ const CDependencyPr
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_FlowsToProperty(_Outptr_ xaml::IDependencyProperty** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_FlowsTo, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetFlowsTo(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetFlowsToStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetFlowsToStatic(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
@@ -743,12 +1079,22 @@ static _Check_return_ HRESULT GetFlowsFromPropertyStatic(_Out_ const CDependency
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_FlowsFromProperty(_Outptr_ xaml::IDependencyProperty** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_FlowsFrom, returnValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetFlowsFrom(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetFlowsFromStatic(element, returnValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetFlowsFromStatic(_In_ xaml::IDependencyObject* element, _Outptr_ wfc::IVector<xaml::DependencyObject*>** returnValue)
@@ -787,12 +1133,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetCulturePropertyStatic(
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_CultureProperty(_Out_ xaml::IDependencyProperty **ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_Culture, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetCulture(_In_ xaml::IDependencyObject *element, _Out_ INT *value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetCultureStatic(element, value);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetCultureStatic(_In_ xaml::IDependencyObject* element, _Out_ INT *value)
@@ -802,7 +1158,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetCultureStatic(_In_ xam
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetCulture(_In_ xaml::IDependencyObject *element, _In_ INT value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_Culture, value));
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetHeadingLevelPropertyStatic(_Outptr_ const CDependencyProperty** ppValue)
@@ -813,12 +1174,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetHeadingLevelPropertySt
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_HeadingLevelProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_HeadingLevel, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetHeadingLevel(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationHeadingLevel *pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetHeadingLevelStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetHeadingLevelStatic(_In_ xaml::IDependencyObject* element, _Out_ xaml_automation_peers::AutomationHeadingLevel *pValue)
@@ -828,7 +1199,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetHeadingLevelStatic(_In
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetHeadingLevel(_In_ xaml::IDependencyObject* element, _In_ xaml_automation_peers::AutomationHeadingLevel value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<DependencyObject*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, value));
+
+    });
 }
 
 // IsDialog
@@ -840,12 +1216,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDialogPropertyStatic
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_IsDialogProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_IsDialog, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetIsDialog(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetIsDialogStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDialogStatic(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* pValue)
@@ -855,7 +1241,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetIsDialogStatic(_In_ xa
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetIsDialog(_In_ xaml::IDependencyObject* element, _In_ BOOLEAN value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::SetIsDialogStatic(element, value);
+
+    });
 }
 
 /*static*/ _Check_return_ HRESULT DirectUI::AutomationProperties::SetIsDialogStatic(_In_ xaml::IDependencyObject* element, _In_ BOOLEAN value)
@@ -872,12 +1263,22 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationControlTypeP
 
 IFACEMETHODIMP DirectUI::AutomationProperties::get_AutomationControlTypeProperty(_Out_ xaml::IDependencyProperty** ppValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::AutomationProperties_AutomationControlType, ppValue));
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationProperties::GetAutomationControlType(_In_ xaml::IUIElement* element, _Out_ xaml_automation_peers::AutomationControlType* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return AutomationProperties::GetAutomationControlTypeStatic(element, pValue);
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationControlTypeStatic(_In_ xaml::IUIElement* element, _Out_ xaml_automation_peers::AutomationControlType* pValue)
@@ -887,7 +1288,12 @@ _Check_return_ HRESULT DirectUI::AutomationProperties::GetAutomationControlTypeS
 
 IFACEMETHODIMP DirectUI::AutomationProperties::SetAutomationControlType(_In_ xaml::IUIElement* element, _In_ xaml_automation_peers::AutomationControlType value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return (static_cast<UIElement*>(element)->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_AutomationControlType, value));
+
+    });
 }
 
 namespace DirectUI

@@ -153,6 +153,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::MediaPlayerElementGenerated::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pLayoutRootPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pMediaPlayerPresenterPart;
@@ -160,7 +162,7 @@ IFACEMETHODIMP DirectUI::MediaPlayerElementGenerated::OnApplyTemplate()
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pTimedTextSourcePresenterPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pTransportControlsPresenterPart;
 
-    IFC(DirectUI::Control::OnApplyTemplate());
+    IFC(Control::OnApplyTemplate());
 
     // First try to resolve all parts.
     IFC(GetTemplateChild(Microsoft::WRL::Wrappers::HStringReference(L"LayoutRoot").Get(), &pLayoutRootPart));
@@ -178,6 +180,7 @@ IFACEMETHODIMP DirectUI::MediaPlayerElementGenerated::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::MediaPlayerElementGenerated::BeginInit()
 {
@@ -257,6 +260,8 @@ HRESULT DirectUI::MediaPlayerElementFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Factory methods.
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerElement** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -277,37 +282,59 @@ IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::CreateInstance(_In_opt_ IIns
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_SourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_Source, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_Source, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_AreTransportControlsEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_AreTransportControlsEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_AreTransportControlsEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_PosterSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_PosterSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_PosterSource, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_StretchProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_Stretch, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_Stretch, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_AutoPlayProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_AutoPlay, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_AutoPlay, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_IsFullWindowProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_IsFullWindow, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_IsFullWindow, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::MediaPlayerElementFactory::get_MediaPlayerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_MediaPlayer, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::MediaPlayerElement_MediaPlayer, ppValue));
+    });
 }
 
 // Attached properties.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ScrollViewer.g.h"
 #include "PropertyMetadata.g.h"
 #include "ScrollBar.g.h"
@@ -869,11 +870,16 @@ _Check_return_ HRESULT ScrollViewer::get_IsInActiveDirectManipulationImpl(
 IFACEMETHODIMP ScrollViewer::get_HorizontalOffset(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     *pValue = MAX(m_xOffset, m_xMinOffset);
 
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_HorizontalOffset(
@@ -925,6 +931,9 @@ _Check_return_ HRESULT ScrollViewer::put_MinHorizontalOffset(
 IFACEMETHODIMP ScrollViewer::get_ViewportWidth(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -932,6 +941,8 @@ IFACEMETHODIMP ScrollViewer::get_ViewportWidth(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_ViewportWidth(
@@ -957,6 +968,9 @@ Cleanup:
 IFACEMETHODIMP ScrollViewer::get_ScrollableWidth(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
@@ -969,12 +983,17 @@ IFACEMETHODIMP ScrollViewer::get_ScrollableWidth(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Gets a value indicating ExtentWidth.
 IFACEMETHODIMP ScrollViewer::get_ExtentWidth(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -982,6 +1001,8 @@ IFACEMETHODIMP ScrollViewer::get_ExtentWidth(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_ExtentWidth(
@@ -1000,9 +1021,14 @@ Cleanup:
 IFACEMETHODIMP ScrollViewer::get_VerticalOffset(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pValue = MAX(m_yOffset, m_yMinOffset);
 
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_VerticalOffset(
@@ -1054,6 +1080,9 @@ _Check_return_ HRESULT ScrollViewer::put_MinVerticalOffset(
 IFACEMETHODIMP ScrollViewer::get_ViewportHeight(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -1061,6 +1090,8 @@ IFACEMETHODIMP ScrollViewer::get_ViewportHeight(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_ViewportHeight(
@@ -1086,6 +1117,9 @@ Cleanup:
 IFACEMETHODIMP ScrollViewer::get_ScrollableHeight(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
@@ -1098,12 +1132,17 @@ IFACEMETHODIMP ScrollViewer::get_ScrollableHeight(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Gets a value indicating the ExtentHeight.
 IFACEMETHODIMP ScrollViewer::get_ExtentHeight(
     _Out_ DOUBLE* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -1111,6 +1150,8 @@ IFACEMETHODIMP ScrollViewer::get_ExtentHeight(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::put_ExtentHeight(
@@ -1258,6 +1299,9 @@ _Check_return_ HRESULT ScrollViewer::UnhookTemplate()
 // Apply a template to the ScrollViewer.
 IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml::IDependencyObject> spElementRootAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spElementScrollContentPresenterDO;
@@ -1643,6 +1687,8 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handler for when the NoIndicator state's storyboard completes animating.
@@ -1661,6 +1707,9 @@ _In_opt_ IInspectable* pUnused2)
 IFACEMETHODIMP ScrollViewer::OnCreateAutomationPeer(
     _Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppAutomationPeer);
     *ppAutomationPeer = nullptr;
 
@@ -1730,6 +1779,8 @@ IFACEMETHODIMP ScrollViewer::OnCreateAutomationPeer(
     }
 
     return S_OK;
+
+    });
 }
 
 // Scrolls the view in the specified direction.
@@ -1940,6 +1991,9 @@ IFACEMETHODIMP ScrollViewer::MeasureOverride(
     // The desired size of the control.
     _Out_ wf::Size* pDesired) noexcept
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spChild;
     ctl::ComPtr<IScrollInfo> spScrollInfo;
@@ -2134,12 +2188,17 @@ Cleanup:
     }
 #endif // DM_DEBUG
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ScrollViewer::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue) noexcept
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ANCHORING_DEBUG_TRACE(L"SV[0x%p]: ArrangeOverride finalSize (%f %f)", this, finalSize.Width, finalSize.Height);
 
     ctl::ComPtr<xaml::IUIElement> child;
@@ -2344,12 +2403,17 @@ IFACEMETHODIMP ScrollViewer::ArrangeOverride(
 
     m_isAnchorElementDirty = true;
     return S_OK;
+
+    });
 }
 
 // GotFocus event handler.
 IFACEMETHODIMP ScrollViewer::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (IsRootScrollViewer())
     {
         return S_OK;
@@ -2381,12 +2445,17 @@ IFACEMETHODIMP ScrollViewer::OnGotFocus(
     }
 
     return S_OK;
+
+    });
 }
 
 // KeyDown event handler.
 IFACEMETHODIMP ScrollViewer::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
     BOOLEAN templatedParentHandlesScrolling = FALSE;
@@ -2487,12 +2556,17 @@ IFACEMETHODIMP ScrollViewer::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerPressed event handler.
 IFACEMETHODIMP ScrollViewer::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
     ctl::ComPtr<ixp::IPointerPointProperties> spPointerProperties;
@@ -2522,12 +2596,17 @@ IFACEMETHODIMP ScrollViewer::OnPointerPressed(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerReleased event handler.
 IFACEMETHODIMP ScrollViewer::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN handled = FALSE;
     BOOLEAN focused = FALSE;
@@ -2608,6 +2687,8 @@ IFACEMETHODIMP ScrollViewer::OnPointerReleased(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ScrollViewer::OnPointerPressedHandledEventsToo(
@@ -2667,6 +2748,9 @@ Cleanup:
 IFACEMETHODIMP ScrollViewer::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Mouse;
@@ -2692,12 +2776,17 @@ IFACEMETHODIMP ScrollViewer::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerMoved event handler.
 IFACEMETHODIMP ScrollViewer::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Mouse;
@@ -2731,12 +2820,17 @@ IFACEMETHODIMP ScrollViewer::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerExitedevent handler.
 IFACEMETHODIMP ScrollViewer::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Mouse;
@@ -2764,12 +2858,17 @@ IFACEMETHODIMP ScrollViewer::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // PointerWheelChanged event handler.
 IFACEMETHODIMP ScrollViewer::OnPointerWheelChanged(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IScrollInfo> spScrollInfo;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
@@ -2893,6 +2992,8 @@ IFACEMETHODIMP ScrollViewer::OnPointerWheelChanged(
 Cleanup:
     m_handleScrollInfoWheelEvent = TRUE;
     RRETURN(hr);
+
+    });
 }
 
 // Bring a child element into view.
@@ -6545,6 +6646,9 @@ Cleanup:
 IFACEMETHODIMP ScrollViewer::put_MaxZoomFactor(
     _In_ FLOAT value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (m_cLevelsFromRootCallForZoom == 0)
@@ -6556,6 +6660,8 @@ IFACEMETHODIMP ScrollViewer::put_MaxZoomFactor(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -10038,6 +10144,9 @@ IFACEMETHODIMP ScrollViewer::OnContentChanged(
     _In_ IInspectable* pOldContent,
     _In_ IInspectable* pNewContent)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ScrollViewerGenerated::OnContentChanged(pOldContent, pNewContent));
 
     if (m_trElementScrollContentPresenter)
@@ -10046,6 +10155,8 @@ IFACEMETHODIMP ScrollViewer::OnContentChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 //-------------------------------------------------------------------------

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Shadow_GUID "c7245d33-11c6-417b-9900-6701e8a61ffb"

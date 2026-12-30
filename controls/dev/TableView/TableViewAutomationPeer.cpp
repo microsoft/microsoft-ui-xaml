@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include "MuxcTraceLogging.h"
 #include "common.h"
 #include "TableView.h"
 #include "TableViewRow.h"
@@ -501,6 +502,9 @@ namespace
 
         int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> int32_t
+    {
+
             try
             {
                 auto const owner = m_table.get();
@@ -510,7 +514,9 @@ namespace
             {
                 return -1;
             }
-        }
+
+    });
+}
 
     private:
         void ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction action)

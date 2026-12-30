@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AppBarButton.g.h"
 #include "AppBarButtonAutomationPeer.g.h"
 #include "AppBarButtonTemplateSettings.g.h"
@@ -132,6 +133,9 @@ HRESULT AppBarButton::GetHasRightLabelImpl(_Out_ BOOLEAN* hasRightLabel)
 
 IFACEMETHODIMP AppBarButton::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonGenerated::OnPointerEntered(args));
 
     BOOLEAN isInOverflow = FALSE;
@@ -144,10 +148,15 @@ IFACEMETHODIMP AppBarButton::OnPointerEntered(_In_ xaml_input::IPointerRoutedEve
 
     IFC_RETURN(AppBarButtonHelpers::CloseSubMenusOnPointerEntered<AppBarButton>(this, this));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButton::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonGenerated::OnPointerExited(args));
 
     BOOLEAN isInOverflow = FALSE;
@@ -159,10 +168,15 @@ IFACEMETHODIMP AppBarButton::OnPointerExited(_In_ xaml_input::IPointerRoutedEven
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButton::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonGenerated::OnKeyDown(args));
 
     BOOLEAN isInOverflow = FALSE;
@@ -174,10 +188,15 @@ IFACEMETHODIMP AppBarButton::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* arg
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP AppBarButton::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonGenerated::OnKeyUp(args));
 
     BOOLEAN isInOverflow = FALSE;
@@ -189,6 +208,8 @@ IFACEMETHODIMP AppBarButton::OnKeyUp(_In_ xaml_input::IKeyRoutedEventArgs* args)
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_
@@ -261,10 +282,15 @@ HRESULT AppBarButton::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 // IsCompact property
 IFACEMETHODIMP AppBarButton::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(AppBarButtonHelpers::OnBeforeApplyTemplate<AppBarButton>(this));
     IFC_RETURN(AppBarButtonGenerated::OnApplyTemplate());
     IFC_RETURN(AppBarButtonHelpers::OnApplyTemplate<AppBarButton>(this));
     return S_OK;
+
+    });
 }
 
 // Sets the visual state to "Compact" or "FullSize" based on the value
@@ -351,6 +377,9 @@ _Check_return_ HRESULT AppBarButton::ChangeVisualState(_In_ bool useTransitions)
 // Create AppBarButtonAutomationPeer to represent the AppBarButton.
 IFACEMETHODIMP AppBarButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IAppBarButtonAutomationPeer> spAppBarButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IAppBarButtonAutomationPeerFactory> spAppBarButtonAPFactory;
@@ -368,6 +397,8 @@ IFACEMETHODIMP AppBarButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

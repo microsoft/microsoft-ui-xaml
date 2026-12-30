@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __PathSegmentCollection_GUID "452e14fe-10a1-40a4-b471-ea0ba769677d"

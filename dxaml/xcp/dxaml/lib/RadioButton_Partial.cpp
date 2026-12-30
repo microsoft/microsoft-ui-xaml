@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RadioButton.g.h"
 #include "RadioButtonAutomationPeer.g.h"
 #include "KeyboardNavigation.h"
@@ -195,6 +196,9 @@ Cleanup:
 
 IFACEMETHODIMP RadioButton::OnToggle()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spNewValue;
     ctl::ComPtr<wf::IReference<bool>> spNewValueReference;
@@ -205,6 +209,8 @@ IFACEMETHODIMP RadioButton::OnToggle()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -547,6 +553,9 @@ Cleanup:
 // Create RadioButtonAutomationPeer to represent the RadioButton.
 IFACEMETHODIMP RadioButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IRadioButtonAutomationPeer> spRadioButtonAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IRadioButtonAutomationPeerFactory> spRadioButtonAPFactory;
@@ -564,12 +573,17 @@ IFACEMETHODIMP RadioButton::OnCreateAutomationPeer(_Outptr_ xaml_automation_peer
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 RadioButton::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(RadioButtonGenerated::OnKeyDown(pArgs));
 
     BOOLEAN handled = FALSE;
@@ -605,6 +619,8 @@ RadioButton::OnKeyDown(
         IFC_RETURN(pArgs->put_Handled(handled));
     }
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

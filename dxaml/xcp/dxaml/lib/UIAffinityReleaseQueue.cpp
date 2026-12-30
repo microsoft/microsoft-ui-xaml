@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include <DependencyLocator.h>
 #include <GCInstrumentationAggregator.h>
 #include "UIAffinityReleaseQueue.h"
@@ -140,6 +141,9 @@ HRESULT UIAffinityReleaseQueue::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // This is called by the BudgetManager when we've requested time.
 IFACEMETHODIMP UIAffinityReleaseQueue::BuildTree(_Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN bCompletedCleanup = FALSE;
 
@@ -160,6 +164,8 @@ IFACEMETHODIMP UIAffinityReleaseQueue::BuildTree(_Out_ BOOLEAN* returnValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
@@ -414,8 +420,13 @@ Cleanup:
 // ITreeBuilder
 IFACEMETHODIMP UIAffinityReleaseQueue::ShutDownDeferredWork()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // We don't need to do anything here; DXamlCore already cleans up the queues.
     return S_OK;
+
+    });
 }
 
 // ITreeBuilder

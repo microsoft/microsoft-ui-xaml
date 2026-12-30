@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ModernCollectionBasePanel.g.h"
 
 using namespace DirectUI;
@@ -39,7 +40,12 @@ Cleanup:
 IFACEMETHODIMP ModernCollectionBasePanel::IsCollectionMutatingFast(
     _Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_transitionContextManager.IsCollectionMutatingFast(pReturnValue));
+
+    });
 }
 
 _Check_return_ HRESULT ModernCollectionBasePanel::GetChildTransitionBounds(

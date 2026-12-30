@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DesktopUtility.h"
 #include "ApplicationBarService.g.h"
 #include "XamlRoot.g.h"
@@ -132,6 +133,9 @@ _Check_return_ HRESULT XamlRoot::get_ContentIslandEnvironmentImpl(
 
 _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_CoordinateConverterImpl(_Outptr_ ixp::IContentCoordinateConverter** coordinateConverter)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *coordinateConverter = nullptr;
 
     if (auto xamlIsland = GetVisualTreeNoRef()->GetContentRootNoRef()->GetXamlIslandRootNoRef())
@@ -142,10 +146,15 @@ _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_CoordinateConverterImpl(_
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_ContentIslandImpl(_Outptr_result_maybenull_ ixp::IContentIsland** contentIsland)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *contentIsland = nullptr;
 
     if (auto xamlIsland = GetVisualTreeNoRef()->GetContentRootNoRef()->GetXamlIslandRootNoRef())
@@ -160,6 +169,8 @@ _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_ContentIslandImpl(_Outptr
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT XamlRoot::GetChangedEventSourceNoRef(_Outptr_ ChangedEventSourceType** ppEventSource)

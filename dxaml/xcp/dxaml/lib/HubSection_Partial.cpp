@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "HubSection.g.h"
 #include "HubSectionAutomationPeer.g.h"
 #include "Hub.g.h"
@@ -69,6 +70,9 @@ Cleanup:
 
 IFACEMETHODIMP HubSection::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IFrameworkElement> spHubHeaderPlaceHolderPart;
     ctl::ComPtr<IButton> spHeaderButtonPart;
@@ -142,6 +146,8 @@ IFACEMETHODIMP HubSection::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Fetches the Hub.Header height from the parent hub and sets this value on m_tpHubHeaderPlaceHolderPart.
@@ -286,6 +292,9 @@ _Check_return_ HRESULT HubSection::GetSeeMoreButtonPart(_Outptr_result_maybenull
 // Create HubSectionAutomationPeer to represent the HubSection.
 IFACEMETHODIMP HubSection::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IHubSectionAutomationPeer> spHubSectionAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IHubSectionAutomationPeerFactory> spHubSectionAPFactory;
@@ -303,6 +312,8 @@ IFACEMETHODIMP HubSection::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Callback for when the HubSection.Header property changes.

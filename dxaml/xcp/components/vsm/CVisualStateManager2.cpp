@@ -436,7 +436,8 @@ HRESULT __stdcall CVisualStateManager2::OnStoryboardCompleted(_In_ CDependencyOb
     }
 
     return S_OK;
-}
+
+    }
 
 HRESULT CVisualStateManager2::OnVisualStateGroupCollectionLeave(_In_ CVisualStateGroupCollection* groupCollection)
 {

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SelectorAutomationPeer.g.h"
 #include "Selector.g.h"
 #include "SelectionChangedEventArgs.g.h"
@@ -60,6 +61,9 @@ SelectorAutomationPeer::~SelectorAutomationPeer()
 
 IFACEMETHODIMP SelectorAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (patternInterface == xaml_automation_peers::PatternInterface_Selection)
     {
         ctl::ComPtr<xaml::IUIElement> owner;
@@ -80,12 +84,19 @@ IFACEMETHODIMP SelectorAutomationPeer::GetPatternCore(_In_ xaml_automation_peers
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP SelectorAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_List;
     RRETURN(S_OK);
+
+    });
 }
 
 //-------------------------------------------------------------------

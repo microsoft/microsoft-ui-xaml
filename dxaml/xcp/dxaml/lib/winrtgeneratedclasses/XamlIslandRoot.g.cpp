@@ -44,6 +44,8 @@ HRESULT DirectUI::XamlIslandRootGenerated::QueryInterfaceImpl(_In_ REFIID iid, _
 // Properties.
 IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::get_Content(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -51,18 +53,26 @@ IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::get_Content(_Outptr_result_may
     IFC(static_cast<XamlIslandRoot*>(this)->get_ContentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::put_Content(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<XamlIslandRoot*>(this)->put_ContentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::get_FocusController(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
 
     IUnknown* pValueCore = nullptr;
@@ -78,6 +88,8 @@ IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::get_FocusController(_Outptr_re
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -85,6 +97,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::SetScreenOffsetOverride(ABI::Windows::Foundation::Point offsetOnScreen)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -106,9 +120,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlIslandRoot_SetScreenOffsetOverride", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::XamlIslandRootGenerated::TrySetFocus(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -132,6 +150,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "XamlIslandRoot_TrySetFocus", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::XamlIslandRootFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -165,6 +185,8 @@ _Check_return_ HRESULT DirectUI::XamlIslandRootFactory::CheckActivationAllowed()
 // Static methods.
 IFACEMETHODIMP DirectUI::XamlIslandRootFactory::GetIslandFromElement(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_ ABI::Microsoft::UI::Xaml::Hosting::IXamlIslandRoot** ppResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -181,6 +203,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "XamlIslandRoot_GetIslandFromElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

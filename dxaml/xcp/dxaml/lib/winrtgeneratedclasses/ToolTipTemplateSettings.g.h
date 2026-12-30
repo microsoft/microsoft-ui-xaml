@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ToolTipTemplateSettings_GUID "18dd595b-4dc8-46ca-9b78-ca401c0c3d94"

@@ -43,12 +43,20 @@ HRESULT DirectUI::LineSegment::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
 // Properties.
 IFACEMETHODIMP DirectUI::LineSegment::get_Point(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::LineSegment_Point, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::LineSegment::put_Point(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::LineSegment_Point, value));
+    });
+
 }
 
 // Events.
@@ -76,7 +84,10 @@ HRESULT DirectUI::LineSegmentFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Dependency properties.
 IFACEMETHODIMP DirectUI::LineSegmentFactory::get_PointProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LineSegment_Point, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::LineSegment_Point, ppValue));
+    });
 }
 
 // Attached properties.

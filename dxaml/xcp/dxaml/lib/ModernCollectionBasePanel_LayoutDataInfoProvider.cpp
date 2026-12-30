@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ModernCollectionBasePanel.g.h"
 
 using namespace DirectUI;
@@ -25,45 +26,65 @@ void ModernCollectionBasePanel::LayoutDataInfoProvider::Uninitialize()
 IFACEMETHODIMP
 ModernCollectionBasePanel::LayoutDataInfoProvider::GetTotalItemCount(_Out_ INT* pReturnValue) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IModernCollectionBasePanel> spPanel;
     IFC(GetPanelRef(&spPanel));
     IFC(static_cast<ModernCollectionBasePanel*>(spPanel.Get())->GetTotalItemCountImpl(pReturnValue));
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::LayoutDataInfoProvider::GetTotalGroupCount(_Out_ INT* pReturnValue) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IModernCollectionBasePanel> spPanel;
     IFC(GetPanelRef(&spPanel));
     IFC(static_cast<ModernCollectionBasePanel*>(spPanel.Get())->GetTotalGroupCountImpl(pReturnValue));
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::LayoutDataInfoProvider::GetGroupInformationFromItemIndex(_In_ INT itemIndex, _Out_ INT* pIndexOfGroup, _Out_ INT* pIndexInsideGroup, _Out_ INT* pItemCountInGroup) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IModernCollectionBasePanel> spPanel;
     IFC(GetPanelRef(&spPanel));
     IFC(static_cast<ModernCollectionBasePanel*>(spPanel.Get())->GetGroupInformationFromItemIndexImpl(itemIndex, pIndexOfGroup, pIndexInsideGroup, pItemCountInGroup));
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::LayoutDataInfoProvider::GetGroupInformationFromGroupIndex(_In_ INT groupIndex, _Out_ INT* pStartItemIndex, _Out_ INT* pItemCountInGroup) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IModernCollectionBasePanel> spPanel;
     IFC(GetPanelRef(&spPanel));
     IFC(static_cast<ModernCollectionBasePanel*>(spPanel.Get())->GetGroupInformationFromGroupIndexImpl(groupIndex, pStartItemIndex, pItemCountInGroup));
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ HRESULT

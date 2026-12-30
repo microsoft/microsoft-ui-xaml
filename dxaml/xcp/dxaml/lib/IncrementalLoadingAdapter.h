@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -23,15 +24,25 @@ namespace DirectUI
         // ISupportIncrementalLoading interface
         IFACEMETHOD(get_HasMoreItems)(_Out_ BOOLEAN *value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(m_spCV->get_HasMoreItems(value));
-        }
+
+    });
+}
 
         IFACEMETHOD(LoadMoreItemsAsync)(
             _In_ UINT32 count, 
             _Outptr_ wf::IAsyncOperation<xaml_data::LoadMoreItemsResult> **operation) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(m_spCV->LoadMoreItemsAsync(count, operation));
-        }
+
+    });
+}
 
     public:
 

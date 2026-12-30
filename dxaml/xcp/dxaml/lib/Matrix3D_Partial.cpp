@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Matrix3D.g.h"
 
 using namespace DirectUI;
@@ -34,6 +35,9 @@ Matrix3DFactory::FromElements(
     DOUBLE m44,
     _Out_ xaml_media::Media3D::Matrix3D* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -57,6 +61,8 @@ Matrix3DFactory::FromElements(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -72,6 +78,9 @@ Matrix3DFactory::GetHasInverse(
     xaml_media::Media3D::Matrix3D target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -80,6 +89,8 @@ Matrix3DFactory::GetHasInverse(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -92,6 +103,9 @@ Cleanup:
 IFACEMETHODIMP
 Matrix3DFactory::get_Identity(_Out_ xaml_media::Media3D::Matrix3D* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     
     IFCPTR(pValue);
@@ -115,6 +129,8 @@ Matrix3DFactory::get_Identity(_Out_ xaml_media::Media3D::Matrix3D* pValue)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -130,6 +146,9 @@ Matrix3DFactory::GetIsIdentity(
     xaml_media::Media3D::Matrix3D target,
     _Out_ BOOLEAN* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pValue);
@@ -141,6 +160,8 @@ Matrix3DFactory::GetIsIdentity(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -155,6 +176,9 @@ Matrix3DFactory::Invert(
     xaml_media::Media3D::Matrix3D target,
     _Out_ xaml_media::Media3D::Matrix3D* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -167,6 +191,8 @@ Matrix3DFactory::Invert(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------
@@ -182,6 +208,9 @@ Matrix3DFactory::Multiply(
     xaml_media::Media3D::Matrix3D matrix2,
     _Out_ xaml_media::Media3D::Matrix3D* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -253,6 +282,8 @@ Matrix3DFactory::Multiply(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

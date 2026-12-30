@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemCollection.g.h"
 #include "ItemsControl.g.h"
 #include "CollectionViewManager.h"
@@ -86,6 +87,9 @@ IFACEMETHODIMP
 ItemCollection::First(
     _Outptr_result_maybenull_ wfc::IIterator<IInspectable*>** first)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if(ItemsSourceActive())
     {
         // The adapter projects the intermediate states of an opted-in Move or a multi-item change,
@@ -106,11 +110,16 @@ ItemCollection::First(
     {
         RRETURN(ItemCollectionGenerated::First(first));
     }
+
+    });
 }
 
 IFACEMETHODIMP
 ItemCollection::get_Size(_Out_ UINT* size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if(ItemsSourceActive() && m_tpItemsView)
     {
         RRETURN(m_tpItemsView->get_Size(size));
@@ -119,6 +128,8 @@ ItemCollection::get_Size(_Out_ UINT* size)
     {
         RRETURN(ItemCollectionGenerated::get_Size(size));
     }
+
+    });
 }
 
 IFACEMETHODIMP
@@ -126,6 +137,9 @@ ItemCollection::GetAt(
     UINT index,
     _Out_ IInspectable** item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (ItemsSourceActive() && m_tpItemsView)
     {
         RRETURN(m_tpItemsView->GetAt(index, item));
@@ -134,12 +148,17 @@ ItemCollection::GetAt(
     {
         RRETURN(ItemCollectionGenerated::GetAt(index, item));
     }
+
+    });
 }
 
 IFACEMETHODIMP
 ItemCollection::GetView(
     _Outptr_result_maybenull_ wfc::IVectorView<IInspectable*>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if(ItemsSourceActive() && m_tpItemsView)
     {
         if (view)
@@ -152,6 +171,8 @@ ItemCollection::GetView(
     {
         RRETURN(ItemCollectionGenerated::GetView(view));
     }
+
+    });
 }
 
 IFACEMETHODIMP
@@ -160,6 +181,9 @@ ItemCollection::IndexOf(
     _Out_ UINT* index,
     _Out_ BOOLEAN* found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if(ItemsSourceActive() && m_tpItemsView)
     {
         RRETURN(m_tpItemsView->IndexOf(value, index, found));
@@ -168,6 +192,8 @@ ItemCollection::IndexOf(
     {
         RRETURN(ItemCollectionGenerated::IndexOf(value, index, found));
     }
+
+    });
 }
 
 IFACEMETHODIMP
@@ -175,6 +201,9 @@ ItemCollection::SetAt(
     UINT index,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT size = 0;
 
@@ -193,6 +222,8 @@ ItemCollection::SetAt(
 Cleanup:
     m_bInItemChanging = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
@@ -200,6 +231,9 @@ ItemCollection::InsertAt(
     UINT index,
     _In_opt_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT size = 0;
 
@@ -221,11 +255,16 @@ ItemCollection::InsertAt(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 ItemCollection::RemoveAt(UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT size = 0;
 
@@ -245,11 +284,16 @@ ItemCollection::RemoveAt(UINT index)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 ItemCollection::Append(_In_opt_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT index = 0;
 
@@ -264,11 +308,16 @@ ItemCollection::Append(_In_opt_ IInspectable* item)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 ItemCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(CheckReentrancy());
     //TODO: Report Error ItemCollection_NotSupportedReadOnlyCollection
@@ -280,6 +329,8 @@ ItemCollection::Clear()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_

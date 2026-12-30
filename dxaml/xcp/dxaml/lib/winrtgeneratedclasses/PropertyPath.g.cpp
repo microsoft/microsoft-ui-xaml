@@ -43,7 +43,11 @@ HRESULT DirectUI::PropertyPathGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::PropertyPathGenerated::get_Path(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PropertyPath_Path, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PropertyPathGenerated::put_Path(_In_opt_ HSTRING value)
 {
@@ -74,12 +78,15 @@ HRESULT DirectUI::PropertyPathFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::PropertyPathFactory::CreateInstance(_In_opt_ HSTRING path, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyPath** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(path, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

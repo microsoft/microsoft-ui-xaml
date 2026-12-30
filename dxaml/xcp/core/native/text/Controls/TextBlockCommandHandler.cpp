@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBlockCommandHandler.h"
 #include "TextSelectionManager.h"
 
@@ -36,6 +37,9 @@ TextBlockCommandHandler::~TextBlockCommandHandler()
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT STDMETHODCALLTYPE TextBlockCommandHandler::Invoke(_In_opt_ wup::IUICommand *pCommand)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XINT32 id;
 
     IFC_RETURN(GetCommandId(pCommand, &id));
@@ -60,6 +64,8 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBlockCommandHandler::Invoke(_In_opt
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -72,6 +78,9 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBlockCommandHandler::Invoke(
     _In_ wf::IAsyncOperation<wup::IUICommand*> *pAsyncOperation,
     _In_ wf::AsyncStatus status)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     Microsoft::WRL::ComPtr<wup::IUICommand> spInvokedCommand;
 
     if (m_pTextBlock->GetSelectionManager() != NULL)
@@ -87,4 +96,6 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBlockCommandHandler::Invoke(
     }
 
     return S_OK;
+
+    });
 }

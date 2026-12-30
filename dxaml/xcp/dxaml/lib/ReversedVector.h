@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -28,8 +29,13 @@ public:
 
     IFACEMETHOD(First)(_Outptr_result_maybenull_ wfc::IIterator<IInspectable*> **first) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
 
     // Implement IVector
 
@@ -43,32 +49,67 @@ public:
     // he/she was just dealing with a normal vector.  So it's best to be clear right away this type isn't meant for that.
     IFACEMETHOD(GetView)(_Deref_out_opt_ wfc::IVectorView<IInspectable*> **returnValue) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(SetAt)(_In_ unsigned int index, _In_opt_ IInspectable* value) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(InsertAt)(_In_ unsigned int index, _In_opt_ IInspectable* value) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(RemoveAt)(_In_ unsigned int index) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(Append)(_In_ IInspectable* value) final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(RemoveAtEnd)() final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
     IFACEMETHOD(Clear)() final
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return E_NOTIMPL;
-    }
+
+    });
+}
 
     // IObservableVector
 

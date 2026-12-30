@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "StackPanel.g.h"
 #include "VirtualizingStackPanel.g.h"
 
@@ -180,6 +181,9 @@ Cleanup:
 IFACEMETHODIMP
 StackPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -196,6 +200,8 @@ StackPanel::add_HorizontalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -209,6 +215,9 @@ Cleanup:
 IFACEMETHODIMP
 StackPanel::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     HorizontalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -225,6 +234,8 @@ StackPanel::remove_HorizontalSnapPointsChanged(EventRegistrationToken tToken)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -238,6 +249,9 @@ Cleanup:
 IFACEMETHODIMP
 StackPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -254,6 +268,8 @@ StackPanel::add_VerticalSnapPointsChanged(_In_ wf::IEventHandler<IInspectable*>*
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------
@@ -267,6 +283,9 @@ Cleanup:
 IFACEMETHODIMP
 StackPanel::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     VerticalSnapPointsChangedEventSourceType* pEventSource = nullptr;
 
@@ -283,6 +302,8 @@ StackPanel::remove_VerticalSnapPointsChanged(EventRegistrationToken tToken)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //-------------------------------------------------------------------------

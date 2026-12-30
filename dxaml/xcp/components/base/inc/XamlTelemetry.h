@@ -4,6 +4,7 @@
 #pragma once
 
 #include <TraceLoggingInterop.h>
+#include <WinUIAbiTrace.h>
 
 // Uncomment to trace parser commands via ETW
 //#define TRACE_PARSER_COMMANDS 1
@@ -29,6 +30,23 @@ class XamlTelemetry final : public TelemetryBase
     IMPLEMENT_TELEMETRY_CLASS(XamlTelemetry, XamlTelemetryLogging);
 
 public:
+
+    DEFINE_TRACELOGGING_EVENT_PARAM10(AbiCall,
+        bool, IsStart,
+        uint64_t, ObjectPointer,
+        PCSTR, MethodName,
+        GUID, InvocationId,
+        GUID, ParentInvocationId,
+        uint32_t, HR,
+        uint64_t, CallerAddress,
+        bool, CallCompleted,
+        ULONG, CorrelationStatus,
+        bool, IsHResult,
+        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+    DEFINE_TRACELOGGING_EVENT_PARAM1(AbiCallCorrelationFailure,
+        ULONG, Status,
+        TraceLoggingLevel(WINEVENT_LEVEL_ERROR));
 
     // Calling into a public API
     DEFINE_TRACELOGGING_EVENT_PARAM4(PublicApiCall,

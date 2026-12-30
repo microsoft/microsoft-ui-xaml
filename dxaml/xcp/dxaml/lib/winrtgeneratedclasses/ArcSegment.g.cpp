@@ -43,48 +43,88 @@ HRESULT DirectUI::ArcSegment::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Properties.
 IFACEMETHODIMP DirectUI::ArcSegment::get_IsLargeArc(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ArcSegment_IsLargeArc, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::put_IsLargeArc(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ArcSegment_IsLargeArc, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::get_Point(_Out_ ABI::Windows::Foundation::Point* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ArcSegment_Point, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::put_Point(ABI::Windows::Foundation::Point value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ArcSegment_Point, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::get_RotationAngle(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ArcSegment_RotationAngle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::put_RotationAngle(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ArcSegment_RotationAngle, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::get_Size(_Out_ ABI::Windows::Foundation::Size* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ArcSegment_Size, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::put_Size(ABI::Windows::Foundation::Size value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ArcSegment_Size, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::get_SweepDirection(_Out_ ABI::Microsoft::UI::Xaml::Media::SweepDirection* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ArcSegment_SweepDirection, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ArcSegment::put_SweepDirection(ABI::Microsoft::UI::Xaml::Media::SweepDirection value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ArcSegment_SweepDirection, value));
+    });
+
 }
 
 // Events.
@@ -112,23 +152,38 @@ HRESULT DirectUI::ArcSegmentFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ArcSegmentFactory::get_PointProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_Point, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_Point, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ArcSegmentFactory::get_SizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_Size, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_Size, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ArcSegmentFactory::get_RotationAngleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_RotationAngle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_RotationAngle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ArcSegmentFactory::get_IsLargeArcProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_IsLargeArc, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_IsLargeArc, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ArcSegmentFactory::get_SweepDirectionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_SweepDirection, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ArcSegment_SweepDirection, ppValue));
+    });
 }
 
 // Attached properties.

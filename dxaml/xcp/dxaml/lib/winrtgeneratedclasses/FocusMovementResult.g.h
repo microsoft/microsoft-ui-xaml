@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FocusMovementResult_GUID "4a47dcbe-fbaf-4cf0-8702-6ac1f462a218"

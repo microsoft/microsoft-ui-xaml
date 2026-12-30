@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __StoryboardCollection_GUID "69098eb0-dc2c-4d6e-9742-1ac49b6fd9b2"

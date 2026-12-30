@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "IconSource.g.h"
 
@@ -23,20 +24,104 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IFontIconSource, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_FontFamily)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppValue) override { return This()->get_FontFamily(ppValue); }
-        IFACEMETHOD(put_FontFamily)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IFontFamily* pValue) override { return This()->put_FontFamily(pValue); }
-        IFACEMETHOD(get_FontSize)(_Out_ DOUBLE* pValue) override { return This()->get_FontSize(pValue); }
-        IFACEMETHOD(put_FontSize)(DOUBLE value) override { return This()->put_FontSize(value); }
-        IFACEMETHOD(get_FontStyle)(_Out_ ABI::Windows::UI::Text::FontStyle* pValue) override { return This()->get_FontStyle(pValue); }
-        IFACEMETHOD(put_FontStyle)(ABI::Windows::UI::Text::FontStyle value) override { return This()->put_FontStyle(value); }
-        IFACEMETHOD(get_FontWeight)(_Out_ ABI::Windows::UI::Text::FontWeight* pValue) override { return This()->get_FontWeight(pValue); }
-        IFACEMETHOD(put_FontWeight)(ABI::Windows::UI::Text::FontWeight value) override { return This()->put_FontWeight(value); }
-        IFACEMETHOD(get_Glyph)(_Out_ HSTRING* pValue) override { return This()->get_Glyph(pValue); }
-        IFACEMETHOD(put_Glyph)(_In_opt_ HSTRING value) override { return This()->put_Glyph(value); }
-        IFACEMETHOD(get_IsTextScaleFactorEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsTextScaleFactorEnabled(pValue); }
-        IFACEMETHOD(put_IsTextScaleFactorEnabled)(BOOLEAN value) override { return This()->put_IsTextScaleFactorEnabled(value); }
-        IFACEMETHOD(get_MirroredWhenRightToLeft)(_Out_ BOOLEAN* pValue) override { return This()->get_MirroredWhenRightToLeft(pValue); }
-        IFACEMETHOD(put_MirroredWhenRightToLeft)(BOOLEAN value) override { return This()->put_MirroredWhenRightToLeft(value); }
+        IFACEMETHOD(get_FontFamily)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_FontFamily(ppValue);
+            });
+        }
+        IFACEMETHOD(put_FontFamily)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IFontFamily* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_FontFamily(pValue);
+            });
+        }
+        IFACEMETHOD(get_FontSize)(_Out_ DOUBLE* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_FontSize(pValue);
+            });
+        }
+        IFACEMETHOD(put_FontSize)(DOUBLE value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_FontSize(value);
+            });
+        }
+        IFACEMETHOD(get_FontStyle)(_Out_ ABI::Windows::UI::Text::FontStyle* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_FontStyle(pValue);
+            });
+        }
+        IFACEMETHOD(put_FontStyle)(ABI::Windows::UI::Text::FontStyle value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_FontStyle(value);
+            });
+        }
+        IFACEMETHOD(get_FontWeight)(_Out_ ABI::Windows::UI::Text::FontWeight* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_FontWeight(pValue);
+            });
+        }
+        IFACEMETHOD(put_FontWeight)(ABI::Windows::UI::Text::FontWeight value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_FontWeight(value);
+            });
+        }
+        IFACEMETHOD(get_Glyph)(_Out_ HSTRING* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_Glyph(pValue);
+            });
+        }
+        IFACEMETHOD(put_Glyph)(_In_opt_ HSTRING value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_Glyph(value);
+            });
+        }
+        IFACEMETHOD(get_IsTextScaleFactorEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsTextScaleFactorEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsTextScaleFactorEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsTextScaleFactorEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_MirroredWhenRightToLeft)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_MirroredWhenRightToLeft(pValue);
+            });
+        }
+        IFACEMETHOD(put_MirroredWhenRightToLeft)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_MirroredWhenRightToLeft(value);
+            });
+        }
     };
 }
 #pragma endregion

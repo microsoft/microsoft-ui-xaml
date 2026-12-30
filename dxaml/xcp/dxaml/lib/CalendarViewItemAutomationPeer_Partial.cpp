@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarViewItemAutomationPeer.g.h"
 #include "CalendarViewItem.g.h"
 #include "CalendarView.g.h"
@@ -13,6 +14,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP CalendarViewItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -27,21 +31,33 @@ IFACEMETHODIMP CalendarViewItemAutomationPeer::GetPatternCore(_In_ xaml_automati
         IFC_RETURN(CalendarViewItemAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"CalendarViewItem")).CopyTo(pReturnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP CalendarViewItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_Button;
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarViewItemAutomationPeer::InvokeImpl()

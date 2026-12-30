@@ -43,12 +43,20 @@ HRESULT DirectUI::RotateTransform::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Properties.
 IFACEMETHODIMP DirectUI::RotateTransform::get_Angle(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RotateTransform_Angle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RotateTransform::put_Angle(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RotateTransform_Angle, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RotateTransform::get_AngleAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::RotateTransform::put_AngleAnimation(_In_opt_ II
 }
 IFACEMETHODIMP DirectUI::RotateTransform::get_CenterX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RotateTransform_CenterX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RotateTransform::put_CenterX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RotateTransform_CenterX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RotateTransform::get_CenterXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -77,12 +93,20 @@ _Check_return_ HRESULT DirectUI::RotateTransform::put_CenterXAnimation(_In_opt_ 
 }
 IFACEMETHODIMP DirectUI::RotateTransform::get_CenterY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RotateTransform_CenterY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RotateTransform::put_CenterY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RotateTransform_CenterY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::RotateTransform::get_CenterYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -118,17 +142,26 @@ HRESULT DirectUI::RotateTransformFactory::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RotateTransformFactory::get_CenterXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_CenterX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_CenterX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RotateTransformFactory::get_CenterYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_CenterY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_CenterY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RotateTransformFactory::get_AngleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_Angle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RotateTransform_Angle, ppValue));
+    });
 }
 
 

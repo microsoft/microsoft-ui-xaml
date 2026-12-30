@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -27,6 +28,9 @@ namespace ctl
         public:
         IFACEMETHODIMP QueryInterface(_In_ REFIID riid, _Outptr_ void** ppvObject) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IUnknown *pResult = NULL;
 
             if (InlineIsEqualGUID(riid, IID_IUnknown))
@@ -47,15 +51,25 @@ namespace ctl
             *ppvObject = (void*)pResult;
 
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) AddRef() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return InterlockedIncrement(&m_cRef);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             ULONG result = InterlockedDecrement(&m_cRef);
             if (result == 0)
             {
@@ -63,7 +77,9 @@ namespace ctl
             }
 
             return result;
-        }
+
+    });
+}
 
     private:
         ULONG m_cRef;
@@ -78,6 +94,9 @@ namespace ctl
 
         STDMETHODIMP QueryInterface(_In_ REFIID iid, _Outptr_ void ** ppvObject) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             IUnknown *pResult = NULL;
 
             if (InlineIsEqualGUID(iid, __uuidof(IInspectable)))
@@ -86,29 +105,46 @@ namespace ctl
             }
             else
             {
-                return implements<TINTERFACE>::QueryInterface(iid, ppvObject);
+                return implements::QueryInterface(iid, ppvObject);
             }
 
             pResult->AddRef();
             *ppvObject = (void*)pResult;
 
             return S_OK;
-        }
+
+    });
+}
 
         STDMETHODIMP GetRuntimeClassName(_Out_ HSTRING *pClassName) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *pClassName = nullptr;
             return S_OK;
-        }
+
+    });
+}
 
         STDMETHODIMP GetTrustLevel(_Out_ TrustLevel *trustLvl) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_NOTIMPL;
-        }
+
+    });
+}
 
         STDMETHODIMP GetIids(_Out_ ULONG *iidCount, _Outptr_ IID **iids) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             return E_NOTIMPL;
-        }
+
+    });
+}
     };
 }

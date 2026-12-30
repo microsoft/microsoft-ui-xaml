@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -117,20 +118,33 @@ namespace DirectUI
 
         IFACEMETHODIMP_(ULONG) AddRef() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             return InterlockedIncrement(&_refs);
-        }
+
+    });
+}
 
         IFACEMETHODIMP_(ULONG) Release() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
             ULONG cRefs = InterlockedDecrement(&_refs);
             if (cRefs == 0)
                 delete this;
 
             return cRefs;
-        }
+
+    });
+}
 
         IFACEMETHODIMP QueryInterface(REFIID riid, void** ppvObject) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             *ppvObject = NULL;
             if (InlineIsEqualGUID(riid, __uuidof(IUnknown))
                 || InlineIsEqualGUID(riid, __uuidof(IReferenceTrackerManager)))
@@ -143,7 +157,9 @@ namespace DirectUI
             {
                 return E_NOINTERFACE;
             }
-        }
+
+    });
+}
 
     public:
         // IReferenceTrackerManager

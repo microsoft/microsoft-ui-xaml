@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -2307,8 +2308,13 @@ namespace DirectUI
     public:
         STDMETHODIMP Invoke(_In_ IInspectable* pSender, _In_ IInspectable* pEventArgs) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(m_pClass->OnSnapPointsChanged(DMMotionTypePanX));
-        }
+
+    });
+}
 
     private:
         T* m_pClass;
@@ -2325,8 +2331,13 @@ namespace DirectUI
     public:
         STDMETHODIMP Invoke(_In_ IInspectable* pSender, _In_ IInspectable* pEventArgs) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(m_pClass->OnSnapPointsChanged(DMMotionTypePanY));
-        }
+
+    });
+}
 
     private:
         T* m_pClass;

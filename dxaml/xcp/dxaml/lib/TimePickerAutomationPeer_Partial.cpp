@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TimePickerAutomationPeer.g.h"
 #include "TimePicker.g.h"
 #include "localizedResource.h"
@@ -45,22 +46,35 @@ Cleanup:
 
 IFACEMETHODIMP TimePickerAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"TimePicker")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP TimePickerAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Group;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP TimePickerAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XUINT32 pLength = 0;
 
     IFC_RETURN(TimePickerAutomationPeerGenerated::GetNameCore(returnValue));
@@ -92,4 +106,6 @@ IFACEMETHODIMP TimePickerAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
     }
 
     return S_OK;
+
+    });
 }

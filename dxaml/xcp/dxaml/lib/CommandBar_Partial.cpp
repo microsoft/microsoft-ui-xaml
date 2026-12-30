@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CommandBar.g.h"
 #include "ItemCollection.g.h"
 #include "AppBarButton.g.h"
@@ -269,6 +270,9 @@ CommandBar::SetAccessKeyAutomationPropertyOnExpandButton()
 IFACEMETHODIMP
 CommandBar::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_tpSecondaryItemsControlPart)
     {
         DetachHandler(m_secondaryItemsControlLoadedEventHandler, m_tpSecondaryItemsControlPart);
@@ -307,7 +311,7 @@ CommandBar::OnApplyTemplate()
         UpdateOverflowButtonAutomationSetNumbers(0 /*sizeOfSet*/);
     }
 
-    IFC_RETURN(__super::OnApplyTemplate());
+    IFC_RETURN(CommandBarGenerated::OnApplyTemplate());
 
     ctl::ComPtr<xaml::IFrameworkElement> overflowContentRoot;
     IFC_RETURN(GetTemplatePart<xaml::IFrameworkElement>(STR_LEN_PAIR(L"OverflowContentRoot"), overflowContentRoot.ReleaseAndGetAddressOf()));
@@ -424,11 +428,16 @@ CommandBar::OnApplyTemplate()
     IFC_RETURN(UpdateVisualState());
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBar::MeasureOverride(wf::Size availableSize, _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // These should have been created during initialization.
     IFCEXPECT_RETURN(m_tpDynamicPrimaryCommands.Get());
     IFCEXPECT_RETURN(m_tpDynamicSecondaryCommands.Get());
@@ -439,10 +448,12 @@ CommandBar::MeasureOverride(wf::Size availableSize, _Out_ wf::Size* returnValue)
     }
     else
     {
-        IFC_RETURN(__super::MeasureOverride(availableSize, returnValue));
+        IFC_RETURN(CommandBarGenerated::MeasureOverride(availableSize, returnValue));
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -450,7 +461,10 @@ CommandBar::ArrangeOverride(
     wf::Size arrangeSize,
     _Out_ wf::Size* returnValue)
 {
-    IFC_RETURN(__super::ArrangeOverride(arrangeSize, returnValue));
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
+    IFC_RETURN(CommandBarGenerated::ArrangeOverride(arrangeSize, returnValue));
 
     // We need to wait until the measure pass is done and the new command containers
     // are generated before we restore focus. Note that the measure pass will measure
@@ -458,6 +472,8 @@ CommandBar::ArrangeOverride(
     // can't call RestoreCommandBarElementFocus at the end of CommandBar::MeasureOverride.
     IFC_RETURN(RestoreCommandBarElementFocus());
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT
@@ -665,8 +681,11 @@ CommandBar::ConfigureItemsControls()
 IFACEMETHODIMP
 CommandBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pArgs);
-    IFC_RETURN(__super::OnKeyDown(pArgs));
+    IFC_RETURN(CommandBarGenerated::OnKeyDown(pArgs));
 
     BOOLEAN isHandled = FALSE;
     IFC_RETURN(pArgs->get_Handled(&isHandled));
@@ -724,6 +743,8 @@ CommandBar::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

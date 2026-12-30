@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include <AKExport.h>
 #include <CoreWindow.h>
@@ -1133,12 +1134,17 @@ _Check_return_ HRESULT CJupiterWindow::OnCoreWindowSizeChanged(
 
 STDMETHODIMP CJupiterWindow::OnCoreWindowPositionChanged()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_pControl)
     {
         m_pControl->HandleWindowMessage(WM_MOVE, 0, 0, GetCoreWindowContentRootNoRef());
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CJupiterWindow::OnCoreWindowCharacterReceived(

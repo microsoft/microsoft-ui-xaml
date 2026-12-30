@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichTextBlockOverflowAutomationPeer.g.h"
 #include "RichTextBlockOverflow.g.h"
 #include "TextAdapter.g.h"
@@ -64,6 +65,9 @@ RichTextBlockOverflowAutomationPeer::~RichTextBlockOverflowAutomationPeer()
 
 IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Text)
@@ -96,19 +100,31 @@ IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetPatternCore(_In_ xaml_aut
 
 Cleanup:
     return hr;
+
+    });
 }
 
 IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"RichTextBlockOverflow")).CopyTo(returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetAutomationControlTypeCore(
     _Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_Text;
     return S_OK;
+
+    });
 }
 
 // We populate automation peer childrens from its block collection recursively
@@ -117,6 +133,9 @@ IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetAutomationControlTypeCore
 // overflowing to next RichTextOverflow if any
 IFACEMETHODIMP RichTextBlockOverflowAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT count = 0;
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -186,4 +205,6 @@ Cleanup:
         ReleaseInterface(*ppReturnValue);
     }
     return hr;
+
+    });
 }

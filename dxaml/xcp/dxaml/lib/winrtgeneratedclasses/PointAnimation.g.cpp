@@ -44,48 +44,88 @@ HRESULT DirectUI::PointAnimation::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::PointAnimation::get_By(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointAnimation_By, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::put_By(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointAnimation_By, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::get_EasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointAnimation_EasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::put_EasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointAnimation_EasingFunction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::get_EnableDependentAnimation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointAnimation_EnableDependentAnimation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::put_EnableDependentAnimation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointAnimation_EnableDependentAnimation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::get_From(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointAnimation_From, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::put_From(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointAnimation_From, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::get_To(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PointAnimation_To, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PointAnimation::put_To(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::Point>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PointAnimation_To, pValue));
+    });
+
 }
 
 // Events.
@@ -113,23 +153,38 @@ HRESULT DirectUI::PointAnimationFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PointAnimationFactory::get_FromProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_From, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_From, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PointAnimationFactory::get_ToProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_To, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_To, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PointAnimationFactory::get_ByProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_By, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_By, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PointAnimationFactory::get_EasingFunctionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_EasingFunction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_EasingFunction, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PointAnimationFactory::get_EnableDependentAnimationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_EnableDependentAnimation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PointAnimation_EnableDependentAnimation, ppValue));
+    });
 }
 
 // Attached properties.

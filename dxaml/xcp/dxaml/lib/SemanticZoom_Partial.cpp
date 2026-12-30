@@ -7,6 +7,7 @@
 //      gestures.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SemanticZoom.g.h"
 #include "SemanticZoomAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -253,6 +254,9 @@ Cleanup:
 // Get the view container template parts.
 IFACEMETHODIMP SemanticZoom::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IScrollViewer> spScrollViewer = NULL;
     ctl::ComPtr<IButton> spZoomOutButton = NULL;
@@ -553,6 +557,8 @@ Cleanup:
     m_isPendingViewChange = FALSE;
     m_isInitializing = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // brings the alternate view into layout.
@@ -1194,6 +1200,9 @@ _Check_return_ HRESULT SemanticZoom::AutomationReparentPresenters(
 // Create SemanticZoomAutomationPeer to represent the SemanticZoom.
 IFACEMETHODIMP SemanticZoom::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::ISemanticZoomAutomationPeer> spSemanticZoomAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::ISemanticZoomAutomationPeerFactory> spSemanticZoomAPFactory;
@@ -1215,12 +1224,17 @@ IFACEMETHODIMP SemanticZoom::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handles when a key is pressed down on the SemanticZoom.
 IFACEMETHODIMP SemanticZoom::OnKeyDown(
     _In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -1278,12 +1292,17 @@ IFACEMETHODIMP SemanticZoom::OnKeyDown(
 Cleanup:
     m_isProcessingKeyboardInput = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // Handles when the mouse wheel spins to change active views.
 IFACEMETHODIMP SemanticZoom::OnPointerWheelChanged(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isHandled = FALSE;
 
@@ -1375,6 +1394,8 @@ IFACEMETHODIMP SemanticZoom::OnPointerWheelChanged(
     m_emulatingGesture = FALSE;
     m_isProcessingPointerInput = FALSE;
     RRETURN(hr);
+
+    });
 }
 
 // clamps a value to be within a min and max value
@@ -2321,6 +2342,9 @@ IFACEMETHODIMP
 SemanticZoom::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pArgs);
@@ -2355,6 +2379,8 @@ SemanticZoom::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Shows the ZoomOutButton.

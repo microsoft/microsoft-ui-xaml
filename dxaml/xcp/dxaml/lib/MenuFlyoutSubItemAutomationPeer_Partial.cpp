@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "MenuFlyoutSubItemAutomationPeer.g.h"
 #include "MenuFlyoutSubItem.g.h"
 #include "MenuFlyoutPresenter.g.h"
@@ -12,6 +13,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP MenuFlyoutSubItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = nullptr;
 
@@ -25,21 +29,33 @@ IFACEMETHODIMP MenuFlyoutSubItemAutomationPeer::GetPatternCore(_In_ xaml_automat
         IFC_RETURN(MenuFlyoutSubItemAutomationPeerGenerated::GetPatternCore(patternInterface, ppReturnValue));
     }
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutSubItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     IFC_RETURN(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"MenuFlyoutSubItem")).CopyTo(pReturnValue));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP MenuFlyoutSubItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(pReturnValue);
     *pReturnValue = xaml_automation_peers::AutomationControlType_MenuItem;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT DirectUI::MenuFlyoutSubItemAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* returnValue)

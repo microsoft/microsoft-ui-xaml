@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarView.g.h"
 #include "CalendarViewDayItem.g.h"
 #include "CalendarViewItem.g.h"
@@ -24,6 +25,9 @@ using namespace DirectUISynonyms;
 IFACEMETHODIMP CalendarView::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     boolean isHandled = false;
     bool handled = false;
     ctl::ComPtr<IKeyRoutedEventArgs> spKeyDownArgsFromCalendarItem;
@@ -154,6 +158,8 @@ IFACEMETHODIMP CalendarView::OnKeyDown(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT CalendarView::OnKeyboardNavigation(

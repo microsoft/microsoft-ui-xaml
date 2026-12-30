@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RichEditOleCallback.h"
 #include "RootScale.h"
 #include "TextBoxBase.h"
@@ -70,6 +71,9 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryInterface(
     _Outptr_ void **ppObject
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = E_NOINTERFACE;
     *ppObject = NULL;
 
@@ -86,6 +90,8 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryInterface(
     }
 
     return hr;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -96,7 +102,12 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryInterface(
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE RichEditOleCallback::AddRef()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     return ++m_referenceCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -107,6 +118,9 @@ ULONG STDMETHODCALLTYPE RichEditOleCallback::AddRef()
 //---------------------------------------------------------------------------
 ULONG STDMETHODCALLTYPE RichEditOleCallback::Release()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     ASSERT(m_referenceCount > 0);
 
     XUINT32 referenceCount = --m_referenceCount;
@@ -117,6 +131,8 @@ ULONG STDMETHODCALLTYPE RichEditOleCallback::Release()
     }
 
     return referenceCount;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -130,8 +146,13 @@ ULONG STDMETHODCALLTYPE RichEditOleCallback::Release()
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::ContextSensitiveHelp(BOOL fEnterMode)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(FALSE);
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -145,7 +166,12 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::ContextSensitiveHelp(BOOL fEnterM
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::DeleteObject(LPOLEOBJECT lpoleobj)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(S_OK);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -157,8 +183,13 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::DeleteObject(LPOLEOBJECT lpoleobj
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetClipboardData(CHARRANGE *pchrg, DWORD reco, LPDATAOBJECT *plpdataobj)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // E_NOTIMPL instructs RichEdit to build its own default IDataObject.
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -174,6 +205,9 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetContextMenu(
     _In_ HMENU *phmenu
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // TODO: remove these declarations once latest RichEdit.h is published.
     struct GetContextMenuEx
     {
@@ -274,6 +308,8 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetContextMenu(
         showSelectAll));
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -287,8 +323,13 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetContextMenu(
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetDragDropEffect(BOOL fDrag, DWORD grfKeyState, LPDWORD pdwEffect)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(FALSE);
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -302,8 +343,13 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetDragDropEffect(BOOL fDrag, DWO
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetInPlaceContext(LPOLEINPLACEFRAME *plpFrame, LPOLEINPLACEUIWINDOW *plpDoc, LPOLEINPLACEFRAMEINFO lpFrameInfo)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(FALSE);
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -318,10 +364,15 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetInPlaceContext(LPOLEINPLACEFRA
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetNewStorage(LPSTORAGE *plpstg)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Return E_NOTIMPL for now till RichEdit implements D2D rendering
     // callbacks for OLE objects. Currently, any objects other than images
     // in native image format are not D2D aware.
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -333,8 +384,13 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::GetNewStorage(LPSTORAGE *plpstg)
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryAcceptData(LPDATAOBJECT lpdataobj, CLIPFORMAT *pcfFormat, DWORD reco, BOOL fReally, HGLOBAL hMetaPict)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Tell RichEdit to fall back to its default behavior by returning E_NOTIMPL.
     return E_NOTIMPL;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -349,7 +405,12 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryAcceptData(LPDATAOBJECT lpda
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryInsertObject(LPCLSID lpclsid, LPSTORAGE lpstg, LONG cp)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -363,8 +424,13 @@ HRESULT STDMETHODCALLTYPE RichEditOleCallback::QueryInsertObject(LPCLSID lpclsid
 //---------------------------------------------------------------------------
 HRESULT STDMETHODCALLTYPE RichEditOleCallback::ShowContainerUI(BOOL fShow)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(FALSE);
     return E_NOTIMPL;
+
+    });
 }
 
 bool RichEditOleCallback::ClipboardContainsBitmap()

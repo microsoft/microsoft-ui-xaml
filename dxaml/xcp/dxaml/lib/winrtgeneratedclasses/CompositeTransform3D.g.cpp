@@ -43,12 +43,20 @@ HRESULT DirectUI::CompositeTransform3D::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_CenterX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_CenterX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_CenterXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -60,12 +68,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_CenterXAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_CenterY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_CenterY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_CenterYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -77,12 +93,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_CenterYAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_CenterZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_CenterZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_CenterZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_CenterZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -94,12 +118,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_CenterZAnimation(_In_
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_RotationX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_RotationX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_RotationXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -111,12 +143,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_RotationXAnimation(_I
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_RotationY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_RotationY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_RotationYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -128,12 +168,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_RotationYAnimation(_I
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_RotationZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_RotationZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_RotationZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_RotationZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -145,12 +193,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_RotationZAnimation(_I
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_ScaleX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_ScaleX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_ScaleXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -162,12 +218,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_ScaleXAnimation(_In_o
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_ScaleY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_ScaleY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_ScaleYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -179,12 +243,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_ScaleYAnimation(_In_o
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_ScaleZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_ScaleZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_ScaleZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_ScaleZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -196,12 +268,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_ScaleZAnimation(_In_o
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_TranslateX(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateX, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_TranslateX(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateX, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_TranslateXAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -213,12 +293,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_TranslateXAnimation(_
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_TranslateY(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateY, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_TranslateY(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateY, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_TranslateYAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -230,12 +318,20 @@ _Check_return_ HRESULT DirectUI::CompositeTransform3D::put_TranslateYAnimation(_
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::get_TranslateZ(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateZ, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::CompositeTransform3D::put_TranslateZ(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform3D_TranslateZ, value));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CompositeTransform3D::get_TranslateZAnimation(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -271,62 +367,98 @@ HRESULT DirectUI::CompositeTransform3DFactory::QueryInterfaceImpl(_In_ REFIID ii
 // Dependency properties.
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_CenterXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_CenterYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_CenterZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_CenterZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_RotationXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_RotationYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_RotationZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_RotationZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_ScaleXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_ScaleYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_ScaleZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_ScaleZ, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_TranslateXProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateX, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateX, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_TranslateYProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateY, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateY, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::CompositeTransform3DFactory::get_TranslateZProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateZ, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CompositeTransform3D_TranslateZ, ppValue));
+    });
 }
 
 

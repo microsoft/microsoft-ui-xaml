@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutomationElementIdentifiers.h"
 #include "AutomationProperty.g.h"
 
@@ -369,6 +370,9 @@ HRESULT DirectUI::AutomationElementIdentifiers::get_CultureProperty(_Outptr_ xam
 #if XCP_MONITOR
 IFACEMETHODIMP DirectUI::AutomationElementIdentifiers::Close()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     m_spAcceleratorKeyProperty.Reset();
     m_spAccessKeyProperty.Reset();
     m_spAutomationIdProperty.Reset();
@@ -408,5 +412,7 @@ IFACEMETHODIMP DirectUI::AutomationElementIdentifiers::Close()
     m_HeadingLevelProperty.Reset();
     m_isDialogProperty.Reset();
     return S_OK;
+
+    });
 }
 #endif

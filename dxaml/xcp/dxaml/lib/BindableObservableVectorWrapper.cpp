@@ -11,6 +11,7 @@
 //      on the source.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "BindableObservableVectorWrapper.h"
 #include "ErrorInfo.h"
 #include "TrackerCollections.h"
@@ -67,6 +68,9 @@ HRESULT BindableObservableVectorWrapper::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 
 IFACEMETHODIMP BindableObservableVectorWrapper::GetAt(unsigned index, _Out_ IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (!IsProjecting())
     {
         return BindableVectorWrapper::GetAt(index, item);
@@ -84,10 +88,15 @@ IFACEMETHODIMP BindableObservableVectorWrapper::GetAt(unsigned index, _Out_ IIns
     IFC_RETURN(GetProjectedItem(index, &value));
     IFC_RETURN(CheckProjectedSourceUnchanged());
     return value.CopyTo(item);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (!IsProjecting())
     {
         return BindableVectorWrapper::get_Size(size);
@@ -97,11 +106,16 @@ IFACEMETHODIMP BindableObservableVectorWrapper::get_Size(_Out_ unsigned *size)
     IFC_RETURN(CheckProjectedSourceUnchanged());
     *size = GetProjectedSize();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::GetView(
     _Outptr_result_maybenull_ wfc::IVectorView<IInspectable *> **view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Only INCC can emit Move; preserve the source's own view for IBindableObservableVector-only sources.
     if (!m_rangeView && (!m_tpINCC || !OptionalChangeState::IsCollectionMoveNotificationsEnabled()))
     {
@@ -116,6 +130,8 @@ IFACEMETHODIMP BindableObservableVectorWrapper::GetView(
     result.Cast<TrackerView<IInspectable *>>()->SetCollection(this);
     *view = result.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::IndexOf(
@@ -123,6 +139,9 @@ IFACEMETHODIMP BindableObservableVectorWrapper::IndexOf(
     _Out_ unsigned *index,
     _Out_ boolean *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (!IsProjecting())
     {
         return BindableVectorWrapper::IndexOf(value, index, found);
@@ -221,10 +240,15 @@ IFACEMETHODIMP BindableObservableVectorWrapper::IndexOf(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::First(_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // This wrapper also handles IBindableObservableVector without INCC. Such sources cannot
     // emit Move and must retain their original iterator semantics, even with the opt-in enabled.
     if (!m_rangeView && (!m_tpINCC || !OptionalChangeState::IsCollectionMoveNotificationsEnabled()))
@@ -240,42 +264,74 @@ IFACEMETHODIMP BindableObservableVectorWrapper::First(_Outptr_ wfc::IIterator<II
     result.Cast<TrackerIterator<IInspectable *>>()->SetCollection(this);
     *value = result.Detach();
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::SetAt(unsigned index, _In_opt_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::SetAt(index, item);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::InsertAt(unsigned index, _In_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::InsertAt(index, item);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::RemoveAt(unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::RemoveAt(index);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::Append(_In_opt_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::Append(item);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::RemoveAtEnd();
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckProjectionReentrancy());
     return BindableVectorWrapper::Clear();
+
+    });
 }
 
 UINT BindableObservableVectorWrapper::GetProjectedSize() const
@@ -323,6 +379,9 @@ IFACEMETHODIMP BindableObservableVectorWrapper::add_VectorChanged(
     _In_ wfc::VectorChangedEventHandler<IInspectable *> *pHandler,
     _Out_ EventRegistrationToken *token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(pHandler, "handler");
@@ -333,17 +392,27 @@ IFACEMETHODIMP BindableObservableVectorWrapper::add_VectorChanged(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP BindableObservableVectorWrapper::remove_VectorChanged(
     EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(m_vectorChangedHandlers.RemoveHandler(token));
+
+    });
 }
 
 // ISupportIncrementalLoading
 IFACEMETHODIMP BindableObservableVectorWrapper::get_HasMoreItems(_Out_ boolean *value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(value, "value");
@@ -360,6 +429,8 @@ IFACEMETHODIMP BindableObservableVectorWrapper::get_HasMoreItems(_Out_ boolean *
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 
@@ -367,6 +438,9 @@ IFACEMETHODIMP BindableObservableVectorWrapper::LoadMoreItemsAsync(
     _In_ UINT32 count,
     _Outptr_ wf::IAsyncOperation<xaml_data::LoadMoreItemsResult> **operation)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_NOTNULL(operation, "operation");
@@ -384,6 +458,8 @@ IFACEMETHODIMP BindableObservableVectorWrapper::LoadMoreItemsAsync(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 

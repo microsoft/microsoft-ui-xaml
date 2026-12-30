@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __InputScopeNameCollection_GUID "ec5da8a5-5da2-450b-bcd4-2713b7496ead"

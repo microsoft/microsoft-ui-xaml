@@ -5,6 +5,7 @@
 //      A transaction-based selection tracker.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Selection.h"
 
 using namespace DirectUI;
@@ -734,6 +735,9 @@ IFACEMETHODIMP
 Selection::InternalSelectedItemsStorage::RemoveAt(
     _In_ UINT position)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCEXPECTRC(position < m_indexlist.size(), E_BOUNDS);
@@ -742,17 +746,24 @@ Selection::InternalSelectedItemsStorage::RemoveAt(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 Selection::InternalSelectedItemsStorage::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     m_indexlist.clear();
     IFC(TrackerCollection::Clear());
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 #pragma endregion

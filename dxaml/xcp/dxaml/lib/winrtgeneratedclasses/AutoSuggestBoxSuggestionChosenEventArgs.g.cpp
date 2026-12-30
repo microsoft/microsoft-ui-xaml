@@ -43,7 +43,11 @@ HRESULT DirectUI::AutoSuggestBoxSuggestionChosenEventArgs::QueryInterfaceImpl(_I
 // Properties.
 IFACEMETHODIMP DirectUI::AutoSuggestBoxSuggestionChosenEventArgs::get_SelectedItem(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::AutoSuggestBoxSuggestionChosenEventArgs_SelectedItem, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::AutoSuggestBoxSuggestionChosenEventArgs::put_SelectedItem(_In_opt_ IInspectable* pValue)
 {

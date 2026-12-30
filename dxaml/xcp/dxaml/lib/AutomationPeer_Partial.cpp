@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "AutomationCValue.h"
 #include "UiaWrapper.h"
 #include "AutomationPeer.g.h"
@@ -716,6 +717,9 @@ _Check_return_ HRESULT AutomationPeer::IsDialogCoreImpl(_Out_ BOOLEAN* returnVal
 
 IFACEMETHODIMP DirectUI::AutomationPeer::get_EventsSource(_Outptr_ xaml_automation_peers::IAutomationPeer** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pValue = m_tpEventsSource.Get();
     if(*pValue)
     {
@@ -723,10 +727,15 @@ IFACEMETHODIMP DirectUI::AutomationPeer::get_EventsSource(_Outptr_ xaml_automati
     }
 
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP DirectUI::AutomationPeer::put_EventsSource(_In_ xaml_automation_peers::IAutomationPeer* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CDependencyObject* pCurrentAutomationPeer = NULL;
     CDependencyObject* pEventsSourceAutomationPeer = NULL;
 
@@ -739,6 +748,8 @@ IFACEMETHODIMP DirectUI::AutomationPeer::put_EventsSource(_In_ xaml_automation_p
     // Making sure that setting EventsSource null gets transferred to Core.
     static_cast<CAutomationPeer*>(pCurrentAutomationPeer)->SetAPEventsSource(static_cast<CAutomationPeer*>(pEventsSourceAutomationPeer));
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT AutomationPeer::GetParentImpl(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue)

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __KeyboardAcceleratorCollection_GUID "d7c34d6a-076e-466f-84f6-7d8af5585b9f"

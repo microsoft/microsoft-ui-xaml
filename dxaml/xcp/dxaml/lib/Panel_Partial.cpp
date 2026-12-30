@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Panel.g.h"
 #include "ListViewBase.g.h"
 
@@ -126,6 +127,9 @@ IFACEMETHODIMP
 Panel::get_Children(
     _Outptr_ wfc::IVector<xaml::UIElement*>** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (!m_tpChildren)
@@ -139,4 +143,6 @@ Panel::get_Children(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }

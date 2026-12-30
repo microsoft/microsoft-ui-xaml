@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "ContentPresenter.g.h"
 #include "IScrollInfo.g.h"

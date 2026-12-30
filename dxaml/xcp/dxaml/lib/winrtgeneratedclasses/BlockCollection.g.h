@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __BlockCollection_GUID "609e3823-be19-4d04-aab8-2c028308f9be"

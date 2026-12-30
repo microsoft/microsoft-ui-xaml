@@ -44,6 +44,8 @@ HRESULT DirectUI::ListViewBaseItemAutomationPeerGenerated::QueryInterfaceImpl(_I
 // Properties.
 IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_DropEffect(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -51,9 +53,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_DropEffect
     IFC(static_cast<ListViewBaseItemAutomationPeer*>(this)->get_DropEffectImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_DropEffects(_Out_ UINT* pCount, _Out_writes_to_ptr_(*pCount) HSTRING** pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -61,9 +67,13 @@ IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_DropEffect
     IFC(static_cast<ListViewBaseItemAutomationPeer*>(this)->get_DropEffectsImpl(pCount, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_IsGrabbed(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -71,6 +81,8 @@ IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::get_IsGrabbed(
     IFC(static_cast<ListViewBaseItemAutomationPeer*>(this)->get_IsGrabbedImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -78,6 +90,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::ListViewBaseItemAutomationPeerGenerated::GetGrabbedItems(_Out_ UINT* pReturnValueCount, _Out_writes_to_ptr_(*pReturnValueCount) ABI::Microsoft::UI::Xaml::Automation::Provider::IIRawElementProviderSimple*** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -94,6 +108,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ListViewBaseItemAutomationPeer_GetGrabbedItems", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "RadioButtonAutomationPeer.g.h"
 #include "RadioButton.g.h"
 
@@ -58,6 +59,9 @@ RadioButtonAutomationPeer::~RadioButtonAutomationPeer()
 
 IFACEMETHODIMP RadioButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_SelectionItem)
@@ -71,22 +75,34 @@ IFACEMETHODIMP RadioButtonAutomationPeer::GetPatternCore(_In_ xaml_automation_pe
     }
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RadioButtonAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"RadioButton")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP RadioButtonAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_RadioButton;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT RadioButtonAutomationPeer::SelectImpl()

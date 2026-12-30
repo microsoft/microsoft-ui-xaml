@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "XamlIsland.g.h"
 #include "WindowsXamlManager_Partial.h"
 
@@ -330,6 +331,9 @@ _Check_return_ HRESULT XamlIsland::put_ShouldConstrainPopupsToWorkAreaImpl(_In_o
 // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
 IFACEMETHODIMP XamlIsland::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush **systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ARG_VALIDRETURNPOINTER(systemBackdropBrush);
     *systemBackdropBrush = nullptr;
 
@@ -343,10 +347,15 @@ IFACEMETHODIMP XamlIsland::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Win
     IFC_RETURN(compositionSupportsSystemBackdrop->get_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP XamlIsland::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush *systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
 
     ctl::ComPtr<ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop> compositionSupportsSystemBackdrop;
@@ -357,6 +366,8 @@ IFACEMETHODIMP XamlIsland::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composi
     IFC_RETURN(compositionSupportsSystemBackdrop->put_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT XamlIsland::get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop **iSystemBackdrop)
@@ -413,6 +424,9 @@ _Check_return_ xaml_hosting::IXamlIslandRoot* XamlIsland::GetXamlIslandRootNoRef
 
 IFACEMETHODIMP XamlIsland::Close()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_bClosed)
     {
         return S_OK;
@@ -485,6 +499,8 @@ IFACEMETHODIMP XamlIsland::Close()
     }
 
     return S_OK;
+
+    });
 }
 
 void XamlIsland::ReleaseContentIslandResources()

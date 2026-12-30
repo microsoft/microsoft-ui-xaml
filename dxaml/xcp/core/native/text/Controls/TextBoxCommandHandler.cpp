@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TextBoxCommandHandler.h"
 #include "localizedResource.h"
 
@@ -36,6 +37,9 @@ TextBoxCommandHandler::~TextBoxCommandHandler()
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT STDMETHODCALLTYPE TextBoxCommandHandler::Invoke(_In_opt_ wup::IUICommand *pCommand)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XINT32 id;
 
     IFC_RETURN(GetCommandId(pCommand, &id));
@@ -72,6 +76,8 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBoxCommandHandler::Invoke(_In_opt_ 
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -84,6 +90,9 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBoxCommandHandler::Invoke(
         _In_ wf::IAsyncOperation<wup::IUICommand*> *pAsyncOperation,
         _In_ wf::AsyncStatus status)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     Microsoft::WRL::ComPtr<wup::IUICommand> spInvokedCommand;
 
     if (m_pTextBox->GetView())
@@ -99,4 +108,6 @@ _Check_return_ HRESULT STDMETHODCALLTYPE TextBoxCommandHandler::Invoke(
     }
 
     return S_OK;
+
+    });
 }

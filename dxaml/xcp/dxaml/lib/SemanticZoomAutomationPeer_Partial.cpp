@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SemanticZoomAutomationPeer.g.h"
 #include "SemanticZoom.g.h"
 
@@ -58,6 +59,9 @@ SemanticZoomAutomationPeer::~SemanticZoomAutomationPeer()
 
 IFACEMETHODIMP SemanticZoomAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     if (patternInterface == xaml_automation_peers::PatternInterface_Toggle)
@@ -72,22 +76,34 @@ IFACEMETHODIMP SemanticZoomAutomationPeer::GetPatternCore(_In_ xaml_automation_p
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SemanticZoomAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"SemanticZoom")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP SemanticZoomAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_SemanticZoom;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT SemanticZoomAutomationPeer::ToggleImpl()
@@ -163,6 +179,9 @@ Cleanup:
 
 IFACEMETHODIMP SemanticZoomAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<xaml::IUIElement> spOwner;
@@ -188,5 +207,7 @@ IFACEMETHODIMP SemanticZoomAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 

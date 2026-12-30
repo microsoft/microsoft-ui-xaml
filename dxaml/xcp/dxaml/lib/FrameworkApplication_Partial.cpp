@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "FrameworkApplication.g.h"
 #include <MuxActivationFactory.h>
 #include "DebugSettings.g.h"
@@ -272,12 +273,22 @@ _Check_return_ HRESULT FrameworkApplicationFactory::EnableFailFastOnStowedExcept
 
 IFACEMETHODIMP FrameworkApplication::add_UnhandledException(_In_ xaml::IUnhandledExceptionEventHandler* pValue, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_UnhandledExceptionEventSource.Add(pValue, pToken);
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::remove_UnhandledException(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_UnhandledExceptionEventSource.Remove(token);
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE 
@@ -285,13 +296,23 @@ FrameworkApplication::add_ResourceManagerRequested(
     _In_ wf::ITypedEventHandler<IInspectable*, xaml::ResourceManagerRequestedEventArgs*>* pValue, 
     _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_resourceManagerRequestedEventSource.Add(pValue, pToken);
+
+    });
 }
 
 _Check_return_ HRESULT STDMETHODCALLTYPE 
 FrameworkApplication::remove_ResourceManagerRequested(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return m_resourceManagerRequestedEventSource.Remove(token);
+
+    });
 }
 
 _Check_return_ HRESULT GetCoreApplication(_Outptr_ wac::ICoreApplication** ppCoreApp)
@@ -306,6 +327,9 @@ _Check_return_ HRESULT GetCoreApplicationExit(_Outptr_ wac::ICoreApplicationExit
 
 IFACEMETHODIMP FrameworkApplication::add_Suspending(_In_ xaml::ISuspendingEventHandler* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -315,10 +339,15 @@ IFACEMETHODIMP FrameworkApplication::add_Suspending(_In_ xaml::ISuspendingEventH
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::remove_Suspending(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     // Task 31111854: FrameworkApplication::add_Suspending/remove_Suspending have invalid WinRT behavior
@@ -332,10 +361,15 @@ IFACEMETHODIMP FrameworkApplication::remove_Suspending(EventRegistrationToken to
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::add_Resuming(_In_ wf::IEventHandler<IInspectable*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -345,10 +379,15 @@ IFACEMETHODIMP FrameworkApplication::add_Resuming(_In_ wf::IEventHandler<IInspec
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::remove_Resuming(EventRegistrationToken token)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -358,10 +397,15 @@ IFACEMETHODIMP FrameworkApplication::remove_Resuming(EventRegistrationToken toke
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::add_LeavingBackground(_In_ xaml::ILeavingBackgroundEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -371,10 +415,15 @@ IFACEMETHODIMP FrameworkApplication::add_LeavingBackground(_In_ xaml::ILeavingBa
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::remove_LeavingBackground(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -384,10 +433,15 @@ IFACEMETHODIMP FrameworkApplication::remove_LeavingBackground(EventRegistrationT
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::add_EnteredBackground(_In_ xaml::IEnteredBackgroundEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -397,10 +451,15 @@ IFACEMETHODIMP FrameworkApplication::add_EnteredBackground(_In_ xaml::IEnteredBa
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP FrameworkApplication::remove_EnteredBackground(EventRegistrationToken tToken)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XAML::PLM::PLMHandler* pPLMHandler = NULL;
 
     IFC_RETURN(GetPLMHandlerForCallingThread(&pPLMHandler));
@@ -410,6 +469,8 @@ IFACEMETHODIMP FrameworkApplication::remove_EnteredBackground(EventRegistrationT
     }
 
     return S_OK;
+
+    });
 }
 //-----------------------------------------------------------------------------
 //

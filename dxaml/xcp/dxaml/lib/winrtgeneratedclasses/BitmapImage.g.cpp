@@ -43,65 +43,121 @@ HRESULT DirectUI::BitmapImageGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_AutoPlay(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_AutoPlay, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_AutoPlay(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_AutoPlay, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_CreateOptions(_Out_ ABI::Microsoft::UI::Xaml::Media::Imaging::BitmapCreateOptions* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_CreateOptions, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_CreateOptions(ABI::Microsoft::UI::Xaml::Media::Imaging::BitmapCreateOptions value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_CreateOptions, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_DecodePixelHeight(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_DecodePixelHeight(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_DecodePixelType(_Out_ ABI::Microsoft::UI::Xaml::Media::Imaging::DecodePixelType* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelType, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_DecodePixelType(ABI::Microsoft::UI::Xaml::Media::Imaging::DecodePixelType value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelType, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_DecodePixelWidth(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_DecodePixelWidth(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_DecodePixelWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_IsAnimatedBitmap(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_IsAnimatedBitmap, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_IsPlaying(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_IsPlaying, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::get_UriSource(_Outptr_result_maybenull_ ABI::Windows::Foundation::IUriRuntimeClass** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::BitmapImage_UriSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::put_UriSource(_In_opt_ ABI::Windows::Foundation::IUriRuntimeClass* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::BitmapImage_UriSource, pValue));
+    });
+
 }
 
 // Events.
@@ -127,6 +183,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_DownloadProgress(_In_ ABI::Microsoft::UI::Xaml::Media::Imaging::IDownloadProgressEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DownloadProgressEventSourceType* pEventSource = nullptr;
 
@@ -139,10 +197,13 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_DownloadProgress(_In_ ABI::Mi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_DownloadProgress(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DownloadProgressEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Media::Imaging::IDownloadProgressEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Media::Imaging::IDownloadProgressEventHandler*)tToken.value;
@@ -159,6 +220,7 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_DownloadProgress(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::BitmapImageGenerated::GetImageFailedEventSourceNoRef(_Outptr_ ImageFailedEventSourceType** ppEventSource)
 {
@@ -182,6 +244,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_ImageFailed(_In_ ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageFailedEventSourceType* pEventSource = nullptr;
 
@@ -194,10 +258,13 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_ImageFailed(_In_ ABI::Microso
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_ImageFailed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageFailedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler*)tToken.value;
@@ -214,6 +281,7 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_ImageFailed(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::BitmapImageGenerated::GetImageOpenedEventSourceNoRef(_Outptr_ ImageOpenedEventSourceType** ppEventSource)
 {
@@ -237,6 +305,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_ImageOpened(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageOpenedEventSourceType* pEventSource = nullptr;
 
@@ -249,10 +319,13 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::add_ImageOpened(_In_ ABI::Microso
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_ImageOpened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageOpenedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -269,11 +342,14 @@ IFACEMETHODIMP DirectUI::BitmapImageGenerated::remove_ImageOpened(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::Play()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -289,9 +365,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "BitmapImage_Play", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BitmapImageGenerated::Stop()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -307,6 +387,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "BitmapImage_Stop", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::BitmapImageFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -332,46 +414,73 @@ HRESULT DirectUI::BitmapImageFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Factory methods.
 IFACEMETHODIMP DirectUI::BitmapImageFactory::CreateInstanceWithUriSource(_In_ ABI::Windows::Foundation::IUriRuntimeClass* pUriSource, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::IBitmapImage** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pUriSource, "uriSource");
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithUriSourceImpl(pUriSource, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_CreateOptionsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_CreateOptions, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_CreateOptions, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_UriSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_UriSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_UriSource, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_DecodePixelWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_DecodePixelHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelHeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_DecodePixelTypeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelType, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_DecodePixelType, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_IsAnimatedBitmapProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_IsAnimatedBitmap, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_IsAnimatedBitmap, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_IsPlayingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_IsPlaying, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_IsPlaying, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::BitmapImageFactory::get_AutoPlayProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_AutoPlay, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::BitmapImage_AutoPlay, ppValue));
+    });
 }
 
 // Attached properties.

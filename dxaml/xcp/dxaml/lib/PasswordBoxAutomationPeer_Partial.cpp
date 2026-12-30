@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PasswordBoxAutomationPeer.g.h"
 #include "PasswordBox.g.h"
 #include "TextBoxPlaceholderTextHelper.h"
@@ -59,22 +60,35 @@ PasswordBoxAutomationPeer::~PasswordBoxAutomationPeer()
 
 IFACEMETHODIMP PasswordBoxAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"PasswordBox")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PasswordBoxAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *returnValue = xaml_automation_peers::AutomationControlType_Edit;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP PasswordBoxAutomationPeer::IsPasswordCore(_Out_ BOOLEAN* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCPTR(pReturnValue);
@@ -82,6 +96,8 @@ IFACEMETHODIMP PasswordBoxAutomationPeer::IsPasswordCore(_Out_ BOOLEAN* pReturnV
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT PasswordBoxAutomationPeer::GetDescribedByCoreImpl (_Outptr_ wfc::IIterable<xaml_automation_peers::AutomationPeer*>** returnValue)

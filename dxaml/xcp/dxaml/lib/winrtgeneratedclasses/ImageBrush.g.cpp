@@ -44,12 +44,20 @@ HRESULT DirectUI::ImageBrush::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
 // Properties.
 IFACEMETHODIMP DirectUI::ImageBrush::get_ImageSource(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IImageSource** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ImageBrush_ImageSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ImageBrush::put_ImageSource(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IImageSource* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ImageBrush_ImageSource, pValue));
+    });
+
 }
 
 // Events.
@@ -75,6 +83,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ImageBrush::add_ImageFailed(_In_ ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageFailedEventSourceType* pEventSource = nullptr;
 
@@ -87,10 +97,13 @@ IFACEMETHODIMP DirectUI::ImageBrush::add_ImageFailed(_In_ ABI::Microsoft::UI::Xa
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ImageBrush::remove_ImageFailed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageFailedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IExceptionRoutedEventHandler*)tToken.value;
@@ -107,6 +120,7 @@ IFACEMETHODIMP DirectUI::ImageBrush::remove_ImageFailed(EventRegistrationToken t
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ImageBrush::GetImageOpenedEventSourceNoRef(_Outptr_ ImageOpenedEventSourceType** ppEventSource)
 {
@@ -130,6 +144,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ImageBrush::add_ImageOpened(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageOpenedEventSourceType* pEventSource = nullptr;
 
@@ -142,10 +158,13 @@ IFACEMETHODIMP DirectUI::ImageBrush::add_ImageOpened(_In_ ABI::Microsoft::UI::Xa
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ImageBrush::remove_ImageOpened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ImageOpenedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -162,6 +181,7 @@ IFACEMETHODIMP DirectUI::ImageBrush::remove_ImageOpened(EventRegistrationToken t
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
@@ -187,7 +207,10 @@ HRESULT DirectUI::ImageBrushFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ImageBrushFactory::get_ImageSourceProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ImageBrush_ImageSource, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ImageBrush_ImageSource, ppValue));
+    });
 }
 
 // Attached properties.

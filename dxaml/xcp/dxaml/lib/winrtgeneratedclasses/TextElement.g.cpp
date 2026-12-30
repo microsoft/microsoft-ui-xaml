@@ -52,15 +52,25 @@ HRESULT DirectUI::TextElementGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Properties.
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_AccessKey(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_AccessKey, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_AccessKey(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_AccessKey, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_AccessKeyScopeOwner(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyObject** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -68,9 +78,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_AccessKeyScopeOwner(_Outptr_r
     IFC(static_cast<TextElement*>(this)->get_AccessKeyScopeOwnerImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_AccessKeyScopeOwner(_In_opt_ ABI::Microsoft::UI::Xaml::IDependencyObject* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -78,27 +92,47 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::put_AccessKeyScopeOwner(_In_opt_ 
     IFC(static_cast<TextElement*>(this)->put_AccessKeyScopeOwnerImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_AllowFocusOnInteraction(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_AllowFocusOnInteraction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_AllowFocusOnInteraction(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_AllowFocusOnInteraction, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_CharacterSpacing(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_CharacterSpacing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_CharacterSpacing(INT value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_CharacterSpacing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_ContentEnd(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -106,9 +140,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_ContentEnd(_Outptr_result_may
     IFC(static_cast<TextElement*>(this)->get_ContentEndImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_ContentStart(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -116,9 +154,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_ContentStart(_Outptr_result_m
     IFC(static_cast<TextElement*>(this)->get_ContentStartImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_ElementEnd(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -126,9 +168,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_ElementEnd(_Outptr_result_may
     IFC(static_cast<TextElement*>(this)->get_ElementEndImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_ElementStart(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -136,126 +182,234 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_ElementStart(_Outptr_result_m
     IFC(static_cast<TextElement*>(this)->get_ElementStartImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_ExitDisplayModeOnAccessKeyInvoked(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_ExitDisplayModeOnAccessKeyInvoked, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_ExitDisplayModeOnAccessKeyInvoked(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_ExitDisplayModeOnAccessKeyInvoked, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_FontFamily(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IFontFamily** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_FontFamily, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_FontFamily(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IFontFamily* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_FontFamily, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_FontSize(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_FontSize, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_FontSize(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_FontSize, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_FontStretch(_Out_ ABI::Windows::UI::Text::FontStretch* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_FontStretch, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_FontStretch(ABI::Windows::UI::Text::FontStretch value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_FontStretch, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_FontStyle(_Out_ ABI::Windows::UI::Text::FontStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_FontStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_FontStyle(ABI::Windows::UI::Text::FontStyle value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_FontStyle, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_FontWeight(_Out_ ABI::Windows::UI::Text::FontWeight* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_FontWeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_FontWeight(ABI::Windows::UI::Text::FontWeight value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_FontWeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_Foreground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_Foreground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_Foreground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_Foreground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_IsAccessKeyScope(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_IsAccessKeyScope, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_IsAccessKeyScope(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_IsAccessKeyScope, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_IsTextScaleFactorEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_IsTextScaleFactorEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_IsTextScaleFactorEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_IsTextScaleFactorEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_KeyTipHorizontalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipHorizontalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_KeyTipHorizontalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipHorizontalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_KeyTipPlacementMode(_Out_ ABI::Microsoft::UI::Xaml::Input::KeyTipPlacementMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipPlacementMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_KeyTipPlacementMode(ABI::Microsoft::UI::Xaml::Input::KeyTipPlacementMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipPlacementMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_KeyTipVerticalOffset(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipVerticalOffset, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_KeyTipVerticalOffset(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_KeyTipVerticalOffset, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_Language(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_Language, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_Language(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_Language, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_Name(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -263,18 +417,30 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_Name(_Out_ HSTRING* pValue)
     IFC(static_cast<TextElement*>(this)->get_NameImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_TextDecorations(_Out_ ABI::Windows::UI::Text::TextDecorations* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TextElement_TextDecorations, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_TextDecorations(ABI::Windows::UI::Text::TextDecorations value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TextElement_TextDecorations, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::get_XamlRoot(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IXamlRoot** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -282,9 +448,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::get_XamlRoot(_Outptr_result_maybe
     IFC(static_cast<TextElement*>(this)->get_XamlRootImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::put_XamlRoot(_In_opt_ ABI::Microsoft::UI::Xaml::IXamlRoot* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -292,6 +462,8 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::put_XamlRoot(_In_opt_ ABI::Micros
     IFC(static_cast<TextElement*>(this)->put_XamlRootImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -317,6 +489,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyDisplayDismissed(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayDismissedEventSourceType* pEventSource = nullptr;
 
@@ -329,10 +503,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyDisplayDismissed(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyDisplayDismissed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayDismissedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayDismissedEventArgs*>*)tToken.value;
@@ -349,6 +526,7 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyDisplayDismissed(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextElementGenerated::GetAccessKeyDisplayRequestedEventSourceNoRef(_Outptr_ AccessKeyDisplayRequestedEventSourceType** ppEventSource)
 {
@@ -372,6 +550,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyDisplayRequested(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayRequestedEventSourceType* pEventSource = nullptr;
 
@@ -384,10 +564,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyDisplayRequested(_In
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyDisplayRequested(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyDisplayRequestedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyDisplayRequestedEventArgs*>*)tToken.value;
@@ -404,6 +587,7 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyDisplayRequested(
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::TextElementGenerated::GetAccessKeyInvokedEventSourceNoRef(_Outptr_ AccessKeyInvokedEventSourceType** ppEventSource)
 {
@@ -427,6 +611,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyInvoked(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyInvokedEventSourceType* pEventSource = nullptr;
 
@@ -439,10 +625,13 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::add_AccessKeyInvoked(_In_ ABI::Wi
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyInvoked(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     AccessKeyInvokedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Documents::TextElement*, ABI::Microsoft::UI::Xaml::Input::AccessKeyInvokedEventArgs*>*)tToken.value;
@@ -459,11 +648,14 @@ IFACEMETHODIMP DirectUI::TextElementGenerated::remove_AccessKeyInvoked(EventRegi
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::TextElementGenerated::FindName(_In_ HSTRING name, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -481,6 +673,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextElement_FindName", hr);
     }
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::TextElementGenerated::OnCreateAutomationPeer(_Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IAutomationPeer** ppReturnValue)
 {
@@ -502,6 +696,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::TextElementGenerated::OnDisconnectVisualChildren()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -517,6 +713,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "TextElement_OnDisconnectVisualChildren", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::TextElementGenerated::OnDisconnectVisualChildrenProtected()
@@ -566,75 +764,129 @@ HRESULT DirectUI::TextElementFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 // Dependency properties.
 IFACEMETHODIMP DirectUI::TextElementFactory::get_FontSizeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontSize, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontSize, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_FontFamilyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontFamily, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontFamily, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_FontWeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontWeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontWeight, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_FontStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_FontStretchProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontStretch, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_FontStretch, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_CharacterSpacingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_CharacterSpacing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_CharacterSpacing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_ForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_Foreground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_Foreground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_LanguageProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_Language, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_Language, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_IsTextScaleFactorEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_IsTextScaleFactorEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_IsTextScaleFactorEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_TextDecorationsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_TextDecorations, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_TextDecorations, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_AllowFocusOnInteractionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AllowFocusOnInteraction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AllowFocusOnInteraction, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_AccessKeyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AccessKey, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AccessKey, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_ExitDisplayModeOnAccessKeyInvokedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_ExitDisplayModeOnAccessKeyInvoked, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_ExitDisplayModeOnAccessKeyInvoked, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_IsAccessKeyScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_IsAccessKeyScope, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_IsAccessKeyScope, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_AccessKeyScopeOwnerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AccessKeyScopeOwner, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_AccessKeyScopeOwner, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_KeyTipPlacementModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipPlacementMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipPlacementMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_KeyTipHorizontalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipHorizontalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipHorizontalOffset, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::TextElementFactory::get_KeyTipVerticalOffsetProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipVerticalOffset, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextElement_KeyTipVerticalOffset, ppValue));
+    });
 }
 
 // Attached properties.

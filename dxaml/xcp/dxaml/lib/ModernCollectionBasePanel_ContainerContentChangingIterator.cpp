@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ModernCollectionBasePanel.g.h"
 
 using namespace DirectUI;
@@ -59,15 +60,23 @@ ModernCollectionBasePanel::ContainerContentChangingIterator::Initialize(_In_ Mod
 IFACEMETHODIMP
 ModernCollectionBasePanel::ContainerContentChangingIterator::get_Size(_Out_ UINT* pValue) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(m_pMCBP);
     *pValue = m_cacheEndInVector + 1;    
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::ContainerContentChangingIterator::get_Current(
     _Outptr_result_maybenull_ xaml::IDependencyObject** ppValue) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *ppValue = nullptr;
     const int size = m_cacheEndInVector + 1;
     const BOOLEAN forward = m_direction != xaml_controls::PanelScrollingDirection::PanelScrollingDirection_Backward;
@@ -105,12 +114,17 @@ ModernCollectionBasePanel::ContainerContentChangingIterator::get_Current(
 
     ASSERT(0 <= currentPositionInVector && currentPositionInVector < size);
     return m_pMCBP->ContainerFromIndex(m_pMCBP->m_firstCacheIndexBase + currentPositionInVector, ppValue);
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::ContainerContentChangingIterator::MoveNext(
     _Out_ BOOLEAN* pReturnValue) /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(m_pMCBP);
 
     const int size = m_cacheEndInVector + 1;
@@ -120,14 +134,21 @@ ModernCollectionBasePanel::ContainerContentChangingIterator::MoveNext(
     *pReturnValue = (0 <= m_currentIndex && m_currentIndex < size);   
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 ModernCollectionBasePanel::ContainerContentChangingIterator::Reset() /*override*/
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(m_pMCBP);
     m_currentIndex = -1;
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT

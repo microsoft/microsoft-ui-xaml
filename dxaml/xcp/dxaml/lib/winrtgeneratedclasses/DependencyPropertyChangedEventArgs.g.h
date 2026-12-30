@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DependencyPropertyChangedEventArgs_GUID "90e72981-7783-4e2a-861b-55660ef58d33"

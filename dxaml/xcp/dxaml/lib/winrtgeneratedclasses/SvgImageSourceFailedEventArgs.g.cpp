@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "SvgImageSourceFailedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::SvgImageSourceFailedEventArgs::QueryInterfaceImpl(_In_ REFIID 
 // Properties.
 IFACEMETHODIMP DirectUI::SvgImageSourceFailedEventArgs::get_Status(_Out_ ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceLoadStatus* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CEventArgs* pCoreEventArgsNoRef = nullptr;
 
@@ -62,6 +65,8 @@ IFACEMETHODIMP DirectUI::SvgImageSourceFailedEventArgs::get_Status(_Out_ ABI::Mi
 
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::SvgImageSourceFailedEventArgs::put_Status(ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSourceLoadStatus value)
 {

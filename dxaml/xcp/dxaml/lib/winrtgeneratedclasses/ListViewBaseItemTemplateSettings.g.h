@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ListViewBaseItemTemplateSettings_GUID "d8b34289-4e60-4991-aa34-71410f123960"

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GridViewItem.g.h"
 #include "GridViewItemAutomationPeer.g.h"
 #include "GridViewItemTemplateSettings.g.h"
@@ -12,6 +13,9 @@ using namespace DirectUISynonyms;
 // Create GridViewItemAutomationPeer to represent the GridViewItem.
 IFACEMETHODIMP GridViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IGridViewItemAutomationPeer> spGridViewItemAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IGridViewItemAutomationPeerFactory> spGridViewItemAPFactory;
@@ -29,6 +33,8 @@ IFACEMETHODIMP GridViewItem::OnCreateAutomationPeer(_Outptr_ xaml_automation_pee
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Sets up instances that are expected on this type.

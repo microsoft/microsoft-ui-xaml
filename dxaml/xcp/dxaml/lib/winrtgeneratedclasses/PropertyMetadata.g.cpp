@@ -43,12 +43,16 @@ HRESULT DirectUI::PropertyMetadataGenerated::QueryInterfaceImpl(_In_ REFIID iid,
 // Properties.
 IFACEMETHODIMP DirectUI::PropertyMetadataGenerated::get_CreateDefaultValueCallback(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ICreateDefaultValueCallback** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     
     IFC(m_pCreateDefaultValueCallback.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PropertyMetadataGenerated::put_CreateDefaultValueCallback(_In_opt_ ABI::Microsoft::UI::Xaml::ICreateDefaultValueCallback* pValue)
 {
@@ -59,12 +63,16 @@ _Check_return_ HRESULT DirectUI::PropertyMetadataGenerated::put_CreateDefaultVal
 }
 IFACEMETHODIMP DirectUI::PropertyMetadataGenerated::get_DefaultValue(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     
     IFC(m_pDefaultValue.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::PropertyMetadataGenerated::put_DefaultValue(_In_opt_ IInspectable* pValue)
 {
@@ -121,21 +129,27 @@ _Check_return_ HRESULT DirectUI::PropertyMetadataFactory::CheckActivationAllowed
 // Factory methods.
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateInstanceWithDefaultValue(_In_opt_ IInspectable* pDefaultValue, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithDefaultValueImpl(pDefaultValue, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateInstanceWithDefaultValueAndCallback(_In_opt_ IInspectable* pDefaultValue, _In_opt_ ABI::Microsoft::UI::Xaml::IPropertyChangedCallback* pPropertyChangedCallback, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithDefaultValueAndCallbackImpl(pDefaultValue, pPropertyChangedCallback, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.
@@ -147,6 +161,8 @@ Cleanup:
 // Static methods.
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateWithDefaultValue(_In_opt_ IInspectable* pDefaultValue, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -162,9 +178,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "PropertyMetadata_CreateWithDefaultValue", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateWithDefaultValueAndCallback(_In_opt_ IInspectable* pDefaultValue, _In_opt_ ABI::Microsoft::UI::Xaml::IPropertyChangedCallback* pPropertyChangedCallback, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -180,9 +200,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "PropertyMetadata_CreateWithDefaultValueAndCallback", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateWithFactory(_In_ ABI::Microsoft::UI::Xaml::ICreateDefaultValueCallback* pCreateDefaultValueCallback, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -199,9 +223,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "PropertyMetadata_CreateWithFactory", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::PropertyMetadataFactory::CreateWithFactoryAndCallback(_In_ ABI::Microsoft::UI::Xaml::ICreateDefaultValueCallback* pCreateDefaultValueCallback, _In_opt_ ABI::Microsoft::UI::Xaml::IPropertyChangedCallback* pPropertyChangedCallback, _Outptr_ ABI::Microsoft::UI::Xaml::IPropertyMetadata** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -218,6 +246,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "PropertyMetadata_CreateWithFactoryAndCallback", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

@@ -51,6 +51,8 @@ HRESULT DirectUI::CustomXamlResourceLoader::QueryInterfaceImpl(_In_ REFIID iid, 
 // Methods.
 IFACEMETHODIMP DirectUI::CustomXamlResourceLoader::GetResource(_In_ HSTRING resourceId, _In_ HSTRING objectType, _In_ HSTRING propertyName, _In_ HSTRING propertyType, _Outptr_ IInspectable** ppReturnValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -70,6 +72,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CustomXamlResourceLoader_GetResource", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::CustomXamlResourceLoader::GetResourceProtected(_In_ HSTRING resourceId, _In_ HSTRING objectType, _In_ HSTRING propertyName, _In_ HSTRING propertyType, _Outptr_ IInspectable** ppReturnValue)
@@ -117,6 +121,8 @@ HRESULT DirectUI::CustomXamlResourceLoaderFactory::QueryInterfaceImpl(_In_ REFII
 // Factory methods.
 IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 
     // Can't just IFC(_RETURN) this because for some validate calls (those with multiple template parameters), the
@@ -125,6 +131,7 @@ IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::CreateInstance(_In_opt
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithAggregableActivationFactory<DirectUI::CustomXamlResourceLoader,ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader>(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
@@ -134,6 +141,8 @@ IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::CreateInstance(_In_opt
 // Static properties.
 IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::get_Current(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -141,15 +150,21 @@ IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::get_Current(_Outptr_re
     IFC(get_CurrentImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::CustomXamlResourceLoaderFactory::put_Current(_In_opt_ ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_CurrentImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

@@ -43,6 +43,8 @@ HRESULT DirectUI::MenuFlyoutSubItemAutomationPeerGenerated::QueryInterfaceImpl(_
 // Properties.
 IFACEMETHODIMP DirectUI::MenuFlyoutSubItemAutomationPeerGenerated::get_ExpandCollapseState(_Out_ ABI::Microsoft::UI::Xaml::Automation::ExpandCollapseState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -50,6 +52,8 @@ IFACEMETHODIMP DirectUI::MenuFlyoutSubItemAutomationPeerGenerated::get_ExpandCol
     IFC(static_cast<MenuFlyoutSubItemAutomationPeer*>(this)->get_ExpandCollapseStateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.
@@ -57,6 +61,8 @@ Cleanup:
 // Methods.
 IFACEMETHODIMP DirectUI::MenuFlyoutSubItemAutomationPeerGenerated::Collapse()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -72,9 +78,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MenuFlyoutSubItemAutomationPeer_Collapse", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::MenuFlyoutSubItemAutomationPeerGenerated::Expand()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -90,6 +100,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "MenuFlyoutSubItemAutomationPeer_Expand", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 

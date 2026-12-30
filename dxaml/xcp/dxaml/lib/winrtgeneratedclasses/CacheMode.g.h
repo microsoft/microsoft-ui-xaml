@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CacheMode_GUID "c4f7684c-b814-45db-963f-434158bbc964"

@@ -44,48 +44,88 @@ HRESULT DirectUI::ColorAnimation::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Properties.
 IFACEMETHODIMP DirectUI::ColorAnimation::get_By(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_By, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::put_By(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_By, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::get_EasingFunction(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_EasingFunction, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::put_EasingFunction(_In_opt_ ABI::Microsoft::UI::Xaml::Media::Animation::IEasingFunctionBase* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_EasingFunction, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::get_EnableDependentAnimation(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_EnableDependentAnimation, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::put_EnableDependentAnimation(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_EnableDependentAnimation, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::get_From(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_From, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::put_From(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_From, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::get_To(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_To, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColorAnimation::put_To(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Color>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColorAnimation_To, pValue));
+    });
+
 }
 
 // Events.
@@ -113,23 +153,38 @@ HRESULT DirectUI::ColorAnimationFactory::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ColorAnimationFactory::get_FromProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_From, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_From, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColorAnimationFactory::get_ToProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_To, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_To, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColorAnimationFactory::get_ByProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_By, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_By, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColorAnimationFactory::get_EasingFunctionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_EasingFunction, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_EasingFunction, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColorAnimationFactory::get_EnableDependentAnimationProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_EnableDependentAnimation, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColorAnimation_EnableDependentAnimation, ppValue));
+    });
 }
 
 // Attached properties.

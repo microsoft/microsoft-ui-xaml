@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "DCompPropertyChangedListener.h"
 #include <UIElement.h>
 
@@ -154,6 +155,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifySinglePropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     float value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -202,6 +206,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifySinglePropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector2PropertyChanged(
@@ -209,6 +215,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector2PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector2 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -235,6 +244,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector2PropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector3PropertyChanged(
@@ -242,6 +253,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector3PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector3 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -286,6 +300,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector3PropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector4PropertyChanged(
@@ -293,7 +309,12 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyVector4PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Vector4 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyColorPropertyChanged(
@@ -301,7 +322,12 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyColorPropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wu::Color value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix3x2PropertyChanged(
@@ -309,6 +335,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix3x2PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Matrix3x2 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -328,6 +357,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix3x2PropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix4x4PropertyChanged(
@@ -335,6 +366,9 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix4x4PropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     wfn::Matrix4x4 value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -350,6 +384,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyMatrix4x4PropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyBooleanPropertyChanged(
@@ -357,13 +393,21 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyBooleanPropertyChanged(
     ExpComp::ExpExpressionNotificationProperty propertyId,
     boolean value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP DCompPropertyChangedListener::NotifyReferencePropertyChanged(
     ixp::ICompositionObject* pTarget,
     ExpComp::ExpExpressionNotificationProperty propertyId)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     const auto& uiElement = m_uiElementWeakRef.lock();
     if (uiElement != nullptr)
     {
@@ -379,6 +423,8 @@ IFACEMETHODIMP DCompPropertyChangedListener::NotifyReferencePropertyChanged(
     }
 
     return S_OK;
+
+    });
 }
 
 void DCompPropertyChangedListener::OnVisualClipChanged(_In_ ixp::ICompositionObject* visual, _In_ CUIElement* uiElement)

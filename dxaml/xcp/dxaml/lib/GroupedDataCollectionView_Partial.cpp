@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "GroupedDataCollectionView.g.h"
 #include "CollectionViewGroup.g.h"
 #include "VectorChangedEventArgs.g.h"
@@ -29,6 +30,9 @@ GroupedDataCollectionView::~GroupedDataCollectionView()
 
 IFACEMETHODIMP GroupedDataCollectionView::GetAt(UINT index, _Out_  IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT nGroups = 0;
     UINT nGroupSize = 0;
@@ -67,10 +71,15 @@ Cleanup:
     ReleaseInterface(pGroup);
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP GroupedDataCollectionView::get_Size(_Out_ UINT *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(size);
@@ -85,10 +94,15 @@ IFACEMETHODIMP GroupedDataCollectionView::get_Size(_Out_ UINT *size)
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP GroupedDataCollectionView::GetView(_Outptr_result_maybenull_ wfc::IVectorView<IInspectable *>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IVectorView<IInspectable *>> spResult;
 
@@ -103,10 +117,15 @@ IFACEMETHODIMP GroupedDataCollectionView::GetView(_Outptr_result_maybenull_ wfc:
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP GroupedDataCollectionView::IndexOf(_In_opt_ IInspectable * value, _Out_ UINT *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT nGroups = 0;
     UINT nCurrentIndex = 0;
@@ -153,11 +172,16 @@ Cleanup:
     ReleaseInterface(pItems);
 
     RRETURN(hr);
+
+    });
 }
 
 // IIterable<IInspectable *>
 IFACEMETHODIMP GroupedDataCollectionView::First(_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IIterator<IInspectable *>> spResult;
 
@@ -172,6 +196,8 @@ IFACEMETHODIMP GroupedDataCollectionView::First(_Outptr_ wfc::IIterator<IInspect
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 // And finally return the groups

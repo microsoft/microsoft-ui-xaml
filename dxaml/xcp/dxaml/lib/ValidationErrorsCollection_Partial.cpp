@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ValidationErrorsCollection.g.h"
 #include "VectorChangedEventArgs.g.h"
 
@@ -11,6 +12,9 @@ using namespace DirectUISynonyms;
 
 IFACEMETHODIMP ValidationErrorsCollection::SetAt(_In_ uint32_t index, _In_ IInputValidationError* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     uint32_t size = 0;
     IFC_RETURN(get_Size(&size));
     IFCEXPECTRC_RETURN(index <= size, E_BOUNDS);
@@ -19,10 +23,15 @@ IFACEMETHODIMP ValidationErrorsCollection::SetAt(_In_ uint32_t index, _In_ IInpu
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_ItemChanged, index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsCollection::InsertAt(_In_ uint32_t index, _In_ IInputValidationError* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     uint32_t size = 0;
     IFC_RETURN(get_Size(&size));
     IFCEXPECTRC_RETURN(index <= size, E_BOUNDS);
@@ -31,10 +40,15 @@ IFACEMETHODIMP ValidationErrorsCollection::InsertAt(_In_ uint32_t index, _In_ II
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_ItemInserted, index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsCollection::RemoveAt(_In_ uint32_t index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     uint32_t size = 0;
     IFC_RETURN(get_Size(&size));
     IFCEXPECTRC_RETURN(index <= size, E_BOUNDS);
@@ -43,20 +57,30 @@ IFACEMETHODIMP ValidationErrorsCollection::RemoveAt(_In_ uint32_t index)
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_ItemRemoved, index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsCollection::Append(_In_ IInputValidationError* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     uint32_t insertedIndex = 0;
     IFC_RETURN(get_Size(&insertedIndex));
     IFC_RETURN(ValidationErrorsCollectionGenerated::Append(item));
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_ItemInserted, insertedIndex));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsCollection::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     uint32_t size = 0;
 
     IFC_RETURN(get_Size(&size));
@@ -65,14 +89,21 @@ IFACEMETHODIMP ValidationErrorsCollection::RemoveAtEnd()
     IFC_RETURN(RemoveAt(size - 1));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ValidationErrorsCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(ValidationErrorsCollectionGenerated::Clear());
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_Reset, 0));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ValidationErrorsCollection::RaiseVectorChanged(

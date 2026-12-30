@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ComboBox.g.h"
 #include "ComboBoxAutomationPeer.g.h"
 #include "ComboBoxItem.g.h"
@@ -167,6 +168,9 @@ Cleanup:
 // Apply a template to the ComboBox.
 IFACEMETHODIMP ComboBox::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> spEmptyContent;
 
     IFC_RETURN(ReleaseMembers());
@@ -274,6 +278,8 @@ IFACEMETHODIMP ComboBox::OnApplyTemplate()
     IFC_RETURN(ChangeVisualState(false));
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::ReleaseMembers()
@@ -1173,6 +1179,9 @@ IFACEMETHODIMP ComboBox::IsItemItsOwnContainerOverride(
     _In_ IInspectable* item,
     _Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCEXPECT(returnValue);
@@ -1180,12 +1189,17 @@ IFACEMETHODIMP ComboBox::IsItemItsOwnContainerOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Creates or identifies the element that is used to display the given item.
 IFACEMETHODIMP ComboBox::GetContainerForItemOverride(
     _Outptr_ xaml::IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ComboBoxItem> spComboBoxItem;
 
@@ -1196,12 +1210,17 @@ IFACEMETHODIMP ComboBox::GetContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::PrepareContainerForItemOverride(
     _In_ xaml::IDependencyObject* element,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IInspectable> spSelectedItem;
 
     IFC_RETURN(ComboBoxGenerated::PrepareContainerForItemOverride(element, item));
@@ -1220,12 +1239,17 @@ IFACEMETHODIMP ComboBox::PrepareContainerForItemOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::ClearContainerForItemOverride(
     _In_ xaml::IDependencyObject* element,
     _In_ IInspectable* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<xaml_controls::IComboBoxItem> sPassedElement;
     IFCPTR_RETURN(element);
     IFC_RETURN(ctl::do_query_interface<xaml_controls::IComboBoxItem>(sPassedElement, element));
@@ -1241,6 +1265,8 @@ IFACEMETHODIMP ComboBox::ClearContainerForItemOverride(
     IFC_RETURN(ComboBoxGenerated::ClearContainerForItemOverride(element, item));
 
     return S_OK;
+
+    });
 }
 
 // The first generated container is not part of the visual tree until its prepared
@@ -1252,6 +1278,9 @@ ComboBox::IsHostForItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pIsHost)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFCPTR(pIsHost);
 
@@ -1263,6 +1292,8 @@ ComboBox::IsHostForItemContainer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 #pragma endregion ItemsControl Overrides
@@ -2324,6 +2355,9 @@ _Check_return_ HRESULT ComboBox::ProcessTabStopOverride(
 IFACEMETHODIMP ComboBox::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN hasFocus = FALSE;
     IFC_RETURN(ComboBoxGenerated::OnGotFocus(pArgs));
     IFC_RETURN(HasFocus(&hasFocus));
@@ -2396,11 +2430,16 @@ IFACEMETHODIMP ComboBox::OnGotFocus(
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN hasFocus = FALSE;
     IFC_RETURN(ComboBoxGenerated::OnLostFocus(pArgs));
     IFC_RETURN(HasFocus(&hasFocus));
@@ -2427,6 +2466,8 @@ IFACEMETHODIMP ComboBox::OnLostFocus(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::UpdateEditableContentPresenterTextBlock(_In_ IInspectable* item)
@@ -2638,14 +2679,24 @@ void ComboBox::SetSearchResultIndex(_In_ int index)
 IFACEMETHODIMP ComboBox::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return OnKeyDownPrivate(NULL, pArgs);
+
+    });
 }
 
 // Responds to the KeyUp event.
 IFACEMETHODIMP ComboBox::OnKeyUp(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return OnKeyUpPrivate(NULL, pArgs);
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::OnKeyDownPrivate(
@@ -3153,6 +3204,9 @@ _Check_return_ HRESULT ComboBox::OnTextBoxTextChanged(_In_ IInspectable* pSender
 IFACEMETHODIMP ComboBox::OnPointerWheelChanged(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN bIsEnabled = FALSE;
     BOOLEAN bHasFocus = FALSE;
     BOOLEAN bIsDropDownOpen = FALSE;
@@ -3197,11 +3251,16 @@ IFACEMETHODIMP ComboBox::OnPointerWheelChanged(
     IFC_RETURN(ComboBoxGenerated::OnPointerWheelChanged(pArgs));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::OnPointerEntered(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isEventSourceTarget = FALSE;
     ctl::ComPtr<IRoutedEventArgs> spRoutedArgs;
@@ -3220,11 +3279,16 @@ IFACEMETHODIMP ComboBox::OnPointerEntered(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::OnPointerMoved(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     BOOLEAN isEventSourceTarget = FALSE;
     ctl::ComPtr<IRoutedEventArgs> spRoutedArgs;
@@ -3255,11 +3319,16 @@ IFACEMETHODIMP ComboBox::OnPointerMoved(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::OnPointerExited(
     _In_ IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(ComboBoxGenerated::OnPointerExited(pArgs));
 
@@ -3269,11 +3338,16 @@ IFACEMETHODIMP ComboBox::OnPointerExited(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP ComboBox::OnPointerCaptureLost(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_input::IPointer> spPointer;
     ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
@@ -3300,6 +3374,8 @@ IFACEMETHODIMP ComboBox::OnPointerCaptureLost(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::IsLeftButtonPressed(
@@ -3334,6 +3410,9 @@ Cleanup:
 IFACEMETHODIMP ComboBox::OnPointerPressed(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN bIsHandled = FALSE;
     BOOLEAN bIsEnabled = FALSE;
     BOOLEAN bIsLeftButtonPressed = FALSE;
@@ -3393,6 +3472,8 @@ IFACEMETHODIMP ComboBox::OnPointerPressed(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::OnTextBoxPointerPressedPrivate(
@@ -3450,6 +3531,9 @@ _Check_return_ HRESULT ComboBox::OnTextBoxTapped(
 IFACEMETHODIMP ComboBox::OnPointerReleased(
     _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     BOOLEAN bIsHandled = FALSE;
     BOOLEAN bIsEnabled = FALSE;
     BOOLEAN bIsLeftButtonPressed = FALSE;
@@ -3521,6 +3605,8 @@ IFACEMETHODIMP ComboBox::OnPointerReleased(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT ComboBox::OnRightTappedUnhandled(
@@ -4647,6 +4733,9 @@ IFACEMETHODIMP ComboBox::ArrangeOverride(
     // The size of the control.
     _Out_ wf::Size* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // Call base ArrangeOverride
     IFC_RETURN(ComboBoxGenerated::ArrangeOverride(finalSize, pReturnValue));
     if (!IsSmallFormFactor())
@@ -4656,6 +4745,8 @@ IFACEMETHODIMP ComboBox::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 void ComboBox::ResetItemLayoutHeightCache()
@@ -6039,6 +6130,9 @@ Cleanup:
 IFACEMETHODIMP ComboBox::OnCreateAutomationPeer(
     _Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IComboBoxAutomationPeer> spComboBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IComboBoxAutomationPeerFactory> spComboBoxAPFactory;
@@ -6056,6 +6150,8 @@ IFACEMETHODIMP ComboBox::OnCreateAutomationPeer(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // This code gets called from Automation Provider e.g. ItemAutomationPeer and must not be called from any

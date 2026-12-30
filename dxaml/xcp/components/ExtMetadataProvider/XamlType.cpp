@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include "XamlType.h"
 #include "XamlTypeInfoProvider.h"
@@ -40,6 +41,9 @@ namespace Internal
     XamlType::get_BaseType(
         _COM_Outptr_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         wrl::ComPtr<xaml_markup::IXamlType> xamlType;
 
         IFCPTRRC_RETURN(value, E_INVALIDARG);
@@ -56,12 +60,17 @@ namespace Internal
         *value = xamlType.Detach();
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_ContentProperty(
         _COM_Outptr_result_maybenull_ xaml_markup::IXamlMember** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         wrl::ComPtr<xaml_markup::IXamlMember> xamlMember;
@@ -87,12 +96,17 @@ namespace Internal
 
     Cleanup:
         return hr;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_FullName(
         _Outptr_ HSTRING* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         IFCPTRRC(value, E_INVALIDARG);
@@ -101,122 +115,177 @@ namespace Internal
 
     Cleanup:
         return hr;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsArray(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? FALSE : static_cast<BOOLEAN>(m_pUserTypeData->isArray);
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsCollection(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? FALSE : static_cast<BOOLEAN>(m_pUserTypeData->IsCollection);
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsConstructible(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? FALSE : static_cast<BOOLEAN>(m_pUserTypeData->isConstructible);
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsDictionary(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? FALSE : static_cast<BOOLEAN>(m_pUserTypeData->isDictionary);
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsMarkupExtension(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? FALSE : static_cast<BOOLEAN>(m_pUserTypeData->isMarkupExtension);
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsSystemType(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = IsSystemType() ? TRUE : FALSE;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_IsBindable(
         _Out_ BOOLEAN* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = FALSE;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_ItemType(
         _COM_Outptr_result_maybenull_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = nullptr;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_KeyType(
         _COM_Outptr_result_maybenull_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = nullptr;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_BoxedType(
         _COM_Outptr_result_maybenull_ xaml_markup::IXamlType** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         *value = nullptr;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_Name(
         _Outptr_ HSTRING* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         HRESULT hr = S_OK;
 
         IFCPTRRC(value, E_INVALIDARG);
@@ -226,12 +295,17 @@ namespace Internal
 
     Cleanup:
         return hr;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::get_UnderlyingType(
         _Out_ wxaml_interop::TypeName* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(value, E_INVALIDARG);
 
         IFC_RETURN(get_FullName(
@@ -240,36 +314,51 @@ namespace Internal
         value->Kind = wxaml_interop::TypeKind::TypeKind_Metadata;
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::ActivateInstance(
         _Outptr_ IInspectable** instance)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         IFCPTRRC_RETURN(instance, E_INVALIDARG);
         IFCEXPECT_RETURN(m_pUserTypeData != nullptr);
 
         IFC_RETURN(m_pTypeInfoProvider->ActivateInstance(m_pUserTypeData->activatorId, instance));
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::RunInitializer()
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (IsSystemType() || !IsValueType())
         {
             // Force the Regitration of Custom DP's before loading the Type.
             IFC_RETURN(m_pTypeInfoProvider->EnsureDependencyProperties(m_pUserTypeData->activatorId));
         }
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::GetMember(
         _In_ HSTRING memberName,
         _COM_Outptr_result_maybenull_ xaml_markup::IXamlMember** value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         wrl::ComPtr<xaml_markup::IXamlMember> xamlMember;
         PCWSTR pszName = WindowsGetStringRawBuffer(memberName, nullptr);
         INT32* piMemIdxs = const_cast<INT32*>(m_piMemberIndices);
@@ -303,13 +392,18 @@ namespace Internal
         *value = xamlMember.Detach();
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::CreateFromString(
         _In_ HSTRING hValue,
         _Outptr_ IInspectable** ppInstance)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         // Support (multiple) named constants as well as numeric values.
 
         IFCEXPECT_RETURN(ppInstance);
@@ -392,15 +486,22 @@ namespace Internal
         }
 
         return S_OK;
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::AddToVector(
         _In_ IInspectable* instance,
         _In_ IInspectable* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_pTypeInfoProvider->AddToVector(m_pUserTypeData->addToVectorId, instance, value);
-    }
+
+    });
+}
 
     IFACEMETHODIMP
     XamlType::AddToMap(
@@ -408,7 +509,12 @@ namespace Internal
         _In_ IInspectable* key,
         _In_ IInspectable* value)
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         return m_pTypeInfoProvider->AddToMap(m_pUserTypeData->addToMapId, instance, key, value);
-    }
+
+    });
+}
 }
 

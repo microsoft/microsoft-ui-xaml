@@ -44,21 +44,37 @@ HRESULT DirectUI::PathGeometry::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
 // Properties.
 IFACEMETHODIMP DirectUI::PathGeometry::get_Figures(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::PathFigure*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathGeometry_Figures, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathGeometry::put_Figures(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Media::PathFigure*>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathGeometry_Figures, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathGeometry::get_FillRule(_Out_ ABI::Microsoft::UI::Xaml::Media::FillRule* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::PathGeometry_FillRule, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::PathGeometry::put_FillRule(ABI::Microsoft::UI::Xaml::Media::FillRule value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::PathGeometry_FillRule, value));
+    });
+
 }
 
 // Events.
@@ -86,11 +102,17 @@ HRESULT DirectUI::PathGeometryFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::PathGeometryFactory::get_FillRuleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathGeometry_FillRule, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathGeometry_FillRule, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::PathGeometryFactory::get_FiguresProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathGeometry_Figures, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::PathGeometry_Figures, ppValue));
+    });
 }
 
 // Attached properties.

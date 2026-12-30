@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "DropCompletedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,12 +48,16 @@ HRESULT DirectUI::DropCompletedEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::DropCompletedEventArgs::get_DropResult(_Out_ ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_dropResult, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::DropCompletedEventArgs::put_DropResult(ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation value)
 {

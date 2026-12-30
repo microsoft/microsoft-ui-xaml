@@ -1,4 +1,5 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿#include "MuxcTraceLogging.h"
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -26,8 +27,13 @@ namespace details
 
             HRESULT STDMETHODCALLTYPE Invoke(TArgs... args) override
             {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
                 return m_invokeFunction(args...);
-            }
+
+    });
+}
         };
     };
 }

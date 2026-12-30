@@ -47,21 +47,37 @@ HRESULT DirectUI::ToggleButtonGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::get_IsChecked(_Out_ ABI::Windows::Foundation::IReference<bool>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleButton_IsChecked, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::put_IsChecked(ABI::Windows::Foundation::IReference<bool>* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleButton_IsChecked, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::get_IsThreeState(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ToggleButton_IsThreeState, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::put_IsThreeState(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ToggleButton_IsThreeState, value));
+    });
+
 }
 
 // Events.
@@ -87,6 +103,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Checked(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CheckedEventSourceType* pEventSource = nullptr;
 
@@ -99,10 +117,13 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Checked(_In_ ABI::Microsoft:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Checked(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     CheckedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -119,6 +140,7 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Checked(EventRegistration
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ToggleButtonGenerated::GetIndeterminateEventSourceNoRef(_Outptr_ IndeterminateEventSourceType** ppEventSource)
 {
@@ -142,6 +164,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Indeterminate(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IndeterminateEventSourceType* pEventSource = nullptr;
 
@@ -154,10 +178,13 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Indeterminate(_In_ ABI::Micr
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Indeterminate(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IndeterminateEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -174,6 +201,7 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Indeterminate(EventRegist
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ToggleButtonGenerated::GetUncheckedEventSourceNoRef(_Outptr_ UncheckedEventSourceType** ppEventSource)
 {
@@ -197,6 +225,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Unchecked(_In_ ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     UncheckedEventSourceType* pEventSource = nullptr;
 
@@ -209,10 +239,13 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::add_Unchecked(_In_ ABI::Microsof
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Unchecked(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     UncheckedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::IRoutedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::IRoutedEventHandler*)tToken.value;
@@ -229,11 +262,14 @@ IFACEMETHODIMP DirectUI::ToggleButtonGenerated::remove_Unchecked(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::ToggleButtonGenerated::OnToggle()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -249,6 +285,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ToggleButton_OnToggle", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ToggleButtonGenerated::OnToggleProtected()
@@ -422,6 +460,8 @@ HRESULT DirectUI::ToggleButtonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Factory methods.
 IFACEMETHODIMP DirectUI::ToggleButtonFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IToggleButton** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -442,16 +482,23 @@ IFACEMETHODIMP DirectUI::ToggleButtonFactory::CreateInstance(_In_opt_ IInspectab
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ToggleButtonFactory::get_IsCheckedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleButton_IsChecked, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleButton_IsChecked, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ToggleButtonFactory::get_IsThreeStateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleButton_IsThreeState, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ToggleButton_IsThreeState, ppValue));
+    });
 }
 
 // Attached properties.

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FloatCollection_GUID "a8e53ad3-a71d-433d-a5ab-643a8fbe6c68"

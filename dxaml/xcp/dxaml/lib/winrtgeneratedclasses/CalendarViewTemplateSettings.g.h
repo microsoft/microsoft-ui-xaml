@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __CalendarViewTemplateSettings_GUID "e28504a1-3a09-4775-aff2-ac2b91ccbe4b"

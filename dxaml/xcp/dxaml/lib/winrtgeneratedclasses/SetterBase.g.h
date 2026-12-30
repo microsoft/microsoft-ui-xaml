@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __SetterBase_GUID "52552fd7-930f-4ba1-84fe-a659470b7d94"

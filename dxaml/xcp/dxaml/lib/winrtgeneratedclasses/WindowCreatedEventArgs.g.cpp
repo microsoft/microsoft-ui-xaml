@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "WindowCreatedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -49,12 +50,16 @@ HRESULT DirectUI::WindowCreatedEventArgs::QueryInterfaceImpl(_In_ REFIID iid, _O
 // Properties.
 IFACEMETHODIMP DirectUI::WindowCreatedEventArgs::get_Window(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IWindow** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pWindow.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::WindowCreatedEventArgs::put_Window(_In_opt_ ABI::Microsoft::UI::Xaml::IWindow* pValue)
 {

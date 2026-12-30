@@ -45,10 +45,16 @@ HRESULT DirectUI::EventTriggerGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::EventTriggerGenerated::get_Actions(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::TriggerAction*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::EventTrigger_Actions, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::EventTriggerGenerated::get_RoutedEvent(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IRoutedEvent** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -56,9 +62,13 @@ IFACEMETHODIMP DirectUI::EventTriggerGenerated::get_RoutedEvent(_Outptr_result_m
     IFC(static_cast<EventTrigger*>(this)->get_RoutedEventImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::EventTriggerGenerated::put_RoutedEvent(_In_opt_ ABI::Microsoft::UI::Xaml::IRoutedEvent* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -66,6 +76,8 @@ IFACEMETHODIMP DirectUI::EventTriggerGenerated::put_RoutedEvent(_In_opt_ ABI::Mi
     IFC(static_cast<EventTrigger*>(this)->put_RoutedEventImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Events.

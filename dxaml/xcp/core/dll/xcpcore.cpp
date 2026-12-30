@@ -146,7 +146,8 @@ ObtainCoreServices(
     IFC_RETURN(CCoreServices::Create(ppCore));
 
     return S_OK;
-}
+
+    }
 #endif
 
 //------------------------------------------------------------------------
@@ -185,6 +186,9 @@ public:
 
     HRESULT STDMETHODCALLTYPE QueryInterface(IID const& iid, _Out_ void** object) override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
         if (iid == __uuidof(IUnknown)
         ||  iid == __uuidof(IDWriteFontDownloadListener))
         {
@@ -198,20 +202,32 @@ public:
 
         AddRef();
         return S_OK;
-    }
+
+    });
+}
 
     // This singleton class owned by CCoreServices will not have any external
     // references to it, beyond the lifetime of CCoreServices. Thus there is no
     // need for ref-counting.
     unsigned long STDMETHODCALLTYPE AddRef() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
         return 1;
-    }
+
+    });
+}
 
     unsigned long STDMETHODCALLTYPE Release() override
     {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> long
+    {
+
         return 0;
-    }
+
+    });
+}
 
     // Check whether any new downloads have completed. Note it is okay to check the
     // variable without a lock or interlocked function because the tick loop checks

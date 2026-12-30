@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "ModernCollectionBasePanel.g.h"
 #include "IOrientedPanel.g.h"

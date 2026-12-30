@@ -44,12 +44,16 @@ HRESULT DirectUI::ChoosingGroupHeaderContainerEventArgs::QueryInterfaceImpl(_In_
 // Properties.
 IFACEMETHODIMP DirectUI::ChoosingGroupHeaderContainerEventArgs::get_Group(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pGroup.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ChoosingGroupHeaderContainerEventArgs::put_Group(_In_opt_ IInspectable* pValue)
 {
@@ -61,29 +65,41 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ChoosingGroupHeaderContainerEventArgs::get_GroupHeaderContainer(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IListViewBaseHeaderItem** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(CheckThread());
     IFC(m_pGroupHeaderContainer.CopyTo(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ChoosingGroupHeaderContainerEventArgs::put_GroupHeaderContainer(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IListViewBaseHeaderItem* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     SetPtrValue(m_pGroupHeaderContainer, pValue);
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ChoosingGroupHeaderContainerEventArgs::get_GroupIndex(_Out_ INT* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_groupIndex, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ChoosingGroupHeaderContainerEventArgs::put_GroupIndex(INT value)
 {

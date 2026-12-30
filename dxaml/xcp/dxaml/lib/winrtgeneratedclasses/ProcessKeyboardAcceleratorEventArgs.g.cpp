@@ -43,20 +43,28 @@ HRESULT DirectUI::ProcessKeyboardAcceleratorEventArgs::QueryInterfaceImpl(_In_ R
 // Properties.
 IFACEMETHODIMP DirectUI::ProcessKeyboardAcceleratorEventArgs::get_Handled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_handled, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ProcessKeyboardAcceleratorEventArgs::put_Handled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(value, &m_handled));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ProcessKeyboardAcceleratorEventArgs::get_HandledShouldNotImpedeTextInput(_Out_ BOOLEAN* pValue)
 {
@@ -77,12 +85,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ProcessKeyboardAcceleratorEventArgs::get_Key(_Out_ ABI::Windows::System::VirtualKey* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_key, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ProcessKeyboardAcceleratorEventArgs::put_Key(ABI::Windows::System::VirtualKey value)
 {
@@ -94,12 +106,16 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ProcessKeyboardAcceleratorEventArgs::get_Modifiers(_Out_ ABI::Windows::System::VirtualKeyModifiers* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     IFC(CheckThread());
     IFC(CValueBoxer::CopyValue(m_modifiers, pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ProcessKeyboardAcceleratorEventArgs::put_Modifiers(ABI::Windows::System::VirtualKeyModifiers value)
 {

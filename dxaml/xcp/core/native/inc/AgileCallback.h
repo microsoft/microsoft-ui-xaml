@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -36,6 +37,9 @@ DispatcherCallback(
 
         STDMETHOD(Invoke)(TArg1* arg1, TArg2* arg2)
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             ctl::ComPtr<TArg1> spArg1(arg1);
             ctl::ComPtr<TArg2> spArg2(arg2);
             xref::weakref_ptr<TCallbackObject> wpDO(m_wpDO);
@@ -59,7 +63,9 @@ DispatcherCallback(
                     &enqueued));
             IFCEXPECT_RETURN(enqueued);
             return S_OK;
-        }
+
+    });
+}
 
     private:
         ctl::ComPtr<msy::IDispatcherQueue> m_spDispatcherQueue;

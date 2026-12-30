@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "SurfaceDecodeParams.h"
 #include "ImageCopyParams.h"
 #include "SoftwareBitmapSource.h"
@@ -16,10 +17,15 @@ ULONG SoftwareBitmapSource::z_ulUniqueAsyncActionId = 1;
 IFACEMETHODIMP
 SoftwareBitmapSource::Close()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(CheckThread());
     CSoftwareBitmapSource* pSoftwareBitmapSource = reinterpret_cast<CSoftwareBitmapSource*>(GetHandle());
     IFC_RETURN(pSoftwareBitmapSource->Close());
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
@@ -28,6 +34,9 @@ SoftwareBitmapSource::SetBitmapAsyncImpl(
     _Outptr_ wf::IAsyncAction** ppReturnValue
     )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<DirectUI::IDispatcher> spDispatcher;
     CSoftwareBitmapSource* pSoftwareBitmapSource = reinterpret_cast<CSoftwareBitmapSource*>(GetHandle());
@@ -96,4 +105,6 @@ Cleanup:
     }
 
     return hr;
+
+    });
 }

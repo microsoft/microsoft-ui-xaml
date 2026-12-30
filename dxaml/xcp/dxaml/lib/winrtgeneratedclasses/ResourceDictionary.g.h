@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ResourceDictionary_GUID "22f9304f-eff6-4368-a49c-f193daf642b1"

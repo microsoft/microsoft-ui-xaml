@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CommandBarElementCollection.g.h"
 #include "VectorChangedEventArgs.g.h"
 #include "CommandBar.g.h"
@@ -18,6 +19,9 @@ CommandBarElementCollection::Init(_In_ bool notifyCollectionChanging)
 IFACEMETHODIMP
 CommandBarElementCollection::SetAt(_In_ UINT index, _In_ ICommandBarElement* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     XUINT32 size = 0;
@@ -30,11 +34,16 @@ CommandBarElementCollection::SetAt(_In_ UINT index, _In_ ICommandBarElement* ite
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBarElementCollection::InsertAt(_In_ UINT index, _In_opt_ ICommandBarElement* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     XUINT32 size = 0;
@@ -47,11 +56,16 @@ CommandBarElementCollection::InsertAt(_In_ UINT index, _In_opt_ ICommandBarEleme
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBarElementCollection::RemoveAt(_In_ UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     XUINT32 size = 0;
     IFC_RETURN(get_Size(&size));
     IFCEXPECTRC_RETURN(index < size, E_BOUNDS);
@@ -61,11 +75,16 @@ CommandBarElementCollection::RemoveAt(_In_ UINT index)
     IFC_RETURN(RaiseVectorChanged(wfc::CollectionChange_ItemRemoved, index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBarElementCollection::Append(_In_opt_ ICommandBarElement* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XUINT32 insertedIndex = 0;
 
@@ -76,11 +95,16 @@ CommandBarElementCollection::Append(_In_opt_ ICommandBarElement* item)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBarElementCollection::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     XUINT32 size = 0;
 
@@ -92,11 +116,16 @@ CommandBarElementCollection::RemoveAtEnd()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP
 CommandBarElementCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(RaiseVectorChanging(wfc::CollectionChange_Reset, 0));
@@ -105,6 +134,8 @@ CommandBarElementCollection::Clear()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT

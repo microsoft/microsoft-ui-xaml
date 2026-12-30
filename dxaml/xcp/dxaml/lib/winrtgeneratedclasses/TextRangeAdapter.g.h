@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TextRangeAdapter_GUID "ca080273-d417-49fa-ab2b-e43d1896b811"

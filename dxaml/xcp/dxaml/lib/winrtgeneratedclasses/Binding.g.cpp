@@ -49,60 +49,110 @@ HRESULT DirectUI::BindingGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::BindingGenerated::get_Converter(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IValueConverter** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_Converter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_Converter(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IValueConverter* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_Converter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_ConverterLanguage(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_ConverterLanguage, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_ConverterLanguage(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_ConverterLanguage, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_ConverterParameter(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_ConverterParameter, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_ConverterParameter(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_ConverterParameter, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_ElementName(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_ElementName, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_ElementName(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_ElementName, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_FallbackValue(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_FallbackValue, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_FallbackValue(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_FallbackValue, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_Mode(_Out_ ABI::Microsoft::UI::Xaml::Data::BindingMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_Mode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_Mode(ABI::Microsoft::UI::Xaml::Data::BindingMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_Mode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_Path(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IPropertyPath** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -110,9 +160,13 @@ IFACEMETHODIMP DirectUI::BindingGenerated::get_Path(_Outptr_result_maybenull_ AB
     IFC(static_cast<Binding*>(this)->get_PathImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_Path(_In_opt_ ABI::Microsoft::UI::Xaml::IPropertyPath* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckThread());
@@ -120,42 +174,76 @@ IFACEMETHODIMP DirectUI::BindingGenerated::put_Path(_In_opt_ ABI::Microsoft::UI:
     IFC(static_cast<Binding*>(this)->put_PathImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_RelativeSource(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Data::IRelativeSource** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_RelativeSource, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_RelativeSource(_In_opt_ ABI::Microsoft::UI::Xaml::Data::IRelativeSource* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_RelativeSource, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_Source(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_Source, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_Source(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_Source, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_TargetNullValue(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_TargetNullValue, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_TargetNullValue(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_TargetNullValue, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::get_UpdateSourceTrigger(_Out_ ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Binding_UpdateSourceTrigger, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::put_UpdateSourceTrigger(ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Binding_UpdateSourceTrigger, value));
+    });
+
 }
 
 // Events.
@@ -163,6 +251,8 @@ IFACEMETHODIMP DirectUI::BindingGenerated::put_UpdateSourceTrigger(ABI::Microsof
 // Methods.
 IFACEMETHODIMP DirectUI::BindingGenerated::BeginInit()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -178,9 +268,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Binding_BeginInit", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::BindingGenerated::EndInit(_In_opt_ DirectUI::XamlServiceProviderContext* pContext)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -196,6 +290,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "Binding_EndInit", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::BindingFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -217,6 +313,8 @@ HRESULT DirectUI::BindingFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
 // Factory methods.
 IFACEMETHODIMP DirectUI::BindingFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IBinding** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -237,6 +335,7 @@ IFACEMETHODIMP DirectUI::BindingFactory::CreateInstance(_In_opt_ IInspectable* p
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.

@@ -73,92 +73,172 @@ HRESULT DirectUI::ComboBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
 // Properties.
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_Description(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_Description, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_Description(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_Description, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_ErrorTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_ErrorTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_ErrorTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_ErrorTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_HasValidationErrors(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_HasValidationErrors, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_Header, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_Header(_In_opt_ IInspectable* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_Header, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_HeaderPlacement(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_HeaderPlacement, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_HeaderPlacement(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_HeaderPlacement, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_HeaderTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_HeaderTemplate, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_HeaderTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_HeaderTemplate, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_InputValidationKind(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationKind* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_InputValidationKind, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_InputValidationKind(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_InputValidationKind, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_InputValidationMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_InputValidationMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_InputValidationMode(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_InputValidationMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_IsDropDownOpen(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsDropDownOpen, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_IsDropDownOpen(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsDropDownOpen, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_IsEditable(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsEditable, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_IsEditable(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsEditable, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_IsSelectionBoxHighlighted(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsSelectionBoxHighlighted, pValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_IsSelectionBoxHighlighted(BOOLEAN value)
 {
@@ -167,52 +247,96 @@ _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_IsSelectionBoxHighlighte
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_IsTextSearchEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsTextSearchEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_IsTextSearchEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsTextSearchEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_LightDismissOverlayMode(_Out_ ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_LightDismissOverlayMode, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_LightDismissOverlayMode(ABI::Microsoft::UI::Xaml::Controls::LightDismissOverlayMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_LightDismissOverlayMode, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_MaxDropDownHeight(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_MaxDropDownHeight, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_MaxDropDownHeight(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_MaxDropDownHeight, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_PlaceholderForeground(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_PlaceholderForeground, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_PlaceholderForeground(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_PlaceholderForeground, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_PlaceholderText(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_PlaceholderText, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_PlaceholderText(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_PlaceholderText, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_SelectionBoxItem(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_SelectionBoxItem, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_SelectionBoxItem(_In_opt_ IInspectable* pValue)
 {
@@ -221,7 +345,11 @@ _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_SelectionBoxItem(_In_opt
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_SelectionBoxItemTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_SelectionBoxItemTemplate, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_SelectionBoxItemTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue)
 {
@@ -230,16 +358,28 @@ _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_SelectionBoxItemTemplate
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_SelectionChangedTrigger(_Out_ ABI::Microsoft::UI::Xaml::Controls::ComboBoxSelectionChangedTrigger* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_SelectionChangedTrigger, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_SelectionChangedTrigger(ABI::Microsoft::UI::Xaml::Controls::ComboBoxSelectionChangedTrigger value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_SelectionChangedTrigger, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_TemplateSettings(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IComboBoxTemplateSettings** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_TemplateSettings, ppValue));
+    });
+
 }
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IComboBoxTemplateSettings* pValue)
 {
@@ -248,43 +388,79 @@ _Check_return_ HRESULT DirectUI::ComboBoxGenerated::put_TemplateSettings(_In_opt
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_Text(_Out_ HSTRING* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_Text, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_Text(_In_opt_ HSTRING value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_Text, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_TextBoxStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_TextBoxStyle, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_TextBoxStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_TextBoxStyle, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_ValidationCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_ValidationCommand, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_ValidationCommand(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_ValidationCommand, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_ValidationContext(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_ValidationContext, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_ValidationContext(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_ValidationContext, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_ValidationErrors(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IObservableVector<ABI::Microsoft::UI::Xaml::Controls::InputValidationError*>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_ValidationErrors, ppValue));
+    });
+
 }
 
 // Events.
@@ -310,6 +486,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_DropDownClosed(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropDownClosedEventSourceType* pEventSource = nullptr;
 
@@ -322,10 +500,13 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_DropDownClosed(_In_ ABI::Windows
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_DropDownClosed(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropDownClosedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -342,6 +523,7 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_DropDownClosed(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::GetDropDownOpenedEventSourceNoRef(_Outptr_ DropDownOpenedEventSourceType** ppEventSource)
 {
@@ -365,6 +547,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_DropDownOpened(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropDownOpenedEventSourceType* pEventSource = nullptr;
 
@@ -377,10 +561,13 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_DropDownOpened(_In_ ABI::Windows
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_DropDownOpened(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     DropDownOpenedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue = (ABI::Windows::Foundation::IEventHandler<IInspectable*>*)tToken.value;
@@ -397,6 +584,7 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_DropDownOpened(EventRegistrat
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::GetHasValidationErrorsChangedEventSourceNoRef(_Outptr_ HasValidationErrorsChangedEventSourceType** ppEventSource)
@@ -421,6 +609,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_HasValidationErrorsChanged(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
 
@@ -433,10 +623,13 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_HasValidationErrorsChanged(_In_ 
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_HasValidationErrorsChanged(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     HasValidationErrorsChangedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::HasValidationErrorsChangedEventArgs*>*)tToken.value;
@@ -453,6 +646,7 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_HasValidationErrorsChanged(Ev
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::GetTextSubmittedEventSourceNoRef(_Outptr_ TextSubmittedEventSourceType** ppEventSource)
@@ -477,6 +671,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_TextSubmitted(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ComboBox*, ABI::Microsoft::UI::Xaml::Controls::ComboBoxTextSubmittedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextSubmittedEventSourceType* pEventSource = nullptr;
 
@@ -489,10 +685,13 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_TextSubmitted(_In_ ABI::Windows:
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_TextSubmitted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     TextSubmittedEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ComboBox*, ABI::Microsoft::UI::Xaml::Controls::ComboBoxTextSubmittedEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::ComboBox*, ABI::Microsoft::UI::Xaml::Controls::ComboBoxTextSubmittedEventArgs*>*)tToken.value;
@@ -509,6 +708,7 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_TextSubmitted(EventRegistrati
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #if WI_IS_FEATURE_PRESENT(Feature_InputValidation)
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::GetValidationErrorEventSourceNoRef(_Outptr_ ValidationErrorEventSourceType** ppEventSource)
@@ -533,6 +733,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_ValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
 
@@ -545,10 +747,13 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::add_ValidationError(_In_ ABI::Window
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_ValidationError(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ValidationErrorEventSourceType* pEventSource = nullptr;
     ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::IInputValidationControl*, ABI::Microsoft::UI::Xaml::Controls::InputValidationErrorEventArgs*>*)tToken.value;
@@ -565,12 +770,15 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::remove_ValidationError(EventRegistra
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 #endif
 
 // Methods.
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnApplyTemplate()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pBackgroundPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pContentPresenterPart;
@@ -582,7 +790,7 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnApplyTemplate()
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pItemsPresenterTranslateTransformPart;
     ctl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> pPopupPart;
 
-    IFC(DirectUI::Selector::OnApplyTemplate());
+    IFC(Selector::OnApplyTemplate());
 
     // First try to resolve all parts.
     IFC(GetTemplateChild(Microsoft::WRL::Wrappers::HStringReference(L"Background").Get(), &pBackgroundPart));
@@ -608,9 +816,12 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -627,9 +838,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBox_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnDropDownClosed(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -645,6 +860,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBox_OnDropDownClosed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::OnDropDownClosedProtected(_In_ IInspectable* pE)
@@ -670,6 +887,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::OnDropDownOpened(_In_ IInspectable* pE)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -685,6 +904,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "ComboBox_OnDropDownOpened", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::ComboBoxGenerated::OnDropDownOpenedProtected(_In_ IInspectable* pE)
@@ -830,6 +1051,8 @@ HRESULT DirectUI::ComboBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 // Factory methods.
 IFACEMETHODIMP DirectUI::ComboBoxFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IComboBox** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -850,65 +1073,105 @@ IFACEMETHODIMP DirectUI::ComboBoxFactory::CreateInstance(_In_opt_ IInspectable* 
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_IsDropDownOpenProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_IsDropDownOpen, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_IsDropDownOpen, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_MaxDropDownHeightProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_MaxDropDownHeight, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_MaxDropDownHeight, ppValue));
+    });
 }
 
 
 
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_HeaderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Header, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Header, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_HeaderTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_HeaderTemplate, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_HeaderTemplate, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_PlaceholderText, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_PlaceholderText, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_LightDismissOverlayModeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_LightDismissOverlayMode, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_LightDismissOverlayMode, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_IsTextSearchEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_IsTextSearchEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_IsTextSearchEnabled, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_SelectionChangedTriggerProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_SelectionChangedTrigger, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_SelectionChangedTrigger, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_PlaceholderForegroundProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_PlaceholderForeground, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_PlaceholderForeground, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_TextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Text, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Text, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_TextBoxStyleProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_TextBoxStyle, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_TextBoxStyle, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_DescriptionProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Description, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_Description, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_HeaderPlacement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_HeaderPlacement, ppValue));
+    });
 }
 
 
@@ -923,6 +1186,8 @@ IFACEMETHODIMP DirectUI::ComboBoxFactory::get_HeaderPlacementProperty(_Out_ ABI:
 // Static properties.
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_IsEditableProperty(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -930,6 +1195,8 @@ IFACEMETHODIMP DirectUI::ComboBoxFactory::get_IsEditableProperty(_Outptr_result_
     IFC(get_IsEditablePropertyImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __MarkupExtension_GUID "26e480bc-a928-43c6-9077-673514724e8d"

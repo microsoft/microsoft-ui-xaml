@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Popup.g.h"
 #include "Window.g.h"
 #include "PopupAutomationPeer.g.h"
@@ -363,6 +364,9 @@ Cleanup:
 // Create PopupAutomationPeer to represent the Popup.
 IFACEMETHODIMP Popup::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<PopupAutomationPeer> spAutomationPeer;
     *ppAutomationPeer = nullptr;
@@ -373,6 +377,8 @@ IFACEMETHODIMP Popup::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_auto
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Popup::GetChildrenCount(
@@ -482,6 +488,9 @@ Popup::OnXamlLostFocus()
 IFACEMETHODIMP
 Popup::OnDisconnectVisualChildren()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(ClearValue(
@@ -491,6 +500,8 @@ Popup::OnDisconnectVisualChildren()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT Popup::GetSavedFocusState(
@@ -1790,14 +1801,24 @@ void Popup::GetLayoutCycleWarningContext(
 // Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop implementation
 IFACEMETHODIMP Popup::get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Windows::UI::Composition::ICompositionBrush** systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CPopup* corePopup = static_cast<CPopup*>(GetHandle());
     IFC_RETURN(corePopup->GetSystemBackdrop(systemBackdropBrush));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP Popup::put_SystemBackdrop(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     CPopup* corePopup = static_cast<CPopup*>(GetHandle());
     IFC_RETURN(corePopup->SetSystemBackdrop(systemBackdropBrush));
     return S_OK;
+
+    });
 }

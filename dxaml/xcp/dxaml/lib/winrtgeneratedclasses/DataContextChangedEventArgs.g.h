@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __DataContextChangedEventArgs_GUID "bbbaab17-9f2e-4f8f-843a-58cdad3243b3"

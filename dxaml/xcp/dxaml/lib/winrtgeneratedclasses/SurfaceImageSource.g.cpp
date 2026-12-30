@@ -65,21 +65,27 @@ HRESULT DirectUI::SurfaceImageSourceFactoryGenerated::QueryInterfaceImpl(_In_ RE
 // Factory methods.
 IFACEMETHODIMP DirectUI::SurfaceImageSourceFactoryGenerated::CreateInstanceWithDimensions(INT pixelWidth, INT pixelHeight, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::ISurfaceImageSource** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithDimensionsImpl(pixelWidth, pixelHeight, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 IFACEMETHODIMP DirectUI::SurfaceImageSourceFactoryGenerated::CreateInstanceWithDimensionsAndOpacity(INT pixelWidth, INT pixelHeight, BOOLEAN isOpaque, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Media::Imaging::ISurfaceImageSource** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceWithDimensionsAndOpacityImpl(pixelWidth, pixelHeight, isOpaque, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

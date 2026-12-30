@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBaseHeaderItemAutomationPeer.g.h"
 #include "ListViewBase.g.h"
 #include "ModernCollectionBasePanel.g.h"
@@ -53,6 +54,9 @@ Cleanup:
 
 IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFCPTR_RETURN(returnValue);
 
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> aPChildren;
@@ -156,27 +160,42 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
 
     IFC_RETURN(aPChildren.CopyTo(returnValue));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetClassNameCore(_Out_ HSTRING* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"ListViewBaseHeaderItem")).CopyTo(returnValue));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 
 IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetAutomationControlTypeCore(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pReturnValue = xaml_automation_peers::AutomationControlType_Group;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IUIElement> spOwner;
     XRECTF rect;
@@ -200,6 +219,8 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetBoundingRectangleCore(_O
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT ListViewBaseHeaderItemAutomationPeer::GetPositionInSetCoreImpl(_Out_ INT* pReturnValue)
@@ -327,6 +348,9 @@ _Check_return_ HRESULT ListViewBaseHeaderItemAutomationPeer::ShouldSupportInvoke
 
 IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetPatternCore(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** patternOut)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (patternInterface == xaml_automation_peers::PatternInterface_Invoke)
     {
         ctl::ComPtr<xaml::IUIElement> owner;
@@ -357,6 +381,8 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetPatternCore(_In_ xaml_au
     }
 
     return S_OK;
+
+    });
 }
 
 // Gets the AP for Parent ItemsControl for this HeaderItem if there is one.

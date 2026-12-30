@@ -51,6 +51,8 @@ HRESULT DirectUI::GridViewItemDataAutomationPeerGenerated::QueryInterfaceImpl(_I
 // Methods.
 IFACEMETHODIMP DirectUI::GridViewItemDataAutomationPeerGenerated::ScrollIntoView()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -66,6 +68,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "GridViewItemDataAutomationPeer_ScrollIntoView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 HRESULT DirectUI::GridViewItemDataAutomationPeerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -87,6 +91,8 @@ HRESULT DirectUI::GridViewItemDataAutomationPeerFactory::QueryInterfaceImpl(_In_
 // Factory methods.
 IFACEMETHODIMP DirectUI::GridViewItemDataAutomationPeerFactory::CreateInstanceWithParentAndItem(_In_ IInspectable* pItem, _In_ ABI::Microsoft::UI::Xaml::Automation::Peers::IGridViewAutomationPeer* pParent, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Automation::Peers::IGridViewItemDataAutomationPeer** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_NOTNULL(pItem, "item");
     ARG_NOTNULL(pParent, "parent");
@@ -94,6 +100,7 @@ IFACEMETHODIMP DirectUI::GridViewItemDataAutomationPeerFactory::CreateInstanceWi
     IFC(CreateInstanceWithParentAndItemImpl(pItem, pParent, pOuter, ppInner, ppInstance));
 Cleanup:
     return hr;
+    });
 }
 
 // Dependency properties.

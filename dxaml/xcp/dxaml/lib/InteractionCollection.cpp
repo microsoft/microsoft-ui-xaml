@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include "InteractionCollection.h"
 #include "RoutedEvent.g.h"
@@ -38,34 +39,57 @@ _Check_return_ HRESULT InteractionCollection::Initialize(_In_ xaml::IUIElement* 
 // IVector
 IFACEMETHODIMP InteractionCollection::GetView(_Outptr_result_maybenull_ wfc::IVectorView<xaml::InteractionBase*>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->GetView(view));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->get_Size(size));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::IndexOf(_In_opt_ xaml::IInteractionBase* item, _Out_ unsigned *index, _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->IndexOf(item, index, found));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::GetAt(_In_opt_ unsigned index, _Out_ xaml::IInteractionBase** item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->GetAt(index, item));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::SetAt(_In_ unsigned index, _In_opt_ xaml::IInteractionBase* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
 
     ctl::ComPtr<xaml::IInteractionBase> removedItem;
@@ -77,27 +101,42 @@ IFACEMETHODIMP InteractionCollection::SetAt(_In_ unsigned index, _In_opt_ xaml::
     IFC_RETURN(m_collection->SetAt(index, item));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::InsertAt(_In_ unsigned index, _In_ xaml::IInteractionBase* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(OnInteractionAdded(item));
     IFC_RETURN(m_collection->InsertAt(index, item));
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::Append(_In_opt_ xaml::IInteractionBase* item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(OnInteractionAdded(item));
     IFC_RETURN(m_collection->Append(item));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::RemoveAt(_In_ unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
 
     ctl::ComPtr<xaml::IInteractionBase> removedItem;
@@ -107,10 +146,15 @@ IFACEMETHODIMP InteractionCollection::RemoveAt(_In_ unsigned index)
     IFC_RETURN(m_collection->RemoveAt(index));
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
 
     ctl::ComPtr<xaml::IInteractionBase> removedItem;
@@ -125,22 +169,34 @@ IFACEMETHODIMP InteractionCollection::RemoveAtEnd()
     }
 
     return S_OK;
+
+    });
 }
 
 IFACEMETHODIMP InteractionCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->Clear());
     IFC_RETURN(OnInteractionsCleared());
     return S_OK;
+
+    });
 }
 
 // IIterable
 IFACEMETHODIMP InteractionCollection::First(_Outptr_ wfc::IIterator<xaml::InteractionBase*>** value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(EnsureCollection());
     IFC_RETURN(m_collection->First(value));
     return S_OK;
+
+    });
 }
 
 // FxCallback

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListBox.g.h"
 #include "ListBoxAutomationPeer.g.h"
 #include "ListBoxItem.g.h"
@@ -146,6 +147,9 @@ ListBox::IsItemItsOwnContainerOverride(
     _In_ IInspectable* item,
     _Out_ BOOLEAN* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFCEXPECT(returnValue);
@@ -153,6 +157,8 @@ ListBox::IsItemItsOwnContainerOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Creates or identifies the element that is used to display the given item.
@@ -160,6 +166,9 @@ IFACEMETHODIMP
 ListBox::GetContainerForItemOverride(
     _Outptr_ xaml::IDependencyObject** returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ListBoxItem> spListBoxItem;
 
@@ -170,6 +179,8 @@ ListBox::GetContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the control got focus.
@@ -177,6 +188,9 @@ IFACEMETHODIMP
 ListBox::OnGotFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -195,6 +209,8 @@ ListBox::OnGotFocus(
     }
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the control lost focus.
@@ -202,6 +218,9 @@ IFACEMETHODIMP
 ListBox::OnLostFocus(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IInspectable> spOriginalSource;
     BOOLEAN hasFocus = FALSE;
@@ -218,6 +237,8 @@ ListBox::OnLostFocus(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Called when the focus has changed.
@@ -250,6 +271,9 @@ IFACEMETHODIMP
 ListBox::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
     ctl::ComPtr<IInspectable> spOriginalSource;
@@ -409,6 +433,8 @@ ListBox::OnKeyDown(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Handler for when a ListBoxItem is clicked
@@ -647,6 +673,9 @@ Cleanup:
 // Create ListBoxAutomationPeer to represent the ListBox.
 IFACEMETHODIMP ListBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IListBoxAutomationPeer> spListBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IListBoxAutomationPeerFactory> spListBoxAPFactory;
@@ -664,6 +693,8 @@ IFACEMETHODIMP ListBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::I
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 

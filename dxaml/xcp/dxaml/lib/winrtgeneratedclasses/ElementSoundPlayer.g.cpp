@@ -75,6 +75,8 @@ HRESULT DirectUI::ElementSoundPlayerFactory::QueryInterfaceImpl(_In_ REFIID iid,
 // Static properties.
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_Volume(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -82,18 +84,26 @@ IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_Volume(_Out_ DOUBLE* pVa
     IFC(get_VolumeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::put_Volume(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_VolumeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_State(_Out_ ABI::Microsoft::UI::Xaml::ElementSoundPlayerState* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -101,18 +111,26 @@ IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_State(_Out_ ABI::Microso
     IFC(get_StateImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::put_State(ABI::Microsoft::UI::Xaml::ElementSoundPlayerState value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_StateImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_SpatialAudioMode(_Out_ ABI::Microsoft::UI::Xaml::ElementSpatialAudioMode* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(pValue);
     *pValue={};
@@ -120,20 +138,28 @@ IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::get_SpatialAudioMode(_Out_ A
     IFC(get_SpatialAudioModeImpl(pValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::put_SpatialAudioMode(ABI::Microsoft::UI::Xaml::ElementSpatialAudioMode value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     
     IFC(CheckActivationAllowed());
     IFC(put_SpatialAudioModeImpl(value));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 
 // Static methods.
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::Play(ABI::Microsoft::UI::Xaml::ElementSoundKind sound)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -148,9 +174,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementSoundPlayer_Play", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::RequestInteractionSoundForElement(ABI::Microsoft::UI::Xaml::ElementSoundKind sound, _In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -165,9 +195,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementSoundPlayer_RequestInteractionSoundForElement", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::ElementSoundPlayerFactory::GetEffectiveSoundMode(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ ABI::Microsoft::UI::Xaml::ElementSoundMode* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -184,6 +218,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, 0, "ElementSoundPlayer_GetEffectiveSoundMode", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 namespace DirectUI

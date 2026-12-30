@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CalendarViewGeneratorHost.h"
 #include "CalendarView.g.h"
 #include "CalendarViewItem.g.h"
@@ -23,27 +24,42 @@ using namespace DirectUISynonyms;
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::get_View(
     _Outptr_ wfc::IVector<IInspectable*>** ppView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<CalendarViewGeneratorHost> spThis(this);
 
     return spThis.CopyTo(ppView);
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::get_CollectionView(
     _Outptr_ xaml_data::ICollectionView** ppCollectionView)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // return nullptr so MCBP knows there is no group.
     *ppCollectionView = nullptr;
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::IsItemItsOwnContainer(
     _In_ IInspectable* pItem,
     _Out_ BOOLEAN* pIsOwnContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // our item is DateTime, not the container
     *pIsOwnContainer = false;
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetContainerForItem(
@@ -51,6 +67,9 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetContainerForItem(
     _In_opt_ xaml::IDependencyObject* pRecycledContainer,
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<CalendarViewBaseItem> spContainer;
 
@@ -61,12 +80,17 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetContainerForItem(
 
 Cleanup:
     return hr;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::PrepareItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // All calendar items have same scope logical, handle it here:
     ctl::ComPtr<CalendarViewItem> spContainer(static_cast<CalendarViewItem*>(pContainer));
 
@@ -94,20 +118,32 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::PrepareItemContainer(
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::ClearContainerForItem(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::IsHostForItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pIsHost)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetGroupStyle(
@@ -115,17 +151,27 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetGroupStyle(
     _In_ UINT level,
     _Out_ xaml_controls::IGroupStyle** ppGroupStyle)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // The modern panel is always going to ask for a GroupStyle.
     // Fortunately, it's perfectly valid to return null
     *ppGroupStyle = nullptr;
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::SetIsGrouping(
     _In_ BOOLEAN isGrouping)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ASSERT(!isGrouping);
     return S_OK;
+
+    });
 }
 
 // we don't expose this publicly, there is an override for our own controls
@@ -134,37 +180,62 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::GetHeaderForGroup(
     _In_ IInspectable* pGroup,
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::PrepareGroupContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ xaml_data::ICollectionViewGroup* pGroup)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::ClearGroupContainerForGroup(
     _In_ xaml::IDependencyObject* pContainer,
     _In_opt_ xaml_data::ICollectionViewGroup* pItem)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     return E_NOTIMPL;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::CanRecycleContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _Out_ BOOLEAN* pCanRecycleContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     *pCanRecycleContainer = TRUE;
     return S_OK;
+
+    });
 }
 
 _Check_return_ IFACEMETHODIMP CalendarViewGeneratorHost::SuggestContainerForContainerFromItemLookup(
     _Outptr_ xaml::IDependencyObject** ppContainer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     // CalendarViewGeneratorHost has no clue
     *ppContainer = nullptr;
     return S_OK;
+
+    });
 }
 
 

@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __Vector3Transition_GUID "a0eaff78-f11e-4ad0-8560-810f4a47786f"

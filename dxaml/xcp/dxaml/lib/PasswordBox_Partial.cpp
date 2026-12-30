@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "CInputScope.h"
 #include "PasswordBox.g.h"
 #include "TextBox.g.h"
@@ -60,6 +61,9 @@ PasswordBox::~PasswordBox()
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerEntered(pArgs));
@@ -71,6 +75,8 @@ IFACEMETHODIMP PasswordBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEven
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -81,6 +87,9 @@ IFACEMETHODIMP PasswordBox::OnPointerEntered(_In_ xaml_input::IPointerRoutedEven
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerExited(pArgs));
@@ -92,6 +101,8 @@ IFACEMETHODIMP PasswordBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEvent
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -102,6 +113,9 @@ IFACEMETHODIMP PasswordBox::OnPointerExited(_In_ xaml_input::IPointerRoutedEvent
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerPressed(pArgs));
@@ -113,6 +127,8 @@ IFACEMETHODIMP PasswordBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEven
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -123,6 +139,9 @@ IFACEMETHODIMP PasswordBox::OnPointerPressed(_In_ xaml_input::IPointerRoutedEven
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerMoved(pArgs));
@@ -134,6 +153,8 @@ IFACEMETHODIMP PasswordBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventA
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -144,6 +165,9 @@ IFACEMETHODIMP PasswordBox::OnPointerMoved(_In_ xaml_input::IPointerRoutedEventA
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerReleased(pArgs));
@@ -155,6 +179,8 @@ IFACEMETHODIMP PasswordBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEve
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -165,6 +191,9 @@ IFACEMETHODIMP PasswordBox::OnPointerReleased(_In_ xaml_input::IPointerRoutedEve
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerCaptureLost(pArgs));
@@ -176,6 +205,8 @@ IFACEMETHODIMP PasswordBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRouted
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -186,6 +217,9 @@ IFACEMETHODIMP PasswordBox::OnPointerCaptureLost(_In_ xaml_input::IPointerRouted
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnPointerCanceled(pArgs));
@@ -197,6 +231,8 @@ IFACEMETHODIMP PasswordBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEve
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -207,6 +243,9 @@ IFACEMETHODIMP PasswordBox::OnPointerCanceled(_In_ xaml_input::IPointerRoutedEve
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnDoubleTapped(pArgs));
@@ -218,6 +257,8 @@ IFACEMETHODIMP PasswordBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedE
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -228,6 +269,9 @@ IFACEMETHODIMP PasswordBox::OnDoubleTapped(_In_ xaml_input::IDoubleTappedRoutedE
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnTapped(pArgs));
@@ -239,6 +283,8 @@ IFACEMETHODIMP PasswordBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pA
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -249,6 +295,9 @@ IFACEMETHODIMP PasswordBox::OnTapped(_In_ xaml_input::ITappedRoutedEventArgs* pA
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnRightTapped(pArgs));
@@ -260,6 +309,8 @@ IFACEMETHODIMP PasswordBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEve
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -270,6 +321,9 @@ IFACEMETHODIMP PasswordBox::OnRightTapped(_In_ xaml_input::IRightTappedRoutedEve
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnHolding(pArgs));
@@ -281,6 +335,8 @@ IFACEMETHODIMP PasswordBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* 
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -291,6 +347,9 @@ IFACEMETHODIMP PasswordBox::OnHolding(_In_ xaml_input::IHoldingRoutedEventArgs* 
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnManipulationStarted(_In_ xaml_input::IManipulationStartedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnManipulationStarted(pArgs));
@@ -302,6 +361,8 @@ IFACEMETHODIMP PasswordBox::OnManipulationStarted(_In_ xaml_input::IManipulation
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -312,6 +373,9 @@ IFACEMETHODIMP PasswordBox::OnManipulationStarted(_In_ xaml_input::IManipulation
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnManipulationCompleted(_In_ xaml_input::IManipulationCompletedRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     bool isValidEvent = false;
 
     IFC_RETURN(PasswordBoxGenerated::OnManipulationCompleted(pArgs));
@@ -323,6 +387,8 @@ IFACEMETHODIMP PasswordBox::OnManipulationCompleted(_In_ xaml_input::IManipulati
     }
 
     return S_OK;
+
+    });
 }
 
 _Check_return_ HRESULT PasswordBox::OnContextRequestedImpl(
@@ -348,6 +414,9 @@ _Check_return_ HRESULT PasswordBox::OnContextRequestedImpl(
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(PasswordBoxGenerated::OnKeyUp(pArgs));
     IFC_RETURN(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_KeyUp));
     wsy::VirtualKey key = wsy::VirtualKey_None;
@@ -359,6 +428,8 @@ IFACEMETHODIMP PasswordBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -369,6 +440,9 @@ IFACEMETHODIMP PasswordBox::OnKeyUp(_In_ IKeyRoutedEventArgs* pArgs)
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
 
     IFC_RETURN(PasswordBoxGenerated::OnKeyDown(pArgs));
     IFC_RETURN(TextBox::RaiseNative(this, pArgs, KnownEventIndex::UIElement_KeyDown));
@@ -387,6 +461,8 @@ IFACEMETHODIMP PasswordBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
     }
 
     return S_OK;
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -397,6 +473,9 @@ IFACEMETHODIMP PasswordBox::OnKeyDown(_In_ IKeyRoutedEventArgs* pArgs)
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(PasswordBoxGenerated::OnGotFocus(pArgs));
@@ -404,6 +483,8 @@ IFACEMETHODIMP PasswordBox::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -414,6 +495,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     IFC(PasswordBoxGenerated::OnLostFocus(pArgs));
@@ -421,6 +505,8 @@ IFACEMETHODIMP PasswordBox::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -431,6 +517,9 @@ Cleanup:
 //---------------------------------------------------------------------------
 IFACEMETHODIMP PasswordBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::IPasswordBoxAutomationPeer> spPasswordBoxAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::IPasswordBoxAutomationPeerFactory> spPasswordBoxAPFactory;
@@ -448,6 +537,8 @@ IFACEMETHODIMP PasswordBox::OnCreateAutomationPeer(_Outptr_ xaml_automation_peer
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------
@@ -921,6 +1012,9 @@ IFACEMETHODIMP PasswordBox::RevealButtonPropertyChangedHandler::Invoke(
     _In_ const CDependencyProperty* pDP
 )
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     // If the IsPressed property changed, let the core CPasswordBox know.
@@ -949,6 +1043,8 @@ IFACEMETHODIMP PasswordBox::RevealButtonPropertyChangedHandler::Invoke(
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //---------------------------------------------------------------------------

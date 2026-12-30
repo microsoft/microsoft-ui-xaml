@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TransformCollection_GUID "f532992c-289a-4704-8194-07d48095de3e"

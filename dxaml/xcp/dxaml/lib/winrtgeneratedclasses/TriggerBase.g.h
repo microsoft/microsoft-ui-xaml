@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __TriggerBase_GUID "7da86fc4-57a3-49ed-8f27-e39315c6cbbd"

@@ -7,6 +7,7 @@
 //      and VectorChanged events.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PageStackEntryTrackerCollection.h"
 #include "NavigationHistory.h"
 #include "PageStackEntry.g.h"
@@ -30,6 +31,9 @@ Cleanup:
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::SetAt(_In_ UINT index, _In_opt_ T_abi item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     UINT nCount = 0;
@@ -37,15 +41,20 @@ IFACEMETHODIMP PageStackEntryTrackerCollection::SetAt(_In_ UINT index, _In_opt_ 
     IFCEXPECTRC(index < nCount, E_BOUNDS);
 
     IFC(OnVectorChanging(wfc::CollectionChange_ItemChanged, index, item));
-    IFC(TrackerCollection<xaml::Navigation::PageStackEntry*>::SetAt(index, item));
+    IFC(TrackerCollection::SetAt(index, item));
     IFC(OnVectorChanged(wfc::CollectionChange_ItemInserted, index));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::InsertAt(_In_ UINT index, _In_ T_abi item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     UINT nCount = 0;
@@ -53,15 +62,20 @@ IFACEMETHODIMP PageStackEntryTrackerCollection::InsertAt(_In_ UINT index, _In_ T
     IFCEXPECTRC(index <= nCount, E_BOUNDS);
 
     IFC(OnVectorChanging(wfc::CollectionChange_ItemInserted, index, item));
-    IFC(TrackerCollection<xaml::Navigation::PageStackEntry*>::InsertAt(index, item));
+    IFC(TrackerCollection::InsertAt(index, item));
     IFC(OnVectorChanged(wfc::CollectionChange_ItemInserted, index));
 
  Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::RemoveAt(_In_ UINT index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     UINT nCount = 0;
@@ -69,29 +83,39 @@ IFACEMETHODIMP PageStackEntryTrackerCollection::RemoveAt(_In_ UINT index)
     IFCEXPECTRC(index < nCount, E_BOUNDS);
 
     IFC(OnVectorChanging(wfc::CollectionChange_ItemRemoved, index, NULL));
-    IFC(TrackerCollection<xaml::Navigation::PageStackEntry*>::RemoveAt(index));
+    IFC(TrackerCollection::RemoveAt(index));
     IFC(OnVectorChanged(wfc::CollectionChange_ItemRemoved, index));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::Append(_In_opt_ T_abi item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT nCount = 0;
 
     IFC(get_Size(&nCount));
     IFC(OnVectorChanging(wfc::CollectionChange_ItemInserted, nCount, item));
-    IFC(TrackerCollection<xaml::Navigation::PageStackEntry*>::Append(item));
+    IFC(TrackerCollection::Append(item));
     IFC(OnVectorChanged(wfc::CollectionChange_ItemInserted, nCount));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     UINT nCount = 0;
 
@@ -102,17 +126,24 @@ IFACEMETHODIMP PageStackEntryTrackerCollection::RemoveAtEnd()
     IFC(RemoveAt(nCount - 1));
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP PageStackEntryTrackerCollection::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     IFC(OnVectorChanging(wfc::CollectionChange_Reset, 0, NULL));
-    IFC(TrackerCollection<xaml::Navigation::PageStackEntry*>::Clear());
+    IFC(TrackerCollection::Clear());
     IFC(OnVectorChanged(wfc::CollectionChange_Reset, 0));
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 //------------------------------------------------------------------------

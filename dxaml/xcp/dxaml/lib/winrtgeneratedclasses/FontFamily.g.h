@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __FontFamily_GUID "bf8fa44a-c793-4d32-bd97-f1953dbdef1b"

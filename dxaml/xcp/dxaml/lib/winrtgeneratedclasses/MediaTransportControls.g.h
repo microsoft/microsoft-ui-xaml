@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "Control.g.h"
 
@@ -23,60 +24,384 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_FastPlayFallbackBehaviour)(_Out_ ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour* pValue) override { return This()->get_FastPlayFallbackBehaviour(pValue); }
-        IFACEMETHOD(put_FastPlayFallbackBehaviour)(ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour value) override { return This()->put_FastPlayFallbackBehaviour(value); }
-        IFACEMETHOD(get_IsCompact)(_Out_ BOOLEAN* pValue) override { return This()->get_IsCompact(pValue); }
-        IFACEMETHOD(put_IsCompact)(BOOLEAN value) override { return This()->put_IsCompact(value); }
-        IFACEMETHOD(get_IsFastForwardButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFastForwardButtonVisible(pValue); }
-        IFACEMETHOD(put_IsFastForwardButtonVisible)(BOOLEAN value) override { return This()->put_IsFastForwardButtonVisible(value); }
-        IFACEMETHOD(get_IsFastForwardEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFastForwardEnabled(pValue); }
-        IFACEMETHOD(put_IsFastForwardEnabled)(BOOLEAN value) override { return This()->put_IsFastForwardEnabled(value); }
-        IFACEMETHOD(get_IsFastRewindButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFastRewindButtonVisible(pValue); }
-        IFACEMETHOD(put_IsFastRewindButtonVisible)(BOOLEAN value) override { return This()->put_IsFastRewindButtonVisible(value); }
-        IFACEMETHOD(get_IsFastRewindEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFastRewindEnabled(pValue); }
-        IFACEMETHOD(put_IsFastRewindEnabled)(BOOLEAN value) override { return This()->put_IsFastRewindEnabled(value); }
-        IFACEMETHOD(get_IsNextTrackButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsNextTrackButtonVisible(pValue); }
-        IFACEMETHOD(put_IsNextTrackButtonVisible)(BOOLEAN value) override { return This()->put_IsNextTrackButtonVisible(value); }
-        IFACEMETHOD(get_IsPlaybackRateButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsPlaybackRateButtonVisible(pValue); }
-        IFACEMETHOD(put_IsPlaybackRateButtonVisible)(BOOLEAN value) override { return This()->put_IsPlaybackRateButtonVisible(value); }
-        IFACEMETHOD(get_IsPlaybackRateEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsPlaybackRateEnabled(pValue); }
-        IFACEMETHOD(put_IsPlaybackRateEnabled)(BOOLEAN value) override { return This()->put_IsPlaybackRateEnabled(value); }
-        IFACEMETHOD(get_IsPreviousTrackButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsPreviousTrackButtonVisible(pValue); }
-        IFACEMETHOD(put_IsPreviousTrackButtonVisible)(BOOLEAN value) override { return This()->put_IsPreviousTrackButtonVisible(value); }
-        IFACEMETHOD(get_IsRepeatButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsRepeatButtonVisible(pValue); }
-        IFACEMETHOD(put_IsRepeatButtonVisible)(BOOLEAN value) override { return This()->put_IsRepeatButtonVisible(value); }
-        IFACEMETHOD(get_IsRepeatEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsRepeatEnabled(pValue); }
-        IFACEMETHOD(put_IsRepeatEnabled)(BOOLEAN value) override { return This()->put_IsRepeatEnabled(value); }
-        IFACEMETHOD(get_IsSeekBarVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSeekBarVisible(pValue); }
-        IFACEMETHOD(put_IsSeekBarVisible)(BOOLEAN value) override { return This()->put_IsSeekBarVisible(value); }
-        IFACEMETHOD(get_IsSeekEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSeekEnabled(pValue); }
-        IFACEMETHOD(put_IsSeekEnabled)(BOOLEAN value) override { return This()->put_IsSeekEnabled(value); }
-        IFACEMETHOD(get_IsSkipBackwardButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSkipBackwardButtonVisible(pValue); }
-        IFACEMETHOD(put_IsSkipBackwardButtonVisible)(BOOLEAN value) override { return This()->put_IsSkipBackwardButtonVisible(value); }
-        IFACEMETHOD(get_IsSkipBackwardEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSkipBackwardEnabled(pValue); }
-        IFACEMETHOD(put_IsSkipBackwardEnabled)(BOOLEAN value) override { return This()->put_IsSkipBackwardEnabled(value); }
-        IFACEMETHOD(get_IsSkipForwardButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSkipForwardButtonVisible(pValue); }
-        IFACEMETHOD(put_IsSkipForwardButtonVisible)(BOOLEAN value) override { return This()->put_IsSkipForwardButtonVisible(value); }
-        IFACEMETHOD(get_IsSkipForwardEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsSkipForwardEnabled(pValue); }
-        IFACEMETHOD(put_IsSkipForwardEnabled)(BOOLEAN value) override { return This()->put_IsSkipForwardEnabled(value); }
-        IFACEMETHOD(get_IsStopButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsStopButtonVisible(pValue); }
-        IFACEMETHOD(put_IsStopButtonVisible)(BOOLEAN value) override { return This()->put_IsStopButtonVisible(value); }
-        IFACEMETHOD(get_IsStopEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsStopEnabled(pValue); }
-        IFACEMETHOD(put_IsStopEnabled)(BOOLEAN value) override { return This()->put_IsStopEnabled(value); }
-        IFACEMETHOD(get_IsVolumeButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsVolumeButtonVisible(pValue); }
-        IFACEMETHOD(put_IsVolumeButtonVisible)(BOOLEAN value) override { return This()->put_IsVolumeButtonVisible(value); }
-        IFACEMETHOD(get_IsVolumeEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsVolumeEnabled(pValue); }
-        IFACEMETHOD(put_IsVolumeEnabled)(BOOLEAN value) override { return This()->put_IsVolumeEnabled(value); }
-        IFACEMETHOD(get_IsZoomButtonVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsZoomButtonVisible(pValue); }
-        IFACEMETHOD(put_IsZoomButtonVisible)(BOOLEAN value) override { return This()->put_IsZoomButtonVisible(value); }
-        IFACEMETHOD(get_IsZoomEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsZoomEnabled(pValue); }
-        IFACEMETHOD(put_IsZoomEnabled)(BOOLEAN value) override { return This()->put_IsZoomEnabled(value); }
-        IFACEMETHOD(get_ShowAndHideAutomatically)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowAndHideAutomatically(pValue); }
-        IFACEMETHOD(put_ShowAndHideAutomatically)(BOOLEAN value) override { return This()->put_ShowAndHideAutomatically(value); }
-        IFACEMETHOD(Hide)() override { return This()->Hide(); }
-        IFACEMETHOD(Show)() override { return This()->Show(); }
-        IFACEMETHOD(add_ThumbnailRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::MediaTransportControls*, ABI::Microsoft::UI::Xaml::Media::MediaTransportControlsThumbnailRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_ThumbnailRequested(pValue, pToken); }
-        IFACEMETHOD(remove_ThumbnailRequested)(EventRegistrationToken token) override { return This()->remove_ThumbnailRequested(token); }
+        IFACEMETHOD(get_FastPlayFallbackBehaviour)(_Out_ ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_FastPlayFallbackBehaviour(pValue);
+            });
+        }
+        IFACEMETHOD(put_FastPlayFallbackBehaviour)(ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_FastPlayFallbackBehaviour(value);
+            });
+        }
+        IFACEMETHOD(get_IsCompact)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsCompact(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsCompact)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsCompact(value);
+            });
+        }
+        IFACEMETHOD(get_IsFastForwardButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsFastForwardButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsFastForwardButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsFastForwardButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsFastForwardEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsFastForwardEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsFastForwardEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsFastForwardEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsFastRewindButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsFastRewindButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsFastRewindButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsFastRewindButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsFastRewindEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsFastRewindEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsFastRewindEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsFastRewindEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsNextTrackButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsNextTrackButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsNextTrackButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsNextTrackButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsPlaybackRateButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsPlaybackRateButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsPlaybackRateButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsPlaybackRateButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsPlaybackRateEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsPlaybackRateEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsPlaybackRateEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsPlaybackRateEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsPreviousTrackButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsPreviousTrackButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsPreviousTrackButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsPreviousTrackButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsRepeatButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsRepeatButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsRepeatButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsRepeatButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsRepeatEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsRepeatEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsRepeatEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsRepeatEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsSeekBarVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSeekBarVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSeekBarVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSeekBarVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsSeekEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSeekEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSeekEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSeekEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsSkipBackwardButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSkipBackwardButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSkipBackwardButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSkipBackwardButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsSkipBackwardEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSkipBackwardEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSkipBackwardEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSkipBackwardEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsSkipForwardButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSkipForwardButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSkipForwardButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSkipForwardButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsSkipForwardEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsSkipForwardEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsSkipForwardEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsSkipForwardEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsStopButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsStopButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsStopButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsStopButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsStopEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsStopEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsStopEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsStopEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsVolumeButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsVolumeButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsVolumeButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsVolumeButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsVolumeEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsVolumeEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsVolumeEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsVolumeEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_IsZoomButtonVisible)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsZoomButtonVisible(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsZoomButtonVisible)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsZoomButtonVisible(value);
+            });
+        }
+        IFACEMETHOD(get_IsZoomEnabled)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_IsZoomEnabled(pValue);
+            });
+        }
+        IFACEMETHOD(put_IsZoomEnabled)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_IsZoomEnabled(value);
+            });
+        }
+        IFACEMETHOD(get_ShowAndHideAutomatically)(_Out_ BOOLEAN* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_ShowAndHideAutomatically(pValue);
+            });
+        }
+        IFACEMETHOD(put_ShowAndHideAutomatically)(BOOLEAN value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_ShowAndHideAutomatically(value);
+            });
+        }
+        IFACEMETHOD(Hide)() override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->Hide();
+            });
+        }
+        IFACEMETHOD(Show)() override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->Show();
+            });
+        }
+        IFACEMETHOD(add_ThumbnailRequested)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::MediaTransportControls*, ABI::Microsoft::UI::Xaml::Media::MediaTransportControlsThumbnailRequestedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_ThumbnailRequested(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_ThumbnailRequested)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_ThumbnailRequested(token);
+            });
+        }
     };
 }
 #pragma endregion

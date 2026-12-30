@@ -13,6 +13,15 @@ namespace XamlGen.Templates.Code
     /// </summary>
     public abstract class CppCodeGenerator<TModel> : XamlCodeGenerator<TModel>
     {
+        protected string TraceAbiBody<TTemplate>(object model) where TTemplate : T4CodeGenerator, new()
+        {
+            var template = new TTemplate();
+            template.SetModel(model);
+            string body = template.TransformText().Trim('\r', '\n');
+            return "    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT\r\n" +
+                "    {\r\n" + body + "\r\n    });\r\n";
+        }
+
         protected string GetEventSourceKind(EventDefinition ev)
         {
             return ev.IsRouted ? "CRoutedEventSource" : "CEventSource";

@@ -12,6 +12,7 @@
 #include "precomp.h"
 #include "CalendarDatePickerDateChangedEventArgs.g.h"
 #include "CoreEventArgsGroup.h"
+#include "XamlTelemetry.h"
 
 using namespace DirectUI;
 
@@ -47,6 +48,8 @@ HRESULT DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::QueryInterfac
 // Properties.
 IFACEMETHODIMP DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::get_NewDate(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -54,6 +57,8 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::get_Ne
     IFC(static_cast<CalendarDatePickerDateChangedEventArgs*>(this)->get_NewDateImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::put_NewDate(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>* pValue)
 {
@@ -66,6 +71,8 @@ Cleanup:
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::get_OldDate(_Out_ ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ARG_VALIDRETURNPOINTER(ppValue);
     *ppValue={};
@@ -73,6 +80,8 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::get_Ol
     IFC(static_cast<CalendarDatePickerDateChangedEventArgs*>(this)->get_OldDateImpl(ppValue));
 Cleanup:
     RRETURN(hr);
+    });
+
 }
 _Check_return_ HRESULT DirectUI::CalendarDatePickerDateChangedEventArgsGenerated::put_OldDate(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>* pValue)
 {

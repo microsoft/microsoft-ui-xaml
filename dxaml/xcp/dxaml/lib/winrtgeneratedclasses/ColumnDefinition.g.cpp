@@ -43,34 +43,62 @@ HRESULT DirectUI::ColumnDefinition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
 // Properties.
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_ActualWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_ActualWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_MaxWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MaxWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::put_MaxWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MaxWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_MinWidth(_Out_ DOUBLE* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MinWidth, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::put_MinWidth(DOUBLE value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MinWidth, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_Width(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_Width, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::put_Width(ABI::Microsoft::UI::Xaml::GridLength value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_Width, value));
+    });
+
 }
 
 // Events.
@@ -98,15 +126,24 @@ HRESULT DirectUI::ColumnDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _
 // Dependency properties.
 IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_WidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_Width, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_Width, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_MaxWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MaxWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MaxWidth, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_MinWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MinWidth, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MinWidth, ppValue));
+    });
 }
 
 

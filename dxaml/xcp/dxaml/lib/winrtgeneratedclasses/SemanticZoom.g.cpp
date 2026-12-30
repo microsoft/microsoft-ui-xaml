@@ -47,48 +47,88 @@ HRESULT DirectUI::SemanticZoomGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
 // Properties.
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::get_CanChangeViews(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_CanChangeViews, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::put_CanChangeViews(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_CanChangeViews, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::get_IsZoomedInViewActive(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_IsZoomedInViewActive, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::put_IsZoomedInViewActive(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_IsZoomedInViewActive, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::get_IsZoomOutButtonEnabled(_Out_ BOOLEAN* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_IsZoomOutButtonEnabled, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::put_IsZoomOutButtonEnabled(BOOLEAN value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_IsZoomOutButtonEnabled, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::get_ZoomedInView(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomInformation** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_ZoomedInView, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::put_ZoomedInView(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomInformation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_ZoomedInView, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::get_ZoomedOutView(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomInformation** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_ZoomedOutView, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::put_ZoomedOutView(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomInformation* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::SemanticZoom_ZoomedOutView, pValue));
+    });
+
 }
 
 // Events.
@@ -114,6 +154,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::add_ViewChangeCompleted(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangeCompletedEventSourceType* pEventSource = nullptr;
 
@@ -126,10 +168,13 @@ IFACEMETHODIMP DirectUI::SemanticZoomGenerated::add_ViewChangeCompleted(_In_ ABI
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::remove_ViewChangeCompleted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangeCompletedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler*)tToken.value;
@@ -146,6 +191,7 @@ IFACEMETHODIMP DirectUI::SemanticZoomGenerated::remove_ViewChangeCompleted(Event
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 _Check_return_ HRESULT DirectUI::SemanticZoomGenerated::GetViewChangeStartedEventSourceNoRef(_Outptr_ ViewChangeStartedEventSourceType** ppEventSource)
 {
@@ -169,6 +215,8 @@ Cleanup:
 
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::add_ViewChangeStarted(_In_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler* pValue, _Out_ EventRegistrationToken* ptToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangeStartedEventSourceType* pEventSource = nullptr;
 
@@ -181,10 +229,13 @@ IFACEMETHODIMP DirectUI::SemanticZoomGenerated::add_ViewChangeStarted(_In_ ABI::
 
 Cleanup:
     return hr;
+    });
 }
 
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::remove_ViewChangeStarted(EventRegistrationToken tToken)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     ViewChangeStartedEventSourceType* pEventSource = nullptr;
     ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler* pValue = (ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventHandler*)tToken.value;
@@ -201,11 +252,14 @@ IFACEMETHODIMP DirectUI::SemanticZoomGenerated::remove_ViewChangeStarted(EventRe
 
 Cleanup:
     RRETURN(hr);
+    });
 }
 
 // Methods.
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::OnBackButtonPressed(_Out_ BOOLEAN* pResult)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -222,9 +276,13 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SemanticZoom_OnBackButtonPressed", hr);
     }
     RRETURN(hr);
+    });
+
 }
 IFACEMETHODIMP DirectUI::SemanticZoomGenerated::ToggleActiveView()
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
     {
@@ -240,6 +298,8 @@ Cleanup:
         XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "SemanticZoom_ToggleActiveView", hr);
     }
     RRETURN(hr);
+    });
+
 }
 
 _Check_return_ HRESULT DirectUI::SemanticZoomGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
@@ -355,23 +415,38 @@ HRESULT DirectUI::SemanticZoomFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outp
 // Dependency properties.
 IFACEMETHODIMP DirectUI::SemanticZoomFactory::get_ZoomedInViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_ZoomedInView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_ZoomedInView, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SemanticZoomFactory::get_ZoomedOutViewProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_ZoomedOutView, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_ZoomedOutView, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SemanticZoomFactory::get_IsZoomedInViewActiveProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_IsZoomedInViewActive, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_IsZoomedInViewActive, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SemanticZoomFactory::get_CanChangeViewsProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_CanChangeViews, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_CanChangeViews, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::SemanticZoomFactory::get_IsZoomOutButtonEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_IsZoomOutButtonEnabled, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::SemanticZoom_IsZoomOutButtonEnabled, ppValue));
+    });
 }
 
 // Attached properties.

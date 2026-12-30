@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __WindowEventArgs_GUID "dd062bdd-ccc8-43c5-88f1-5bb8255060dd"

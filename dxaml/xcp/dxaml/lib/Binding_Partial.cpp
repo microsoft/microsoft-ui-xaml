@@ -8,6 +8,7 @@
 //      is used in a binding expression that it will be immutable.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Binding.g.h"
 #include "PropertyPath.g.h"
 #include "PropertyPathParser.h"
@@ -43,6 +44,9 @@ _Check_return_ HRESULT Binding::OnPropertyChanged2(_In_ const PropertyChangedPar
 // IBinding interface 
 IFACEMETHODIMP Binding::get_Converter(_Outptr_ xaml_data::IValueConverter** pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fHasConverter)
     {
         RRETURN(BindingGenerated::get_Converter(pValue));
@@ -50,10 +54,15 @@ IFACEMETHODIMP Binding::get_Converter(_Outptr_ xaml_data::IValueConverter** pVal
 
     *pValue = nullptr;
     RRETURN(S_OK);
+
+    });
 }
 
 IFACEMETHODIMP Binding::get_Mode(_Out_ xaml_data::BindingMode* pValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fHasExplicitMode)
     {
         RRETURN(BindingGenerated::get_Mode(pValue));
@@ -61,6 +70,8 @@ IFACEMETHODIMP Binding::get_Mode(_Out_ xaml_data::BindingMode* pValue)
 
     *pValue = xaml_data::BindingMode_OneWay;
     RRETURN(S_OK);
+
+    });
 }
 
 _Check_return_ HRESULT Binding::put_PathImpl(_In_ xaml::IPropertyPath *pValue)
@@ -120,102 +131,152 @@ _Check_return_ HRESULT Binding::get_PathFast(_Outptr_ HSTRING* phValue)
 
 IFACEMETHODIMP Binding::put_Mode(_In_ xaml_data::BindingMode value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_Mode(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_Source(_In_ IInspectable* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_Source(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_RelativeSource(_In_ xaml_data::IRelativeSource* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_RelativeSource(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_ElementName(_In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_ElementName(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_Converter(_In_ xaml_data::IValueConverter* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_Converter(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_ConverterParameter(_In_ IInspectable* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_ConverterParameter(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_ConverterLanguage(_In_ HSTRING value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_ConverterLanguage(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_FallbackValue(_In_ IInspectable* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_FallbackValue(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_TargetNullValue(_In_ IInspectable* value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_TargetNullValue(value);
+
+    });
 }
 
 IFACEMETHODIMP Binding::put_UpdateSourceTrigger(_In_ xaml_data::UpdateSourceTrigger value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     if (m_fIsFrozen)
     {
         return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL,ERROR_OBJECT_IS_FROZEN);
     }
 
     return BindingGenerated::put_UpdateSourceTrigger(value);
+
+    });
 }
 
 // ISupportInitialize interface

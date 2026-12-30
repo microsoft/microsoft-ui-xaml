@@ -44,48 +44,88 @@ HRESULT DirectUI::RelativePanel::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
 // Properties.
 IFACEMETHODIMP DirectUI::RelativePanel::get_BackgroundSizing(_Out_ ABI::Microsoft::UI::Xaml::Controls::BackgroundSizing* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BackgroundSizing, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::put_BackgroundSizing(ABI::Microsoft::UI::Xaml::Controls::BackgroundSizing value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BackgroundSizing, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::get_BorderBrush(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IBrush** ppValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BorderBrush, ppValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::put_BorderBrush(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IBrush* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BorderBrush, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::get_BorderThickness(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BorderThickness, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::put_BorderThickness(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RelativePanel_BorderThickness, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::get_CornerRadius(_Out_ ABI::Microsoft::UI::Xaml::CornerRadius* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RelativePanel_CornerRadius, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::put_CornerRadius(ABI::Microsoft::UI::Xaml::CornerRadius value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RelativePanel_CornerRadius, value));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::get_Padding(_Out_ ABI::Microsoft::UI::Xaml::Thickness* pValue)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RelativePanel_Padding, pValue));
+    });
+
 }
 IFACEMETHODIMP DirectUI::RelativePanel::put_Padding(ABI::Microsoft::UI::Xaml::Thickness value)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RelativePanel_Padding, value));
+    });
+
 }
 
 // Events.
@@ -115,6 +155,8 @@ HRESULT DirectUI::RelativePanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Out
 // Factory methods.
 IFACEMETHODIMP DirectUI::RelativePanelFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRelativePanel** ppInstance)
 {
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
 
 #if DBG
     // We play some games with reinterpret_cast and assuming that the GUID type table is accurate - which is somewhat sketchy, but
@@ -135,28 +177,44 @@ IFACEMETHODIMP DirectUI::RelativePanelFactory::CreateInstance(_In_opt_ IInspecta
     const HRESULT hr = ctl::ValidateFactoryCreateInstanceWithBetterAggregableCoreObjectActivationFactory(pOuter, ppInner, reinterpret_cast<IUnknown**>(ppInstance), GetTypeIndex(), false /*isFreeThreaded*/);
     IFC_RETURN(hr);
     return S_OK;
+    });
 }
 
 // Dependency properties.
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_BackgroundSizingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BackgroundSizing, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BackgroundSizing, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_BorderBrushProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BorderBrush, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BorderBrush, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_BorderThicknessProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BorderThickness, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_BorderThickness, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_CornerRadiusProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_CornerRadius, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_CornerRadius, ppValue));
+    });
 }
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_PaddingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Padding, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Padding, ppValue));
+    });
 }
 
 // Attached properties.
@@ -173,18 +231,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetLeftOfStatic(_In_ ABI:
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_LeftOfProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_LeftOf, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_LeftOf, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetLeftOf(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetLeftOfStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetLeftOfStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetLeftOf(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetLeftOfStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetLeftOfStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAboveStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -199,18 +266,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAboveStatic(_In_ ABI::
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AboveProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Above, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Above, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAbove(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAboveStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAboveStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAbove(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAboveStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAboveStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetRightOfStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -225,18 +301,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetRightOfStatic(_In_ ABI
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_RightOfProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_RightOf, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_RightOf, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetRightOf(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetRightOfStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetRightOfStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetRightOf(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetRightOfStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetRightOfStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetBelowStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -251,18 +336,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetBelowStatic(_In_ ABI::
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_BelowProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Below, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_Below, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetBelow(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetBelowStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetBelowStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetBelow(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetBelowStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetBelowStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignHorizontalCenterWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -277,18 +371,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignHorizontalCenterW
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignHorizontalCenterWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignHorizontalCenterWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignHorizontalCenterWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignHorizontalCenterWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignHorizontalCenterWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignHorizontalCenterWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignHorizontalCenterWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignHorizontalCenterWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignHorizontalCenterWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignVerticalCenterWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -303,18 +406,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignVerticalCenterWit
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignVerticalCenterWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignVerticalCenterWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignVerticalCenterWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignVerticalCenterWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignVerticalCenterWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignVerticalCenterWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignVerticalCenterWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignVerticalCenterWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignVerticalCenterWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignLeftWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -329,18 +441,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignLeftWithStatic(_I
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignLeftWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignLeftWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignLeftWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignLeftWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignLeftWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignLeftWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignLeftWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignLeftWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignLeftWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignTopWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -355,18 +476,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignTopWithStatic(_In
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignTopWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignTopWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignTopWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignTopWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignTopWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignTopWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignTopWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignTopWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignTopWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignRightWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -381,18 +511,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignRightWithStatic(_
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignRightWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignRightWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignRightWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignRightWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignRightWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignRightWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignRightWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignRightWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignRightWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignBottomWithStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -407,18 +546,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignBottomWithStatic(
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignBottomWithProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignBottomWith, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignBottomWith, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignBottomWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ IInspectable** ppValue)
 {
-    RRETURN(GetAlignBottomWithStatic(pElement, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignBottomWithStatic(pElement, ppValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignBottomWith(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ IInspectable* pValue)
 {
-    RRETURN(SetAlignBottomWithStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignBottomWithStatic(pElement, pValue));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignLeftWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -433,18 +581,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignLeftWithPanelStat
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignLeftWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignLeftWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignLeftWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignLeftWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignLeftWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignLeftWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignLeftWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignLeftWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignLeftWithPanelStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignTopWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -459,18 +616,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignTopWithPanelStati
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignTopWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignTopWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignTopWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignTopWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignTopWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignTopWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignTopWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignTopWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignTopWithPanelStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignRightWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -485,18 +651,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignRightWithPanelSta
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignRightWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignRightWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignRightWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignRightWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignRightWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignRightWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignRightWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignRightWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignRightWithPanelStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignBottomWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -511,18 +686,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignBottomWithPanelSt
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignBottomWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignBottomWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignBottomWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignBottomWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignBottomWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignBottomWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignBottomWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignBottomWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignBottomWithPanelStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignHorizontalCenterWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -537,18 +721,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignHorizontalCenterW
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignHorizontalCenterWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignHorizontalCenterWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignHorizontalCenterWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignHorizontalCenterWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignHorizontalCenterWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignHorizontalCenterWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignHorizontalCenterWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignHorizontalCenterWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignHorizontalCenterWithPanelStatic(pElement, value));
+    });
 }
 _Check_return_ HRESULT DirectUI::RelativePanelFactory::GetAlignVerticalCenterWithPanelStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
@@ -563,18 +756,27 @@ _Check_return_ HRESULT DirectUI::RelativePanelFactory::SetAlignVerticalCenterWit
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::get_AlignVerticalCenterWithPanelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
-    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignVerticalCenterWithPanel, ppValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RelativePanel_AlignVerticalCenterWithPanel, ppValue));
+    });
 }
 
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::GetAlignVerticalCenterWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
 {
-    RRETURN(GetAlignVerticalCenterWithPanelStatic(pElement, pValue));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(GetAlignVerticalCenterWithPanelStatic(pElement, pValue));
+    });
 }
 
 IFACEMETHODIMP DirectUI::RelativePanelFactory::SetAlignVerticalCenterWithPanel(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
 {
-    RRETURN(SetAlignVerticalCenterWithPanelStatic(pElement, value));
+    return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCTION__, _ReturnAddress(), [&]() -> HRESULT
+    {
+        RRETURN(SetAlignVerticalCenterWithPanelStatic(pElement, value));
+    });
 }
 
 // Static properties.

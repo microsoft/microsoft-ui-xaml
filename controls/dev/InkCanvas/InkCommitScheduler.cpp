@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include "MuxcTraceLogging.h"
 #include "common.h"
 #include "InkCommitScheduler.h"
 #include <winrt/Microsoft.UI.Composition.h>
@@ -28,9 +29,14 @@ namespace
 
         IFACEMETHODIMP OnCommitRequested() noexcept override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             m_scheduler->RequestDryCommit();
             return S_OK;
-        }
+
+    });
+}
 
     private:
         const std::shared_ptr<InkCommitScheduler> m_scheduler;

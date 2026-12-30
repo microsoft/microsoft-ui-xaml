@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 #include "FrameworkElement.g.h"
 
@@ -23,21 +24,75 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopup2, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_ActualPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode* pValue) override { return This()->get_ActualPlacement(pValue); }
-        IFACEMETHOD(get_DesiredPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode* pValue) override { return This()->get_DesiredPlacement(pValue); }
-        IFACEMETHOD(put_DesiredPlacement)(ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode value) override { return This()->put_DesiredPlacement(value); }
-        IFACEMETHOD(get_PlacementTarget)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IFrameworkElement** ppValue) override { return This()->get_PlacementTarget(ppValue); }
-        IFACEMETHOD(put_PlacementTarget)(_In_opt_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pValue) override { return This()->put_PlacementTarget(pValue); }
-        IFACEMETHOD(add_ActualPlacementChanged)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_ActualPlacementChanged(pValue, pToken); }
-        IFACEMETHOD(remove_ActualPlacementChanged)(EventRegistrationToken token) override { return This()->remove_ActualPlacementChanged(token); }
+        IFACEMETHOD(get_ActualPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_ActualPlacement(pValue);
+            });
+        }
+        IFACEMETHOD(get_DesiredPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_DesiredPlacement(pValue);
+            });
+        }
+        IFACEMETHOD(put_DesiredPlacement)(ABI::Microsoft::UI::Xaml::Controls::Primitives::PopupPlacementMode value) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_DesiredPlacement(value);
+            });
+        }
+        IFACEMETHOD(get_PlacementTarget)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IFrameworkElement** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_PlacementTarget(ppValue);
+            });
+        }
+        IFACEMETHOD(put_PlacementTarget)(_In_opt_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_PlacementTarget(pValue);
+            });
+        }
+        IFACEMETHOD(add_ActualPlacementChanged)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->add_ActualPlacementChanged(pValue, pToken);
+            });
+        }
+        IFACEMETHOD(remove_ActualPlacementChanged)(EventRegistrationToken token) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->remove_ActualPlacementChanged(token);
+            });
+        }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopup3, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopup3, impl_type>
     {
         impl_type* This() { return this->template This_helper<impl_type>(); }
-        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override { return This()->get_SystemBackdrop(ppValue); }
-        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override { return This()->put_SystemBackdrop(pValue); }
+        IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->get_SystemBackdrop(ppValue);
+            });
+        }
+        IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override
+        {
+            return WinUIAbiTrace<XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+            {
+                return This()->put_SystemBackdrop(pValue);
+            });
+        }
     };
 }
 #pragma endregion

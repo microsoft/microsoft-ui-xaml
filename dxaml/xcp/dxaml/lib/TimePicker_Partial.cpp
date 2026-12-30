@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "TimePicker.g.h"
 #include "TimePickerValueChangedEventArgs.g.h"
 #include "TimePickerSelectedValueChangedEventArgs.g.h"
@@ -735,6 +736,9 @@ TimePicker::CheckAndCoerceTime(
 IFACEMETHODIMP
 TimePicker::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<ISelector> spHourPicker;
     ctl::ComPtr<ISelector> spMinutePicker;
@@ -920,6 +924,8 @@ TimePicker::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Updates the visibility of the Header ContentPresenter
@@ -2060,6 +2066,9 @@ Cleanup:
 // Create TimePickerAutomationPeer to represent the TimePicker.
 IFACEMETHODIMP TimePicker::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_automation_peers::ITimePickerAutomationPeer> spTimePickerAutomationPeer;
     ctl::ComPtr<xaml_automation_peers::ITimePickerAutomationPeerFactory> spTimePickerAPFactory;
@@ -2080,6 +2089,8 @@ IFACEMETHODIMP TimePicker::OnCreateAutomationPeer(_Outptr_ xaml_automation_peers
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 _Check_return_ HRESULT TimePicker::GetSelectedTimeAsString(_Out_ HSTRING* strPlainText)

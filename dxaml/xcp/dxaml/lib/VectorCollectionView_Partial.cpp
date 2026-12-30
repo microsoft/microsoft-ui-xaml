@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "VectorCollectionView.g.h"
 #include "CollectionViewSource.g.h"
 
@@ -33,6 +34,9 @@ IFACEMETHODIMP VectorCollectionView::GetAt(
     unsigned index,
     _Out_  IInspectable **item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(item)
@@ -41,10 +45,15 @@ IFACEMETHODIMP VectorCollectionView::GetAt(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::get_Size(_Out_ unsigned *size)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(size);
@@ -53,11 +62,16 @@ IFACEMETHODIMP VectorCollectionView::get_Size(_Out_ unsigned *size)
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::GetView(
     _Outptr_result_maybenull_ wfc::IVectorView<IInspectable *>** view)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(view);
@@ -66,6 +80,8 @@ IFACEMETHODIMP VectorCollectionView::GetView(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::IndexOf(
@@ -73,6 +89,9 @@ IFACEMETHODIMP VectorCollectionView::IndexOf(
     _Out_ unsigned *index,
     _Out_ BOOLEAN *found)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
 
     ARG_VALIDRETURNPOINTER(index);
@@ -82,45 +101,80 @@ IFACEMETHODIMP VectorCollectionView::IndexOf(
 Cleanup:
 
     RRETURN(hr);
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::SetAt(
     unsigned index,
     _In_opt_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->SetAt(index, item));
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::InsertAt(
     unsigned index,
     _In_ IInspectable *item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->InsertAt(index, item));
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::RemoveAt(unsigned index)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->RemoveAt(index));
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::Append(_In_opt_ IInspectable * item)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->Append(item));
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::RemoveAtEnd()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->RemoveAtEnd());
+
+    });
 }
 
 IFACEMETHODIMP VectorCollectionView::Clear()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     RRETURN(GetWriteTarget()->Clear());
+
+    });
 }
 
 // IIterable<IInspectable *>
 IFACEMETHODIMP VectorCollectionView::First(_Outptr_ wfc::IIterator<IInspectable *> **value)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     wfc::IIterable<IInspectable *> *pIterable = NULL;
 
@@ -134,6 +188,8 @@ Cleanup:
     ReleaseInterface(pIterable);
 
     RRETURN(hr);
+
+    });
 }
 
 // ISupportIncrementalLoading portion of ICollectionView

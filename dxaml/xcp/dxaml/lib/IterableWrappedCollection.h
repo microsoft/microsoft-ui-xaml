@@ -1,3 +1,4 @@
+#include "XamlTelemetry.h"
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
@@ -71,6 +72,9 @@ namespace DirectUI
         IFACEMETHODIMP
         First(_Outptr_ wfc::IIterator<IInspectable*> **iterator) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<wfc::IIterator<IInspectable*>> spResult;
 
@@ -83,7 +87,9 @@ namespace DirectUI
             *iterator = spResult.Detach();
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         //
         // IVector<IInspectable*>
@@ -91,6 +97,9 @@ namespace DirectUI
         IFACEMETHODIMP
         Append(_In_opt_ IInspectable* item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<T> spAsT;
 
@@ -100,11 +109,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         Clear() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCEXPECT(m_tpWrappedCollection.Get() != NULL);
@@ -112,11 +126,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         get_Size(_Out_ unsigned *value) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCEXPECT(m_tpWrappedCollection.Get() != NULL);
@@ -124,11 +143,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         GetAt(_In_ UINT index, _Outptr_ IInspectable** item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<T> spAsT;
 
@@ -141,11 +165,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         GetView(_Outptr_result_maybenull_ wfc::IVectorView<IInspectable*>** view) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<wfc::IVectorView<IInspectable*>> spResult;
 
@@ -160,11 +189,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         IndexOf(_In_opt_ IInspectable* item, _Out_ unsigned *index, _Out_ BOOLEAN *found) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<T> spAsT;
 
@@ -174,11 +208,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         InsertAt(_In_ unsigned index, _In_ IInspectable* item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<T> spAsT;
 
@@ -188,11 +227,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         RemoveAt(_In_ UINT index) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCEXPECT(m_tpWrappedCollection.Get() != NULL);
@@ -200,11 +244,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         RemoveAtEnd() override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
 
             IFCEXPECT(m_tpWrappedCollection.Get() != NULL);
@@ -212,11 +261,16 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
         IFACEMETHODIMP
         SetAt(_In_ UINT index, _In_opt_ IInspectable* item) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             HRESULT hr = S_OK;
             ctl::ComPtr<T> spAsT;
 
@@ -226,7 +280,9 @@ namespace DirectUI
 
         Cleanup:
             RRETURN(hr);
-        }
+
+    });
+}
 
     protected:
         TrackerPtr<wfc::IVector<T*>> m_tpWrappedCollection;
@@ -307,14 +363,24 @@ namespace DirectUI
         //
         IFACEMETHODIMP add_VectorChanged(_In_ wfc::VectorChangedEventHandler<IInspectable*>* handler, _Out_ EventRegistrationToken* token) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             m_evtVectorChangedHandlers.AddHandler(handler, token);
             return S_OK;
-        }
+
+    });
+}
 
         IFACEMETHODIMP remove_VectorChanged(EventRegistrationToken token) override
         {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
             RRETURN(m_evtVectorChangedHandlers.RemoveHandler(token));
-        }
+
+    });
+}
 
     private:
         _Check_return_ HRESULT OnVectorChanged(_In_ wfc::IObservableVector<T*>* pSender, _In_ wfc::IVectorChangedEventArgs* pArgs)

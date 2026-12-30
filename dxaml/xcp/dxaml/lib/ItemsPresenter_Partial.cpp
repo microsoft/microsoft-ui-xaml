@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemsPresenter.g.h"
 #include "ContentControl.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -420,6 +421,9 @@ IFACEMETHODIMP ItemsPresenter::MeasureOverride(
     wf::Size availableSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IPanel> spPanel;
     ctl::ComPtr<IScrollInfo> spScrollInfo;
     ctl::ComPtr<IInspectable> spHeaderContent, spFooterContent;
@@ -624,6 +628,8 @@ IFACEMETHODIMP ItemsPresenter::MeasureOverride(
     IFC_RETURN(UpdateScrollData(isHorizontal, roundedAvailableDimension));
 
     return S_OK;
+
+    });
 }
 
 // Arranges header and inner panel
@@ -631,6 +637,9 @@ IFACEMETHODIMP ItemsPresenter::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     ctl::ComPtr<IPanel> spPanel;
 
     wf::Rect headerRect = {};
@@ -695,11 +704,16 @@ IFACEMETHODIMP ItemsPresenter::ArrangeOverride(
     }
 
     return S_OK;
+
+    });
 }
 
 // This method enforces which Panel can be inside which control
 IFACEMETHODIMP ItemsPresenter::OnApplyTemplate()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     HRESULT hr = S_OK;
     KnownTypeIndex indexItemsControl = KnownTypeIndex::UnknownType;
     KnownTypeIndex indexPanel = KnownTypeIndex::UnknownType;
@@ -785,6 +799,8 @@ IFACEMETHODIMP ItemsPresenter::OnApplyTemplate()
 
 Cleanup:
     RRETURN(hr);
+
+    });
 }
 
 // Itemspresenter is the lynchpin in deciding whether we want to be in a non clipping subtree.

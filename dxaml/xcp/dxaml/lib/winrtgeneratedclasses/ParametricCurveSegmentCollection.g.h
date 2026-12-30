@@ -10,6 +10,7 @@
 //------------------------------------------------------------------------
 
 #pragma once
+#include <XamlTelemetry.h>
 
 
 #define __ParametricCurveSegmentCollection_GUID "3c55e858-b4b5-48c7-b629-4611b1d2cd6a"

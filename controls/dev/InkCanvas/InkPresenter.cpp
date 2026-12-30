@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include "MuxcTraceLogging.h"
 #include "common.h"
 #include "InkCanvas.h"
 #include "InkPresenter.h"
@@ -35,7 +36,10 @@ namespace
         {
         }
 
-        IFACEMETHODIMP Invoke() try
+        IFACEMETHODIMP Invoke() {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+try
         {
             m_inkThreadId->store(::GetCurrentThreadId(), std::memory_order_relaxed);
             m_func();
@@ -47,6 +51,8 @@ namespace
             // the UI thread, so surface it as the callback's result.
             return winrt::to_hresult();
         }
+    });
+}
 
     private:
         const std::shared_ptr<std::atomic<DWORD>> m_inkThreadId;

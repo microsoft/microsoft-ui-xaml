@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Activators.g.h"
 #include "IsEnabledChangedEventArgs.h"
 #include "VisualStateChangedEventArgs.h"
@@ -212,12 +213,20 @@ _Check_return_ HRESULT CEventArgs::GetFrameworkPeer(_Outptr_ IInspectable** ppPe
 
 ULONG STDMETHODCALLTYPE CEventArgs::AddRef()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     XUINT32 cRef = PAL_InterlockedIncrement((XINT32 *)&m_cRef);
     return cRef;
+
+    });
 }
 
 ULONG STDMETHODCALLTYPE CEventArgs::Release()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> ULONG
+    {
+
     XUINT32 cRef = PAL_InterlockedDecrement((XINT32 *)&m_cRef);
 
     if (cRef == 0)
@@ -226,6 +235,8 @@ ULONG STDMETHODCALLTYPE CEventArgs::Release()
     }
 
     return cRef;
+
+    });
 }
 
 _Check_return_ HRESULT CLoadedImageSourceLoadCompletedEventArgs::CreateFrameworkPeer(_Outptr_ IInspectable** ppPeer)

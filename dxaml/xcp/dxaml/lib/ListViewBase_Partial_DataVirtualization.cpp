@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ListViewBase.g.h"
 #include "ScrollViewer.g.h"
 #include "ItemCollection.g.h"
@@ -277,6 +278,9 @@ _Check_return_ HRESULT ListViewBase::LoadMoreItemsAsyncInternal(
 // overridden from ItemsControl (IGeneratorHost)
 _Check_return_ IFACEMETHODIMP ListViewBase::VirtualizationFinished()
 {
+    return ::WinUIAbiTrace<::XamlTelemetry>::Invoke(this, __FUNCSIG__, _ReturnAddress(), [&]() -> HRESULT
+    {
+
     IFC_RETURN(InvokeDataSourceRangesChanged());
 
     if (m_isIncrementalLoadingCheckPending && IsInLiveTree())
@@ -286,6 +290,8 @@ _Check_return_ IFACEMETHODIMP ListViewBase::VirtualizationFinished()
     }
 
     return S_OK;
+
+    });
 }
 
 // Stores a handle to the items source as an IItemsRangeInfo if possible
