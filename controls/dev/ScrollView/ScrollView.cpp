@@ -1428,13 +1428,13 @@ void ScrollView::UnhookScrollPresenterEvents(bool isForDestructor)
 
         if (m_scrollPresenterComputedHorizontalScrollModeChangedToken.value != 0)
         {
-            scrollPresenterAsDO.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ComputedHorizontalScrollModeProperty(), m_scrollPresenterComputedHorizontalScrollModeChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollPresenterAsDO.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ComputedHorizontalScrollModeProperty(), m_scrollPresenterComputedHorizontalScrollModeChangedToken.value); });
             m_scrollPresenterComputedHorizontalScrollModeChangedToken.value = 0;
         }
 
         if (m_scrollPresenterComputedVerticalScrollModeChangedToken.value != 0)
         {
-            scrollPresenterAsDO.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ComputedVerticalScrollModeProperty(), m_scrollPresenterComputedVerticalScrollModeChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollPresenterAsDO.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ComputedVerticalScrollModeProperty(), m_scrollPresenterComputedVerticalScrollModeChangedToken.value); });
             m_scrollPresenterComputedVerticalScrollModeChangedToken.value = 0;
         }
     }
@@ -1498,13 +1498,13 @@ void ScrollView::UnhookHorizontalScrollControllerEvents(bool isForDestructor)
     {
         if (m_onHorizontalScrollControllerPointerEnteredHandler)
         {
-            horizontalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onHorizontalScrollControllerPointerEnteredHandler);
+            CleanupIgnoringExitedThread([&] { horizontalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onHorizontalScrollControllerPointerEnteredHandler); });
             m_onHorizontalScrollControllerPointerEnteredHandler = nullptr;
         }
 
         if (m_onHorizontalScrollControllerPointerExitedHandler)
         {
-            horizontalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onHorizontalScrollControllerPointerExitedHandler);
+            CleanupIgnoringExitedThread([&] { horizontalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onHorizontalScrollControllerPointerExitedHandler); });
             m_onHorizontalScrollControllerPointerExitedHandler = nullptr;
         }
     }
@@ -1568,13 +1568,13 @@ void ScrollView::UnhookVerticalScrollControllerEvents(bool isForDestructor)
     {
         if (m_onVerticalScrollControllerPointerEnteredHandler)
         {
-            verticalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onVerticalScrollControllerPointerEnteredHandler);
+            CleanupIgnoringExitedThread([&] { verticalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onVerticalScrollControllerPointerEnteredHandler); });
             m_onVerticalScrollControllerPointerEnteredHandler = nullptr;
         }
 
         if (m_onVerticalScrollControllerPointerExitedHandler)
         {
-            verticalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onVerticalScrollControllerPointerExitedHandler);
+            CleanupIgnoringExitedThread([&] { verticalScrollControllerElement.RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onVerticalScrollControllerPointerExitedHandler); });
             m_onVerticalScrollControllerPointerExitedHandler = nullptr;
         }
     }

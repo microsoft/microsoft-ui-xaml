@@ -751,12 +751,12 @@ void ParallaxView::UnhookChildPropertyChanged(bool isInDestructor)
     {
         if (m_childHorizontalAlignmentChangedToken.value != 0)
         {
-            child.UnregisterPropertyChangedCallback(winrt::FrameworkElement::HorizontalAlignmentProperty(), m_childHorizontalAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { child.UnregisterPropertyChangedCallback(winrt::FrameworkElement::HorizontalAlignmentProperty(), m_childHorizontalAlignmentChangedToken.value); });
             m_childHorizontalAlignmentChangedToken.value = 0;
         }
         if (m_childVerticalAlignmentChangedToken.value != 0)
         {
-            child.UnregisterPropertyChangedCallback(winrt::FrameworkElement::VerticalAlignmentProperty(), m_childVerticalAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { child.UnregisterPropertyChangedCallback(winrt::FrameworkElement::VerticalAlignmentProperty(), m_childVerticalAlignmentChangedToken.value); });
             m_childVerticalAlignmentChangedToken.value = 0;
         }
         m_currentListeningChild.set(nullptr);

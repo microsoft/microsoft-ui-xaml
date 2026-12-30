@@ -1257,6 +1257,134 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies loaded controls whose destructors unhook from the core XAML parts of their template are destroyed without crashing when another XAML thread drops their last reference after their own UI thread exited.")]
+        public void VerifyLoadedControlsReleasedOnAnotherXamlThreadAreDestroyed()
+        {
+            var tracked = new TrackedObjects();
+            bool shown = false;
+            var queue = RunOnUIThreadThatExits(dispatcherQueue => ShowControlsHeldNatively(dispatcherQueue, tracked, () => shown = true));
+            Verify.IsTrue(shown, "Precondition: the controls should load.");
+
+            try
+            {
+                Verify.IsFalse(queue.TryEnqueue(() => { }), "Precondition: the controls' DispatcherQueue must reject work once it has shut down.");
+
+                // Collect the RCWs, so the test's native references are the last ones. Unlike a release by the
+                // finalizer, the template parts the destructors unhook from are then still alive.
+                for (int round = 0; round < 3; round++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                }
+
+                for (int i = 0; i < tracked.Names.Count; i++)
+                {
+                    Verify.IsFalse(tracked.ManagedWeakReferences[i].IsAlive, $"Precondition: the {tracked.Names[i]} RCW should be collected.");
+                    Verify.IsTrue(IsAlive(tracked.NativeWeakReferences[i]), $"Precondition: the {tracked.Names[i]} should still be held by the test's native reference.");
+                }
+
+                // A second XAML thread, like another window's, drops the last references.
+                Exception failure = null;
+                var thread = new global::System.Threading.Thread(() =>
+                {
+                    try
+                    {
+                        var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                        var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+                        var nativeReferences = s_nativeKeepAlive;
+                        s_nativeKeepAlive = null;
+                        foreach (IntPtr nativeReference in nativeReferences)
+                        {
+                            Marshal.Release(nativeReference);
+                        }
+
+                        controller.ShutdownQueue();
+                        xaml.Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        failure = ex;
+                    }
+                });
+                thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+                thread.Start();
+                Verify.IsTrue(thread.Join(TimeSpan.FromSeconds(60)), "The second XAML thread should release the controls and shut down.");
+                Verify.IsNull(failure, $"Second XAML thread failed: {failure}");
+
+                for (int i = 0; i < tracked.Names.Count; i++)
+                {
+                    Verify.IsFalse(IsAlive(tracked.NativeWeakReferences[i]), $"{tracked.Names[i]} should be destroyed once its last reference is released.");
+                }
+            }
+            finally
+            {
+                foreach (IntPtr weakReference in tracked.NativeWeakReferences)
+                {
+                    if (weakReference != IntPtr.Zero)
+                    {
+                        Marshal.Release(weakReference);
+                    }
+                }
+            }
+        }
+
+        // Native references to controls, like a C++ app holds, so a test decides which thread drops the last one.
+        private static IntPtr[] s_nativeKeepAlive;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowControlsHeldNatively(Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue, TrackedObjects tracked, Action onShown)
+        {
+            var refreshContent = new ScrollViewer { Content = new Border { Width = 200, Height = 2000 }, Height = 100 };
+            var parallaxSource = new ScrollViewer { Content = new Border { Width = 200, Height = 2000 }, Height = 100 };
+
+            // Their destructors, or those of the helpers they own, unhook from parts of their template or content.
+            var controls = new (string Name, FrameworkElement Control)[]
+            {
+                // Removes handlers from its scroll bars.
+                ("ScrollView", new ScrollView { Content = new Border { Width = 2000, Height = 2000 }, Height = 100 }),
+                // Its adapter removes a handler from the ScrollViewer it contains.
+                ("RefreshContainer", new RefreshContainer { Content = refreshContent, Height = 100 }),
+                // It and its scroll input helper unregister property callbacks on its child and its source.
+                ("ParallaxView", new ParallaxView { Source = parallaxSource, Child = new Border { Width = 200, Height = 400 }, VerticalShift = 100, Height = 100 }),
+            };
+
+            var panel = new StackPanel();
+            foreach (var (_, control) in controls)
+            {
+                panel.Children.Add(control);
+            }
+            panel.Children.Add(parallaxSource);
+
+            var window = new Window { Content = panel };
+            s_nativeKeepAlive = controls.Select(c => GetNativeReference(c.Control)).ToArray();
+            foreach (var (name, control) in controls)
+            {
+                tracked.Add(name, control);
+            }
+
+            window.Closed += (sender, args) => dispatcherQueue.EnqueueEventLoopExit();
+            panel.Loaded += (sender, args) =>
+            {
+                dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    onShown();
+                    window.Close();
+                });
+            };
+            window.Activate();
+        }
+
+        private static IntPtr GetNativeReference(object control)
+        {
+            Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+            int hr = Marshal.QueryInterface(((WinRT.IWinRTObject)control).NativeObject.ThisPtr, ref iidInspectable, out IntPtr nativeReference);
+            Verify.AreEqual(0, hr, "QI IInspectable");
+            return nativeReference;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void CreateInfoBar(TrackedObjects tracked)
         {
