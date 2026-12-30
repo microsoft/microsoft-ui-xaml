@@ -3522,6 +3522,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         TaskbarItemInfo_ProgressValue = 2504,
         TaskbarItemInfo_ThumbButtonInfos = 2505,
         TaskbarItemInfo_ThumbnailClipMargin = 2506,
+        Window_TaskbarItemInfo = 2507,
     }
 
     // Define the stable XBF event indices
@@ -5286,6 +5287,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Window_MinWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.MinWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_PlacementId, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.PlacementId", StableXbfTypeIndex.String, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_SystemBackdrop, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.SystemBackdrop", StableXbfTypeIndex.SystemBackdrop, StableXbfTypeIndex.Window, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.Window_TaskbarItemInfo, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.TaskbarItemInfo", StableXbfTypeIndex.TaskbarItemInfo, StableXbfTypeIndex.Window, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.Window_Title, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Title", StableXbfTypeIndex.String, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_TransparentBackground, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.TransparentBackground", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_Width, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Width", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },

@@ -11,6 +11,7 @@
 
 #include "Window.g.h"
 #include "SystemBackdrop.g.h"
+#include "TaskbarItemInfo.g.h"
 #include "UIElement.g.h"
 #include "XamlTelemetry.h"
 
@@ -274,7 +275,7 @@ Cleanup:
 _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_PlacementId(_In_opt_ HSTRING value)
 {
     HRESULT hr = S_OK;
-
+    
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<Window*>(this)->put_PlacementIdImpl(value));
@@ -298,6 +299,26 @@ _Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_SystemBa
     IFC(CheckThread());
     IFC(DefaultStrictApiCheck(this));
     IFC(static_cast<Window*>(this)->put_SystemBackdropImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::get_TaskbarItemInfo(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo** ppValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(ppValue);
+    *ppValue={};
+    IFC(CheckThread());
+    IFC(static_cast<Window*>(this)->get_TaskbarItemInfoImpl(ppValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::WindowGenerated::put_TaskbarItemInfo(_In_opt_ ABI::Microsoft::UI::Xaml::ITaskbarItemInfo* pValue)
+{
+    HRESULT hr = S_OK;
+    
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<Window*>(this)->put_TaskbarItemInfoImpl(pValue));
 Cleanup:
     RRETURN(hr);
 }
@@ -604,6 +625,7 @@ IFACEMETHODIMP DirectUI::WindowFactory::CreateInstance(_In_opt_ IInspectable* pO
 }
 
 // Dependency properties.
+
 
 
 

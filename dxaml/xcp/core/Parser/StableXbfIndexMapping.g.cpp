@@ -4536,6 +4536,7 @@ namespace Parser
         KnownPropertyIndex::TaskbarItemInfo_ProgressValue,
         KnownPropertyIndex::TaskbarItemInfo_ThumbButtonInfos,
         KnownPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin,
+        KnownPropertyIndex::Window_TaskbarItemInfo,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5040,6 +5041,7 @@ namespace Parser
         StableXbfPropertyIndex::Window_MinWidth,
         StableXbfPropertyIndex::Window_PlacementId,
         StableXbfPropertyIndex::Window_SystemBackdrop,
+        StableXbfPropertyIndex::Window_TaskbarItemInfo,
         StableXbfPropertyIndex::Window_Title,
         StableXbfPropertyIndex::Window_TransparentBackground,
         StableXbfPropertyIndex::Window_Width,
