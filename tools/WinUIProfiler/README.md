@@ -2405,7 +2405,8 @@ wpr -stop launch.etl
 
 Each session's separate CPU database holds the target's sampled CPU call stacks, as WPA's
 **CPU Usage (Sampled)** shows them. The functions in them are named from a
-symbol path you give.
+symbol path you give, and a trace's [C# functions](#c-functions) from the .NET
+runtime's events in it.
 
 Where the samples come from:
 
@@ -2436,8 +2437,8 @@ image that was loaded (same time stamp and size). The samples are stored in:
 | `CpuSessionInfo` | The main recording's `SessionId` and a durable `Trimmed` flag for CPU sampling loss; no separate recording clock |
 | `CpuSampling` | One row: the time each sample stands for (`IntervalMs`), the `Samples` and `Dropped` counts, whether stacks were compressed, the last symbol path, and why samples are missing or partial (`Note`) |
 | `CpuSamples` | Each sample's time, process, thread and call stack (`StackId`, its leaf frame) |
-| `CallStacks`, `CodeAddresses` | The call stacks as a tree from their root frames, and each frame's address, offset in its module (`Rva`) and `Function` |
-| `Modules` | The images and drivers the stacks ran in (`ProcessId` -1 for a driver), their PDB identity, and `SymbolStatus`: `Resolved`, `NotFound` (no location in the path has the PDB), `NoIdentity` (no PDB identity was recorded or read), `Portable` (managed code, whose portable PDBs have no native function names) or `Error`. `SymbolFile` is the PDB used, or why none was found. |
+| `CallStacks`, `CodeAddresses` | The call stacks as a tree from their root frames, and each frame's address, offset in its module (`Rva`) and `Function`. `Managed` is 1 for a function named from the trace's .NET events; one compiled while the app ran is in its assembly's module, without an `Rva`. |
+| `Modules` | The images and drivers the stacks ran in (`ProcessId` -1 for a driver), their PDB identity, and `SymbolStatus`: `Resolved`, `NotFound` (no location in the path has the PDB), `NoIdentity` (no PDB identity was recorded or read), `Portable` (managed code, whose portable PDBs have no native function names) or `Error`; null for a module that wasn't looked up. `SymbolFile` is the PDB used, or why none was found. |
 | `CpuFrames`, `CpuSampleDetails`, `HotFunctions` | The [shared views](#shared-queries-views). A frame is `Module!Function`, or `Module!0xRva` until it's named. |
 
 The symbol path takes WPA's forms, separated by `;`. Only the locations in it
@@ -2487,6 +2488,43 @@ To name the functions:
   `[3/120] ntdll.dll: named 355 of 355 addresses from ...`. It has to read both
   outputs at the same time. The `cpu` command shows the functions (see
   [CPU samples in the CLI](#cpu-samples-in-the-cli)).
+
+### C# functions
+
+When `record` or the App reads a trace, it names the C# functions in the stacks
+from the .NET runtime's events, without a symbol path:
+`MyApp.dll!MyApp.MainPage.LoadRows` is the assembly's file, and the namespace,
+type and method. Overloads have the same name. A generic type has its
+arguments, `System.Collections.Generic.List<System.Int32>.Add`;
+`System.__Canon` stands for any class, since .NET compiles such code once for
+all of them. Lambdas, iterators and `async` methods have the names the C#
+compiler gave them. `record` says how many functions it named
+(`ManagedFunctions` in its JSON), and `symbolize` keeps these names, also with
+`--force`.
+
+WPR's `CPU` and `GeneralProfile` record the methods that .NET compiles while the
+app runs. Another recorder needs these providers, at level 5: below it, .NET
+leaves out the names.
+
+| Provider | Keywords | What it records |
+| --- | --- | --- |
+| `Microsoft-Windows-DotNETRuntime` `{E13C0D23-CCBC-4E12-931B-D9CC2EEE27E4}` | `0x2000000018` | Methods when they are compiled, precompiled methods when they are first called, and assemblies when they are loaded |
+| `Microsoft-Windows-DotNETRuntimeRundown` `{A669021C-C450-4609-A035-5AF59AF4DF18}` | `0x78` | The methods and assemblies an app had loaded before the recording started |
+
+- **Precompiled (ReadyToRun) code**, such as most of .NET's own, has only its
+  start in the event of its first call, which WPR's profiles don't record. The
+  rest comes from the assembly's file, which has to be on this PC, unchanged.
+  `symbolize` names this code too, in the same form, when the symbol path has
+  the assembly's `.ni.pdb`; Microsoft's symbol server has those of .NET.
+- **An assembly** whose load isn't in the trace is found by the methods compiled
+  of it, among the images the process loaded. When that doesn't tell, its
+  functions are in the module `?`.
+- **Up to .NET 9**, Windows can follow a stack through compiled C# code only
+  while the runtime's events are recorded. In a trace without them, stacks end
+  at such code, and the functions that called it are missing.
+- The runtime's own helper code has no name. Live sessions don't record these
+  events, so C# functions have no name there unless they are precompiled and the
+  symbol path has their `.ni.pdb`.
 
 ### CPU samples in the CLI
 
@@ -2548,9 +2586,10 @@ names their functions meanwhile, module by module, the module with the most
 samples first, and shows the names as they're found; there's no need to
 disconnect. The names are kept in memory, since the recording writes the file
 meanwhile, and the downloaded PDBs stay in the path's cache, so naming them in
-the file when the session ends is quick. Without a symbol path, the functions
-show as `Module!0xRva`. It reads the stacks again when the recording or the
-trace's reading ends, and once the functions are named in the file.
+the file when the session ends is quick. Functions without a name show as
+`Module!0xRva`. It reads the stacks again when the recording or the trace's
+reading ends, which names a trace's C# functions, and once the functions are
+named in the file.
 **Open session file...** shows a saved one, and **Refresh** reads it again,
 say after the CLI's `symbolize` or for a recording's newer samples, whose
 functions are then named.

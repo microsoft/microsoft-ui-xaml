@@ -34,7 +34,7 @@ internal sealed class CpuSampleIndex : IDisposable
     private readonly SqliteCommand deleteStack;
     private readonly SqliteCommand deleteAddress;
     private readonly Dictionary<SampledModule, long> modules = [];
-    private readonly Dictionary<(long ModuleId, ulong Address), long> addresses = [];
+    private readonly Dictionary<(long ModuleId, ulong Address, ManagedMethod? Method), long> addresses = [];
     private readonly Dictionary<(long ParentId, long AddressId), long> stacks = [];
     // The stored stack nodes and code addresses by ID, with how many samples and nodes have each.
     private readonly Dictionary<long, StackNode> nodes = [];
@@ -75,12 +75,15 @@ internal sealed class CpuSampleIndex : IDisposable
     // The samples the file has: trimming deletes the oldest.
     internal long Samples { get; private set; }
 
+    // The C# functions Finish named.
+    internal long ManagedFunctions { get; private set; }
+
     // About how much storing the samples adds to the file: the rows of those Add stores, and the stack nodes and code
     // addresses not stored yet, each once.
     internal long IncomingBytes(List<CompletedSample> samples)
     {
         // Those the batch adds, with IDs below zero, which no stored row has.
-        var newAddresses = new Dictionary<(SampledModule? Module, ulong Address), long>();
+        var newAddresses = new Dictionary<CodeFrame, long>();
         var newStacks = new Dictionary<(long ParentId, long AddressId), long>();
         long bytes = 0;
         foreach (var sample in samples)
@@ -95,10 +98,10 @@ internal sealed class CpuSampleIndex : IDisposable
             for (var i = sample.Frames.Length - 1; i >= 0; i--)
             {
                 var frame = sample.Frames[i];
-                if (!StoredAddress(frame, out var addressId) && !newAddresses.TryGetValue((frame.Module, frame.Address), out addressId))
+                if (!StoredAddress(frame, out var addressId) && !newAddresses.TryGetValue(frame, out addressId))
                 {
                     addressId = -(newAddresses.Count + 1);
-                    newAddresses.Add((frame.Module, frame.Address), addressId);
+                    newAddresses.Add(frame, addressId);
                     bytes += AddressBytes;
                 }
 
@@ -225,7 +228,7 @@ internal sealed class CpuSampleIndex : IDisposable
             if (--Address(node.AddressId).Nodes == 0)
             {
                 addressUses.Remove(node.AddressId, out var address);
-                addresses.Remove((address.ModuleId, address.Address));
+                addresses.Remove((address.ModuleId, address.Address, address.Method));
                 unplaced.Remove(node.AddressId);
                 deleteAddress.Parameters["$id"].Value = node.AddressId;
                 deleteAddress.ExecuteNonQuery();
@@ -238,14 +241,19 @@ internal sealed class CpuSampleIndex : IDisposable
         }
     }
 
-    // Stores what the sampling recorded: the modules of the addresses stored without one that a module known only from
-    // the trace's end had, the modules' PDB identities, which a trace can give after their first sample, and the
+    // Stores what the sampling recorded: the modules of the addresses stored without one before their module was known, the
+    // names of the C# functions, the modules' PDB identities, which a trace can give after their first sample, and the
     // CpuSampling row, noting when samples were trimmed.
     internal void Finish(CpuSamplingSummary? summary, long dropped, string? note, SqliteTransaction transaction)
     {
         if (summary is not null)
         {
-            Place(summary.Modules, transaction);
+            insertModule.Transaction = transaction;
+            var placed = Place(summary.Modules, transaction);
+            if (summary.Managed is { } code)
+            {
+                NameManaged(code, summary.Modules, placed, transaction);
+            }
         }
 
         foreach (var (module, id) in modules)
@@ -272,7 +280,7 @@ internal sealed class CpuSampleIndex : IDisposable
     private long AddressId(CodeFrame frame)
     {
         var moduleId = frame.Module is { } module ? ModuleId(module) : 0;
-        if (!addresses.TryGetValue((moduleId, frame.Address), out var id))
+        if (!addresses.TryGetValue((moduleId, frame.Address, frame.Method), out var id))
         {
             id = ++lastAddressId;
             insertAddress.Parameters["$id"].Value = id;
@@ -280,8 +288,8 @@ internal sealed class CpuSampleIndex : IDisposable
             insertAddress.Parameters["$address"].Value = unchecked((long)frame.Address);
             insertAddress.Parameters["$rva"].Value = frame.Module is { } owner ? unchecked((long)(frame.Address - owner.ImageBase)) : DBNull.Value;
             insertAddress.ExecuteNonQuery();
-            addresses.Add((moduleId, frame.Address), id);
-            addressUses.Add(id, new(moduleId, frame.Address, 0));
+            addresses.Add((moduleId, frame.Address, frame.Method), id);
+            addressUses.Add(id, new(moduleId, frame.Address, frame.Method, 0));
         }
 
         return id;
@@ -319,7 +327,7 @@ internal sealed class CpuSampleIndex : IDisposable
         long moduleId = 0;
         addressId = 0;
         return (frame.Module is not { } module || modules.TryGetValue(module, out moduleId)) &&
-            addresses.TryGetValue((moduleId, frame.Address), out addressId);
+            addresses.TryGetValue((moduleId, frame.Address, frame.Method), out addressId);
     }
 
     // Notes the process and the time of a sample with an address stored without a module.
@@ -331,29 +339,100 @@ internal sealed class CpuSampleIndex : IDisposable
             : new(address, sample.ProcessId, sample.Qpc, sample.Qpc);
     }
 
-    // Places each address stored without a module in the module known only from the trace's end (SampledModule.EndOnly)
-    // that had it while it was sampled, when no other module could have.
-    private void Place(IReadOnlyList<SampledModule> known, SqliteTransaction transaction)
+    // Places each address stored without a module in the module that had it while it was sampled, when no other could have:
+    // one the trace gave only after the sample, in the rundown of what was loaded before it or at its end. Returns the
+    // modules by AddressId.
+    private Dictionary<long, SampledModule> Place(IReadOnlyList<SampledModule> known, SqliteTransaction transaction)
     {
-        var endOnly = known.Where(module => module.EndOnly).ToArray();
-        if (endOnly.Length == 0)
-        {
-            return;
-        }
-
-        insertModule.Transaction = transaction;
+        var placed = new Dictionary<long, SampledModule>();
+        var processes = unplaced.Values.Select(address => address.ProcessId).Append(-1).ToHashSet();
+        var candidates = unplaced.Count == 0 ? [] : known.Where(module => processes.Contains(module.ProcessId)).ToArray();
         foreach (var (addressId, address) in unplaced)
         {
-            if (!endOnly.Any(module => Had(module, address)) ||
-                known.Where(module => Had(module, address)).Take(2).ToArray() is not [{ EndOnly: true } owner])
+            if (candidates.Where(module => Had(module, address)).Take(2).ToArray() is not [var owner])
             {
                 continue;
             }
 
             Sql.Execute(connection, "UPDATE CodeAddresses SET ModuleId = $module, Rva = $rva WHERE AddressId = $id", transaction,
                 ("$id", addressId), ("$module", ModuleId(owner)), ("$rva", unchecked((long)(address.Address - owner.ImageBase))));
+            placed.Add(addressId, owner);
+        }
+
+        return placed;
+    }
+
+    // Names the addresses that are C# functions' (CodeAddresses.Function, and Managed, which keeps symbolizing from replacing
+    // them), from the .NET runtime's events. Compiled code is in no module: it gets its assembly's, without an Rva.
+    private void NameManaged(ManagedCode code, IReadOnlyList<SampledModule> known, Dictionary<long, SampledModule> placed,
+        SqliteTransaction transaction)
+    {
+        var stored = modules.ToDictionary(module => module.Value, module => module.Key);
+        var named = new List<(long AddressId, SampledModule? Image, ManagedMethod Method)>();
+        foreach (var (addressId, use) in addressUses)
+        {
+            var image = placed.GetValueOrDefault(addressId) ?? stored.GetValueOrDefault(use.ModuleId);
+            if ((use.Method ?? (image is null ? Unplaced(addressId) : image.ProcessId == code.ProcessId ? code.Find(image, use.Address) : null))
+                is { } method)
+            {
+                named.Add((addressId, image, method));
+            }
+        }
+
+        if (named.Count == 0)
+        {
+            return;
+        }
+
+        var images = known.Where(module => module.ProcessId == code.ProcessId).ToArray();
+        var assemblies = new Dictionary<string, SampledModule>(StringComparer.OrdinalIgnoreCase);
+        foreach (var image in images)
+        {
+            assemblies.TryAdd(WithoutDrive(image.FilePath), image);
+        }
+
+        var functions = new HashSet<(long ModuleId, string Function)>();
+        using var update = Sql.Prepare(connection,
+            "UPDATE CodeAddresses SET ModuleId = $module, Function = $function, Managed = 1 WHERE AddressId = $id",
+            ("$module", SqliteType.Integer), ("$function", SqliteType.Text), ("$id", SqliteType.Integer));
+        update.Transaction = transaction;
+        foreach (var (addressId, image, method) in named)
+        {
+            var moduleId = (image ?? Assembly(method)) is { } module ? ModuleId(module) : 0;
+            update.Parameters["$module"].Value = moduleId == 0 ? DBNull.Value : moduleId;
+            update.Parameters["$function"].Value = method.Function;
+            update.Parameters["$id"].Value = addressId;
+            update.ExecuteNonQuery();
+            functions.Add((moduleId, method.Function));
+        }
+
+        ManagedFunctions = functions.Count;
+
+        // The method of an address that had none when it was stored. One that had several while it was sampled keeps none.
+        ManagedMethod? Unplaced(long addressId) =>
+            unplaced.TryGetValue(addressId, out var address) && address.ProcessId == code.ProcessId &&
+            code.Find(address.Address, address.FirstQpc) is { } method && code.Find(address.Address, address.LastQpc) == method ? method : null;
+
+        // The assembly's image, or a module for its file when it isn't loaded as an image, as one without precompiled code.
+        SampledModule? Assembly(ManagedMethod method)
+        {
+            if (code.AssemblyOf(method, images.Select(image => image.FilePath)) is not { } path)
+            {
+                return null;
+            }
+
+            if (!assemblies.TryGetValue(WithoutDrive(path), out var module))
+            {
+                assemblies.Add(WithoutDrive(path), module = new(code.ProcessId, path, 0, 0, 0));
+            }
+
+            return module;
         }
     }
+
+    // The path on its drive: the kernel can name an image's drive \Device\HarddiskVolume3.
+    private static string WithoutDrive(string path) => path is [_, ':', ..] ? path[2..] :
+        path.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase) && path.IndexOf('\\', 8) is > 0 and var end ? path[end..] : path;
 
     // Whether the module had the address all the time it was sampled: a driver's is any process's.
     private static bool Had(SampledModule module, UnplacedAddress address) =>
@@ -398,7 +477,7 @@ internal sealed class CpuSampleIndex : IDisposable
     private record struct StackNode(long ParentId, long AddressId, long Users);
 
     // A stored code address, its key in addresses, and how many stack nodes have it.
-    private record struct AddressUse(long ModuleId, ulong Address, long Nodes);
+    private record struct AddressUse(long ModuleId, ulong Address, ManagedMethod? Method, long Nodes);
 
     public void Dispose()
     {

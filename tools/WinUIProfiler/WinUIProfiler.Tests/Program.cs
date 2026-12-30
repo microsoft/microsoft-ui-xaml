@@ -178,6 +178,12 @@ if (args is ["--cpu-tests"])
     return;
 }
 
+if (args is ["--managed-tests"])
+{
+    ManagedCodeTests.Run();
+    return;
+}
+
 if (args is ["--dll-integration"])
 {
     await DllRecordingTests.CaptureAsync();
@@ -204,6 +210,7 @@ GpuViewTests.Run();
 DllRecordingTests.Run();
 TraceLaunchTests.Run();
 CpuCommandTests.Run();
+ManagedCodeTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
 var visualPath = Path.ChangeExtension(path, "visuals.sqlite");
 var typePath = Path.ChangeExtension(path, "types.sqlite");

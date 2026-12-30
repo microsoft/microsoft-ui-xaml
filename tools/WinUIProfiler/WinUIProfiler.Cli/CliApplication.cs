@@ -780,6 +780,11 @@ internal static partial class CliApplication
                 (launcherEvents == 0 ? "" : $" and {launcherEvents} of its launcher") + " from the trace.");
             WriteSessionInfo(SessionFile.ReadInfo(writer.Path), output);
             WriteCpuSampling(sampling, output);
+            if (writer.ManagedFunctions > 0)
+            {
+                output.WriteLine($"Named {writer.ManagedFunctions} C# functions from the trace's .NET events.");
+            }
+
             output.WriteLine($"Session file: {writer.Path} ({writer.Status.FileBytes / 1024.0 / 1024:F1} MB)");
         }
         SymbolizeResult? symbolization = null;
@@ -793,7 +798,7 @@ internal static partial class CliApplication
         {
             WriteJson(new
             {
-                Path = writer.Path, Events = events, LauncherEvents = launcherEvents,
+                Path = writer.Path, Events = events, LauncherEvents = launcherEvents, writer.ManagedFunctions,
                 Session = SessionFile.ReadInfo(writer.Path), Symbolization = symbolization
             }, output);
             return 0;

@@ -20,7 +20,7 @@ public sealed record SymbolizedModule(int Done, int Total, string Name, string R
 // searching only the given symbol path. A module's PDB identity is the one the trace recorded, or else the one read from
 // its binary when that is still the image that was loaded. Run it on a finished session file; run it again with another
 // symbol path to name the modules whose PDBs were not found (force redoes the resolved ones too). Each module's results are
-// stored as it is done, so a canceled run keeps them.
+// stored as it is done, so a canceled run keeps them. The C# functions named from the trace (Managed) keep their names.
 public static class SessionSymbolizer
 {
     // Held while PDBs are found and read (here and by LiveSymbolNamer), so two lookups don't download the same PDB into
@@ -30,7 +30,8 @@ public static class SessionSymbolizer
     internal sealed record StoredModule(long ModuleId, string FilePath, string Name, int TimeDateStamp, int ImageSize,
         string? PdbName, string? PdbGuid, int? PdbAge, string? Status);
 
-    internal readonly record struct StoredAddress(long AddressId, long Rva, bool Named);
+    // Managed is whether the trace itself named it: it's a C# function's.
+    internal readonly record struct StoredAddress(long AddressId, long Rva, bool Named, bool Managed);
 
     // Throws ArgumentException for a malformed symbol path, FileNotFoundException and InvalidDataException for a file that
     // is not a session file with CPU samples. Progress gets each module once its names are stored; warn gets problems with the
@@ -104,9 +105,6 @@ public static class SessionSymbolizer
         bool Skips(StoredModule module) => !force && module.Status == nameof(SymbolStatus.Resolved);
     }
 
-    // Symbolizes one module in one transaction. A cancel rolls it back promptly, so the file is never left mid-write: a
-    // hot journal would keep read-only opens from reading it. A module that was resolved stays so when a forced run does
-    // not find its PDB again: its names are still right.
     private static (SymbolStatus Status, long Named, string Message) Symbolize(SqliteConnection connection, SymbolResolver resolver,
         StoredModule module, List<StoredAddress> addresses, CancellationToken cancellationToken)
     {
@@ -121,6 +119,15 @@ public static class SessionSymbolizer
         // Open throws when the run is canceled during the lookup, and a run canceled after it stops here, before writing.
         var symbols = resolver.Open(identity, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        return Store(connection, module, addresses, identity, readFromImage, symbols, cancellationToken);
+    }
+
+    // Stores one module's names in one transaction. A cancel rolls it back promptly, so the file is never left mid-write: a
+    // hot journal would keep read-only opens from reading it. A module that was resolved stays so when a forced run does
+    // not find its PDB again: its names are still right.
+    internal static (SymbolStatus Status, long Named, string Message) Store(SqliteConnection connection, StoredModule module,
+        List<StoredAddress> addresses, PdbIdentity? identity, bool readFromImage, ModuleSymbols symbols, CancellationToken cancellationToken)
+    {
         using var transaction = connection.BeginTransaction();
         if (readFromImage)
         {
@@ -129,7 +136,8 @@ public static class SessionSymbolizer
                 ("$age", identity.Age), ("$id", module.ModuleId));
         }
 
-        long named = 0;
+        var managed = addresses.Count(address => address.Managed);
+        long named = managed;
         if (symbols.FindName is { } findName)
         {
             using var update = Sql.Prepare(connection, "UPDATE CodeAddresses SET Function = $function WHERE AddressId = $id",
@@ -142,6 +150,11 @@ public static class SessionSymbolizer
                 {
                     // Disposing the transaction uncommitted rolls it back.
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                if (address.Managed)
+                {
+                    continue;
                 }
 
                 var name = address.Rva is >= 0 and <= uint.MaxValue ? findName((uint)address.Rva) : null;
@@ -174,7 +187,7 @@ public static class SessionSymbolizer
             SymbolStatus.NoIdentity => $"the trace does not say which PDB it was built with, and {module.FilePath} could not be read (or has changed)",
             SymbolStatus.Portable => "managed code (portable PDB), which has no native function names",
             _ => $"error: {symbols.Error}",
-        });
+        } + (managed > 0 && symbols.Status != SymbolStatus.Resolved ? $"; the trace named {managed} of {addresses.Count} addresses" : ""));
     }
 
     internal static PdbIdentity? StoredIdentity(StoredModule module) =>
@@ -224,9 +237,12 @@ public static class SessionSymbolizer
     internal static Dictionary<long, List<StoredAddress>> ReadAddresses(SqliteConnection connection)
     {
         var byModule = new Dictionary<long, List<StoredAddress>>();
+        // A file of an earlier version hasn't the column.
+        var managed = SessionFile.HasColumn(connection, null, "CodeAddresses", "Managed") ? "Managed IS NOT NULL" : "0";
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT ModuleId, AddressId, Rva, Function IS NOT NULL FROM CodeAddresses WHERE ModuleId IS NOT NULL AND Rva IS NOT NULL
+        command.CommandText = $"""
+            SELECT ModuleId, AddressId, Rva, Function IS NOT NULL, {managed}
+            FROM CodeAddresses WHERE ModuleId IS NOT NULL AND Rva IS NOT NULL
             """;
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -237,7 +253,7 @@ public static class SessionSymbolizer
                 byModule[moduleId] = list = [];
             }
 
-            list.Add(new StoredAddress(reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3)));
+            list.Add(new StoredAddress(reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3), reader.GetBoolean(4)));
         }
 
         return byModule;

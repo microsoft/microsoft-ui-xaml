@@ -699,7 +699,7 @@ public static partial class SessionFile
         public Guid ProviderId => Marker?.Id ?? XamlProviders.IdOf(Provider);
     }
 
-    private static bool HasColumn(SqliteConnection connection, SqliteTransaction? transaction, string table, string column) =>
+    internal static bool HasColumn(SqliteConnection connection, SqliteTransaction? transaction, string table, string column) =>
         Sql.Scalar(connection, $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = $column", transaction,
             ("$column", column)) > 0;
 

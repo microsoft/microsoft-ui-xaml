@@ -44,8 +44,9 @@ internal sealed class SampledModule(int processId, string filePath, ulong imageB
     public bool Covers(long qpc) => qpc >= LoadQpc && qpc < UnloadQpc;
 }
 
-// A frame of a sampled call stack, and the module whose code it's in, when one was loaded at its address.
-internal readonly record struct CodeFrame(SampledModule? Module, ulong Address);
+// A frame of a sampled call stack, and the module whose code it's in, when one was loaded at its address. Otherwise it can
+// be of a C# method compiled while the process ran, when the trace said so by then.
+internal readonly record struct CodeFrame(SampledModule? Module, ulong Address, ManagedMethod? Method = null);
 
 // A CPU sample of a target process's thread, with its call stack, leaf first.
 internal sealed record CompletedSample(long Qpc, int ProcessId, int ThreadId, CodeFrame[] Frames);
@@ -53,9 +54,9 @@ internal sealed record CompletedSample(long Qpc, int ProcessId, int ThreadId, Co
 // What the session writer stores about the sampling once the last sample is posted: the sampling interval, whether
 // the trace had compressed stacks, and every module the trace loaded, so the identity read after a sample was stored,
 // and the modules known only from the trace's end, reach the session file. Unattributed counts the samples left out
-// because the trace didn't name their thread's process in time.
+// because the trace didn't name their thread's process in time. Managed has the process's C# methods.
 internal sealed record CpuSamplingSummary(double? IntervalMilliseconds, bool CompressedStacks, long Samples,
-    IReadOnlyList<SampledModule> Modules, long Unattributed = 0);
+    IReadOnlyList<SampledModule> Modules, long Unattributed = 0, ManagedCode? Managed = null);
 
 // Collects the CPU samples of the target processes' threads, with their call stacks, from the kernel's sampled-profile
 // and stack-walk events, as a WPR CPU profile or KernelSampleSession records them:
@@ -64,6 +65,8 @@ internal sealed record CpuSamplingSummary(double? IntervalMilliseconds, bool Com
 //   another in an image of the sample's process. The kernel's image events give the modules, and a merged trace each
 //   image's PDB identity, in events at the image event's time, as TraceEvent's TraceLog reads them. A module known only
 //   from its end (its unload, or the rundown at the trace's end) is in the summary, for the frames stored before it.
+// - Code in no module can be a C# method's (ManagedCode). Of one process, the .NET runtime's events tell which had the
+//   address when the sample was taken, and the summary has them for the frames stored before their event.
 // - A sample of a thread whose process isn't known yet, as in a circular trace that lost the thread's start, waits for a
 //   later event of the thread to name its process. At most MaxHeldSamples wait; the summary counts those never placed.
 // - A live session gets events in the order of the kernel's buffers rather than in time order, so with a reorder window
@@ -81,6 +84,7 @@ internal sealed class StackSampleCollector
     private readonly Action<CompletedSample> sink;
     private readonly StackSampleMerger merger;
     private readonly double windowMilliseconds;
+    private readonly ManagedCode? managed;
     private readonly PriorityQueue<Action, (double Milliseconds, long Sequence)> waiting = new();
     // The process of each thread, from its start, for a sample whose event doesn't name it.
     private readonly Dictionary<int, int> threadProcesses = [];
@@ -104,9 +108,9 @@ internal sealed class StackSampleCollector
 
     // IsTarget says whether a process's samples are collected, given its ID and the event's time as a UTC FILETIME, so a
     // process that had the ID earlier is told apart; it's called on the thread that reads the trace. Sink gets each
-    // complete sample, on that thread or in Flush.
+    // complete sample, on that thread or in Flush. ManagedProcessId is the target process whose C# methods are read.
     public StackSampleCollector(ETWTraceEventSource source, Func<int, long, bool> isTarget, Action<CompletedSample> sink,
-        TimeSpan reorderWindow = default)
+        TimeSpan reorderWindow = default, int? managedProcessId = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(isTarget);
@@ -135,6 +139,27 @@ internal sealed class StackSampleCollector
         var symbols = new SymbolTraceEventParser(source);
         symbols.ImageIDDbgID_RSDS += OnPdb;
         symbols.ImageID += OnImageId;
+        if (managedProcessId is { } managedId)
+        {
+            var code = managed = new(managedId);
+            var hasFrequency = false;
+            kernel.EventTraceHeader += data =>
+            {
+                // A merged trace has the headers of the traces it was made of too.
+                if (!hasFrequency && data.PerfFreq > 0)
+                {
+                    code.TicksPerSecond = data.PerfFreq;
+                    hasFrequency = true;
+                }
+            };
+            source.AllEvents += data =>
+            {
+                if (ManagedCode.Reads(data.ProviderGuid, (int)data.ID) && data.ProcessID == managedId && isTarget(managedId, FileTime(data)))
+                {
+                    code.Read(data.ProviderGuid, (int)data.ID, data.EventData(), Qpc(data));
+                }
+            };
+        }
     }
 
     // The timer's sampling interval, when the trace has it.
@@ -147,7 +172,7 @@ internal sealed class StackSampleCollector
 
     // The samples still held, before Flush, weren't placed either.
     public CpuSamplingSummary Summary => new(IntervalMilliseconds, CompressedStacks, Samples, allModules.ToArray(),
-        heldSamples.Unattributed + heldSamples.Count);
+        heldSamples.Unattributed + heldSamples.Count, managed);
 
     // Stored when a trace's stacks were compressed: the samples are all there, with only their leaf frame.
     internal const string CompressedNote = "The trace's stacks are compressed (stack keys), which aren't read: its samples have " +
@@ -471,7 +496,8 @@ internal sealed class StackSampleCollector
         for (var index = 0; index < frames.Length; index++)
         {
             var address = sample.Frames[index];
-            frames[index] = new(Resolve(sample.ProcessId, address, sample.Qpc), address);
+            var module = Resolve(sample.ProcessId, address, sample.Qpc);
+            frames[index] = new(module, address, module is null && sample.ProcessId == managed?.ProcessId ? managed.Find(address, sample.Qpc) : null);
         }
 
         Samples++;

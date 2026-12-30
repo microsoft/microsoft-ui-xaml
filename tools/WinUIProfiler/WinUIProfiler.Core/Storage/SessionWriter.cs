@@ -410,6 +410,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         }
     }
 
+    // The C# functions of the CPU samples that the trace's .NET events named, once the file is closed.
+    public long ManagedFunctions { get; private set; }
+
     private sealed record CpuSamplingResult(CpuSamplingSummary? Summary, string? Note);
 
     internal async Task SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token = default)
@@ -1134,6 +1137,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                     using var transaction = cpuConnection!.BeginTransaction();
                     index.Finish(sampling.Summary, Interlocked.Read(ref droppedSamples), sampling.Note, transaction);
                     transaction.Commit();
+                    ManagedFunctions = index.ManagedFunctions;
                 }
 
                 Sql.Execute(connection,

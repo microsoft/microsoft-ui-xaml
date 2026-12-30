@@ -165,7 +165,8 @@ public static class OfflineEtlSource
     // processStarted gets the kernel's event for its creation, when the trace has it, and the events of the launcher
     // providers (MarkerProviderSettings.Launcher) of the process that created it are read too, those that are part of the
     // launch (LaunchWatcher); they come after the process's first event, and some after later ones. With cpuSamples, the
-    // process's CPU samples and their stacks are stored there too, with what the sampling recorded (it needs a processId).
+    // process's CPU samples and their stacks are stored there too, with what the sampling recorded and the names of the C#
+    // functions, when the trace has the .NET runtime's events (it needs a processId).
     // With dllEvents, the process's kernel image loads, unloads and hard page faults are delivered too (it needs a processId).
     // KnownLaunch is what the caller knows about the process's launch; with its creation time, the events of other
     // processes that had its ID are left out.
@@ -221,7 +222,7 @@ public static class OfflineEtlSource
             }
             if (cpuSamples is not null)
             {
-                stacks = new(source, IsTarget, sample => cpuSamples.PostSample(sample, wait: true));
+                stacks = new(source, IsTarget, sample => cpuSamples.PostSample(sample, wait: true), managedProcessId: id);
             }
         }
         else

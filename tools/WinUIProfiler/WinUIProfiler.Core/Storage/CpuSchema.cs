@@ -47,7 +47,8 @@ internal static class CpuSchema
             ModuleId INTEGER REFERENCES Modules (ModuleId),
             Address INTEGER NOT NULL,
             Rva INTEGER,
-            Function TEXT);
+            Function TEXT,
+            Managed INTEGER);
         CREATE TABLE CallStacks (
             StackId INTEGER PRIMARY KEY,
             ParentId INTEGER,

@@ -197,7 +197,8 @@ internal static partial class CliApplication
         var sampling = profile.Sampling;
         output.WriteLine(sampling.SymbolizedUtc is { } symbolized
             ? $"Symbolized {symbolized.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} from {sampling.SymbolPath}."
-            : $"Not symbolized: frames are Module!{(groupUnnamed ? "?" : "0xOffset")}. Run 'symbolize <session.sqlite> --symbol-path <path>' to name them.");
+            : $"Not symbolized: functions without a name are Module!{(groupUnnamed ? "?" : "0xOffset")}. " +
+                "Run 'symbolize <session.sqlite> --symbol-path <path>' to name them.");
         if (groupUnnamed)
         {
             output.WriteLine("Module!? is all of a module's functions without a name.");

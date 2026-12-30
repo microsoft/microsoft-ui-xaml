@@ -93,7 +93,7 @@ public sealed class TraceReplay : IAsyncDisposable
             }, PostLauncherEvent);
             XamlEventSubscription.Match(source, processId, markers, OnEvent, OnOtherProcessEvent);
             // The process's sampled CPU stacks, when the trace has them (a WPR CPU profile).
-            stacks = new(source, (id, _) => id == processId, OnSample);
+            stacks = new(source, (id, _) => id == processId, OnSample, managedProcessId: processId);
             DllEventSubscription.SubscribeKernel(source, (id, _) => id == processId, OnCapturedEvent, includeImages: true);
             kernelFlags = new(source);
             changed = new(_ => OnInterval(), null, ChangedInterval, ChangedInterval);

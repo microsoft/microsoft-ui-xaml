@@ -135,7 +135,8 @@ internal sealed class SymbolResolver : IDisposable
         }
     }
 
-    // SymbolReader keeps a few PDBs open and disposes the oldest, so a lookup reopens its PDB when that happened.
+    // SymbolReader keeps a few PDBs open and disposes the oldest, so a lookup reopens its PDB when that happened. The PDB
+    // of precompiled C# code gives the names a trace's .NET events give.
     private Func<uint, string?> Lookup(string pdbPath, NativeSymbolModule module) => rva =>
     {
         string name;
@@ -149,7 +150,8 @@ internal sealed class SymbolResolver : IDisposable
             name = module.FindNameForRva(rva);
         }
 
-        return string.IsNullOrEmpty(name) ? null : name;
+        return string.IsNullOrEmpty(name) ? null :
+            pdbPath.EndsWith(".ni.pdb", StringComparison.OrdinalIgnoreCase) ? ManagedNames.FromSymbol(name) : name;
     };
 
     // Leaves out locations on network shares that do not answer.

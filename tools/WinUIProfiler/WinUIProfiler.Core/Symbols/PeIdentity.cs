@@ -23,7 +23,24 @@ internal static class PeIdentity
 
     // Returns null when the file is missing, is not a PE image or has no CodeView record. Non-zero expected values
     // must match the image that was loaded, so a binary rebuilt or updated since the trace is not mistaken for it.
-    internal static PdbIdentity? Read(string path, int expectedTimeDateStamp = 0, int expectedSizeOfImage = 0)
+    internal static PdbIdentity? Read(string path, int expectedTimeDateStamp = 0, int expectedSizeOfImage = 0) =>
+        ReadImage(path, expectedTimeDateStamp, expectedSizeOfImage, reader =>
+        {
+            foreach (var entry in reader.ReadDebugDirectory())
+            {
+                if (entry.Type == DebugDirectoryEntryType.CodeView)
+                {
+                    var codeView = reader.ReadCodeViewDebugDirectoryData(entry);
+                    return new PdbIdentity(codeView.Path, codeView.Guid, codeView.Age, entry.IsPortableCodeView);
+                }
+            }
+
+            return null;
+        });
+
+    // Reads something from the binary; null as Read, or when it can't be read.
+    internal static T? ReadImage<T>(string path, int expectedTimeDateStamp, int expectedSizeOfImage, Func<PEReader, T?> read)
+        where T : class
     {
         var file = LocalPath(path);
         if (file is null || !File.Exists(file))
@@ -43,23 +60,17 @@ internal static class PeIdentity
                 return null;
             }
 
-            foreach (var entry in reader.ReadDebugDirectory())
-            {
-                if (entry.Type == DebugDirectoryEntryType.CodeView)
-                {
-                    var codeView = reader.ReadCodeViewDebugDirectoryData(entry);
-                    return new PdbIdentity(codeView.Path, codeView.Guid, codeView.Age, entry.IsPortableCodeView);
-                }
-            }
-
-            return null;
+            return read(reader);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            Trace.TraceWarning($"Could not read the PDB identity of {file}: {error.Message}");
+            Trace.TraceWarning($"Could not read {file}: {error.Message}");
             return null;
         }
     }
+
+    // Whether the path names a file on a drive of this PC, rather than on a server.
+    internal static bool IsOnDrive(string path) => LocalPath(path) is [_, ':', ..];
 
     // Maps the kernel's spellings of a path to one the file system opens: \SystemRoot\..., \??\C:\..., \\?\C:\... and
     // \Windows\... (on the system drive). Gives null for \Device\... paths, which have no drive letter.
