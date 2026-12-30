@@ -4,9 +4,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -423,6 +425,75 @@ namespace UnitTests
         public void Codegen_References_CppWinRTComponent()
         {
             DiffCodegen(@"Basic\References\CppWinRTComponent\generated");
+        }
+
+        [TestMethod]
+        public void Codegen_CSharpDecimalProvider()
+        {
+            // GH #10776: DecimalLibCS is a C# WinUI library with decimal and decimal? properties set from XAML text.
+            // The test build runs the XAML compiler on it (WMC0055 before the fix) and compiles the generated
+            // XamlTypeInfo.g.cs. Run the provider from the built library, for decimal and for decimal?.
+            string library = Path.Combine(CodegenRoot.Value, @"CompilerTests\Basic\CSharp\DecimalLib\DecimalLibCS", "DecimalLibCS.dll");
+            Assert.IsTrue(File.Exists(library), $"No '{library}'. Build DecimalLibCS (XamlCompilerTests.sln) before running this test.");
+
+            // The projection assemblies (Microsoft.WinUI.dll, ...) are staged for the tests by XamlCompilerUnitTests.csproj.
+            var loadContext = new AssemblyLoadContext("DecimalLibCS");
+            loadContext.Resolving += (context, name) =>
+            {
+                string reference = Path.Combine(TestBinDir, "ProjectionReferences", name.Name + ".dll");
+                return File.Exists(reference) ? context.LoadFromAssemblyPath(reference) : null;
+            };
+            Type providerType = loadContext.LoadFromAssemblyPath(library)
+                .GetType("DecimalLibCS.DecimalLibCS_XamlTypeInfo.XamlMetaDataProvider", throwOnError: true);
+            object provider = Activator.CreateInstance(providerType);
+
+            // For decimal? the provider also asks WinUI's own metadata providers. Those need the WinUI runtime, which
+            // isn't available here, so leave them out.
+            object typeInfoProvider = providerType.GetProperty("Provider", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(provider);
+            FieldInfo otherProviders = typeInfoProvider.GetType().GetField("_otherProviders", BindingFlags.Instance | BindingFlags.NonPublic);
+            otherProviders.SetValue(typeInfoProvider, Activator.CreateInstance(otherProviders.FieldType));
+
+            MethodInfo getXamlType = providerType.GetMethod("GetXamlType", new[] { typeof(Type) });
+            MethodInfo createFromString = getXamlType.ReturnType.GetMethod("CreateFromString");
+            PropertyInfo boxedType = getXamlType.ReturnType.GetProperty("BoxedType");
+
+            object decimalType = getXamlType.Invoke(provider, new object[] { typeof(decimal) });
+            Assert.IsNotNull(decimalType, "The provider has no System.Decimal type.");
+            object nullableType = getXamlType.Invoke(provider, new object[] { typeof(decimal?) });
+            Assert.IsNotNull(nullableType, "The provider has no Nullable<System.Decimal> type.");
+            Assert.AreSame(decimalType, boxedType.GetValue(nullableType), "Nullable<System.Decimal> must box System.Decimal.");
+
+            CultureInfo savedCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                // XAML text is culture invariant, so "10.5" must be ten and a half where ',' is the decimal separator too.
+                // The tests run with invariant globalization (like the Native AOT compiler), so named cultures such as
+                // de-DE are unavailable; build one with the same separators from the invariant culture.
+                var commaDecimalCulture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                commaDecimalCulture.NumberFormat.NumberDecimalSeparator = ",";
+                commaDecimalCulture.NumberFormat.NumberGroupSeparator = ".";
+                CultureInfo.CurrentCulture = commaDecimalCulture;
+
+                foreach (object xamlType in new[] { decimalType, nullableType })
+                {
+                    Action<string, decimal> assertDecimal = (input, expected) =>
+                    {
+                        string message = $"{(xamlType == decimalType ? "decimal" : "decimal?")} CreateFromString(\"{input}\")";
+                        object value = createFromString.Invoke(xamlType, new object[] { input });
+                        Assert.IsInstanceOfType(value, typeof(decimal), message);
+                        Assert.AreEqual(expected, (decimal)value, message);
+                    };
+                    assertDecimal("10", 10m);
+                    assertDecimal("10.5", 10.5m);
+                    assertDecimal(" -1e2 ", -100m);
+                    assertDecimal("0.1", 0.1m);
+                    assertDecimal("79228162514264337593543950335", decimal.MaxValue);
+                }
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = savedCulture;
+            }
         }
 
         [TestMethod]

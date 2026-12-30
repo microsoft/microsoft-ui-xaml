@@ -176,37 +176,6 @@ namespace UnitTests
             return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
         }
 
-        // Runs a generated System.Decimal CreateFromStringMethod in a culture where ',' is the decimal separator:
-        // XAML text is culture invariant, so "10.5" must still be ten and a half.
-        private static void AssertDecimalCreateFromString(Delegate method)
-        {
-            CultureInfo savedCulture = CultureInfo.CurrentCulture;
-            try
-            {
-                // The tests run with invariant globalization (like the Native AOT compiler), so named cultures such as
-                // de-DE are unavailable; build one with the same separators from the invariant culture.
-                var commaDecimalCulture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-                commaDecimalCulture.NumberFormat.NumberDecimalSeparator = ",";
-                commaDecimalCulture.NumberFormat.NumberGroupSeparator = ".";
-                CultureInfo.CurrentCulture = commaDecimalCulture;
-                Action<string, decimal> assertDecimal = (input, expected) =>
-                {
-                    object value = method.DynamicInvoke(input);
-                    Assert.IsInstanceOfType(value, typeof(decimal), $"CreateFromString(\"{input}\")");
-                    Assert.AreEqual(expected, (decimal)value, $"CreateFromString(\"{input}\")");
-                };
-                assertDecimal("10", 10m);
-                assertDecimal("10.5", 10.5m);
-                assertDecimal(" -1e2 ", -100m);
-                assertDecimal("0.1", 0.1m);
-                assertDecimal("79228162514264337593543950335", decimal.MaxValue);
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = savedCulture;
-            }
-        }
-
         [TestMethod]
         public void CodeGenerator_CSharpDecimalCreateFromString()
         {
@@ -217,32 +186,11 @@ namespace UnitTests
             Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
             StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""));");
 
-            Match createFromString = Regex.Match(decimalCase.Groups["body"].Value, @"userType\.CreateFromStringMethod = (?<method>[^\r\n]+);");
-            Assert.IsTrue(createFromString.Success, "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
-
-            string harness = @"
-namespace Harness
-{
-    public delegate object CreateFromStringMethod(string input);
-    public static class DecimalType
-    {
-        public static CreateFromStringMethod CreateFromStringMethod = " + createFromString.Groups["method"].Value + @";
-    }
-}";
-            CSharpCompilation compilation = CSharpCompilation.Create(
-                "DecimalCreateFromStringHarness",
-                new[] { CSharpSyntaxTree.ParseText(harness) },
-                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-            System.Reflection.Assembly assembly;
-            using (var stream = new System.IO.MemoryStream())
-            {
-                Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(stream);
-                Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics) + Environment.NewLine + harness);
-                assembly = System.Reflection.Assembly.Load(stream.ToArray());
-            }
-
-            AssertDecimalCreateFromString((Delegate)assembly.GetType("Harness.DecimalType").GetField("CreateFromStringMethod").GetValue(null));
+            // The generated C# provider is compiled in the DecimalLibCS regression project and run by
+            // CodegenTests.Codegen_CSharpDecimalProvider; here only the generated branch is checked.
+            StringAssert.Contains(decimalCase.Groups["body"].Value,
+                "userType.CreateFromStringMethod = x => (global::System.Object)global::System.Decimal.Parse(x, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture);",
+                "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
         }
 
         [TestMethod]
