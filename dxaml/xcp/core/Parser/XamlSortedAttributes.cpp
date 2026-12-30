@@ -440,15 +440,16 @@ HRESULT XamlSortedAttributes::GetXamlAttributeProperty(
     else
     {
         xamlNamespace = m_ParserContext->FindNamespaceByPrefix(inPropertyName->get_Prefix());
-        if (!xamlNamespace)
-        {
-            // TODO: Line number
-            IFC_RETURN(ReportError(AG_E_PARSER2_UNDECLARED_PREFIX, inPropertyName->get_Prefix(), lineInfo));
-            IFC_RETURN(E_FAIL);
-        }
         // In some cases multiple prefixes can be mapped to the same namespace
         // so now that we resolved it we need to check again.
-        bNamespaceIsOwnerNamespace = xamlNamespace->IsEqual(*inOwnerNamespace);
+        bNamespaceIsOwnerNamespace = xamlNamespace && inOwnerNamespace && xamlNamespace->IsEqual(*inOwnerNamespace);
+    }
+
+    if (!xamlNamespace)
+    {
+        // TODO: Line number
+        IFC_RETURN(ReportError(AG_E_PARSER2_UNDECLARED_PREFIX, inPropertyName->get_Prefix(), lineInfo));
+        IFC_RETURN(E_FAIL);
     }
 
     // TODO: This code is duplicated in the scanner.

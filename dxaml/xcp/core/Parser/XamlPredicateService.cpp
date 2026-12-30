@@ -156,7 +156,7 @@ void XamlPredicateService::CrackConditionalPredicate(
             auto prefix = xamlTypeName->get_Prefix();
             std::shared_ptr<XamlNamespace> xamlNamespace;
             xamlNamespace = xamlContext->FindNamespaceByPrefix(prefix);
-            if (!xamlContext->IsNamespaceUriIgnored(xamlNamespace->get_TargetNamespace()))
+            if (xamlNamespace && !xamlContext->IsNamespaceUriIgnored(xamlNamespace->get_TargetNamespace()))
             {
                 std::shared_ptr<XamlType> xamlType;
                 THROW_IF_FAILED(xamlNamespace->GetXamlType(xamlTypeName->get_Name(), xamlType));

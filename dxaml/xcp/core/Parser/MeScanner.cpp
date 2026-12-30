@@ -261,7 +261,7 @@ HRESULT MeScanner::ResolvePropertyName(_In_ const xstring_ptr_view& inPropertyNa
             xamlNamespace = m_Context->FindNamespaceByPrefix(propertyName->get_Prefix());
 
             // TODO: Why does it do this check?
-            if (!xamlNamespace->IsEqual(*m_XamlNamespace))
+            if (xamlNamespace && !xamlNamespace->IsEqual(*m_XamlNamespace))
             {
                 std::shared_ptr<XamlSchemaContext> schemaContext;
                 std::shared_ptr<DirectiveProperty> directiveProperty;
