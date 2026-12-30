@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifySplitMenuFlyoutItemLoneEnterKeyUpOnPointerFocusedItemDoesNotInvoke)
             TEST_METHOD_PROPERTY(L"Description", L"Pointer focus on the item itself is not redirected to a part; a lone Enter key-up on the focused item (no matching key-down, so the item is not pressed) reaches the tree but neither invokes the item nor opens its sub menu; the menu stays open and the item keeps focus.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySplitMenuFlyoutItemLongNameSecondaryButtonAutomationName)
+            TEST_METHOD_PROPERTY(L"Description", L"SplitMenuFlyoutItem formats the secondary button automation name dynamically when Text or AutomationProperties.Name exceeds 1024 characters, without failing or crashing.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

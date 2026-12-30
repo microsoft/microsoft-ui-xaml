@@ -1603,15 +1603,17 @@ SplitMenuFlyoutItem::SetSecondaryButtonAutomationName(bool isSubMenuOpen)
     wrl_wrappers::HString secondaryButtonAutomationName;
     IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(secondaryButtonAutomationNameResourceId, secondaryButtonAutomationName.ReleaseAndGetAddressOf()));
 
-    // Replace %s in secondaryButtonAutomationName with ownerAutomationName
-    WCHAR buffer[1024];
-    const int len = swprintf_s(
-        buffer, ARRAYSIZE(buffer),
-        secondaryButtonAutomationName.GetRawBuffer(nullptr),
-        ownerAutomationName.GetRawBuffer(nullptr));
-
+    // Replace %s in secondaryButtonAutomationName with ownerAutomationName using dynamic sizing so long names never overflow.
+    const wchar_t* format = secondaryButtonAutomationName.GetRawBuffer(nullptr);
+    const wchar_t* ownerName = ownerAutomationName.GetRawBuffer(nullptr);
+    const int len = _scwprintf(format, ownerName);
     IFCEXPECT_RETURN(len >= 0);
-    IFC_RETURN(secondaryButtonAutomationName.Set(buffer));    
+
+    std::wstring buffer(static_cast<size_t>(len) + 1, L'\0');
+    const int written = swprintf_s(buffer.data(), buffer.size(), format, ownerName);
+    IFCEXPECT_RETURN(written >= 0);
+
+    IFC_RETURN(secondaryButtonAutomationName.Set(buffer.c_str(), static_cast<unsigned int>(written)));
     IFC_RETURN(AutomationProperties::SetNameStatic(m_tpSecondaryButton.Cast<ButtonBase>(), secondaryButtonAutomationName.Get()));
 
     return S_OK;

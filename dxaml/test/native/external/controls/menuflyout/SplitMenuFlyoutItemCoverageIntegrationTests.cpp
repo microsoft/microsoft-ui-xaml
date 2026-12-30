@@ -862,4 +862,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(scene.closed->HasFired());
     }
 
+    void SplitMenuFlyoutItemCoverageIntegrationTests::VerifySplitMenuFlyoutItemLongNameSecondaryButtonAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        const std::wstring longText(1500, L'A');
+        const std::wstring longCustomName(1500, L'B');
+
+        SplitScene scene;
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::SplitMenuFlyoutItem, Click);
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        xaml_controls::SplitMenuFlyoutItem^ customSplit = nullptr;
+        RunOnUIThread([&]()
+        {
+            customSplit = ref new xaml_controls::SplitMenuFlyoutItem();
+            customSplit->Text = ref new Platform::String(longText.c_str());
+            auto subItem = ref new xaml_controls::MenuFlyoutItem();
+            subItem->Text = L"Sub1";
+            customSplit->Items->Append(subItem);
+        });
+
+        LoadScene(scene, nullptr, clickRegistration, openedRegistration, closedRegistration, customSplit);
+        ShowMenu(scene);
+        auto releaseScene = wil::scope_exit([&]() { ReleaseSceneNoThrow(scene, clickRegistration, openedRegistration, closedRegistration); });
+        auto hideOnExit = wil::scope_exit([flyout = scene.flyout]() { HideMenuNoThrow(flyout); });
+
+        Platform::String^ closedSecondaryName = nullptr;
+        Platform::String^ openedSecondaryName = nullptr;
+        Platform::String^ customSecondaryName = nullptr;
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        xaml_controls::ISubMenuOwner^ owner = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto secondary = GetPart(scene.split, L"SecondaryButton");
+            VERIFY_IS_NOT_NULL(secondary);
+            closedSecondaryName = AP::GetName(secondary);
+            owner = dynamic_cast<xaml_controls::ISubMenuOwner^>(scene.split);
+            expandCollapse = ExpandCollapseOf(scene.split);
+        });
+        VERIFY_IS_TRUE(owner != nullptr && expandCollapse != nullptr);
+        VERIFY_IS_TRUE(Contains(closedSecondaryName, longText.c_str()));
+
+        RunOnUIThread([&]() { expandCollapse->Expand(); });
+        VERIFY_IS_TRUE(WaitUntil([&]() { return owner->IsSubMenuOpen; }));
+        RunOnUIThread([&]()
+        {
+            openedSecondaryName = AP::GetName(GetPart(scene.split, L"SecondaryButton"));
+            expandCollapse->Collapse();
+        });
+        VERIFY_IS_TRUE(WaitUntil([&]() { return !owner->IsSubMenuOpen; }));
+        VERIFY_IS_TRUE(Contains(openedSecondaryName, longText.c_str()));
+        VERIFY_ARE_NOT_EQUAL(0, Platform::String::CompareOrdinal(closedSecondaryName, openedSecondaryName));
+
+        // Also verify a long explicit AutomationProperties.Name (> 1024 chars) formats cleanly.
+        RunOnUIThread([&]()
+        {
+            AP::SetName(scene.split, ref new Platform::String(longCustomName.c_str()));
+            customSecondaryName = AP::GetName(GetPart(scene.split, L"SecondaryButton"));
+        });
+        VERIFY_IS_TRUE(Contains(customSecondaryName, longCustomName.c_str()));
+    }
+
 } } } } } }
