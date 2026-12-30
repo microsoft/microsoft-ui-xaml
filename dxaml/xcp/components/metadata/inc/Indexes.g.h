@@ -2618,6 +2618,8 @@ enum class KnownPropertyIndex: UINT16
     TextBox_IsTelemetryCollectionEnabled,
     TextBox_IsTextPredictionEnabled,
     TextBox_MaxLength,
+    TextBox_MaxLines,
+    TextBox_MinLines,
     TextBox_PlaceholderForeground,
     TextBox_PlaceholderText,
     TextBox_PreventEditFocusLoss,

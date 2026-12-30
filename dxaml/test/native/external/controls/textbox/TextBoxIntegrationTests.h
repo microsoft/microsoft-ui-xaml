@@ -79,6 +79,71 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that changing TextBox.Text calls the ValidationCommand's CanValidateCore override and only calls ValidateCore when CanValidateCore returns true.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(MinLinesMaxLinesDefaultsAndValidation)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MinLines/MaxLines defaults, metadata, validation of values < 1, and MaxLines < MinLines precedence.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesGrowsEmptyAndShortTextBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MinLines grows empty and short TextBox proportionally and resets cleanly to default.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesCapsMultilineAndEnablesVerticalScrolling)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MaxLines caps multiline and wrapped TextBox height, enables vertical scrolling, caps stretched layout, and resets cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesEqualsMaxLinesFixedHeightAndDynamicChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MinLines == MaxLines fixed height across text growth, FontSize/FontFamily changes, and Padding/BorderThickness/Header chrome.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesMaxLinesPrecedenceWithExplicitHeightProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies locally set Height, MinHeight, and MaxHeight take precedence over MinLines/MaxLines and clearing them restores line-based sizing.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesWithTallerFallbackFontDoesNotClipLines)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MaxLines uses RichEdit laid-out line metrics so taller fallback fonts are not clipped.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesMaxLinesPreservedWhenHeightSetToNaN)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies setting local Height to NaN (as OnHeightAnimationCompleted does) does not disable MinLines or MaxLines.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesMaxLinesRestoredAfterSourceOnlyClearValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies source-only SetValue and ClearValue on MinHeight and MaxHeight immediately suppress and restore MinLines/MaxLines.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesCapsWrappedPlaceholderText)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies a wrapped PlaceholderText taller than MaxLines does not inflate chrome height or bypass the MaxLines cap.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesRespectsStyleMinHeightAndSmallFont)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MaxLines never caps below effective style MinHeight for small fonts or custom style MinHeight setters.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesOneAndTwoWithAutoVerticalScrollBar)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MaxLines=1 and MaxLines=2 with Auto vertical scrollbar one line over limit do not inflate height or cycle.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MaxLinesPreservesCustomTemplateOuterChrome)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MaxLines preserves outer wrapper, Grid Padding/Border, RowSpacing, and fixed/min rows in custom templates.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MinLinesMaxLinesLargeDocumentEditing)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies MinLines/MaxLines sizing stays accurate when editing a large multiline document without width changes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         void ClearButtonHelper(bool clearButtonExpected) const;
     };
