@@ -50,6 +50,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies LineStackingStrategy round-trip, multi-paragraph interior replacement tail format, partial indent preservation, mixed-format Hyperlink grouping, Oblique FontStyle, RTL alignment swap, and blank paragraph font size.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsDocumentEnabledProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox.IsDocumentEnabled default value, DependencyProperty registration, and value toggling.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySpellingErrorQueryApis)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies GetSpellingErrorSuggestions, GetSpellingErrorRange, and GetNextSpellingErrorPosition validation and positive en-US detection.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyLoadAndSaveXamlRoundTripAndReviewCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies LoadFromXaml and SaveToXaml via RichTextDocumentBridge: root namespaces, malformed root rejection, root typography, Bold/Italic/Underline resets, trailing empty paragraphs, formatted hyperlinks with LineBreak, explicit off/normal overrides, embedded object E_NOTIMPL, and single undo group.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

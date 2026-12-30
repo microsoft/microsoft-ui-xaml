@@ -3504,6 +3504,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        RichEditBox_IsDocumentEnabled = 2492,
     }
 
     // Define the stable XBF event indices
@@ -6238,6 +6239,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.RichEditBox_HorizontalTextAlignment, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.HorizontalTextAlignment", StableXbfTypeIndex.TextAlignment, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RichEditBox_InputScope, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.InputScope", StableXbfTypeIndex.InputScope, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.RichEditBox_IsColorFontEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.IsColorFontEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.RichEditBox_IsDocumentEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.IsDocumentEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RichEditBox_IsReadOnly, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.IsReadOnly", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RichEditBox_IsSpellCheckEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.IsSpellCheckEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.RichEditBox_IsTelemetryCollectionEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.RichEditBox.IsTelemetryCollectionEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.RichEditBox, XamlPropertyFlags.None) },

@@ -72,6 +72,13 @@ namespace DirectUI
         _Check_return_ HRESULT GetRangeAsBlocksImpl(INT startPosition, INT endPosition, _Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue);
         _Check_return_ HRESULT ReplaceRangeWithBlocksImpl(INT startPosition, INT endPosition, _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks);
 
+        _Check_return_ HRESULT GetSpellingErrorSuggestionsImpl(_In_ INT32 position, _Outptr_ wfc::IVectorView<HSTRING>** ppReturnValue);
+        _Check_return_ HRESULT GetSpellingErrorRangeImpl(_In_ INT32 position, _Out_ xaml_docs::TextRange* pReturnValue);
+        _Check_return_ HRESULT GetNextSpellingErrorPositionImpl(_In_ INT32 position, _In_ BOOLEAN forward, _Out_ INT32* pReturnValue);
+
+        _Check_return_ HRESULT LoadFromXamlImpl(_In_opt_ HSTRING xaml);
+        _Check_return_ HRESULT SaveToXamlImpl(_Out_ HSTRING* pReturnValue);
+
         ctl::ComPtr<RichEditBoxTextChangingEventArgs> m_textChangingEventArgs;
         ctl::ComPtr<RichEditBoxSelectionChangingEventArgs> m_selectionChangingEventArgs;
 

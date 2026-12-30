@@ -279,6 +279,15 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueBool)]
+        [OffsetFieldName("m_bIsDocumentEnabled")]
+        public Windows.Foundation.Boolean IsDocumentEnabled
+        {
+            get;
+            set;
+        }
+
         #endregion
 
         #region Events
@@ -345,6 +354,45 @@ namespace Microsoft.UI.Xaml.Controls
         [TypeTable(IsExcludedFromCore = true)]
         public void ReplaceRangeWithBlocks(Windows.Foundation.Int32 startPosition, Windows.Foundation.Int32 endPosition, Windows.Foundation.Collections.IIterable<Microsoft.UI.Xaml.Documents.Block> blocks)
         {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Collections.IVectorView<Windows.Foundation.String> GetSpellingErrorSuggestions(Windows.Foundation.Int32 position)
+        {
+            return default(Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Documents.TextRange GetSpellingErrorRange(Windows.Foundation.Int32 position)
+        {
+            return default(Microsoft.UI.Xaml.Documents.TextRange);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Int32 GetNextSpellingErrorPosition(Windows.Foundation.Int32 position, Windows.Foundation.Boolean forward)
+        {
+            return default(Windows.Foundation.Int32);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void LoadFromXaml([Optional] Windows.Foundation.String xaml)
+        {
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String SaveToXaml()
+        {
+            return default(Windows.Foundation.String);
         }
 
         #endregion

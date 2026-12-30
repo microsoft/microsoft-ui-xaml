@@ -33,8 +33,15 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsDocumentEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsDocumentEnabled(pValue); }
+        IFACEMETHOD(put_IsDocumentEnabled)(BOOLEAN value) override { return This()->put_IsDocumentEnabled(value); }
+        IFACEMETHOD(GetNextSpellingErrorPosition)(INT position, BOOLEAN forward, _Out_ INT* pReturnValue) override { return This()->GetNextSpellingErrorPosition(position, forward, pReturnValue); }
         IFACEMETHOD(GetRangeAsBlocks)(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue) override { return This()->GetRangeAsBlocks(startPosition, endPosition, ppReturnValue); }
+        IFACEMETHOD(GetSpellingErrorRange)(INT position, _Out_ ABI::Microsoft::UI::Xaml::Documents::TextRange* pReturnValue) override { return This()->GetSpellingErrorRange(position, pReturnValue); }
+        IFACEMETHOD(GetSpellingErrorSuggestions)(INT position, _Outptr_ ABI::Windows::Foundation::Collections::IVectorView<HSTRING>** ppReturnValue) override { return This()->GetSpellingErrorSuggestions(position, ppReturnValue); }
+        IFACEMETHOD(LoadFromXaml)(_In_opt_ HSTRING xaml) override { return This()->LoadFromXaml(xaml); }
         IFACEMETHOD(ReplaceRangeWithBlocks)(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks) override { return This()->ReplaceRangeWithBlocks(startPosition, endPosition, pBlocks); }
+        IFACEMETHOD(SaveToXaml)(_Out_ HSTRING* pReturnValue) override { return This()->SaveToXaml(pReturnValue); }
     };
 }
 #pragma endregion
@@ -127,6 +134,8 @@ namespace DirectUI
         IFACEMETHOD(put_InputScope)(_In_opt_ ABI::Microsoft::UI::Xaml::Input::IInputScope* pValue) override;
         IFACEMETHOD(get_IsColorFontEnabled)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsColorFontEnabled)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsDocumentEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsDocumentEnabled(BOOLEAN value);
         IFACEMETHOD(get_IsReadOnly)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsReadOnly)(BOOLEAN value) override;
         IFACEMETHOD(get_IsSpellCheckEnabled)(_Out_ BOOLEAN* pValue) override;
@@ -197,10 +206,25 @@ namespace DirectUI
         // Methods.
         IFACEMETHOD(GetLinguisticAlternativesAsync)(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Foundation::Collections::IVectorView<HSTRING>*>** ppReturnValue) override;
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE GetNextSpellingErrorPosition(INT position, BOOLEAN forward, _Out_ INT* pReturnValue);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
         _Check_return_ HRESULT STDMETHODCALLTYPE GetRangeAsBlocks(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue);
 #endif
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE GetSpellingErrorRange(INT position, _Out_ ABI::Microsoft::UI::Xaml::Documents::TextRange* pReturnValue);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE GetSpellingErrorSuggestions(INT position, _Outptr_ ABI::Windows::Foundation::Collections::IVectorView<HSTRING>** ppReturnValue);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE LoadFromXaml(_In_opt_ HSTRING xaml);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
         _Check_return_ HRESULT STDMETHODCALLTYPE ReplaceRangeWithBlocks(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE SaveToXaml(_Out_ HSTRING* pReturnValue);
 #endif
 
 
@@ -229,6 +253,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_HeaderPlacement
 #endif
@@ -236,6 +263,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(RichEditBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFactory)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(RichEditBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -273,6 +303,7 @@ namespace DirectUI
         IFACEMETHOD(get_ProofingMenuFlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DescriptionProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_IsDocumentEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
 
         // Attached properties.
