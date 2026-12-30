@@ -2989,11 +2989,23 @@ MediaTransportControls::OnPositionSliderKeyDown(
     IFC_RETURN(pArgs->get_Key(&key));
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
 
+    if (key == wsy::VirtualKey_PageUp || key == wsy::VirtualKey_PageDown)
+    {
+        wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers_None;
+        IFC_RETURN(GetKeyboardModifiers(&keyModifiers));
+        if ((keyModifiers & (wsy::VirtualKeyModifiers_Control | wsy::VirtualKeyModifiers_Menu)) != 0)
+        {
+            return S_OK;
+        }
+    }
+
     // ignore up & down xbox gamepad keys, those doesn't supports scrubbing on the xbox.
     if (key == wsy::VirtualKey_Left  ||
         (key == wsy::VirtualKey_Down && !XboxUtility::IsGamepadNavigationDown(originalKey)) ||
         key == wsy::VirtualKey_Right ||
         (key == wsy::VirtualKey_Up && !XboxUtility::IsGamepadNavigationUp(originalKey)) ||
+        key == wsy::VirtualKey_PageUp ||
+        key == wsy::VirtualKey_PageDown ||
         key == wsy::VirtualKey_Home  ||
         key == wsy::VirtualKey_End)
     {
@@ -3025,6 +3037,8 @@ MediaTransportControls::OnPositionSliderKeyUp(
         (key == wsy::VirtualKey_Down && !XboxUtility::IsGamepadNavigationDown(originalKey)) ||
         key == wsy::VirtualKey_Right ||
         (key == wsy::VirtualKey_Up && !XboxUtility::IsGamepadNavigationUp(originalKey)) ||
+        key == wsy::VirtualKey_PageUp ||
+        key == wsy::VirtualKey_PageDown ||
         key == wsy::VirtualKey_Home  ||
         key == wsy::VirtualKey_End)
     {

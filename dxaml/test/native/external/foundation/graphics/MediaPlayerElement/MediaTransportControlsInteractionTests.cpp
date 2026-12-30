@@ -1109,5 +1109,106 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::PageUpAndPageDownOnSeekBarEndScrubbingAndRestorePlayback()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.player->IsLoopingEnabled = true;
+                s.mtc->ShowAndHideAutomatically = false;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+            PlayAndWait(scene);
+
+            xaml_controls::Slider^ seekBar = nullptr;
+            RunOnUIThread([&]()
+            {
+                seekBar = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                VERIFY_IS_NOT_NULL(seekBar);
+                VERIFY_ARE_EQUAL(1.0, scene.player->PlaybackSession->PlaybackRate, L"Precondition: normal playback rate");
+                VERIFY_IS_TRUE(seekBar->Focus(xaml::FocusState::Keyboard), L"Precondition: seek bar takes keyboard focus");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto player = scene.player;
+            auto getSeekValue = [&]()
+            {
+                double v = 0.0;
+                RunOnUIThread([&]() { v = seekBar->Value; });
+                return v;
+            };
+
+            // Hold PageUp while playing: scrubbing engages (PlaybackRate == 0.0) and releasing restores 1.0.
+            {
+                auto releasePageUp = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup"); });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                    L"scrubbing to pause playback while PageUp is held on seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                L"playback rate to be restored after PageUp release on seek bar");
+
+            // Hold PageDown while playing: scrubbing engages (PlaybackRate == 0.0) and releasing restores 1.0.
+            {
+                auto releasePageDown = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_pagedown"); });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pagedown");
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                    L"scrubbing to pause playback while PageDown is held on seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                L"playback rate to be restored after PageDown release on seek bar");
+
+            // Modified Ctrl+PageUp must NOT enter scrubbing mode or pause playback.
+            {
+                auto releaseCtrlPageUp = wil::scope_exit([]()
+                {
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(1.0, player->PlaybackSession->PlaybackRate,
+                    L"Ctrl+PageUp must not enter scrubbing mode on the seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Pause and seek to mid-clip without setting seekBar->Value directly (which would leave scrub mode active),
+            // then wait for idle before reading pausedStart so async PositionChanged cannot race the baseline.
+            DoAndWaitForPlaybackState(player, wmpb::MediaPlaybackState::Paused, [&]()
+            {
+                RunOnUIThread([&]() { player->Pause(); });
+            });
+            INT64 durationHns = 0;
+            RunOnUIThread([&]() { durationHns = player->PlaybackSession->NaturalDuration.Duration; });
+            VERIFY_IS_GREATER_THAN(durationHns, 0ll, L"Precondition: clip must have a positive duration");
+            SeekTo(player, durationHns / 2);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // ProgressSlider uses the default Slider range [0, 100] with LargeChange = 10.
+            constexpr double expectedLargeChange = 10.0;
+            const double pausedStart = getSeekValue();
+
+            TestServices::KeyboardHelper->PageUp();
+            TestServices::WindowHelper->WaitForIdle();
+            const double afterPausedPageUp = getSeekValue();
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(afterPausedPageUp - pausedStart, expectedLargeChange * 0.5,
+                L"PageUp while paused must step seek bar forward by at least half of LargeChange");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(afterPausedPageUp - pausedStart, expectedLargeChange * 1.5,
+                L"PageUp while paused must not jump far past LargeChange");
+
+            TestServices::KeyboardHelper->PageDown();
+            TestServices::WindowHelper->WaitForIdle();
+            const double afterPausedPageDown = getSeekValue();
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(afterPausedPageUp - afterPausedPageDown, expectedLargeChange * 0.5,
+                L"PageDown while paused must step seek bar backward by at least half of LargeChange");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(afterPausedPageUp - afterPausedPageDown, expectedLargeChange * 1.5,
+                L"PageDown while paused must not jump far past LargeChange");
+        }
+
     } } }
 } } } }

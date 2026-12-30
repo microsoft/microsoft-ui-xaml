@@ -62,6 +62,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"When playback starts and pauses, the play/pause button's automation name change is raised to UI Automation clients.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(PageUpAndPageDownOnSeekBarEndScrubbingAndRestorePlayback)
+                TEST_METHOD_PROPERTY(L"Description", L"Pressing PageUp and PageDown on the focused MediaTransportControls seek bar ends scrubbing on KeyUp and restores normal playback rate.")
+            END_TEST_METHOD()
         };
 
     } } }

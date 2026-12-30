@@ -1864,6 +1864,71 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { VERIFY_ARE_EQUAL(30.0, slider->Value); });
 
+        // SnapsTo=Ticks with LargeChange (10) < 0.5 * TickFrequency (25): PageUp/PageDown must still step by at least one tick (25).
+        RunOnUIThread([&]()
+        {
+            slider->IsDirectionReversed = false;
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = 25;
+            slider->LargeChange = 10;
+            slider->Value = 25;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(50.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(25.0, slider->Value); });
+
+        // SnapsTo=Ticks with TickFrequency=0 must be a no-op (zero stepDelta).
+        auto unhandledPageKeys = std::make_shared<std::atomic<int>>(0);
+        RunOnUIThread([&]()
+        {
+            root->KeyDown += ref new xaml_input::KeyEventHandler([unhandledPageKeys](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+            {
+                if (!args->Handled && (args->Key == wsy::VirtualKey::PageUp || args->Key == wsy::VirtualKey::PageDown))
+                {
+                    ++(*unhandledPageKeys);
+                }
+            });
+            slider->TickFrequency = 0;
+            slider->Value = 25;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(25.0, slider->Value);
+            VERIFY_ARE_EQUAL(0, unhandledPageKeys->load());
+        });
+
+        // Modified Ctrl+PageUp must not be swallowed by Slider so app/host shortcuts keep working.
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::StepValues;
+            slider->LargeChange = 10;
+            slider->Value = 40;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+        {
+            auto releaseCtrl = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl"); });
+            TestServices::KeyboardHelper->PageUp();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(40.0, slider->Value);
+            VERIFY_IS_GREATER_THAN(unhandledPageKeys->load(), 0);
+        });
+
         ControlHelper::EnsureFocused(otherButton);
     }
 

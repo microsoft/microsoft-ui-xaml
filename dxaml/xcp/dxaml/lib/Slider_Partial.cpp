@@ -298,6 +298,17 @@ IFACEMETHODIMP Slider::OnKeyDown(
 
     IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&key));
 
+    // Do not intercept modified PageUp/PageDown (e.g. Ctrl+PageUp/PageDown tab shortcuts).
+    if (key == wsy::VirtualKey_PageUp || key == wsy::VirtualKey_PageDown)
+    {
+        wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers_None;
+        IFC(GetKeyboardModifiers(&keyModifiers));
+        if ((keyModifiers & (wsy::VirtualKeyModifiers_Control | wsy::VirtualKeyModifiers_Menu)) != 0)
+        {
+            goto Cleanup;
+        }
+    }
+
     IFC(KeyPress::Slider::KeyDown<Slider>(key, this, &keyPressHandled));
 
     if (keyPressHandled)
@@ -1745,7 +1756,14 @@ Slider::Step(
             DOUBLE tickFrequency = 0;
             IFC(get_LargeChange(&largeChange));
             IFC(get_TickFrequency(&tickFrequency));
-            stepDelta = DoubleUtil::Floor(largeChange / tickFrequency + 0.5) * tickFrequency;
+            if (largeChange > 0 && tickFrequency > 0)
+            {
+                stepDelta = std::max(1.0, DoubleUtil::Floor(largeChange / tickFrequency + 0.5)) * tickFrequency;
+            }
+            else
+            {
+                stepDelta = 0.0;
+            }
         }
 
     }
