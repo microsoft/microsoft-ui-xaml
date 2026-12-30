@@ -426,13 +426,13 @@
               </Grid.RowDefinitions>
               <Border x:Name="LeftBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" VerticalAlignment="Bottom" />
               <Border x:Name="RightBottomBorderLine" Background="{ThemeResource TabViewBorderBrush}" Height="1" Grid.Column="2" VerticalAlignment="Bottom" />
-              <Border x:Name="ScrollDecreaseButtonContainer" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Padding="{ThemeResource TabViewItemLeftScrollButtonContainerPadding}" VerticalAlignment="Bottom">
+              <Border x:Name="ScrollDecreaseButtonContainer" Visibility="Collapsed" Padding="{ThemeResource TabViewItemLeftScrollButtonContainerPadding}" VerticalAlignment="Bottom">
                 <RepeatButton x:Name="ScrollDecreaseButton" AutomationProperties.AccessibilityView="Raw" IsTabStop="False" Delay="50" Interval="100" HighContrastAdjustment="None" Style="{ThemeResource TabViewScrollButtonStyle}" >
                   <FontIcon x:Name="ScrollDecreaseIcon" Glyph="&#xEDD9;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                 </RepeatButton>
               </Border>
               <ScrollContentPresenter x:Name="ScrollContentPresenter" Grid.Column="1" Padding="1,0,0,0" TabFocusNavigation="Once" />
-              <Border x:Name="ScrollIncreaseButtonContainer" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Grid.Column="2" Padding="{ThemeResource TabViewItemRightScrollButtonContainerPadding}" VerticalAlignment="Bottom">
+              <Border x:Name="ScrollIncreaseButtonContainer" Visibility="Collapsed" Grid.Column="2" Padding="{ThemeResource TabViewItemRightScrollButtonContainerPadding}" VerticalAlignment="Bottom">
                 <RepeatButton x:Name="ScrollIncreaseButton" AutomationProperties.AccessibilityView="Raw" IsTabStop="False" Delay="50" Interval="100" HighContrastAdjustment="None" Style="{ThemeResource TabViewScrollButtonStyle}" >
                   <FontIcon x:Name="ScrollIncreaseIcon" Glyph="&#xEDDA;" MirroredWhenRightToLeft="True" FontSize="{ThemeResource TabViewItemScrollButonFontSize}" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                 </RepeatButton>
@@ -582,9 +582,6 @@
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -601,9 +598,6 @@
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -620,9 +614,6 @@
                     <Setter Target="SelectedBackgroundPath.Visibility" Value="Visible" />
                     <Setter Target="SelectedBackgroundPath.Fill" Value="{ThemeResource TabViewItemHeaderBackgroundSelected}" />
                     <Setter Target="TabContainer.Background" Value="{ThemeResource TabViewItemHeaderBackground}" />
-                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
-                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
-                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
                     <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TabViewItemHeaderForegroundSelected}" />
                     <Setter Target="IconControl.Foreground" Value="{ThemeResource TabViewItemIconForegroundSelected}" />
                     <Setter Target="CloseButton.Background" Value="{ThemeResource TabViewItemHeaderSelectedCloseButtonBackground}" />
@@ -835,6 +826,22 @@
                     <Setter Target="SelectedTabBorder.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMarginRight}" />
                     <Setter Target="LeftRadiusRenderArc.Opacity" Value="0" />
                     <Setter Target="RightRadiusRenderArc.Opacity" Value="0" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+              <VisualStateGroup x:Name="SelectedTabBorderStates">
+                <VisualState x:Name="UnselectedBorder" />
+                <VisualState x:Name="SelectedBorderTop">
+                  <VisualState.Setters>
+                    <Setter Target="TabContainer.Margin" Value="{ThemeResource TabViewSelectedItemHeaderMargin}" />
+                    <Setter Target="TabContainer.BorderBrush" Value="{ThemeResource TabViewSelectedItemBorderBrush}" />
+                    <Setter Target="TabContainer.BorderThickness" Value="{ThemeResource TabViewSelectedItemBorderThickness}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SelectedBorderNonTop">
+                  <VisualState.Setters>
+                    <Setter Target="TabContainer.BorderThickness" Value="0" />
+                    <Setter Target="SelectedTabBorder.Visibility" Value="Visible" />
                   </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>

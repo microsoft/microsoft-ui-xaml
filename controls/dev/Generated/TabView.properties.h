@@ -63,6 +63,9 @@ public:
     void TabStripHeaderTemplate(winrt::DataTemplate const& value);
     winrt::DataTemplate TabStripHeaderTemplate();
 
+    void TabStripPlacement(winrt::TabViewTabStripPlacement const& value);
+    winrt::TabViewTabStripPlacement TabStripPlacement();
+
     void TabWidthMode(winrt::TabViewWidthMode const& value);
     winrt::TabViewWidthMode TabWidthMode();
 
@@ -84,6 +87,7 @@ public:
     static winrt::DependencyProperty TabStripFooterTemplateProperty() { return s_TabStripFooterTemplateProperty; }
     static winrt::DependencyProperty TabStripHeaderProperty() { return s_TabStripHeaderProperty; }
     static winrt::DependencyProperty TabStripHeaderTemplateProperty() { return s_TabStripHeaderTemplateProperty; }
+    static winrt::DependencyProperty TabStripPlacementProperty() { return s_TabStripPlacementProperty; }
     static winrt::DependencyProperty TabWidthModeProperty() { return s_TabWidthModeProperty; }
 
     static GlobalDependencyProperty s_AddTabButtonCommandProperty;
@@ -104,6 +108,7 @@ public:
     static GlobalDependencyProperty s_TabStripFooterTemplateProperty;
     static GlobalDependencyProperty s_TabStripHeaderProperty;
     static GlobalDependencyProperty s_TabStripHeaderTemplateProperty;
+    static GlobalDependencyProperty s_TabStripPlacementProperty;
     static GlobalDependencyProperty s_TabWidthModeProperty;
 
     winrt::event_token AddTabButtonClick(winrt::TypedEventHandler<winrt::TabView, winrt::IInspectable> const& value);
@@ -167,6 +172,10 @@ public:
         winrt::DependencyPropertyChangedEventArgs const& args);
 
     static void OnTabItemsSourcePropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnTabStripPlacementPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
