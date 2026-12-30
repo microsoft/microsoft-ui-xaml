@@ -361,7 +361,13 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class DatePickerFlyoutItemFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItemStatics, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItemFactoryFeature_ExperimentalApi>
+        public wrl::AgileActivationFactory<
+#ifdef MUX_PRERELEASE
+ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItemStatics, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItemFactoryFeature_ExperimentalApi
+#else
+ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItemStatics
+#endif
+>
     {
 
     friend class DatePickerFlyoutItemGenerated;
