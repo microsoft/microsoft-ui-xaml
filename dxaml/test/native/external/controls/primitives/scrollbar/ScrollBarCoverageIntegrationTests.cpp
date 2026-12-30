@@ -222,6 +222,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     return;
                 }
 
+                // Resetting the template will take oldParent out of the tree, and GetParent can't access it anymore.
+                // We won't be able to reliably unparent the thumb if its parent can't be accessed.
+                auto oldParent = dynamic_cast<xaml_controls::Panel^>(xaml_media::VisualTreeHelper::GetParent(thumb));
+                VERIFY_IS_NOT_NULL(oldParent);
+
                 // Re-template the ScrollBar; its old thumb is released from the template.
                 auto scrollBarTemplate = scrollBar->Template;
                 scrollBar->Template = nullptr;
@@ -234,7 +239,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
                 // Move the old thumb out of the discarded template (if it is still attached to it) into a visible,
                 // hit-testable host.
-                auto oldParent = dynamic_cast<xaml_controls::Panel^>(xaml_media::VisualTreeHelper::GetParent(thumb));
                 unsigned int index = 0;
                 if (oldParent && oldParent->Children->IndexOf(thumb, &index))
                 {

@@ -61,7 +61,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
     private:
-        static wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ OpenContentDialog(xaml_controls::ContentDialog^ contentDialog);
+        static wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ OpenContentDialog(xaml_controls::ContentDialog^ contentDialog, bool alsoWaitForLoaded = true);
         static void CloseContentDialog(xaml_controls::ContentDialog^ contentDialog);
         static xaml_controls::ContentDialog^ SetupContentDialog();
         static void VerifyContentDialogAutomationName(xaml_controls::ContentDialog^ contentDialog, const WCHAR *expectedName);

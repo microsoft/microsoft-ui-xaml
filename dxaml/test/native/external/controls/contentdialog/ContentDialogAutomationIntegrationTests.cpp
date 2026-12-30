@@ -113,7 +113,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     }
 
     wf::IAsyncOperation<xaml_controls::ContentDialogResult>^
-        ContentDialogAutomationIntegrationTests::OpenContentDialog(xaml_controls::ContentDialog^ contentDialog)
+        ContentDialogAutomationIntegrationTests::OpenContentDialog(xaml_controls::ContentDialog^ contentDialog, bool alsoWaitForLoaded)
     {
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
         auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Loaded);
@@ -130,10 +130,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             openedEvent->Set();
         }));
 
-        loadedRegistration.Attach(contentDialog, ref new xaml::RoutedEventHandler([loadedEvent](Platform::Object^ sender, xaml::RoutedEventArgs^ e)
+        if (alsoWaitForLoaded)
         {
-            loadedEvent->Set();
-        }));
+            loadedRegistration.Attach(contentDialog, ref new xaml::RoutedEventHandler([loadedEvent](Platform::Object^ sender, xaml::RoutedEventArgs^ e)
+            {
+                loadedEvent->Set();
+            }));
+        }
 
         RunOnUIThread([&]()
         {
@@ -143,11 +146,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // There are three things that we need to wait for when opening a ContentDialog:
         //
         // First, the opened event needs to be fired, indicating that the ContentDialog has begun opening.
-        // Second, the loaded event needs to be fired, indicating that the ContentDialog has been added to the visual tree.
+        // Second, wait for Loaded unless the caller already observed it for this attachment.
         // Third, we need to wait for the transition-in animation to complete for the ContentDialog to be interactable.
         //
         openedEvent->WaitForDefault();
-        loadedEvent->WaitForDefault();
+        if (alsoWaitForLoaded)
+        {
+            loadedEvent->WaitForDefault();
+        }
         TestServices::WindowHelper->WaitForIdle();
 
         return showAsyncOperation;
@@ -437,6 +443,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::ContentDialog^ contentDialog = nullptr;
         const wchar_t* expectedFirstAutomationName = L"First Title";
         const wchar_t* expectedSecondAutomationName = L"Second Title";
+        auto initialLoadedEvent = std::make_shared<Event>();
+        auto initialLoadedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Loaded);
 
         RunOnUIThread([&]()
         {
@@ -447,12 +455,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             contentDialog->Title = ref new Platform::String(expectedFirstAutomationName);
 
+            initialLoadedRegistration.Attach(contentDialog, ref new xaml::RoutedEventHandler([initialLoadedEvent](Platform::Object^ sender, xaml::RoutedEventArgs^ e)
+            {
+                initialLoadedEvent->Set();
+            }));
+
             TestServices::WindowHelper->WindowContent = contentDialog;
         });
+        initialLoadedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
+        initialLoadedRegistration.Detach();
 
         LOG_OUTPUT(L"Open the dialog with its initial title and verify that we can find the automation peer using that title.");
-        OpenContentDialog(contentDialog);
+        OpenContentDialog(contentDialog, false /* alsoWaitForLoaded */);
 
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
@@ -482,7 +497,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"Re-open the dialog with its second title and verify that we can find the automation peer using that title.");
-        OpenContentDialog(contentDialog);
+        OpenContentDialog(contentDialog, false /* alsoWaitForLoaded */);
 
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {

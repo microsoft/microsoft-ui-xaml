@@ -1273,10 +1273,10 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
                 s_markup0,
                 deferAttribute));
 
-        RunOnUIThread([&]()
+        // Try it three times...
+        for (int iter = 0; iter < 3; ++iter)
         {
-            // Try it three times...
-            for (int iter = 0; iter < 3; ++iter)
+            RunOnUIThread([&]()
             {
                 VERIFY_ARE_EQUAL(iter == 0 ? (deferAttribute == s_realizeTrue ? 1U : 0U) : 0U, rootPanel->Children->Size);
 
@@ -1288,10 +1288,15 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
 
                 Markup::XamlMarkupHelper::UnloadObject(button1);
                 button1 = nullptr;
+            });
 
+            // Pending lifecycle notifications retain their sender until delivery.
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
                 VERIFY_IS_NULL(elementWeakRef.Resolve<Button>());
-            }
-        });
+            });
+        }
     }
 
     void ElementDeferralTests::ValidateCanRedeferInNonTemplate()
@@ -1344,13 +1349,12 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
                 s_markup6,
                 deferAttribute));
 
-        RunOnUIThread([&]()
+        // Try it three times...
+        for (int iter = 0; iter < 3; ++iter)
         {
-            Panel^ panel = safe_cast<Panel^>(contentControl->ContentTemplateRoot);
-
-            // Try it three times...
-            for (int iter = 0; iter < 3; ++iter)
+            RunOnUIThread([&]()
             {
+                Panel^ panel = safe_cast<Panel^>(contentControl->ContentTemplateRoot);
                 VERIFY_ARE_EQUAL(iter == 0 ? (deferAttribute == s_realizeTrue ? 1U : 0U) : 0U, panel->Children->Size);
 
                 TextBlock^ element = safe_cast<TextBlock^>(panel->FindName(L"element"));
@@ -1361,10 +1365,15 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
 
                 Markup::XamlMarkupHelper::UnloadObject(element);
                 element = nullptr;
+            });
 
+            // Pending lifecycle notifications retain their sender until delivery.
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
                 VERIFY_IS_NULL(elementWeakRef.Resolve<TextBlock>());
-            }
-        });
+            });
+        }
     }
 
     void ElementDeferralTests::ValidateCanRedeferInDataTemplate()
@@ -1450,9 +1459,12 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
         {
             customControlRootPanel = safe_cast<Panel^>(customControl->PublicGetTemplateChild(L"root"));
             VERIFY_IS_NOT_NULL(customControlRootPanel);
+        });
 
-            // Try it three times...
-            for (int iter = 0; iter < 3; ++iter)
+        // Try it three times...
+        for (int iter = 0; iter < 3; ++iter)
+        {
+            RunOnUIThread([&]()
             {
                 VERIFY_ARE_EQUAL(iter == 0 ? (deferAttribute == s_realizeTrue ? 1U : 0U) : 0U, customControlRootPanel->Children->Size);
 
@@ -1464,10 +1476,15 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
 
                 Markup::XamlMarkupHelper::UnloadObject(element);
                 element = nullptr;
+            });
 
+            // Pending lifecycle notifications retain their sender until delivery.
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
                 VERIFY_IS_NULL(elementWeakRef.Resolve<TextBlock>());
-            }
-        });
+            });
+        }
     }
 
     void ElementDeferralTests::ValidateCanRedeferInControlTemplate()
@@ -5787,7 +5804,6 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
 
             RemovePanelChildByReference(rootPanel, button2);
             button2 = nullptr;
-            VERIFY_IS_NULL(button2WeakRef.Resolve<Button>());
 
             VERIFY_ARE_EQUAL(0U, rootPanel->Children->Size);
 
@@ -5796,6 +5812,13 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
             VERIFY_IS_NULL(button3);
 
             VERIFY_ARE_EQUAL(0U, rootPanel->Children->Size);
+        });
+
+        // Pending lifecycle notifications retain their sender until delivery.
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(button2WeakRef.Resolve<Button>());
         });
     }
 
@@ -5839,7 +5862,6 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
 
             RemoveItemsChildByReference(lv, lvi2);
             lvi2 = nullptr;
-            VERIFY_IS_NULL(lvi2WeakRef.Resolve<ListViewItem>());
 
             VERIFY_ARE_EQUAL(0U, lv->Items->Size);
 
@@ -5848,6 +5870,13 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
             //VERIFY_IS_NULL(lvi3);
 
             //VERIFY_ARE_EQUAL(0U, lv->Items->Size);
+        });
+
+        // Pending lifecycle notifications retain their sender until delivery.
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(lvi2WeakRef.Resolve<ListViewItem>());
         });
     }
 
