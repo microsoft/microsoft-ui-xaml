@@ -839,12 +839,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(offComboPeer->IsOffscreen(), L"ComboBox scrolled below viewport must report IsOffscreen=true.");
             VERIFY_IS_TRUE(off3DPeer->IsOffscreen(), L"Element with 3D Translation scrolled below viewport must report IsOffscreen=true.");
 
-            const wf::Rect svBounds = svPeer->GetBoundingRectangle();
+            const wf::Rect visibleBounds = visiblePeer->GetBoundingRectangle();
             const wf::Rect partialBounds = partialPeer->GetBoundingRectangle();
             VERIFY_IS_FALSE(partialPeer->IsOffscreen(), L"Partially visible ComboBox at viewport bottom must not be offscreen.");
             VERIFY_IS_GREATER_THAN(partialBounds.Height, 0.0f);
-            VERIFY_IS_LESS_THAN_OR_EQUAL(partialBounds.Y + partialBounds.Height, svBounds.Y + svBounds.Height + 1.5f,
-                L"Partially visible ComboBox UIA bounds must be clipped to the ScrollViewer viewport.");
+            VERIFY_IS_LESS_THAN(partialBounds.Height, visibleBounds.Height * 0.75f,
+                L"Partially visible ComboBox UIA bounds must be clipped to roughly half its unclipped height.");
 
             scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(500.0), nullptr, true);
         });

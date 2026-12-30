@@ -79,11 +79,12 @@ void HitTestPolygon::FlattenTo2D()
         {
             const float denom = prevDist - currDist;
             const float t = (denom != 0.0f) ? (prevDist / denom) : 0.0f;
+            const float interpW = prev.w + t * (curr.w - prev.w);
             clipped.push_back({
                 prev.x + t * (curr.x - prev.x),
                 prev.y + t * (curr.y - prev.y),
                 prev.z + t * (curr.z - prev.z),
-                prev.w + t * (curr.w - prev.w)
+                (interpW > minW) ? interpW : minW
             });
         }
         if (currIn)
@@ -137,6 +138,21 @@ void HitTestPolygon::FlattenTo2D()
     }
 
     if (projected.size() < 3)
+    {
+        SetEmpty();
+        m_is3D = false;
+        return;
+    }
+
+    // Collinear/edge-on projected polygons have zero area and must not be inflated to an axis-aligned rect.
+    double doubleSignedArea = 0.0;
+    for (size_t i = 0; i < projected.size(); ++i)
+    {
+        const XPOINTF& a = projected[i];
+        const XPOINTF& b = projected[(i + 1) % projected.size()];
+        doubleSignedArea += static_cast<double>(a.x) * static_cast<double>(b.y) - static_cast<double>(b.x) * static_cast<double>(a.y);
+    }
+    if (fabs(doubleSignedArea) <= 1e-5)
     {
         SetEmpty();
         m_is3D = false;

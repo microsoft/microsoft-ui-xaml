@@ -267,7 +267,8 @@ void CUIElement::TransformToOuter(
             {
                 polygon.SetEmpty();
             }
-            else
+            else if (std::isfinite(clipRect.X) && std::isfinite(clipRect.Y) &&
+                     std::isfinite(clipRect.X + clipRect.Width) && std::isfinite(clipRect.Y + clipRect.Height))
             {
                 HitTestPolygon clipPoly;
                 clipPoly.SetRect(clipRect);
@@ -575,11 +576,33 @@ _Check_return_ HRESULT CUIElement::TransformToWorldSpace(
             {
                 IFCFAILFAST(polygon.ClipToRect(clipPoly.GetRect()));
             }
+            else if (clipPoly.GetSize() < 3)
+            {
+                polygon.SetEmpty();
+                break;
+            }
             else
             {
-                IFCFAILFAST(polygon.ClipToPolygon(
-                    static_cast<XUINT32>(clipPoly.GetSize()),
-                    clipPoly.GetPoints()));
+                // A 2D clip transformed through a degenerate or nearly-collinear matrix (e.g., ScaleX=0 + rotation)
+                // can test concave due to floating-point rounding; fall back to its bounding rect rather than failing fast.
+                const XRECTF_RB clipBounds = clipPoly.GetPolygonBounds();
+                if (!(clipBounds.right > clipBounds.left) || !(clipBounds.bottom > clipBounds.top))
+                {
+                    polygon.SetEmpty();
+                    break;
+                }
+
+                const gsl::span<const XPOINTF> clipSpan(clipPoly.GetPoints(), clipPoly.GetSize());
+                if (IsPolygonConcave(clipSpan))
+                {
+                    IFCFAILFAST(polygon.ClipToRect(ToXRectF(clipBounds)));
+                }
+                else
+                {
+                    IFCFAILFAST(polygon.ClipToPolygon(
+                        static_cast<XUINT32>(clipPoly.GetSize()),
+                        clipPoly.GetPoints()));
+                }
             }
         }
 

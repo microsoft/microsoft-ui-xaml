@@ -2886,7 +2886,7 @@ private:
         HitTestPolygon& polygon,
         TransformRetrievalOptions transformRetrievalOptions,
         bool ignoreClipping,
-        _Inout_opt_ std::vector<HitTestPolygon>* deferredClips = nullptr);
+        _Inout_opt_ std::vector<HitTestPolygon>* deferredClips);
 
     bool TransformWorldToLocal3D(const HitTestParams& hitTestParams, XPOINTF& localSpacePoint) const;
     bool TransformWorldToLocal3D(const HitTestParams& hitTestParams, HitTestPolygon& localSpacePolygon) const;
