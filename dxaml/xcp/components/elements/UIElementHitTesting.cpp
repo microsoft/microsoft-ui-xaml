@@ -244,12 +244,37 @@ bool CUIElement::TransformToOuter2D(const HitTestParams* hitTestParams, XRECTF_R
     return transformSucceeded;
 }
 
-void CUIElement::TransformToOuter(HitTestPolygon& polygon, TransformRetrievalOptions transformRetrievalOptions, bool ignoreClipping)
+void CUIElement::TransformToOuter(
+    HitTestPolygon& polygon,
+    TransformRetrievalOptions transformRetrievalOptions,
+    bool ignoreClipping,
+    _Inout_opt_ std::vector<HitTestPolygon>* deferredClips)
 {
     CMILMatrix transformMatrix;
     const bool localTransformIsIdentity = GetLocalTransform(transformRetrievalOptions, &transformMatrix);
     const CMILMatrix4x4 transform3DMatrix = GetHitTestingTransform3DMatrix(true /* includePropertiesSetInComposition */);
     const CMILMatrix4x4 projectionMatrix = GetProjectionMatrix4x4();
+
+    auto applyClip = [&](const XRECTF& clipRect)
+    {
+        if (!polygon.Is3D())
+        {
+            IFCFAILFAST(polygon.ClipToRect(clipRect));
+        }
+        else if (deferredClips != nullptr && !polygon.IsEmpty())
+        {
+            if (!(clipRect.Width > 0.0f) || !(clipRect.Height > 0.0f))
+            {
+                polygon.SetEmpty();
+            }
+            else
+            {
+                HitTestPolygon clipPoly;
+                clipPoly.SetRect(clipRect);
+                deferredClips->push_back(std::move(clipPoly));
+            }
+        }
+    };
 
     if (!ignoreClipping)
     {
@@ -261,12 +286,12 @@ void CUIElement::TransformToOuter(HitTestPolygon& polygon, TransformRetrievalOpt
 
             XRECTF_RB clipBounds = { };
             IFCFAILFAST(rectangleGeometry->GetBounds(&clipBounds));
-            IFCFAILFAST(polygon.ClipToRect(ToXRectF(clipBounds)));
+            applyClip(ToXRectF(clipBounds));
         }
 
         if (HasLayoutClip() && !ShouldApplyLayoutClipAsAncestorClip())
         {
-            IFCFAILFAST(polygon.ClipToRect(LayoutClipGeometry->m_rc));
+            applyClip(LayoutClipGeometry->m_rc);
         }
     }
 
@@ -276,25 +301,37 @@ void CUIElement::TransformToOuter(HitTestPolygon& polygon, TransformRetrievalOpt
     }
     else
     {
+        auto transformAll = [&](const auto& matrix)
+        {
+            polygon.Transform(matrix);
+            if (deferredClips != nullptr)
+            {
+                for (HitTestPolygon& clipPoly : *deferredClips)
+                {
+                    clipPoly.Transform(matrix);
+                }
+            }
+        };
+
         if (!projectionMatrix.IsIdentity())
         {
-            polygon.Transform(projectionMatrix);
+            transformAll(projectionMatrix);
         }
 
         if (!transform3DMatrix.IsIdentity())
         {
-            polygon.Transform(transform3DMatrix);
+            transformAll(transform3DMatrix);
         }
 
         if (!localTransformIsIdentity)
         {
-            polygon.Transform(transformMatrix);
+            transformAll(transformMatrix);
         }
     }
 
     if (!ignoreClipping && HasLayoutClip() && ShouldApplyLayoutClipAsAncestorClip())
     {
-        IFCFAILFAST(polygon.ClipToRect(LayoutClipGeometry->m_rc));
+        applyClip(LayoutClipGeometry->m_rc);
     }
 }
 
@@ -371,8 +408,11 @@ _Check_return_ HRESULT CUIElement::TransformToWorldSpace(
     HitTestPolygon polygon;
     polygon.SetRect(ToXRectF(*localSpaceRect));
 
-    // TODO: HitTest: Clips on 3D points can't be applied as we go. Transform them to world space, then do an intersection of all polygons
-    //  in world space at the end, then bound the final result. Currently Xaml doesn't do this and nobody seems to mind.
+    // Clips encountered while the polygon is 3D cannot be applied in local space because an outer
+    // perspective transform can project negative-Z vertices into or out of an ancestor clip. Defer
+    // them, transform them to world space alongside the polygon, and intersect in 2D world space.
+    std::vector<HitTestPolygon> deferredClips;
+
     // TODO: HitTest: Transition clips? Looks like we didn't include them before either, but the downwards hit testing walk looks at them.
 
     TransformRetrievalOptions transformRetrievalOptions = TransformRetrievalOptions::IncludePropertiesSetInComposition;
@@ -413,7 +453,8 @@ _Check_return_ HRESULT CUIElement::TransformToWorldSpace(
         element->TransformToOuter(
             polygon,
             transformRetrievalOptions,
-            ignoreClipping || (ignoreClippingOnScrollContentPresenters && isScrollContentPresenter));
+            ignoreClipping || (ignoreClippingOnScrollContentPresenters && isScrollContentPresenter),
+            &deferredClips);
 
         // TODO: Connected animation problem - useTargetInformation skips LTEs in the old hit testing walk,
         // but not here. It looks like this isn't breaking any tests though...
@@ -481,6 +522,10 @@ _Check_return_ HRESULT CUIElement::TransformToWorldSpace(
             CMILMatrix scale;
             scale.SetToScaleAboutCenter(islandScale, islandScale, 0, 0);
             polygon.Transform(scale);
+            for (HitTestPolygon& clipPoly : deferredClips)
+            {
+                clipPoly.Transform(scale);
+            }
             break;
         }
         else if (element->OfTypeByIndex<KnownTypeIndex::RootVisual>())
@@ -499,9 +544,53 @@ _Check_return_ HRESULT CUIElement::TransformToWorldSpace(
             CMILMatrix scale;
             scale.SetToScaleAboutCenter(static_cast<XFLOAT>(bridgeScale), static_cast<XFLOAT>(bridgeScale), 0, 0);
             polygon.Transform(scale);
+            for (HitTestPolygon& clipPoly : deferredClips)
+            {
+                clipPoly.Transform(scale);
+            }
             break;
         }
 
+    }
+
+    if (!deferredClips.empty() && !polygon.IsEmpty())
+    {
+        polygon.FlattenTo2D();
+
+        for (HitTestPolygon& clipPoly : deferredClips)
+        {
+            if (polygon.IsEmpty())
+            {
+                break;
+            }
+
+            clipPoly.FlattenTo2D();
+            if (clipPoly.IsEmpty())
+            {
+                polygon.SetEmpty();
+                break;
+            }
+
+            if (clipPoly.IsRect())
+            {
+                IFCFAILFAST(polygon.ClipToRect(clipPoly.GetRect()));
+            }
+            else
+            {
+                IFCFAILFAST(polygon.ClipToPolygon(
+                    static_cast<XUINT32>(clipPoly.GetSize()),
+                    clipPoly.GetPoints()));
+            }
+        }
+
+        if (!polygon.IsEmpty())
+        {
+            const XRECTF_RB clippedBounds = polygon.GetPolygonBounds();
+            if (!(clippedBounds.right > clippedBounds.left) || !(clippedBounds.bottom > clippedBounds.top))
+            {
+                polygon.SetEmpty();
+            }
+        }
     }
 
     *worldSpaceRect = polygon.GetPolygonBounds();

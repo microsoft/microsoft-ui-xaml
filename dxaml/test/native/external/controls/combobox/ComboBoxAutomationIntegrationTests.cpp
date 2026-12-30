@@ -860,6 +860,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(offComboPeer->IsOffscreen(), L"Bottom ComboBox scrolled into viewport must report IsOffscreen=false.");
             VERIFY_IS_FALSE(off3DPeer->IsOffscreen(), L"3D-translated element scrolled into viewport must report IsOffscreen=false.");
         });
+
+        // Verify an outer PerspectiveTransform3D projects a negative-Z child into its clipped ancestor's
+        // world-space bounds (clipped in world space rather than prematurely in local space), while a
+        // child that still projects outside the clip reports IsOffscreen=true.
+        xaml_controls::Border^ projectedInside = nullptr;
+        xaml_controls::Border^ projectedOutside = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto perspectiveRoot = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          Width="400" Height="400">
+                        <Grid.Transform3D>
+                            <PerspectiveTransform3D Depth="500" />
+                        </Grid.Transform3D>
+                        <Canvas Width="200" Height="200" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Canvas.Clip>
+                                <RectangleGeometry Rect="0,0,200,200" />
+                            </Canvas.Clip>
+                            <Border x:Name="projectedInside" Canvas.Left="220" Canvas.Top="80" Width="40" Height="40"
+                                    Background="Blue" AutomationProperties.Name="ProjectedInside">
+                                <Border.Transform3D>
+                                    <CompositeTransform3D TranslateZ="-400" />
+                                </Border.Transform3D>
+                            </Border>
+                            <Border x:Name="projectedOutside" Canvas.Left="350" Canvas.Top="80" Width="40" Height="40"
+                                    Background="Red" AutomationProperties.Name="ProjectedOutside">
+                                <Border.Transform3D>
+                                    <CompositeTransform3D TranslateZ="-400" />
+                                </Border.Transform3D>
+                            </Border>
+                        </Canvas>
+                    </Grid>)"));
+
+            projectedInside = safe_cast<xaml_controls::Border^>(perspectiveRoot->FindName(L"projectedInside"));
+            projectedOutside = safe_cast<xaml_controls::Border^>(perspectiveRoot->FindName(L"projectedOutside"));
+            VERIFY_IS_NOT_NULL(projectedInside);
+            VERIFY_IS_NOT_NULL(projectedOutside);
+            TestServices::WindowHelper->WindowContent = perspectiveRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto insidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(projectedInside);
+            auto outsidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(projectedOutside);
+
+            VERIFY_IS_FALSE(insidePeer->IsOffscreen(),
+                L"Negative-Z child projected inside its clipped ancestor by outer PerspectiveTransform3D must not be offscreen.");
+            const wf::Rect insideBounds = insidePeer->GetBoundingRectangle();
+            VERIFY_IS_GREATER_THAN(insideBounds.Width, 0.0f);
+            VERIFY_IS_GREATER_THAN(insideBounds.Height, 0.0f);
+
+            VERIFY_IS_TRUE(outsidePeer->IsOffscreen(),
+                L"Negative-Z child that still projects outside its clipped ancestor in world space must report IsOffscreen=true.");
+        });
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ComboBox

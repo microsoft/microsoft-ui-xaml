@@ -2882,7 +2882,11 @@ private:
 
     template <typename HitType> bool CollectTransformsAndTransformToInner(HitTestParams& hitTestParams, HitType& transformedTarget);
     bool TransformToOuter2D(const HitTestParams* hitTestParams, XRECTF_RB& bounds);
-    void TransformToOuter(HitTestPolygon& polygon, TransformRetrievalOptions transformRetrievalOptions, bool ignoreClipping);
+    void TransformToOuter(
+        HitTestPolygon& polygon,
+        TransformRetrievalOptions transformRetrievalOptions,
+        bool ignoreClipping,
+        _Inout_opt_ std::vector<HitTestPolygon>* deferredClips = nullptr);
 
     bool TransformWorldToLocal3D(const HitTestParams& hitTestParams, XPOINTF& localSpacePoint) const;
     bool TransformWorldToLocal3D(const HitTestParams& hitTestParams, HitTestPolygon& localSpacePolygon) const;
