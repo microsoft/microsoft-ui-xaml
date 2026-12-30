@@ -342,6 +342,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriWithoutStyleForKeyUsesGenericXaml)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a style in generic.xaml is used when the file of DefaultStyleResourceUri has no style for the DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriStyleWinsOverGenericXaml)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a style in the file of DefaultStyleResourceUri is used even if generic.xaml has one for the same DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriWithUnknownDefaultStyleKey)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a control gets no template when neither the file of DefaultStyleResourceUri nor generic.xaml has a style for the DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(PageThemeResourceCustomTargetProperty)
         END_TEST_METHOD()
 

@@ -285,7 +285,7 @@ void TreeViewItem::OnDragEnter(winrt::DragEventArgs const& args)
                     else
                     {
                         // Initialize timer.
-                        const winrt::TimeSpan interval = winrt::TimeSpan::duration(c_dragOverInterval);
+                        const winrt::TimeSpan interval = winrt::TimeSpan(c_dragOverInterval);
 
                         m_expandContentTimer = winrt::DispatcherTimer();
                         m_expandContentTimer.Interval(interval);
@@ -718,7 +718,7 @@ void TreeViewItem::HandleReorder(winrt::VirtualKey key)
     winrt::TreeViewNode parentNode = targetNode.Parent();
     const auto listControl = AncestorTreeView()->ListControl();
     unsigned int position = listControl->IndexFromContainer(*this);
-    if (key == winrt::VirtualKey::Up || key == winrt::VirtualKey::Left && position != 0)
+    if (key == winrt::VirtualKey::Up || (key == winrt::VirtualKey::Left && position != 0))
     {
         unsigned int childIndex;
         parentNode.Children().IndexOf(targetNode, childIndex);

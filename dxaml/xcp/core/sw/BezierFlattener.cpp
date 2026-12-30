@@ -3,7 +3,9 @@
 
 #include "precomp.h"
 
+#if !defined(__clang__)
 #pragma optimize("t", on)
+#endif
 
 const XDOUBLE TWICE_MIN_BEZIER_STEP_SIZE = 1.e-3; // The step size in the Bezier flattener should
 

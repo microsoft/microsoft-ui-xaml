@@ -347,6 +347,11 @@ _Check_return_ HRESULT CTextBlock::GetValue(
             }
             break;
         }
+
+        default:
+        {
+            break;
+        }
     }
 
     IFC_RETURN(CFrameworkElement::GetValue(pdp, pValue));
@@ -394,6 +399,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
 
     case KnownPropertyIndex::TextBlock_LineHeight:
         // Validate LineHeight property setting is > 0.
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateFloatValue after its conversion.
         {
             if (args.m_value.GetType() == valueFloat || args.m_value.GetType() == valueDouble)
             {
@@ -402,7 +408,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CDouble* pDouble = nullptr;
                 if (FAILED(DoPointerCast(pDouble, args.m_value)) ||
@@ -415,6 +421,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
         }
 
     case KnownPropertyIndex::TextBlock_MaxLines:
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateSignedValue after its conversion.
         {
             if (args.m_value.GetType() == valueSigned)
             {
@@ -423,7 +430,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CInt32* pInt32 = nullptr;
                 if (FAILED(DoPointerCast(pInt32, args.m_value)) ||
@@ -432,6 +439,11 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
+            break;
+        }
+
+    default:
+        {
             break;
         }
     }
@@ -464,6 +476,11 @@ _Check_return_ HRESULT CTextBlock::UpdateFastPathOptOutConditions(_In_ const CDe
         case KnownPropertyIndex::TextBlock_TextTrimming:
         {
             SetFastPathOptOutConditions(FastPathOptOutConditions::TextTrimming_Is_Clip, m_textTrimming == DirectUI::TextTrimming::Clip);
+            break;
+        }
+
+        default:
+        {
             break;
         }
     }
@@ -570,6 +587,11 @@ _Check_return_ HRESULT CTextBlock::OnPropertySetImpl(_In_ const CDependencyPrope
             ClearFastPathOptOutConditions(FastPathOptOutConditions::HasComplexContent);
         }
         break;
+
+    default:
+        {
+            break;
+        }
     }
     return S_OK;
 }
@@ -618,6 +640,11 @@ _Check_return_ HRESULT CTextBlock::OnPropertyChanged(_In_ const PropertyChangedP
         case KnownPropertyIndex::UIElement_HighContrastAdjustment:
         {
             IFC_RETURN(OnHighContrastAdjustmentChanged(static_cast<DirectUI::ElementHighContrastAdjustment>(args.m_pNewValue->AsEnum())));
+            break;
+        }
+
+        default:
+        {
             break;
         }
     }
@@ -1559,6 +1586,11 @@ CTextBlock::DetermineTextReadingOrderAndAlignment(
             textAlignment = DWRITE_TEXT_ALIGNMENT_JUSTIFIED;
             break;
         }
+        case DirectUI::TextAlignment::DetectFromContent:
+        {
+            // Resolved to Left or Right above.
+            break;
+        }
     }
     *dwriteTextAlignment = textAlignment;
     return S_OK;
@@ -1821,7 +1853,8 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 }
 
                 DWRITE_TEXT_METRICS m = {};
-                if (SUCCEEDED(m_pTextLayout->GetMetrics(&m)))
+                const bool hasMetrics = SUCCEEDED(m_pTextLayout->GetMetrics(&m));
+                if (hasMetrics)
                 {
                     // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
                     IFC_RETURN(GetLineStackingOffset(m.lineCount, &lineStackingOffset));
@@ -1849,7 +1882,11 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                     m_redrawForArrange = true;  // Force redraw during render pass
                 }
 
-                IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
+                // Without metrics, line count is 0 and can't size the line metrics buffer; keep the previous trimmed state.
+                if (hasMetrics)
+                {
+                    IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
+                }
             }
         }
     }
@@ -2826,7 +2863,7 @@ _Check_return_ HRESULT CTextBlock::GetTextElementBoundRect(
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CTextBlock::HitTestLink(
-    _In_ XPOINTF *ptPointer,
+    _In_ XPOINTF ptPointer,
     _Outptr_ CHyperlink **ppLink
     )
 {
@@ -3466,7 +3503,7 @@ _Check_return_ HRESULT CTextBlock::OnPointerMoved(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pInlines->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }
@@ -3567,7 +3604,7 @@ _Check_return_ HRESULT CTextBlock::OnPointerPressed(
                     IFC_RETURN(CRichTextBlock::HitTestLink(
                         m_pInlines->GetTextContainer(),
                         this,
-                        &pPointerArgs->GetGlobalPoint(),
+                        pPointerArgs->GetGlobalPoint(),
                         m_pTextView,
                         &pLink));
                 }
@@ -3620,7 +3657,7 @@ _Check_return_ HRESULT CTextBlock::OnPointerReleased(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pInlines->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
 
@@ -3747,7 +3784,7 @@ _Check_return_ HRESULT CTextBlock::OnTapped(
                 IFC(CRichTextBlock::HitTestLink(
                     m_pInlines->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }

@@ -63,7 +63,7 @@ void CommandBarFlyoutCommandBarProperties::OnSystemBackdropPropertyChanged(
 
 void CommandBarFlyoutCommandBarProperties::FlyoutTemplateSettings(winrt::CommandBarFlyoutCommandBarTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBar*>(this)->SetValue(s_FlyoutTemplateSettingsProperty, ValueHelper<winrt::CommandBarFlyoutCommandBarTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -76,7 +76,7 @@ winrt::CommandBarFlyoutCommandBarTemplateSettings CommandBarFlyoutCommandBarProp
 
 void CommandBarFlyoutCommandBarProperties::SystemBackdrop(winrt::SystemBackdrop const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<CommandBarFlyoutCommandBar*>(this)->SetValue(s_SystemBackdropProperty, ValueHelper<winrt::SystemBackdrop>::BoxValueIfNecessary(value));
     }
