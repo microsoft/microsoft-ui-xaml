@@ -1155,6 +1155,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}, w:Bogus=1}'/>",
             true /* errorExpected */);
         LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Bogus=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{Binding zz:Foo=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Row>1</Grid.Row></w:TextBlock>",
             true /* errorExpected */);
         LoadXamlHelper<xaml_controls::TextBlock>(
