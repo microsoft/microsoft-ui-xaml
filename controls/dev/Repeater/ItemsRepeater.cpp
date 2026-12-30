@@ -495,29 +495,45 @@ int ItemsRepeater::Indent()
 
 void ItemsRepeater::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
-    // If we skipped an unload event, reset the scrollers now and invalidate measure so that we get a new
-    // layout pass during which we will hookup new scrollers.
-    // The potential cache buffer is also reset so that the realization window regrows from scratch.
-    if (m_loadedCounter > m_unloadedCounter)
+    if (SharedHelpers::AreControlsUsingLoaded2())
     {
+        // Some initialization is done by Measure, so trigger a measure pass.
         InvalidateMeasure();
-        m_viewportManager.ResetScrollers();
-        m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();
     }
-    ++m_loadedCounter;
+    else
+    {
+        // If we skipped an unload event, reset the scrollers now and invalidate measure so that we get a new
+        // layout pass during which we will hookup new scrollers.
+        // The potential cache buffer is also reset so that the realization window regrows from scratch.
+        if (m_loadedCounter > m_unloadedCounter)
+        {
+            InvalidateMeasure();
+            m_viewportManager.ResetScrollers();
+            m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();
+        }
+        ++m_loadedCounter;
+    }
 }
 
 void ItemsRepeater::OnUnloaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
     m_stackLayoutMeasureCounter = 0u;
 
-    ++m_unloadedCounter;
-    // Only reset the scrollers if this unload event is in-sync.
-    // The potential cache buffer is also reset so that the realization window regrows from scratch.
-    if (m_unloadedCounter == m_loadedCounter)
+    if (SharedHelpers::AreControlsUsingLoaded2())
     {
         m_viewportManager.ResetScrollers();
         m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();
+    }
+    else
+    {
+        ++m_unloadedCounter;
+        // Only reset the scrollers if this unload event is in-sync.
+        // The potential cache buffer is also reset so that the realization window regrows from scratch.
+        if (m_unloadedCounter == m_loadedCounter)
+        {
+            m_viewportManager.ResetScrollers();
+            m_viewportManager.ResetLayoutRealizationWindowCacheBuffer();
+        }
     }
 }
 

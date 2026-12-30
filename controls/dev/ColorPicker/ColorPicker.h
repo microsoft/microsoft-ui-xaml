@@ -39,6 +39,7 @@ private:
 
     // ColorPicker event handlers
     void OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
+    void OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args);
     void OnCheckerColorChanged(winrt::DependencyObject const& o, winrt::DependencyProperty const& p);
 
     // Size changed event handlers

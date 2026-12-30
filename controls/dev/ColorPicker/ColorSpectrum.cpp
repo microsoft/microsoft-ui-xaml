@@ -31,6 +31,10 @@ ColorSpectrum::ColorSpectrum()
     m_minValueFromLastBitmapCreation = MinValue();
     m_maxValueFromLastBitmapCreation = MaxValue();
 
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        Loaded({ this, &ColorSpectrum::OnLoaded });
+    }
     Unloaded({ this, &ColorSpectrum::OnUnloaded });
 }
 
@@ -449,6 +453,18 @@ void ColorSpectrum::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedE
     // we'll want to synchronously cancel it so we don't have any asynchronous actions
     // lingering beyond our lifetime.
     CancelAsyncAction(m_createImageBitmapAction);
+}
+
+void ColorSpectrum::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
+{
+    if (IsLoaded())
+    {
+        MUX_ASSERT(SharedHelpers::AreControlsUsingLoaded2());
+
+        // Entering, leaving, and reentering the tree in rapid succession raises Loaded(1)-Unloaded(1)-Loaded(2) events.
+        // That Unloaded event unconditionally cancels the async work, so the second Loaded event has to restart it.
+        CreateBitmapsAndColorMap();
+    }
 }
 
 winrt::Rect ColorSpectrum::GetBoundingRectangle()

@@ -681,6 +681,10 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
         }());
 
         m_scrollViewerViewChangedRevoker = scrollViewer.ViewChanged(winrt::auto_revoke, { this, &TabView::OnScrollViewerViewChanged });
+        if (SharedHelpers::AreControlsUsingLoaded2())
+        {
+            MUX_ASSERT(m_scrollDecreaseButton && m_scrollIncreaseButton);
+        }
     }
 
     UpdateTabWidths();

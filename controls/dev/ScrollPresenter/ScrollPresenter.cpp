@@ -4377,8 +4377,11 @@ void ScrollPresenter::OnUnloaded(
 
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    MUX_ASSERT(RenderSize().Width == 0.0);
-    MUX_ASSERT(RenderSize().Height == 0.0);
+    if (!SharedHelpers::AreControlsUsingLoaded2())
+    {
+        MUX_ASSERT(RenderSize().Width == 0.0);
+        MUX_ASSERT(RenderSize().Height == 0.0);
+    }
 
     // All potential pending operations are interrupted when the ScrollPresenter unloads.
     CompleteInteractionTrackerOperations(
@@ -4393,6 +4396,15 @@ void ScrollPresenter::OnUnloaded(
 
     // Unhook the potential OnCompositionTargetRendering handler since there are no pending operations.
     UnhookCompositionTargetRendering();
+
+    if (SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
+    {
+        // If we're still in the tree (we left and quickly reentered before the Unloaded event was delivered),
+        // then don't reset the extent and viewports. These were built by Arrange, so the upcoming OnLoaded
+        // will not recalculate them. Requesting another arrange pass could restore the dimensions,
+        // but losing the previous viewport dimensions can change anchoring and scroll position.
+        return;
+    }
 
     const winrt::UIElement content = Content();
 
