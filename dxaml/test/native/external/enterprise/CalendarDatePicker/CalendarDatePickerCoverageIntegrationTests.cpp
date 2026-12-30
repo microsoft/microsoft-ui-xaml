@@ -984,7 +984,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Select date"), dateText->Text);
 
             // When Date is set, changing PlaceholderText must keep showing the formatted date, then use the new placeholder once cleared.
-            auto cal = ref new Windows::Globalization::Calendar();
+            auto cal = ref new ::Windows::Globalization::Calendar();
             cal->SetToNow();
             picker->Date = ref new Platform::Box<wf::DateTime>(cal->GetDateTime());
             auto formattedDate = dateText->Text;
