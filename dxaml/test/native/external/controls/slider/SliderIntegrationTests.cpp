@@ -1812,7 +1812,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Slider^ slider = nullptr;
         xaml_controls::Button^ button = nullptr;
 
-        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        RunOnUIThread([&]()
         {
             auto panel = ref new xaml_controls::StackPanel();
 
@@ -1827,8 +1827,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             panel->Children->Append(slider);
             panel->Children->Append(button);
-            return panel;
+            TestServices::WindowHelper->WindowContent = panel;
         });
+        TestServices::WindowHelper->WaitForIdle();
 
         // At Value=Maximum with a stale lower IntermediateValue, pressing End must synchronize IntermediateValue to Maximum.
         RunOnUIThread([&]()
