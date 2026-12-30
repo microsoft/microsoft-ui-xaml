@@ -1382,7 +1382,9 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
     IFC_RETURN(get_Orientation(&orientation));
     IFC_RETURN(get_IsDirectionReversed(&reversed));
     DOUBLE range = maximum - minimum;
-    multiplier = (range <= 0) ? 0 : 1 - (maximum - currentValue) / range;
+    multiplier = (range <= 0 || std::isnan(currentValue))
+        ? 0.0
+        : DoubleUtil::Min(1.0, DoubleUtil::Max(0.0, 1.0 - (maximum - currentValue) / range));
 
     IFC_RETURN(GetRootGrid(&spRoot));
     if (spRoot)

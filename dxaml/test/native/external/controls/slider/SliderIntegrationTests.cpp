@@ -1807,4 +1807,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyOutOfRangeIntermediateValueClampsTrackFillWithinRail()
+    {
+        xaml_controls::Slider^ horizontalSlider = nullptr;
+        xaml_controls::Slider^ verticalSlider = nullptr;
+
+        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Spacing = 12;
+
+            horizontalSlider = ref new xaml_controls::Slider();
+            horizontalSlider->Minimum = 0;
+            horizontalSlider->Maximum = 100;
+            horizontalSlider->Value = 50;
+            horizontalSlider->Width = 200;
+
+            verticalSlider = ref new xaml_controls::Slider();
+            verticalSlider->Orientation = xaml_controls::Orientation::Vertical;
+            verticalSlider->Minimum = 0;
+            verticalSlider->Maximum = 100;
+            verticalSlider->Value = 50;
+            verticalSlider->Height = 200;
+
+            panel->Children->Append(horizontalSlider);
+            panel->Children->Append(verticalSlider);
+            return panel;
+        });
+
+        // Setting IntermediateValue far above Maximum must clamp decrease length to at most track length (rail - thumb).
+        RunOnUIThread([&]()
+        {
+            horizontalSlider->IntermediateValue = 300;
+            verticalSlider->IntermediateValue = 300;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
+            auto hThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalThumb"));
+            auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
+            auto vThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalThumb"));
+
+            VERIFY_IS_LESS_THAN_OR_EQUAL(hDecrease->Width, horizontalSlider->ActualWidth - hThumb->ActualWidth + 1.0);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(vDecrease->Height, verticalSlider->ActualHeight - vThumb->ActualHeight + 1.0);
+
+            // Setting IntermediateValue below Minimum must clamp decrease length to 0.
+            horizontalSlider->IntermediateValue = -50;
+            verticalSlider->IntermediateValue = -50;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
+            auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
+
+            VERIFY_ARE_EQUAL(0.0, hDecrease->Width);
+            VERIFY_ARE_EQUAL(0.0, vDecrease->Height);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

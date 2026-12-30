@@ -143,6 +143,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifyOutOfRangeIntermediateValueClampsTrackFillWithinRail)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting IntermediateValue above Maximum or below Minimum keeps the decrease rectangle and thumb within the Slider rail in both horizontal and vertical orientations.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 
