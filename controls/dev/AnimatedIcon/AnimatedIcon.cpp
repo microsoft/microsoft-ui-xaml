@@ -578,18 +578,21 @@ void AnimatedIcon::OnFallbackIconSourcePropertyChanged(const winrt::DependencyPr
 
 void AnimatedIcon::SetRootPanelChildToFallbackIcon()
 {
-    if (auto const iconSource = FallbackIconSource())
+    if (auto const rootPanel = m_rootPanel.get())
     {
-        auto const iconElement = iconSource.CreateIconElement();
-        if (auto const rootPanel = m_rootPanel.get())
+        // Remove the second child, if it exists, as this is the previous
+        // fallback icon.
+        if (rootPanel.Children().Size() > 1)
         {
-            // Remove the second child, if it exists, as this is the previous
-            // fallback icon which we don't need because we have a visual now.
-            if (rootPanel.Children().Size() > 1)
+            rootPanel.Children().RemoveAt(1);
+        }
+
+        if (auto const iconSource = FallbackIconSource())
+        {
+            if (auto const iconElement = iconSource.CreateIconElement())
             {
-                rootPanel.Children().RemoveAt(1);
+                rootPanel.Children().Append(iconElement);
             }
-            rootPanel.Children().Append(iconElement);
         }
     }
 }
