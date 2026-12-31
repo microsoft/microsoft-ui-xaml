@@ -74,14 +74,13 @@ winrt::UIElement RecyclePool::TryGetElementCore(
     {
         auto& elements = iterator->second;
 
-        // Drop, in one pass, the entries whose element was released while it was in the pool
-        // (its owner released it). Otherwise their expired owner would make them look ownerless,
-        // so the search below would pick and erase them from the front one at a time.
+        // Drop, in one pass, the entries whose element or owner was released while the element was in
+        // the pool. Otherwise their expired owner would make them look ownerless to the search below.
         elements.erase(
             std::remove_if(
                 elements.begin(),
                 elements.end(),
-                [](const ElementInfo& elemInfo) { return !elemInfo.Element(); }),
+                [](const ElementInfo& elemInfo) { return !elemInfo.Element() || elemInfo.IsChildOfReleasedOwner(); }),
             elements.end());
 
         if (elements.size() > 0)

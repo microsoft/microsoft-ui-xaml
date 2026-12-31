@@ -116,6 +116,9 @@ private:
 
         winrt::UIElement Element() const { return m_element ? m_element.get() : m_weakElement.get(); };
         winrt::Panel Owner() const { return m_owner.get(); };
+        // The element can outlive the owner, for example when the app keeps it. It can then still be in the owner's
+        // Children, because an owner released on another thread is destroyed later on the UI thread.
+        bool IsChildOfReleasedOwner() const { return m_weakElement && !m_owner.get(); }
 
     private:
         tracker_ref<winrt::UIElement> m_element;

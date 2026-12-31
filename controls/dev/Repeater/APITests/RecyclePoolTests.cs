@@ -497,6 +497,79 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return new WeakReference(child);
         }
 
+        // Scenario: a pool has an element that is a child of its owner. App code keeps the element, and the owner is
+        //           released. The pool is then asked for an element for another panel: before the UI thread is idle again,
+        //           so that the owner's destruction can still be pending, and after it.
+        // Expected: the pool returns no element, or one that can be added to the other panel.
+        // A failure means: the pool hands out an element that is still in the panel being destroyed.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclePool doesn't return an element that is still in a released owner.")]
+        public void VerifyRecyclePoolDoesNotReturnChildOfReleasedOwner()
+        {
+            foreach (bool waitForIdle in new[] { false, true })
+            {
+                RecyclePool pool = null;
+                Button child = null;
+                WeakReference releasedOwner = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    pool = new RecyclePool();
+                    child = new Button();
+                    releasedOwner = PutChildOfShownOwner(pool, child);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+
+                if (waitForIdle)
+                {
+                    for (int i = 0; i < 5 && releasedOwner.IsAlive; i++)
+                    {
+                        GC.Collect();
+                        GC.WaitForPendingFinalizers();
+                        IdleSynchronizer.Wait();
+                    }
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    Verify.IsFalse(releasedOwner.IsAlive, "Precondition: the owner was released.");
+
+                    var newOwner = new StackPanel();
+                    var element = pool.TryGetElement("Key", newOwner);
+                    Log.Comment($"waitForIdle={waitForIdle}: element returned={element != null}, child.Parent={child.Parent}");
+
+                    string error = null;
+                    try
+                    {
+                        if (element != null)
+                        {
+                            newOwner.Children.Add(element);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        error = e.Message;
+                    }
+                    Verify.IsNull(error, "The returned element can be added to the new owner. Error: " + error);
+                });
+            }
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference PutChildOfShownOwner(RecyclePool pool, Button child)
+        {
+            var owner = new StackPanel();
+            owner.Children.Add(child);
+            Content = owner;
+            Content.UpdateLayout();
+            pool.PutElement(child, "Key", owner);
+            return new WeakReference(owner);
+        }
+
         // Scenario: put a null element in the pool with an owner.
         // Expected: no failure, and the pool returns no element for that key.
         // A failure means: PutElement crashes for a null element with an owner.
