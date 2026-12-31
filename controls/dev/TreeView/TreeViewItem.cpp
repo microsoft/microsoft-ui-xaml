@@ -524,9 +524,22 @@ void TreeViewItem::OnCheckToggle(winrt::IInspectable const& sender, winrt::Route
         if (!nodeHasState)
         {
             const auto listControl = treeView->ListControl();
+            const auto targetNode = TreeNode();
             const int index = listControl->IndexFromContainer(*this);
-            listControl->ListViewModel()->SelectByIndex(index, selectionState);
-            UpdateTreeViewItemVisualState(selectionState);
+            if (index >= 0)
+            {
+                listControl->ListViewModel()->SelectByIndex(index, selectionState);
+            }
+
+            const auto currentNode = TreeNode();
+            if (currentNode && (!targetNode || currentNode == targetNode) && listControl->IndexFromContainer(*this) >= 0)
+            {
+                const auto currentState = winrt::get_self<TreeViewNode>(currentNode)->SelectionState();
+                UpdateTreeViewItemVisualState(currentState);
+                UpdateSelectionEventState(currentState == TreeNodeSelectionState::Selected);
+                RaiseSelectionChangeEvents(currentState == TreeNodeSelectionState::Selected);
+            }
+            return;
         }
         RaiseSelectionChangeEvents(selectionState == TreeNodeSelectionState::Selected);
     }
@@ -557,8 +570,9 @@ void TreeViewItem::UpdateSelection(bool isSelected)
     }
 }
 
-void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
+void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state, SelectionEventBehavior eventBehavior)
 {
+    const auto targetNode = TreeNode();
     if (const auto treeView = AncestorTreeView())
     {
         if (const auto listControl = treeView->ListControl())
@@ -574,10 +588,10 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
             }
             else
             {
-                if (const auto node = TreeNode())
+                if (targetNode)
                 {
                     const auto viewModel = listControl->ListViewModel();
-                    const auto isNodeSelected = viewModel->IsNodeSelected(node);
+                    const auto isNodeSelected = viewModel->IsNodeSelected(targetNode);
                     if (isNodeSelected != IsSelected())
                     {
                         IsSelected(isNodeSelected);
@@ -586,11 +600,85 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
             }
         }
     }
+
+    if (eventBehavior == SelectionEventBehavior::Defer)
+    {
+        return;
+    }
+
+    const auto currentNode = TreeNode();
+    if (targetNode && (!currentNode || currentNode != targetNode))
+    {
+        return;
+    }
+
+    const bool isSelected = currentNode
+        ? (winrt::get_self<TreeViewNode>(currentNode)->SelectionState() == TreeNodeSelectionState::Selected)
+        : (state == TreeNodeSelectionState::Selected);
+
+    if (eventBehavior == SelectionEventBehavior::Raise)
+    {
+        UpdateSelectionEventState(isSelected);
+    }
+    else
+    {
+        SyncSelectionEventState(isSelected);
+    }
+}
+
+void TreeViewItem::PublishSelectionEventForNode(winrt::TreeViewNode const& expectedNode)
+{
+    if (m_isPreparingContainer || !expectedNode)
+    {
+        return;
+    }
+
+    const auto currentNode = TreeNode();
+    if (!currentNode || currentNode != expectedNode)
+    {
+        return;
+    }
+
+    const bool isSelected = winrt::get_self<TreeViewNode>(currentNode)->SelectionState() == TreeNodeSelectionState::Selected;
+    UpdateSelectionEventState(isSelected);
 }
 
 void TreeViewItem::OnIsSelectedChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& args)
 {
-    UpdateSelection(unbox_value<bool>(GetValue(args)));
+    const bool isSelected = unbox_value<bool>(GetValue(args));
+    const auto targetNode = TreeNode();
+    UpdateSelection(isSelected);
+    if (!m_isPreparingContainer)
+    {
+        const auto currentNode = TreeNode();
+        if (targetNode && (!currentNode || currentNode != targetNode))
+        {
+            return;
+        }
+
+        const bool currentSelected = currentNode
+            ? (winrt::get_self<TreeViewNode>(currentNode)->SelectionState() == TreeNodeSelectionState::Selected)
+            : isSelected;
+        UpdateSelectionEventState(currentSelected);
+    }
+}
+
+void TreeViewItem::UpdateSelectionEventState(bool isSelected)
+{
+    if (m_isPreparingContainer || m_lastNotifiedIsSelected == isSelected)
+    {
+        return;
+    }
+
+    m_lastNotifiedIsSelected = isSelected;
+    if (isSelected)
+    {
+        m_selectedEventSource(*this, nullptr);
+    }
+    else
+    {
+        m_unselectedEventSource(*this, nullptr);
+    }
 }
 
 void TreeViewItem::UpdateMultipleSelection(TreeNodeSelectionState const& state)

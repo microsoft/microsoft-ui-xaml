@@ -83,6 +83,7 @@ public:
     void PrepareView(winrt::TreeViewNode const& originNode);
     void SetOwners(winrt::TreeViewList const& owningList, winrt::TreeView const& owningTreeView);
     bool IsInSingleSelectionMode();
+    bool IsInMultipleSelectionMode();
     bool IsNodeSelected(winrt::TreeViewNode const& targetNode);
     TreeNodeSelectionState NodeSelectionState(winrt::TreeViewNode const& targetNode);
     void UpdateSelection(winrt::TreeViewNode const& selectNode, TreeNodeSelectionState const& selectionState);
@@ -90,7 +91,46 @@ public:
     winrt::IVector<winrt::IInspectable> GetSelectedItems();
     void TrackItemSelected(winrt::IInspectable item);
     void TrackItemUnselected(winrt::IInspectable item);
+    void TrackNodeSelected(winrt::TreeViewNode const& node);
+    void TrackNodeUnselected(winrt::TreeViewNode const& node);
+    bool BeginSelectionChanges();
+    void EndSelectionChanges();
+    void AbortSelectionChanges() noexcept;
     void NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState);
+    void FlushPendingContainerSelectionEvents();
+
+    struct ScopedSelectionChanges
+    {
+        explicit ScopedSelectionChanges(ViewModel* viewModel)
+            : m_viewModel(viewModel)
+            , m_began(viewModel ? viewModel->BeginSelectionChanges() : false)
+        {
+        }
+
+        ~ScopedSelectionChanges() noexcept
+        {
+            if (m_began && m_viewModel)
+            {
+                m_viewModel->AbortSelectionChanges();
+            }
+        }
+
+        void Complete()
+        {
+            if (m_began && m_viewModel)
+            {
+                m_began = false;
+                m_viewModel->EndSelectionChanges();
+            }
+        }
+
+        ScopedSelectionChanges(ScopedSelectionChanges const&) = delete;
+        ScopedSelectionChanges& operator=(ScopedSelectionChanges const&) = delete;
+
+    private:
+        ViewModel* m_viewModel{ nullptr };
+        bool m_began{ false };
+    };
 
     winrt::TreeViewNode GetAssociatedNode(winrt::IInspectable item);
     winrt::IInspectable ItemFromNode(winrt::TreeViewNode const& node);
@@ -120,9 +160,14 @@ private:
     bool m_isContentMode{ false };
     bool m_isInSingleSelectionMode{ true };
     tracker_ref<winrt::IVector<winrt::IInspectable>> m_selectedItems{ this };
-    std::vector<winrt::weak_ref<winrt::IInspectable>> m_addedSelectedItems;
+    std::vector<winrt::IInspectable> m_addedSelectedItems;
     std::vector<winrt::IInspectable> m_removedSelectedItems;
+    std::vector<winrt::TreeViewNode> m_addedSelectedNodes;
+    std::vector<winrt::TreeViewNode> m_removedSelectedNodes;
+    std::vector<winrt::TreeViewNode> m_pendingItemSelectionEventNodes;
     uint32_t m_selectionTrackingCounter{ 0 };
+    uint32_t m_selectionPropagationDepth{ 0 };
+    uint32_t m_selectionChangedDispatchDepth{ 0 };
     uint64_t m_selectionMutationVersion{ 0 };
     uint32_t m_selectionVectorNotificationDepth{ 0 };
     winrt::IInspectable m_pendingInsertedItemFromSelectedItems{ nullptr };
@@ -150,8 +195,6 @@ private:
     TreeNodeSelectionState SelectionStateBasedOnChildren(winrt::TreeViewNode const& node);
     void RemoveDetachedSelectedNodes();
     void ClearEventTokenVectors();
-    void BeginSelectionChanges();
-    void EndSelectionChanges();
 };
 
 
