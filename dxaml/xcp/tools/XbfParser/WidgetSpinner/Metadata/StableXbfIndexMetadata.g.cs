@@ -3504,6 +3504,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Slider_Ticks = 2492,
     }
 
     // Define the stable XBF event indices
@@ -6556,6 +6557,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Slider_ThumbToolTipValueConverter, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Slider.ThumbToolTipValueConverter", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.Slider, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Slider_TickFrequency, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Slider.TickFrequency", StableXbfTypeIndex.Double, StableXbfTypeIndex.Slider, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Slider_TickPlacement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Slider.TickPlacement", StableXbfTypeIndex.TickPlacement, StableXbfTypeIndex.Slider, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Slider_Ticks, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Slider.Ticks", StableXbfTypeIndex.DoubleCollection, StableXbfTypeIndex.Slider, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.SwapChainPanel_CompositionScaleX, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.SwapChainPanel.CompositionScaleX", StableXbfTypeIndex.Double, StableXbfTypeIndex.SwapChainPanel, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.SwapChainPanel_CompositionScaleY, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.SwapChainPanel.CompositionScaleY", StableXbfTypeIndex.Double, StableXbfTypeIndex.SwapChainPanel, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ToolTip_HorizontalOffset, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTip.HorizontalOffset", StableXbfTypeIndex.Double, StableXbfTypeIndex.ToolTip, XamlPropertyFlags.None) },

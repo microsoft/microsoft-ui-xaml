@@ -15,12 +15,16 @@
 #include "Grid.g.h"
 #include "Rectangle.g.h"
 #include "TickBar.g.h"
+#include "DoubleCollection.g.h"
 #include "PointerRoutedEventArgs.g.h"
 #include "TextBlock.g.h"
 #include "Binding.g.h"
 #include "KeyRoutedEventArgs.g.h"
 #include "InputServices.h"
+#include <DoubleCollection.h>
+#include <ICollectionChangeCallback.h>
 #include <microsoft.ui.text.h>
+#include <algorithm>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -35,6 +39,64 @@ using namespace std::placeholders;
 #define g_szTickBarDbgSliderLen 300
 WCHAR g_szTickBarDbgSlider[g_szTickBarDbgSliderLen];
 #endif // TICKBAR_DBG_SLIDER
+
+namespace
+{
+    // CDoubleCollection stores values as float, so double bounds/values like 0.1 or 0.05
+    // can differ from stored ticks by float rounding (~FLT_EPSILON relative error).
+    bool AreTickValuesClose(DOUBLE a, DOUBLE b)
+    {
+        if (DoubleUtil::AreClose(a, b))
+        {
+            return true;
+        }
+
+        const DOUBLE scale = std::max(std::abs(a), std::abs(b));
+        return scale > 0.0 && std::abs(a - b) <= scale * (2.0 * FLT_EPSILON);
+    }
+
+    bool IsTickLessThan(DOUBLE a, DOUBLE b)
+    {
+        return a < b && !AreTickValuesClose(a, b);
+    }
+
+    bool IsTickGreaterThan(DOUBLE a, DOUBLE b)
+    {
+        return a > b && !AreTickValuesClose(a, b);
+    }
+
+    class SliderTicksChangeCallback final : public ICollectionChangeCallback
+    {
+    public:
+        explicit SliderTicksChangeCallback(_In_ Slider* pSlider)
+            : m_pSliderNoRef(pSlider)
+        {
+        }
+
+        _Check_return_ HRESULT ElementInserted(_In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT ElementRemoved(_In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT ElementMoved(_In_ UINT32, _In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT CollectionCleared() override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+    private:
+        Slider* m_pSliderNoRef;
+    };
+}
 
 // Initializes a new instance of the Slider class.
 Slider::Slider()
@@ -53,6 +115,8 @@ Slider::Slider()
 // Destroys an instance of the Slider class.
 Slider::~Slider()
 {
+    m_spTicksChangeCallback.reset();
+    m_wrObservedTicksCollection.reset();
 }
 
 // Sets up instances that are expected on this type.
@@ -65,6 +129,8 @@ _Check_return_ HRESULT Slider::PrepareState()
     IFC_RETURN(add_FocusDisengaged(
         wrl::Callback<wf::ITypedEventHandler<xaml_controls::Control*, xaml::Controls::FocusDisengagedEventArgs*>>(this, &Slider::OnFocusDisengaged).Get(),
         &m_focusDisengagedToken));
+
+    IFC_RETURN(EnsureTicksChangeCallback());
 
     return S_OK;
 }
@@ -134,6 +200,12 @@ Slider::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::Slider_TickFrequency:
             IFC_RETURN(InvalidateTickBarsArrange());
             break;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        case KnownPropertyIndex::Slider_Ticks:
+            IFC_RETURN(OnTicksChanged());
+            break;
+#endif
 
         case KnownPropertyIndex::Slider_Header:
         case KnownPropertyIndex::Slider_HeaderTemplate:
@@ -908,6 +980,7 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
     m_bUsingDefaultToolTipForVerticalThumb = FALSE;
 
     IFC(SliderGenerated::OnApplyTemplate());
+    IFC(EnsureTicksChangeCallback());
 
     // Get the parts
     IFC(GetTemplateChild(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"HorizontalTemplate")).Get(), &spElementHorizontalTemplateAsDO));
@@ -1202,7 +1275,6 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
             BOOLEAN reversed = FALSE;
             DOUBLE newValue = 0;
             xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-            DOUBLE tickFrequency = 0;
             DOUBLE stepFrequency = 0;
             DOUBLE closestStep = 0;
             DOUBLE value = 0;
@@ -1218,8 +1290,7 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
             IFC(get_SnapsTo(&snapsTo));
             if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
             {
-                IFC(get_TickFrequency(&tickFrequency));
-                IFC(GetClosestStep(tickFrequency, newValue, &closestStep));
+                IFC(GetClosestTick(newValue, &closestStep));
             }
             else
             {
@@ -1732,9 +1803,103 @@ Slider::Step(
     IFC(get_SnapsTo(&snapsTo));
     if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
     {
+        std::vector<DOUBLE> snapTicks;
+        IFC(GetSnapTicks(snapTicks));
+
+        if (!snapTicks.empty())
+        {
+            IFC(get_Value(&value));
+            DOUBLE nextValue = value;
+            bool found = false;
+
+            if (bUseSmallChange)
+            {
+                if (bForward)
+                {
+                    for (DOUBLE tick : snapTicks)
+                    {
+                        if (IsTickGreaterThan(tick, value))
+                        {
+                            nextValue = tick;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    for (auto it = snapTicks.rbegin(); it != snapTicks.rend(); ++it)
+                    {
+                        if (IsTickLessThan(*it, value))
+                        {
+                            nextValue = *it;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                DOUBLE largeChange = 0.0;
+                DOUBLE min = 0.0;
+                IFC(get_LargeChange(&largeChange));
+                IFC(get_Minimum(&min));
+                IFC(get_Maximum(&max));
+
+                const DOUBLE target = DoubleUtil::Max(min, DoubleUtil::Min(max, bForward ? (value + largeChange) : (value - largeChange)));
+                DOUBLE snapped = value;
+                IFC(GetClosestTick(target, &snapped));
+
+                if ((bForward && IsTickGreaterThan(snapped, value)) ||
+                    (!bForward && IsTickLessThan(snapped, value)))
+                {
+                    nextValue = snapped;
+                    found = true;
+                }
+                else if (bForward)
+                {
+                    for (DOUBLE tick : snapTicks)
+                    {
+                        if (IsTickGreaterThan(tick, value))
+                        {
+                            nextValue = tick;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    for (auto it = snapTicks.rbegin(); it != snapTicks.rend(); ++it)
+                    {
+                        if (IsTickLessThan(*it, value))
+                        {
+                            nextValue = *it;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (found)
+            {
+                IFC(put_Value(nextValue));
+            }
+            goto Cleanup;
+        }
+
+        DOUBLE tickFrequency = 0;
+        IFC(get_TickFrequency(&tickFrequency));
+        if (DoubleUtil::LessThanOrClose(tickFrequency, 0.0))
+        {
+            goto Cleanup;
+        }
+
         if (bUseSmallChange)
         {
-            IFC(get_TickFrequency(&stepDelta))
+            stepDelta = tickFrequency;
         }
         else
         {
@@ -1742,9 +1907,7 @@ Slider::Step(
             // However, we still want to honor LargeChange for larger increments while keeping the Thumb on tick mark intervals.
             // To achieve this, we round LargeChange to the nearest multiple of TickFrequency.
             DOUBLE largeChange = 0;
-            DOUBLE tickFrequency = 0;
             IFC(get_LargeChange(&largeChange));
-            IFC(get_TickFrequency(&tickFrequency));
             stepDelta = DoubleUtil::Floor(largeChange / tickFrequency + 0.5) * tickFrequency;
         }
 
@@ -1761,8 +1924,8 @@ Slider::Step(
         }
     }
 
-    // A step of 0 (the default TickFrequency), NaN or infinity leads to no next position, so Value stays.
-    if (stepDelta == 0 || !std::isfinite(stepDelta))
+    // A step of <= 0 (including the default TickFrequency of 0), NaN or infinity leads to no next position, so Value stays.
+    if (!std::isfinite(stepDelta) || DoubleUtil::LessThanOrClose(stepDelta, 0.0))
     {
         goto Cleanup;
     }
@@ -1812,6 +1975,12 @@ Slider::GetClosestStep(
     IFC(get_Minimum(&min));
     IFC(get_Maximum(&max));
 
+    if (DoubleUtil::LessThanOrClose(stepDelta, 0.0))
+    {
+        *pValue = DoubleUtil::Max(min, DoubleUtil::Min(max, fromValue));
+        goto Cleanup;
+    }
+
     numSteps = fromValue / stepDelta;
 
     // There is nothing to snap to if the step is 0, NaN or infinity, or so small that the number of steps overflows.
@@ -1834,6 +2003,206 @@ Slider::GetClosestStep(
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT Slider::EnsureTicksChangeCallback()
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(get_Ticks(&spTicks));
+
+    CDoubleCollection* pDoubleCollection = nullptr;
+    if (spTicks)
+    {
+        ctl::ComPtr<DoubleCollection> spDoubleCollection = spTicks.AsOrNull<DoubleCollection>();
+        if (spDoubleCollection)
+        {
+            pDoubleCollection = static_cast<CDoubleCollection*>(spDoubleCollection->GetHandle());
+        }
+    }
+
+    if (pDoubleCollection &&
+        m_spTicksChangeCallback &&
+        m_wrObservedTicksCollection.lock_noref() == pDoubleCollection)
+    {
+        return S_OK;
+    }
+
+    m_spTicksChangeCallback.reset();
+    m_wrObservedTicksCollection.reset();
+
+    if (pDoubleCollection)
+    {
+        m_spTicksChangeCallback = std::make_shared<SliderTicksChangeCallback>(this);
+        pDoubleCollection->AddChangeCallback(m_spTicksChangeCallback);
+        m_wrObservedTicksCollection = xref::get_weakref(pDoubleCollection);
+    }
+#endif
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::OnTicksChanged()
+{
+    IFC_RETURN(EnsureTicksChangeCallback());
+    IFC_RETURN(InvalidateTickBarsArrange());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::OnTicksCollectionChanged()
+{
+    IFC_RETURN(InvalidateTickBarsArrange());
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::GetValidTicks(
+    _Out_ std::vector<DOUBLE>& validTicks,
+    _Out_ bool* pHasTicksCollection)
+{
+    validTicks.clear();
+    IFCPTR_RETURN(pHasTicksCollection);
+    *pHasTicksCollection = false;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(get_Ticks(&spTicks));
+    if (spTicks)
+    {
+        UINT count = 0;
+        IFC_RETURN(spTicks->get_Size(&count));
+        if (count > 0)
+        {
+            *pHasTicksCollection = true;
+
+            DOUBLE min = 0.0;
+            DOUBLE max = 0.0;
+            IFC_RETURN(get_Minimum(&min));
+            IFC_RETURN(get_Maximum(&max));
+
+            validTicks.reserve(count);
+            for (UINT i = 0; i < count; ++i)
+            {
+                DOUBLE tick = 0.0;
+                IFC_RETURN(spTicks->GetAt(i, &tick));
+
+                if (DoubleUtil::IsNaN(tick) || DoubleUtil::IsInfinity(tick))
+                {
+                    continue;
+                }
+
+                if (AreTickValuesClose(tick, min))
+                {
+                    tick = min;
+                }
+                else if (AreTickValuesClose(tick, max))
+                {
+                    tick = max;
+                }
+                else if (tick < min || tick > max)
+                {
+                    continue;
+                }
+
+                validTicks.push_back(tick);
+            }
+
+            std::sort(validTicks.begin(), validTicks.end());
+
+            if (validTicks.size() > 1)
+            {
+                std::vector<DOUBLE> uniqueTicks;
+                uniqueTicks.reserve(validTicks.size());
+                uniqueTicks.push_back(validTicks[0]);
+                for (size_t i = 1; i < validTicks.size(); ++i)
+                {
+                    if (!AreTickValuesClose(validTicks[i], uniqueTicks.back()))
+                    {
+                        uniqueTicks.push_back(validTicks[i]);
+                    }
+                }
+                validTicks.swap(uniqueTicks);
+            }
+        }
+    }
+#endif
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::GetSnapTicks(
+    _Out_ std::vector<DOUBLE>& snapTicks)
+{
+    snapTicks.clear();
+
+    bool hasTicksCollection = false;
+    IFC_RETURN(GetValidTicks(snapTicks, &hasTicksCollection));
+
+    if (!snapTicks.empty())
+    {
+        DOUBLE min = 0.0;
+        DOUBLE max = 0.0;
+        IFC_RETURN(get_Minimum(&min));
+        IFC_RETURN(get_Maximum(&max));
+
+        if (!AreTickValuesClose(snapTicks.front(), min))
+        {
+            snapTicks.insert(snapTicks.begin(), min);
+        }
+        if (!AreTickValuesClose(snapTicks.back(), max))
+        {
+            snapTicks.push_back(max);
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::GetClosestTick(
+    _In_ DOUBLE fromValue,
+    _Out_ DOUBLE* pValue)
+{
+    IFCPTR_RETURN(pValue);
+
+    std::vector<DOUBLE> snapTicks;
+    IFC_RETURN(GetSnapTicks(snapTicks));
+
+    if (!snapTicks.empty())
+    {
+        DOUBLE bestTick = snapTicks[0];
+        DOUBLE bestDist = std::abs(fromValue - bestTick);
+
+        for (size_t i = 1; i < snapTicks.size(); ++i)
+        {
+            const DOUBLE dist = std::abs(fromValue - snapTicks[i]);
+            // On an exact tie, snap to the greater tick (matching WPF Slider.SnapToTick).
+            if (DoubleUtil::LessThanOrClose(dist, bestDist))
+            {
+                bestDist = dist;
+                bestTick = snapTicks[i];
+            }
+        }
+
+        *pValue = bestTick;
+        return S_OK;
+    }
+
+    DOUBLE tickFrequency = 0.0;
+    IFC_RETURN(get_TickFrequency(&tickFrequency));
+    if (DoubleUtil::GreaterThan(tickFrequency, 0.0))
+    {
+        IFC_RETURN(GetClosestStep(tickFrequency, fromValue, pValue));
+    }
+    else
+    {
+        DOUBLE min = 0.0;
+        DOUBLE max = 0.0;
+        IFC_RETURN(get_Minimum(&min));
+        IFC_RETURN(get_Maximum(&max));
+        *pValue = DoubleUtil::Max(min, DoubleUtil::Min(max, fromValue));
+    }
+
+    return S_OK;
 }
 
 _Check_return_
@@ -1975,7 +2344,6 @@ Slider::MoveThumbToPoint(
     DOUBLE intermediateValue = 0;
     DOUBLE value = 0;
     xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-    DOUBLE tickFrequency = 0;
     DOUBLE stepFrequency = 0;
     DOUBLE closestStep = 0;
 
@@ -2032,8 +2400,7 @@ Slider::MoveThumbToPoint(
         IFC(get_SnapsTo(&snapsTo));
         if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
         {
-            IFC(get_TickFrequency(&tickFrequency));
-            IFC(GetClosestStep(tickFrequency, intermediateValue, &closestStep));
+            IFC(GetClosestTick(intermediateValue, &closestStep));
         }
         else
         {

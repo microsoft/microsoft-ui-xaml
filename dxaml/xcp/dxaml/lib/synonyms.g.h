@@ -436,6 +436,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomLocation ISemanticZoomLocation;
     typedef ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomViewChangedEventArgs ISemanticZoomViewChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ISlider ISlider;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi ISliderFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement ISliderFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ISplitMenuFlyoutItem ISplitMenuFlyoutItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::ISplitView ISplitView;
