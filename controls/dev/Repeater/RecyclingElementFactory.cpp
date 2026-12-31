@@ -47,13 +47,8 @@ winrt::hstring RecyclingElementFactory::OnSelectTemplateKeyCore(
     winrt::IInspectable const& dataContext, 
     winrt::UIElement const& owner)
 {
-    if (!m_args)
-    {
-        m_args.set(winrt::make<SelectTemplateEventArgs>());
-    }
-
-    auto args = winrt::get_self<SelectTemplateEventArgs>(m_args.get());
-    args->TemplateKey({});
+    // Don't cache the args. This factory can outlive the owner, and the args would keep the last owner alive.
+    auto args = winrt::make_self<SelectTemplateEventArgs>();
     args->DataContext(dataContext);
     args->Owner(owner);
     

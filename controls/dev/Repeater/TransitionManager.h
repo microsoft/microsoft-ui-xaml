@@ -36,6 +36,6 @@ private:
     bool m_hasRecordedResets{};
     bool m_hasRecordedLayoutTransitions{};
 
-    // Event tokens
-    winrt::event_token m_transitionCompleted{};
+    // Event revokers
+    winrt::ItemCollectionTransitionProvider::TransitionCompleted_revoker m_transitionCompleted{};
 };
