@@ -337,6 +337,58 @@ namespace UnitTests
             AssertCppWinRTDeferredNamedStrings("x:DeferLoadStrategy='Lazy'", "DeferLoadNamedStrings");
         }
 
+        private string GenerateCppWinRTPageWithNamedRoot(string content)
+        {
+            // Native code has no field for an x:Name on the root element, so bindings that start at
+            // it have to be resolved from the data root, which is that same element.
+            string xaml = @"
+<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    x:Class='LibManagedDll.BindPathParserClass'
+    x:Name='Root'>
+    <StackPanel>" + content + @"</StackPanel>
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "BindToNamedRoot");
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { xaml }, schema, CodeGenLanguage.CppWinRT);
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CppWinRTBindToNamedRootElement_UpdatesBinding()
+        {
+            string code = GenerateCppWinRTPageWithNamedRoot("<TextBlock Tag='{x:Bind Root}'/>");
+
+            // The data root's update has to pass the root element on to the step that sets the target.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"void Update_\([^)]*\bobj, int32_t phase\)\s*\{\s*Update_Root\(GetDataRoot\(\), phase\);\s*\}"),
+                "The data root update does not update the binding to the named root element:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CppWinRTTwoWayBindToNamedRootElement_AssignsThroughDataRoot()
+        {
+            string code = GenerateCppWinRTPageWithNamedRoot("<TextBlock Tag='{x:Bind Root.Tag, Mode=TwoWay}'/>");
+
+            Assert.IsTrue(Regex.IsMatch(code, @"GetDataRoot\(\)\.Tag\(obj\d+\.Tag\(\)\);"),
+                "The two way binding does not write back to the named root element:" + Environment.NewLine + code);
+            Assert.IsFalse(Regex.IsMatch(code, @"\bobj1\b"),
+                "Generated code refers to the root element through a field that native code does not have:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CppWinRTOneWayBindToNamedRootElement_TracksRootWeakly()
+        {
+            string code = GenerateCppWinRTPageWithNamedRoot("<TextBlock Tag='{x:Bind Root.Tag, Mode=OneWay}'/>");
+
+            // The root element owns the bindings, so a strong listener cache on it would be a reference cycle.
+            Assert.IsTrue(Regex.IsMatch(code, @"::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject> cacheDPC_Root_Tag;"),
+                "The listener cache for the named root element is not weak:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code, @"sender == cacheDPC_Root_Tag\.get\(\)"),
+                "The change handler does not compare against the weak listener cache:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.

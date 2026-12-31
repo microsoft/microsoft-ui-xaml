@@ -90,6 +90,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                             // Associate all elements with their RootNamedElementStep
                             element.RootNamedElementStep = step;
 
+                            if (IsFileRoot && element == RootElement && !string.IsNullOrEmpty(step.UpdateCallParamOverride))
+                            {
+                                step.IsDataRootElement = true;
+                            }
+
                             // When binding to a named element within a template, we need to register the named element as something that's been bound to
                             if (!element.BindUniverse.IsFileRoot && !BoundElements.Contains(element))
                             {

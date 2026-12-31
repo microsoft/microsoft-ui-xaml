@@ -20,6 +20,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public string UpdateCallParamOverride { get; private set; }
 
+        /// <summary>
+        /// The named element is the root element of the file, which is also the data root. Native code
+        /// has no field for it, so it is reached through the data root instead.
+        /// </summary>
+        public bool IsDataRootElement { get; set; }
+
         public RootNamedElementStep(string fieldName, XamlType fieldType, BindPathStep parent, ApiInformation apiInformation, string updateParamOverride)
             : this(fieldName, fieldType, parent, apiInformation)
         {

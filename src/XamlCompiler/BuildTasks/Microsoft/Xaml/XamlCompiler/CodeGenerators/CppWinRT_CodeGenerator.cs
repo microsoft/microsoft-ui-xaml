@@ -46,13 +46,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 Projection($"{ProjectInfo.RootNamespace}::implementation::XamlBindingTrackingBase"));
         }
 
+        // The data root, including the root element reached by its x:Name, owns the bindings, so
+        // listener caches for it are weak to avoid a reference cycle.
+        protected static bool IsDataRootStep(BindPathStep step)
+        {
+            return step is RootStep || (step is RootNamedElementStep namedStep && namedStep.IsDataRootElement);
+        }
+
         public IEnumerable<string> GetCacheDeclarations(BindUniverse bindUniverse)
         {
             foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true && step.NeedsUpdateChildListeners))
             {
                 if (step.ImplementsINPC && step.RequiresChildNotification)
                 {
-                    if (step is RootStep)
+                    if (IsDataRootStep(step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.XamlData)}::INotifyPropertyChanged> cachePC_{step.CodeName};";
                     }
@@ -79,7 +86,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 }
                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                 {
-                    if (step is RootStep)
+                    if (IsDataRootStep(step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.Xaml)}::DependencyObject> cacheDPC_{child.CodeName};";
                     }

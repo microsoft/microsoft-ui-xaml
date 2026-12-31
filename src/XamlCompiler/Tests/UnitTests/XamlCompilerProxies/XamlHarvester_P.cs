@@ -14,6 +14,7 @@ namespace Win8Xaml.CompilerProxies
         static MethodInfo _getClassFullNameMethod;
         static MethodInfo _harvestClassInfoMethod;
         static MethodInfo _harvestXamlFileInfoMethod;
+        static PropertyInfo _skipNameFieldsForRootElementsProperty;
 
         object _instance;
 
@@ -23,6 +24,7 @@ namespace Win8Xaml.CompilerProxies
             _getClassFullNameMethod = _xamlHarvesterType.GetStaticMethod("GetClassFullName");
             _harvestClassInfoMethod = _xamlHarvesterType.GetMethod("HarvestClassInfo");
             _harvestXamlFileInfoMethod = _xamlHarvesterType.GetMethod("HarvestXamlFileInfo");
+            _skipNameFieldsForRootElementsProperty = _xamlHarvesterType.GetProperty("SkipNameFieldsForRootElements");
         }
 
         public XamlHarvester(String projectPath, bool isPass1 )
@@ -30,6 +32,12 @@ namespace Win8Xaml.CompilerProxies
             var targetPlatformType = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.Platform");
             Object[] args = new Object[] { projectPath, isPass1, targetPlatformType.CreateInstance() };
             _instance = _xamlHarvesterType.CreateInstance(args);
+        }
+
+        public bool SkipNameFieldsForRootElements
+        {
+            get { return (bool)_skipNameFieldsForRootElementsProperty.GetValue(_instance); }
+            set { _skipNameFieldsForRootElementsProperty.SetValue(_instance, value); }
         }
 
         public string GetClassFullName(CompilerDomRootToken domRootToken)
