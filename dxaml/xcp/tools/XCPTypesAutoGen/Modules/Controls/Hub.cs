@@ -117,7 +117,9 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CHubSectionCollection")]
     [ClassFlags(HasBaseTypeInDXamlInterface = false)]
     [Guids(ClassGuid = "3df2d721-6551-47aa-8447-43da41afa38b")]
-    public sealed class HubSectionCollection
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class HubSectionCollection
      : Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<HubSection>
     {
         [CoreType(typeof(Microsoft.UI.Xaml.DependencyObject))]
@@ -128,7 +130,8 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
-        internal HubSectionCollection() { }
+        [Version(2)]
+        public HubSectionCollection() { }
     }
 
     [DXamlIdlGroup("Controls2")]
