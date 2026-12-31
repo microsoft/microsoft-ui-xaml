@@ -19310,7 +19310,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         146, // First enter property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTransitions
         135, // First render property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTransitions
         144, // First object property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTemplate
-        171, // Property slot count
+        174, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ComboBox
     {
@@ -19508,7 +19508,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         146, // First enter property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTransitions
         135, // First render property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTransitions
         144, // First object property = Microsoft.UI.Xaml.Controls.ContentControl.ContentTemplate
-        180, // Property slot count
+        183, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.AppBarToggleButton
     {
@@ -37445,6 +37445,30 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Button, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Button.IsCancel
+    {
+        KnownPropertyIndex::Button_IsCancel, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Button, // Declaring type
+        KnownTypeIndex::Button, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Button.IsDefault
+    {
+        KnownPropertyIndex::Button_IsDefault, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Button, // Declaring type
+        KnownTypeIndex::Button, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Button.IsDefaulted
+    {
+        KnownPropertyIndex::Button_IsDefaulted, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Button, // Declaring type
+        KnownTypeIndex::Button, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ComboBox.Description
     {
         KnownPropertyIndex::ComboBox_Description, // Index name
@@ -40611,7 +40635,10 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::ToolTip_VerticalOffset, // ToolTip_TemplateSettings
     KnownPropertyIndex::ContentControl_Content, // ToolTip_VerticalOffset
     KnownPropertyIndex::ContentControl_Content, // WindowChrome_CaptionVisibility
-    KnownPropertyIndex::ButtonBase_ClickMode, // Button_Flyout
+    KnownPropertyIndex::Button_IsCancel, // Button_Flyout
+    KnownPropertyIndex::Button_IsDefault, // Button_IsCancel
+    KnownPropertyIndex::Button_IsDefaulted, // Button_IsDefault
+    KnownPropertyIndex::ButtonBase_ClickMode, // Button_IsDefaulted
     KnownPropertyIndex::ComboBox_ErrorTemplate, // ComboBox_Description
     KnownPropertyIndex::ComboBox_HasValidationErrors, // ComboBox_ErrorTemplate
     KnownPropertyIndex::ComboBox_Header, // ComboBox_HasValidationErrors
@@ -42589,6 +42616,9 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     171, // ToolTip_VerticalOffset
     165, // WindowChrome_CaptionVisibility
     170, // Button_Flyout
+    171, // Button_IsCancel
+    172, // Button_IsDefault
+    173, // Button_IsDefaulted
     180, // ComboBox_Description
     181, // ComboBox_ErrorTemplate
     182, // ComboBox_HasValidationErrors
@@ -42709,15 +42739,15 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     145, // WrapGrid_MaximumRowsOrColumns
     146, // WrapGrid_Orientation
     147, // WrapGrid_VerticalChildrenAlignment
-    171, // AppBarButton_DynamicOverflowOrder
-    172, // AppBarButton_Icon
-    173, // AppBarButton_IsCompact
-    174, // AppBarButton_IsInOverflow
-    175, // AppBarButton_KeyboardAcceleratorTextOverride
-    176, // AppBarButton_Label
-    177, // AppBarButton_LabelPosition
-    178, // AppBarButton_TemplateSettings
-    179, // AppBarButton_UseOverflowStyle
+    174, // AppBarButton_DynamicOverflowOrder
+    175, // AppBarButton_Icon
+    176, // AppBarButton_IsCompact
+    177, // AppBarButton_IsInOverflow
+    178, // AppBarButton_KeyboardAcceleratorTextOverride
+    179, // AppBarButton_Label
+    180, // AppBarButton_LabelPosition
+    181, // AppBarButton_TemplateSettings
+    182, // AppBarButton_UseOverflowStyle
     172, // AppBarToggleButton_DynamicOverflowOrder
     173, // AppBarToggleButton_Icon
     174, // AppBarToggleButton_IsCompact
@@ -44566,6 +44596,9 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"VerticalOffset"),
     XSTRING_PTR_STORAGE(L"CaptionVisibility"),
     XSTRING_PTR_STORAGE(L"Flyout"),
+    XSTRING_PTR_STORAGE(L"IsCancel"),
+    XSTRING_PTR_STORAGE(L"IsDefault"),
+    XSTRING_PTR_STORAGE(L"IsDefaulted"),
     XSTRING_PTR_STORAGE(L"Description"),
     XSTRING_PTR_STORAGE(L"ErrorTemplate"),
     XSTRING_PTR_STORAGE(L"HasValidationErrors"),

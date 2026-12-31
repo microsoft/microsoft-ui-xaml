@@ -1502,6 +1502,10 @@ CFocusManager::NotifyFocusChanged(_In_ bool bringIntoView, _In_ bool animateIfBr
     {
         IFC_RETURN(m_contentRoot.GetInputManager().NotifyFocusChanged(m_pFocusedElement, bringIntoView, animateIfBringIntoView));
     }
+    else if (!m_pFocusedElement && m_contentRoot.HasDefaultButtons())
+    {
+        IFC_RETURN(m_contentRoot.UpdateDefaultButtonsIsDefaulted());
+    }
 
     return S_OK;
 }

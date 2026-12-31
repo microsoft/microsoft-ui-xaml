@@ -32,6 +32,12 @@ HRESULT DirectUI::ButtonGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IButton*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IButtonFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IButtonFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::ButtonBase::QueryInterfaceImpl(iid, ppObject));
@@ -51,6 +57,33 @@ IFACEMETHODIMP DirectUI::ButtonGenerated::put_Flyout(_In_opt_ ABI::Microsoft::UI
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Button_Flyout, pValue));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ButtonGenerated::get_IsCancel(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Button_IsCancel, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ButtonGenerated::put_IsCancel(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Button_IsCancel, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ButtonGenerated::get_IsDefault(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Button_IsDefault, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ButtonGenerated::put_IsDefault(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Button_IsDefault, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ButtonGenerated::get_IsDefaulted(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Button_IsDefaulted, pValue));
+}
+_Check_return_ HRESULT DirectUI::ButtonGenerated::put_IsDefaulted(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Button_IsDefaulted, value));
+}
 
 // Events.
 
@@ -66,6 +99,12 @@ HRESULT DirectUI::ButtonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IButtonStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IButtonStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IButtonStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -105,6 +144,18 @@ IFACEMETHODIMP DirectUI::ButtonFactory::CreateInstance(_In_opt_ IInspectable* pO
 IFACEMETHODIMP DirectUI::ButtonFactory::get_FlyoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Button_Flyout, ppValue));
+}
+IFACEMETHODIMP DirectUI::ButtonFactory::get_IsDefaultProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Button_IsDefault, ppValue));
+}
+IFACEMETHODIMP DirectUI::ButtonFactory::get_IsCancelProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Button_IsCancel, ppValue));
+}
+IFACEMETHODIMP DirectUI::ButtonFactory::get_IsDefaultedProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Button_IsDefaulted, ppValue));
 }
 
 // Attached properties.

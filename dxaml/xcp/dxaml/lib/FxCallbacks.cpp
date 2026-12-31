@@ -1235,6 +1235,31 @@ namespace FxCallbacks
     _Check_return_ HRESULT Button_SuppressFlyoutOpening(_In_ CButton* button)
         { return DirectUI::Button::SuppressFlyoutOpening(button); }
 
+    _Check_return_ HRESULT Button_ProgrammaticClick(_In_ CButton* button)
+        { return DirectUI::Button::ProgrammaticClickFromCore(button); }
+
+    bool DependencyObject_IsCustomEnterConsumingControl(_In_ CDependencyObject* element)
+    {
+        if (!element) { return false; }
+        DXamlCore* core = DXamlCore::GetCurrent();
+        if (!core) { return false; }
+        ctl::ComPtr<DependencyObject> peer;
+        if (FAILED(core->TryGetPeer(element, &peer)) || !peer) { return false; }
+        const CClassInfo* classInfo = nullptr;
+        if (FAILED(MetadataAPI::GetClassInfoFromObject_SkipWinRTPropertyOtherType(ctl::as_iinspectable(peer.Get()), &classInfo))) { return false; }
+        while (classInfo && !classInfo->IsBuiltinType())
+        {
+            const xstring_ptr fullName = classInfo->GetFullName();
+            if (fullName.Equals(XSTRING_PTR_EPHEMERAL(L"Microsoft.UI.Xaml.Controls.NumberBox")) ||
+                fullName.Equals(XSTRING_PTR_EPHEMERAL(L"Microsoft.UI.Xaml.Controls.SplitButton")))
+            {
+                return true;
+            }
+            classInfo = classInfo->GetBaseType();
+        }
+        return false;
+    }
+
     _Check_return_ HRESULT ElementSoundPlayerService_RequestInteractionSoundForElement(_In_ DirectUI::ElementSoundKind sound, _In_ CDependencyObject* pControl)
         { return DirectUI::ElementSoundPlayerService::RequestInteractionSoundForElementStatic(sound, pControl); }
 
