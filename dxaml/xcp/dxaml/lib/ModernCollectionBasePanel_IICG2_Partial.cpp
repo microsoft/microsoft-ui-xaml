@@ -8,6 +8,10 @@
 #include "ScrollViewer.g.h"
 #include "VisualTreeHelper.h"
 #include "DataTemplate.g.h"
+#include "ItemsControl.g.h"
+#include "FlyoutBase.g.h"
+#include <OptionalChangeState.h>
+#include <ImplicitAnimations.h>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -1071,12 +1075,25 @@ Cleanup:
 _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
 {
     HRESULT hr = S_OK;
+    const bool isNestedRefresh = m_isInRefresh;
+    bool canKeepContainers = false;
+    std::vector<ctl::ComPtr<IUIElement>> containersToKeep;
 
     m_inCollectionChange = true;
     m_refreshPendingLayout = true;
     if (m_layoutInProgress)
     {
         TraceGuardFailure(L"RefreshDuringLayout");
+    }
+
+    if (isNestedRefresh)
+    {
+        m_wasRefreshReentered = true;
+    }
+    else
+    {
+        m_isInRefresh = true;
+        m_wasRefreshReentered = false;
     }
 
     // We should not be tracking anything at this stage.
@@ -1092,13 +1109,26 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
     // are all gone
     m_containerManager.ClearPinAndFocus();
 
+    if (!isNestedRefresh)
+    {
+        IFC(CanKeepContainersAcrossRefresh(&canKeepContainers));
+    }
+
     // Recycle everything to give them a chance to call ClearContainerForItemOverride
     // (if separated, this code will be under IICG2::Refresh()
     IFC(RecycleAllHeaders());
     IFC(RecycleAllContainers());
 
+    // A Refresh started by an app callback during recycling (e.g. for a template change) already discarded the
+    // containers that showed the old state.
+    if (canKeepContainers && !m_wasRefreshReentered)
+    {
+        IFC(GetContainersToKeepAcrossRefresh(&containersToKeep));
+    }
+
     m_recycleQueue.clear();
     m_recycleHeaderQueue.clear();
+    m_containersKeptAcrossRefresh.clear();
 
     // Now we clear out everything regarding our children collection
     {
@@ -1107,7 +1137,14 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
         IFC(m_cacheManager.ResetGroupCache());
         IFC(m_containerManager.Refresh());
         IFC(get_Children(&spChildren));
-        IFC(spChildren->Clear());
+        if (containersToKeep.empty())
+        {
+            IFC(spChildren->Clear());
+        }
+        else
+        {
+            IFC(RemoveChildrenExceptContainersToKeep(spChildren, containersToKeep));
+        }
     }
 
     IFC(ResetCacheBuffers());
@@ -1165,7 +1202,297 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
     IFC(InvalidateMeasure());
 
 Cleanup:
+    if (!isNestedRefresh)
+    {
+        m_isInRefresh = false;
+    }
     RRETURN(hr);
+}
+
+// Refresh discards every container. When it only clears the items of an ItemsSource that is being replaced by another
+// non-null source, the recycled item containers are kept instead, and the new items reuse them like containers recycled
+// while scrolling. Every other Refresh (template, style, group style, grouping or host changes) and a null source still
+// discard them.
+_Check_return_ HRESULT ModernCollectionBasePanel::CanKeepContainersAcrossRefresh(_Out_ bool* canKeep)
+{
+    *canKeep = false;
+
+    if (!IsInLiveTree())
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IGeneratorHost> spHost;
+    IFC_RETURN(m_cacheManager.GetItemsHost(&spHost));
+
+    // Scoped to ListViewBase, whose deferred container clearing is also skipped when a container is reused.
+    if (!spHost || !ctl::is<xaml_controls::IListViewBase>(spHost))
+    {
+        return S_OK;
+    }
+
+    auto spItemsControl = spHost.AsOrNull<xaml_controls::IItemsControl>();
+    if (!spItemsControl || !spItemsControl.Cast<ItemsControl>()->IsReplacingItemsSource())
+    {
+        return S_OK;
+    }
+
+    if (OptionalChangeState::IsReuseItemContainersOnItemsSourceChangeEnabled())
+    {
+        *canKeep = true;
+    }
+
+    return S_OK;
+}
+
+// Returns the child of this panel that contains the element. An open popup counts as part of the element that owns it:
+// its parent, the target of its flyout or the owner of its ToolTip.
+_Check_return_ HRESULT ModernCollectionBasePanel::GetChildContainingElement(
+    _In_opt_ CDependencyObject* element,
+    _Outptr_result_maybenull_ CUIElement** child)
+{
+    *child = nullptr;
+
+    const CDependencyObject* const panel = GetHandle();
+    CDependencyObject* current = element;
+
+    // Bounded in case popup owners lead back to each other.
+    for (int depth = 0; current != nullptr && depth < 1024; ++depth)
+    {
+        CDependencyObject* parent = current->GetParentInternal(false /* publicParentOnly */);
+
+        if (parent == panel)
+        {
+            *child = do_pointer_cast<CUIElement>(current);
+            break;
+        }
+
+        if (parent != nullptr && parent->OfTypeByIndex<KnownTypeIndex::PopupRoot>())
+        {
+            // The child of an open popup: continue from the popup.
+            CUIElement* currentAsUIElement = do_pointer_cast<CUIElement>(current);
+            current = currentAsUIElement
+                ? static_cast<CPopupRoot*>(parent)->GetOpenPopupWithChild(currentAsUIElement, true /* checkUnloadingChildToo */)
+                : nullptr;
+        }
+        else if (parent == nullptr && current->OfTypeByIndex<KnownTypeIndex::Popup>())
+        {
+            // A parentless popup: continue from the element it was opened for.
+            CPopup* popup = static_cast<CPopup*>(current);
+            current = nullptr;
+
+            if (CFlyoutBase* flyout = popup->GetAssociatedFlyoutNoRef())
+            {
+                ctl::ComPtr<DependencyObject> spFlyout;
+                IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(flyout, &spFlyout));
+                if (spFlyout)
+                {
+                    ctl::ComPtr<xaml::IFrameworkElement> spTarget;
+                    IFC_RETURN(spFlyout.Cast<FlyoutBase>()->get_Target(&spTarget));
+                    if (spTarget)
+                    {
+                        current = spTarget.Cast<FrameworkElement>()->GetHandle();
+                    }
+                }
+            }
+            else if (popup->IsToolTip())
+            {
+                current = popup->GetToolTipOwner();
+            }
+        }
+        else
+        {
+            current = parent;
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ModernCollectionBasePanel::GetContainersToKeepAcrossRefresh(_Out_ std::vector<ctl::ComPtr<IUIElement>>* containers)
+{
+    ctl::ComPtr<IGeneratorHost> spHost;
+    IFC_RETURN(m_cacheManager.GetItemsHost(&spHost));
+
+    containers->clear();
+    containers->reserve(m_recycleQueue.size());
+
+    // The container with focus and the containers that own an open popup (e.g. a flyout, menu or drop-down opened from
+    // the item) leave the tree as they always did, so focus moves and the popups close the same way.
+    std::vector<CUIElement*> containersToRemove;
+    {
+        ctl::ComPtr<DependencyObject> spFocused;
+        IFC_RETURN(GetFocusedElement(&spFocused));
+        if (spFocused)
+        {
+            CUIElement* focusedContainer = nullptr;
+            IFC_RETURN(GetChildContainingElement(spFocused->GetHandle(), &focusedContainer));
+            if (focusedContainer)
+            {
+                containersToRemove.push_back(focusedContainer);
+            }
+        }
+
+        VisualTree* visualTree = VisualTree::GetForElementNoRef(GetHandle());
+        CPopupRoot* popupRoot = visualTree ? visualTree->GetPopupRoot() : nullptr;
+        if (popupRoot)
+        {
+            for (CPopup* popup : popupRoot->GetOpenPopupList(false /* includeUnloadingPopups */))
+            {
+                CUIElement* popupContainer = nullptr;
+                IFC_RETURN(GetChildContainingElement(popup, &popupContainer));
+                if (popupContainer)
+                {
+                    containersToRemove.push_back(popupContainer);
+                }
+            }
+        }
+    }
+
+    for (auto& wrContainer : m_recycleQueue)
+    {
+        ctl::ComPtr<IUIElement> spContainer = wrContainer.AsOrNull<IUIElement>();
+        if (!spContainer || !GetElementIsGenerated(spContainer) || GetElementIsHeader(spContainer))
+        {
+            continue;
+        }
+
+        auto containerCore = static_cast<CUIElement*>(spContainer.Cast<UIElement>()->GetHandle());
+        if (std::find(containersToRemove.begin(), containersToRemove.end(), containerCore) != containersToRemove.end())
+        {
+            continue;
+        }
+
+        // The host may still be using the container, e.g. as the dragged container.
+        BOOLEAN canRecycle = TRUE;
+        IFC_RETURN(spHost->CanRecycleContainer(spContainer.Cast<UIElement>(), &canRecycle));
+        if (!canRecycle)
+        {
+            continue;
+        }
+
+        // Implicit Show and Hide animations play when an item container leaves or enters the tree for a new source.
+        if (containerCore->HasImplicitAnimation(ImplicitAnimationType::Show) ||
+            containerCore->HasImplicitAnimation(ImplicitAnimationType::Hide))
+        {
+            continue;
+        }
+
+        containers->push_back(std::move(spContainer));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ModernCollectionBasePanel::RemoveChildrenExceptContainersToKeep(
+    _In_ const ctl::ComPtr<wfc::IVector<xaml::UIElement*>>& spChildren,
+    _In_ const std::vector<ctl::ComPtr<IUIElement>>& containersToKeep)
+{
+    std::vector<IUIElement*> sortedContainersToKeep;
+    sortedContainersToKeep.reserve(containersToKeep.size());
+    for (const auto& spContainer : containersToKeep)
+    {
+        sortedContainersToKeep.push_back(spContainer.Get());
+    }
+    std::sort(sortedContainersToKeep.begin(), sortedContainersToKeep.end());
+
+    // Containers are only kept while they are in the garbage section of the children (e.g. not in the unloaded queue).
+    std::vector<IUIElement*> keptContainers;
+    keptContainers.reserve(containersToKeep.size());
+
+    UINT childCount = 0;
+    IFC_RETURN(spChildren->get_Size(&childCount));
+    for (UINT childIndex = childCount; childIndex > 0; --childIndex)
+    {
+        ctl::ComPtr<IUIElement> spChild;
+        IFC_RETURN(spChildren->GetAt(childIndex - 1, &spChild));
+
+        if (std::binary_search(sortedContainersToKeep.begin(), sortedContainersToKeep.end(), spChild.Get()))
+        {
+            keptContainers.push_back(spChild.Get());
+        }
+        else
+        {
+            IFC_RETURN(spChildren->RemoveAt(childIndex - 1));
+        }
+    }
+    std::sort(keptContainers.begin(), keptContainers.end());
+
+    // Queue them in their previous order.
+    for (ctl::ComPtr<IUIElement> spContainer : containersToKeep)
+    {
+        if (std::binary_search(keptContainers.begin(), keptContainers.end(), spContainer.Get()))
+        {
+            ctl::WeakRefPtr wrContainer;
+            IFC_RETURN(spContainer.AsWeak(&wrContainer));
+            m_recycleQueue.push_back(wrContainer);
+            m_containersKeptAcrossRefresh.push_back(std::move(wrContainer));
+        }
+    }
+
+    return S_OK;
+}
+
+// Removes the containers kept by the last Refresh that are still waiting in the recycle queue once the new items are
+// realized, so that a smaller or differently shaped source doesn't keep them alive.
+_Check_return_ HRESULT ModernCollectionBasePanel::ReleaseUnusedContainersKeptAcrossRefresh()
+{
+    std::vector<ctl::ComPtr<IUIElement>> keptContainers;
+    keptContainers.reserve(m_containersKeptAcrossRefresh.size());
+    for (auto& wrContainer : m_containersKeptAcrossRefresh)
+    {
+        ctl::ComPtr<IUIElement> spContainer = wrContainer.AsOrNull<IUIElement>();
+        if (spContainer)
+        {
+            keptContainers.push_back(std::move(spContainer));
+        }
+    }
+    m_containersKeptAcrossRefresh.clear();
+
+    std::vector<IUIElement*> sortedKeptContainers;
+    sortedKeptContainers.reserve(keptContainers.size());
+    for (const auto& spContainer : keptContainers)
+    {
+        sortedKeptContainers.push_back(spContainer.Get());
+    }
+    std::sort(sortedKeptContainers.begin(), sortedKeptContainers.end());
+
+    std::vector<IUIElement*> unusedContainers;
+    auto newEnd = std::remove_if(m_recycleQueue.begin(), m_recycleQueue.end(),
+        [&](ctl::WeakRefPtr& wrQueued)
+    {
+        IUIElement* queued = wrQueued.AsOrNull<IUIElement>().Get();
+        if (queued && std::binary_search(sortedKeptContainers.begin(), sortedKeptContainers.end(), queued))
+        {
+            unusedContainers.push_back(queued);
+            return true;
+        }
+        return false;
+    });
+    m_recycleQueue.erase(newEnd, m_recycleQueue.end());
+
+    if (unusedContainers.empty())
+    {
+        return S_OK;
+    }
+    std::sort(unusedContainers.begin(), unusedContainers.end());
+
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+    IFC_RETURN(m_cacheManager.GetChildren(&spChildren));
+
+    UINT childCount = 0;
+    IFC_RETURN(spChildren->get_Size(&childCount));
+    for (UINT childIndex = childCount; childIndex > static_cast<UINT>(m_containerManager.StartOfGarbageSection()); --childIndex)
+    {
+        ctl::ComPtr<IUIElement> spChild;
+        IFC_RETURN(spChildren->GetAt(childIndex - 1, &spChild));
+        if (std::binary_search(unusedContainers.begin(), unusedContainers.end(), spChild.Get()))
+        {
+            IFC_RETURN(spChildren->RemoveAt(childIndex - 1));
+        }
+    }
+
+    return S_OK;
 }
 
 // being called from ItemsControl when ItemCollection calls into it for a NotifyOfSourceChanged

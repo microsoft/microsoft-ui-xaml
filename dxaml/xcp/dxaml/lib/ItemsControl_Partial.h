@@ -285,6 +285,13 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetRecyclingContext(_Outptr_ DirectUI::IContainerRecyclingContext ** ppReturnValue);
 
+        // True while the containers of the current items are cleared because ItemsSource is being replaced by
+        // another non-null source.
+        bool IsReplacingItemsSource() const
+        {
+            return m_isReplacingItemsSource;
+        }
+
         // publicly exposes itemshost to the world
         _Check_return_ HRESULT get_ItemsPanelRootImpl(_Outptr_ xaml_controls::IPanel** pValue);
 
@@ -598,5 +605,8 @@ namespace DirectUI
 
         // Are we in grouping mode?
         BOOLEAN m_isGrouping;
+
+        // See IsReplacingItemsSource.
+        bool m_isReplacingItemsSource = false;
     };
 }

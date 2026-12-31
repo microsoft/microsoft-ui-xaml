@@ -211,7 +211,17 @@ _Check_return_
     ctl::ComPtr<IInspectable> newValue(pNewValue);
     DetachCollectionViewGroupingHandler();
     // Give all the existing visual children a chance to clean up in ClearContainerForItemOverride().
-    IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+    {
+        // A modern panel can keep some of the cleared containers for the items of a new non-null source.
+        const bool wasReplacingItemsSource = m_isReplacingItemsSource;
+        m_isReplacingItemsSource = pNewValue != nullptr;
+        auto restoreReplacingItemsSource = wil::scope_exit([&]()
+        {
+            m_isReplacingItemsSource = wasReplacingItemsSource;
+        });
+
+        IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+    }
 
     if (auto spBindableIterable = newValue.AsOrNull<IBindableIterable>())
     {
