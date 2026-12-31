@@ -252,6 +252,14 @@ namespace DirectUI
                 _In_ IInspectable* pIInspectable,
                 _Outptr_ xaml_controls::IToolTip** ppReturnValue);
 
+            static _Check_return_ HRESULT TryUpdateImplicitToolTipContent(
+                _In_ xaml::IDependencyObject* pOwner,
+                _In_ xaml::IFrameworkElement* pContainer,
+                _In_ IInspectable* pNewContent,
+                _Out_ bool* pUpdated);
+
+            static bool IsBoxedString(_In_opt_ IInspectable* value);
+
             static BOOLEAN IsSpecialKey(
                 _In_ wsy::VirtualKey key);
 

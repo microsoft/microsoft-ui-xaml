@@ -44,6 +44,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared)
             TEST_METHOD_PROPERTY(L"Description", L"Clearing a ToolTip that was set on a Hyperlink before it had a containing element does not crash; a ToolTip set afterwards shows on keyboard focus, and nothing shows once it is cleared.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyStringToolTipReplacementUpdatesImplicitToolTip)
+            TEST_METHOD_PROPERTY(L"Description", L"Strings replacing a string ToolTipService.ToolTip update the ToolTip that was created for the first string while it is closed, also after it has been shown, and it opens with the new string and the owner's current DataContext (even when DataContextChanged was handled); a string set while that ToolTip is open, or while it is about to open, cancels it and gets a new ToolTip; explicit ToolTips and null keep working.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyStringToolTipReplacementOnNestedOwnerRegistersNewToolTip)
+            TEST_METHOD_PROPERTY(L"Description", L"A string replacing the string ToolTip of an owner that the pointer is over while a nested owner shows its ToolTip gets a new ToolTip, leaves the nested owner's ToolTip open, and is shown when the pointer enters the owner again.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

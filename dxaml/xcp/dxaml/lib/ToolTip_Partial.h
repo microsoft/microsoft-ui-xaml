@@ -66,6 +66,13 @@ namespace DirectUI
             AutomaticToolTipInputMode m_inputMode{};
             BOOLEAN m_isSliderThumbToolTip{};
 
+            // True for a ToolTip that ToolTipService created to show a ToolTipService.ToolTip value that is not a ToolTip.
+            bool m_isImplicitToolTip{};
+
+            // Whether this ToolTip is not shown in any way: it is not open, not animating to its Closed state, has no
+            // pending Popup.Opened event, and the Popup it last opened, if still alive, is closed.
+            _Check_return_ HRESULT IsFullyClosed(_Out_ bool* isFullyClosed);
+
             // Top - Default PlacementMode for ToolTips in Jupiter.
             static const xaml_primitives::PlacementMode DefaultPlacementMode =
                 xaml_primitives::PlacementMode_Top;

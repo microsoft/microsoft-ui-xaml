@@ -124,6 +124,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return count;
         }
 
+        // The string in a boxed string value, or null. Call on the UI thread.
+        Platform::String^ AsString(Platform::Object^ object)
+        {
+            auto value = dynamic_cast<wf::IPropertyValue^>(object);
+            return value && value->Type == wf::PropertyType::String ? value->GetString() : nullptr;
+        }
+
         Platform::String^ GetStringContent(xaml_controls::ToolTip^ toolTip)
         {
             Platform::String^ text = nullptr;
@@ -896,6 +903,262 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0u, OpenPopupCount());
             Sleep(100);
         }
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyStringToolTipReplacementUpdatesImplicitToolTip()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ lead = nullptr;
+        xaml_controls::Button^ owner = nullptr;
+        xaml_controls::Button^ tail = nullptr;
+        auto handleDataContextChanged = std::make_shared<bool>(false);
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                        HorizontalAlignment='Left' VerticalAlignment='Top' Margin='20'>
+                    <Button x:Name='Lead' Content='Lead' />
+                    <Button x:Name='Owner' Content='Owner' ToolTipService.ToolTip='One' />
+                    <Button x:Name='Tail' Content='Tail' />
+                </StackPanel>)"));
+            lead = safe_cast<xaml_controls::Button^>(root->FindName(L"Lead"));
+            owner = safe_cast<xaml_controls::Button^>(root->FindName(L"Owner"));
+            tail = safe_cast<xaml_controls::Button^>(root->FindName(L"Tail"));
+            // A handled DataContextChanged event stops the new DataContext from being pushed to the owner's ToolTip.
+            owner->DataContextChanged += ref new wf::TypedEventHandler<xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^>(
+                [handleDataContextChanged](xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^ args)
+            {
+                if (*handleDataContextChanged)
+                {
+                    args->Handled = true;
+                }
+            });
+            owner->DataContext = L"Context1";
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        // The ToolTip that ToolTipService registered for the owner.
+        auto registeredToolTip = [&]()
+        {
+            xaml_controls::ToolTip^ toolTip = nullptr;
+            RunOnUIThread([&]() { toolTip = TestServices::WindowHelper->TestGetActualToolTip(owner); });
+            return toolTip;
+        };
+        auto dataContextOf = [&](xaml_controls::ToolTip^ toolTip)
+        {
+            Platform::String^ text = nullptr;
+            RunOnUIThread([&]() { text = AsString(toolTip->DataContext); });
+            return text;
+        };
+        auto setToolTip = [&](Platform::Object^ value)
+        {
+            RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(owner, value); });
+        };
+        auto showOwnerToolTip = [&]()
+        {
+            FocusTestHelper::EnsureFocus(lead, xaml::FocusState::Keyboard);
+            TestServices::KeyboardHelper->Tab();
+            return WaitForSingleOpenToolTip();
+        };
+        auto focusTailAndWaitForNoPopup = [&]()
+        {
+            FocusTestHelper::EnsureFocus(tail, xaml::FocusState::Keyboard);
+            VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+        };
+
+        LOG_OUTPUT(L"Strings replacing a string on an idle owner update the ToolTip registered for the first string.");
+        auto implicitTip = registeredToolTip();
+        VERIFY_IS_NOT_NULL(implicitTip);
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"One"), GetStringContent(implicitTip));
+        setToolTip(L"Two");
+        setToolTip(L"Three");
+        Platform::String^ value = nullptr;
+        RunOnUIThread([&]() { value = AsString(xaml_controls::ToolTipService::GetToolTip(owner)); });
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Three"), value);
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(registeredToolTip(), implicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Three"), GetStringContent(implicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Context1"), dataContextOf(implicitTip));
+
+        LOG_OUTPUT(L"The owner's input handlers open the updated ToolTip with the new string.");
+        auto shown = showOwnerToolTip();
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shown, implicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Three"), GetStringContent(shown));
+
+        LOG_OUTPUT(L"Replacing the string while its ToolTip is open closes it and registers a new ToolTip.");
+        setToolTip(L"Four");
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+        auto replacementTip = registeredToolTip();
+        VERIFY_IS_NOT_NULL(replacementTip);
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(replacementTip, implicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Four"), GetStringContent(replacementTip));
+        focusTailAndWaitForNoPopup();
+
+        LOG_OUTPUT(L"Once its ToolTip has been shown and closed, a replacing string updates that ToolTip, which shows it.");
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(showOwnerToolTip(), replacementTip));
+        focusTailAndWaitForNoPopup();
+        setToolTip(L"Five");
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(registeredToolTip(), replacementTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Five"), GetStringContent(replacementTip));
+        shown = showOwnerToolTip();
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shown, replacementTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Five"), GetStringContent(shown));
+        focusTailAndWaitForNoPopup();
+
+        LOG_OUTPUT(L"A string replacing a string while the owner's ToolTip is about to open cancels the opening and registers a new ToolTip.");
+        // Replaced from a callback queued by the owner's GotFocus handler, i.e. after ToolTipService started the
+        // opening delay for the owner and well before it ends.
+        auto replacedWhilePending = std::make_shared<bool>(false);
+        ::Windows::Foundation::EventRegistrationToken gotFocusToken = {};
+        RunOnUIThread([&]()
+        {
+            gotFocusToken = owner->GotFocus += ref new xaml::RoutedEventHandler([owner, replacedWhilePending](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()->TryEnqueue(
+                    ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([owner, replacedWhilePending]()
+                {
+                    if (!*replacedWhilePending)
+                    {
+                        *replacedWhilePending = true;
+                        xaml_controls::ToolTipService::SetToolTip(owner, L"Six");
+                    }
+                }));
+            });
+        });
+        FocusTestHelper::EnsureFocus(lead, xaml::FocusState::Keyboard);
+        TestServices::KeyboardHelper->Tab();
+        for (int attempt = 0; attempt < 50; ++attempt)
+        {
+            bool replaced = false;
+            RunOnUIThread([&]() { replaced = *replacedWhilePending; });
+            if (replaced)
+            {
+                break;
+            }
+            Sleep(100);
+        }
+        RunOnUIThread([&]() { owner->GotFocus -= gotFocusToken; });
+        VERIFY_IS_TRUE(*replacedWhilePending);
+        for (int attempt = 0; attempt < 25; ++attempt)
+        {
+            VERIFY_ARE_EQUAL(0u, OpenPopupCount());
+            Sleep(100);
+        }
+        auto afterPending = registeredToolTip();
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(afterPending, replacementTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Six"), GetStringContent(afterPending));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(showOwnerToolTip(), afterPending));
+        focusTailAndWaitForNoPopup();
+
+        LOG_OUTPUT(L"An explicit ToolTip is used as is; a string replacing it gets a new ToolTip, which is shown.");
+        xaml_controls::ToolTip^ explicitTip = nullptr;
+        RunOnUIThread([&]()
+        {
+            explicitTip = ref new xaml_controls::ToolTip();
+            explicitTip->Content = L"Explicit";
+        });
+        setToolTip(explicitTip);
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(registeredToolTip(), explicitTip));
+        setToolTip(L"Seven");
+        auto afterExplicit = registeredToolTip();
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(afterExplicit, explicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Explicit"), GetStringContent(explicitTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Seven"), GetStringContent(afterExplicit));
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(showOwnerToolTip(), afterExplicit));
+        focusTailAndWaitForNoPopup();
+
+        LOG_OUTPUT(L"Null removes the ToolTip; the next string gets a new ToolTip with the owner's DataContext.");
+        setToolTip(nullptr);
+        VERIFY_IS_NULL(registeredToolTip());
+        setToolTip(L"Eight");
+        auto afterNull = registeredToolTip();
+        VERIFY_IS_NOT_NULL(afterNull);
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Context1"), dataContextOf(afterNull));
+
+        LOG_OUTPUT(L"A replacing string refreshes the ToolTip's DataContext, like a new ToolTip would get it.");
+        *handleDataContextChanged = true;
+        RunOnUIThread([&]() { owner->DataContext = L"Context2"; });
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Context1"), dataContextOf(afterNull));
+        setToolTip(L"Nine");
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(registeredToolTip(), afterNull));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Nine"), GetStringContent(afterNull));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Context2"), dataContextOf(afterNull));
+        shown = showOwnerToolTip();
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shown, afterNull));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Nine"), GetStringContent(shown));
+        focusTailAndWaitForNoPopup();
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyStringToolTipReplacementOnNestedOwnerRegistersNewToolTip()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Border^ parent = nullptr;
+        xaml_controls::Border^ child = nullptr;
+        xaml_controls::Border^ away = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                        HorizontalAlignment='Left' VerticalAlignment='Top' Margin='20'>
+                    <Border x:Name='Parent' Width='300' Height='200' Background='Yellow' ToolTipService.ToolTip='Parent1'>
+                        <Border x:Name='Child' Width='100' Height='60' Background='Green' HorizontalAlignment='Right' VerticalAlignment='Bottom'
+                                ToolTipService.ToolTip='Child1' />
+                    </Border>
+                    <Border x:Name='Away' Width='300' Height='100' Background='LightBlue' />
+                </StackPanel>)"));
+            parent = safe_cast<xaml_controls::Border^>(root->FindName(L"Parent"));
+            child = safe_cast<xaml_controls::Border^>(root->FindName(L"Child"));
+            away = safe_cast<xaml_controls::Border^>(root->FindName(L"Away"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->LeftMouseClick(away);
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto registeredToolTip = [&](xaml::UIElement^ owner)
+        {
+            xaml_controls::ToolTip^ toolTip = nullptr;
+            RunOnUIThread([&]() { toolTip = TestServices::WindowHelper->TestGetActualToolTip(owner); });
+            return toolTip;
+        };
+
+        LOG_OUTPUT(L"The pointer over the parent (outside the child) shows the parent's ToolTip.");
+        auto parentTip = registeredToolTip(parent);
+        auto childTip = registeredToolTip(child);
+        VERIFY_IS_NOT_NULL(parentTip);
+        VERIFY_IS_NOT_NULL(childTip);
+        TestServices::InputHelper->MoveMouse(parent);
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(WaitForSingleOpenToolTip(), parentTip));
+
+        LOG_OUTPUT(L"The pointer over the child closes the parent's ToolTip and shows the child's; the parent stays a nested owner.");
+        TestServices::InputHelper->MoveMouse(child);
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(WaitForSingleOpenToolTip(parentTip), childTip));
+
+        LOG_OUTPUT(L"A string replacing the nested owner's string gets a new ToolTip, as the existing one could reopen when the pointer returns to the parent.");
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(parent, L"Parent2"); });
+        auto newParentTip = registeredToolTip(parent);
+        VERIFY_IS_NOT_NULL(newParentTip);
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(newParentTip, parentTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Parent2"), GetStringContent(newParentTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Parent1"), GetStringContent(parentTip));
+        ToolTipPopupState childState;
+        RunOnUIThread([&]() { childState = ReadToolTipPopup(childTip); });
+        VERIFY_IS_TRUE(childState.found && childState.isOpen);
+        VERIFY_ARE_EQUAL(1u, childState.openPopups);
+
+        LOG_OUTPUT(L"After the pointer leaves, the parent shows the new string when the pointer enters it again.");
+        TestServices::InputHelper->MoveMouse(away);
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+        TestServices::InputHelper->MoveMouse(parent);
+        auto shown = WaitForSingleOpenToolTip();
+        VERIFY_IS_TRUE(ControlHelper::AreSameObject(shown, newParentTip));
+        VERIFY_ARE_EQUAL(ref new Platform::String(L"Parent2"), GetStringContent(shown));
+        TestServices::InputHelper->MoveMouse(away);
+        VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
     }
 
 } } } } } }
