@@ -42,6 +42,8 @@ public:
 
     void RaiseItemClickedEvent(const winrt::IInspectable& content, const uint32_t index);
     void CloseFlyout();
+    // False for an overflow row whose ellipsis item is disabled.
+    bool IsEllipsisItemEnabled();
     void OnClickEvent(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
 
     void OnPointerEntered(winrt::PointerRoutedEventArgs const& args);
@@ -131,12 +133,13 @@ private:
 
     winrt::ItemsRepeater::ElementPrepared_revoker m_ellipsisRepeaterElementPreparedRevoker{};
     winrt::ItemsRepeater::ElementIndexChanged_revoker m_ellipsisRepeaterElementIndexChangedRevoker{};
+    winrt::FlyoutBase::Opening_revoker m_ellipsisFlyoutOpeningRevoker{};
 
     PropertyChanged_revoker m_isPressedButtonRevoker{};
     PropertyChanged_revoker m_isPointerOverButtonRevoker{};
     PropertyChanged_revoker m_isEnabledButtonRevoker{};
 
-    // Ellipsis dropdown item revoker
+    // Ellipsis and ellipsis dropdown item revoker
 
     IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
 
