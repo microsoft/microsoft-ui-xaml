@@ -11,6 +11,13 @@ namespace XamlGen.Templates.ModernIDL
     {
         public static string GetRuntimeClassString(this OM.ClassDefinition def)
         {
+            // Keep the shipped class sealed when the composable constructor is disabled.
+            if (OM.VelocityFeatures.IsVelocityVersion(def.IdlClassInfo.ComposableActivationVersion) &&
+                OM.VelocityFeatures.GetFeatureName(def.IdlClassInfo.ComposableActivationVersion) == "Feature_ExperimentalApi")
+            {
+                return $"#ifdef MUX_PRERELEASE{Environment.NewLine}unsealed{Environment.NewLine}#endif{Environment.NewLine}runtimeclass";
+            }
+
             return def.IdlClassInfo.IsSealed ? "runtimeclass" : "unsealed runtimeclass";
         }
     }

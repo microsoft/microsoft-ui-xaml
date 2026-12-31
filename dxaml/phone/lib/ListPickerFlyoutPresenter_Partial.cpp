@@ -7,7 +7,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 {
 
 _Check_return_ HRESULT
-ListPickerFlyoutPresenter::InitializeImpl()
+ListPickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IControlFactory> spInnerFactory;
@@ -19,14 +19,14 @@ ListPickerFlyoutPresenter::InitializeImpl()
     wrl::ComPtr<xaml_controls::IListViewBase> spItemsHostAsLVB;
     wrl::ComPtr<xaml_primitives::IFlyoutBasePrivate> spFlyoutBasePrivate;
 
-    IFC(ListPickerFlyoutPresenterGenerated::InitializeImpl());
+    IFC(ListPickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<IListPickerFlyoutPresenter*>(this)),
+        pOuter ? pOuter : static_cast<IListPickerFlyoutPresenter*>(this),
         &spNonDelegatingInnerInspectable,
         &spDelegatingInner));
 

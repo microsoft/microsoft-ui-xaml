@@ -22,10 +22,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     protected:
         _Check_return_ HRESULT OnApplyTemplateImpl() override;
 
-    private:
+    protected:
         ~ListPickerFlyoutPresenter() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         Private::TrackerPtr<xaml_controls::IPanel> _tpItemsHostPanel;
         Private::TrackerPtr<xaml_controls::ITextBlock> _tpTitlePresenter;
