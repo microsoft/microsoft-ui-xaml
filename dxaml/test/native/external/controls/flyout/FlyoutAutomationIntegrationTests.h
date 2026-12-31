@@ -50,6 +50,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyOpenFlyoutPopupPeerReportsPresenterBounds)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that the automation peer of an open Flyout's popup is on screen with the presenter's bounds, and offscreen once closed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         void VerifyFlyoutAutomationName(xaml_controls::Flyout^ flyout, xaml::FrameworkElement^ target, const WCHAR *expectedName);
 

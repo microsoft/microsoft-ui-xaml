@@ -500,6 +500,169 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         FlyoutHelper::HideFlyout(flyout);
-    } 
+    }
+
+    void FlyoutAutomationIntegrationTests::VerifyOpenFlyoutPopupPeerReportsPresenterBounds()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ target = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Target";
+            auto rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        for (const bool useButtonContent : { false, true })
+        {
+            LOG_OUTPUT(useButtonContent ? L"Flyout with a Button." : L"Flyout with text only.");
+
+            xaml_controls::Flyout^ flyout = nullptr;
+            xaml::FrameworkElement^ content = nullptr;
+            xaml_automation_peers::AutomationPeer^ popupPeer = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                if (useButtonContent)
+                {
+                    auto button = ref new xaml_controls::Button();
+                    button->Content = L"OK";
+                    content = button;
+                }
+                else
+                {
+                    auto textBlock = ref new xaml_controls::TextBlock();
+                    textBlock->Text = L"Text";
+                    content = textBlock;
+                }
+
+                flyout = ref new xaml_controls::Flyout();
+                flyout->Content = content;
+            });
+
+            FlyoutHelper::OpenFlyout(flyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+
+            wf::Rect initialRect{};
+            auto verifyPopupMatchesPresenter = [&](wf::Rect* outRect = nullptr)
+            {
+                RunOnUIThread([&]()
+                {
+                    auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot);
+                    VERIFY_ARE_EQUAL(1u, popups->Size);
+
+                    auto popup = popups->GetAt(0);
+                    popupPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(popup);
+                    auto presenterPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(
+                        safe_cast<xaml::FrameworkElement^>(popup->Child));
+
+                    const auto popupRect = popupPeer->GetBoundingRectangle();
+                    const auto presenterRect = presenterPeer->GetBoundingRectangle();
+                    const auto popupClickablePoint = popupPeer->GetClickablePoint();
+                    const auto presenterClickablePoint = presenterPeer->GetClickablePoint();
+
+                    VERIFY_IS_FALSE(popupPeer->IsOffscreen());
+                    VERIFY_IS_GREATER_THAN(presenterRect.Width, 0.0f);
+                    VERIFY_IS_GREATER_THAN(presenterRect.Height, 0.0f);
+                    VERIFY_ARE_EQUAL(presenterRect.X, popupRect.X);
+                    VERIFY_ARE_EQUAL(presenterRect.Y, popupRect.Y);
+                    VERIFY_ARE_EQUAL(presenterRect.Width, popupRect.Width);
+                    VERIFY_ARE_EQUAL(presenterRect.Height, popupRect.Height);
+                    VERIFY_ARE_EQUAL(presenterClickablePoint.X, popupClickablePoint.X);
+                    VERIFY_ARE_EQUAL(presenterClickablePoint.Y, popupClickablePoint.Y);
+                    VERIFY_IS_GREATER_THAN(popupClickablePoint.X, 0.0f);
+                    VERIFY_IS_GREATER_THAN(popupClickablePoint.Y, 0.0f);
+                    if (outRect)
+                    {
+                        *outRect = popupRect;
+                    }
+                });
+            };
+
+            verifyPopupMatchesPresenter(&initialRect);
+
+            // Content layout changes must reach the Popup peer too.
+            RunOnUIThread([&]()
+            {
+                content->MinWidth = 200;
+                content->MinHeight = 100;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            wf::Rect resizedRect{};
+            verifyPopupMatchesPresenter(&resizedRect);
+            VERIFY_IS_GREATER_THAN(resizedRect.Width, initialRect.Width);
+            VERIFY_IS_GREATER_THAN(resizedRect.Height, initialRect.Height);
+
+            FlyoutHelper::HideFlyout(flyout);
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(popupPeer->IsOffscreen());
+                const auto popupRect = popupPeer->GetBoundingRectangle();
+                const auto popupClickablePoint = popupPeer->GetClickablePoint();
+                VERIFY_ARE_EQUAL(0.0f, popupRect.Width);
+                VERIFY_ARE_EQUAL(0.0f, popupRect.Height);
+                VERIFY_ARE_EQUAL(0.0f, popupClickablePoint.X);
+                VERIFY_ARE_EQUAL(0.0f, popupClickablePoint.Y);
+            });
+        }
+
+        // Collapsing an open Popup must report offscreen, empty bounds, and (0,0) clickable point on its peer.
+        xaml_primitives::Popup^ collapsedPopup = nullptr;
+        xaml_automation_peers::AutomationPeer^ collapsedPeer = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto child = ref new xaml_controls::Border();
+            child->Width = 100;
+            child->Height = 50;
+            collapsedPopup = ref new xaml_primitives::Popup();
+            collapsedPopup->Child = child;
+            safe_cast<xaml_controls::Grid^>(TestServices::WindowHelper->WindowContent)->Children->Append(collapsedPopup);
+            collapsedPopup->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            collapsedPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(collapsedPopup);
+            VERIFY_IS_NOT_NULL(collapsedPeer);
+            VERIFY_IS_FALSE(collapsedPeer->IsOffscreen());
+            collapsedPopup->Visibility = xaml::Visibility::Collapsed;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(collapsedPeer->IsOffscreen());
+            const auto rect = collapsedPeer->GetBoundingRectangle();
+            const auto pt = collapsedPeer->GetClickablePoint();
+            VERIFY_ARE_EQUAL(0.0f, rect.Width);
+            VERIFY_ARE_EQUAL(0.0f, rect.Height);
+            VERIFY_ARE_EQUAL(0.0f, pt.X);
+            VERIFY_ARE_EQUAL(0.0f, pt.Y);
+
+            // Restoring Popup visibility while collapsing its Child must also report offscreen and empty bounds.
+            collapsedPopup->Visibility = xaml::Visibility::Visible;
+            collapsedPopup->Child->Visibility = xaml::Visibility::Collapsed;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(collapsedPeer->IsOffscreen());
+            const auto rect = collapsedPeer->GetBoundingRectangle();
+            const auto pt = collapsedPeer->GetClickablePoint();
+            VERIFY_ARE_EQUAL(0.0f, rect.Width);
+            VERIFY_ARE_EQUAL(0.0f, rect.Height);
+            VERIFY_ARE_EQUAL(0.0f, pt.X);
+            VERIFY_ARE_EQUAL(0.0f, pt.Y);
+            collapsedPopup->IsOpen = false;
+        });
+    }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Flyout

@@ -212,11 +212,10 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetBoundingRectangleCore(_Out_ wf
     {
         XRECTF_RB bounds = {};
 
-        IFC_RETURN(static_cast<CUIElement*>(spOwner.Cast<UIElement>()->GetHandle())->GetGlobalBoundsWithOptions(
-            &bounds,
-            false /* ignoreClipping */,
+        IFC_RETURN(CFrameworkElementAutomationPeer::GetOwnerGlobalBounds(
+            static_cast<CUIElement*>(spOwner.Cast<UIElement>()->GetHandle()),
             ignoreClippingOnScrollContentPresenters,
-            false /* useTargetInformation */));
+            &bounds));
 
         rect = ToXRectF(bounds);
     }
@@ -327,7 +326,9 @@ IFACEMETHODIMP FrameworkElementAutomationPeer::GetClickablePointCore(_Out_ wf::P
 
     IFC_RETURN(get_Owner(spOwner.GetAddressOf()));
 
-    IFC_RETURN(static_cast<CUIElement*>(spOwner.Cast<UIElement>()->GetHandle())->GetClickablePointRasterizedClient(&point));
+    IFC_RETURN(CFrameworkElementAutomationPeer::GetOwnerClickablePoint(
+        static_cast<CUIElement*>(spOwner.Cast<UIElement>()->GetHandle()),
+        &point));
 
     returnValue->X = point.x;
     returnValue->Y = point.y;
