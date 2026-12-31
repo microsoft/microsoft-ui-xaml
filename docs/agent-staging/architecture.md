@@ -86,7 +86,7 @@ URL switches every pipeline ([steps](pipelines.md#state-store-migration)). Phase
 | `culprit.py` | WI-44 | `probe_plan(window: list[StagingCommit], ranked: list[int]) -> list[int]`; `next_bisect(window, results: dict[str, str]) -> str or None`; `confirm(results: dict[str, str], window) -> dict` |
 | `suspect_rank.py` | WI-44 | `rank(data: dict) -> dict`: deterministic suspect order from build errors, failing tests, stacks and areas (`culprit-input` document); probe order only, never proof |
 | `revert.py` | WI-47, WI-48 | `dependents(window, culprits: set[int]) -> list[int]`; `plan_revert(window, culprits) -> dict`; `plan_rollback(window, lkg_sha) -> dict` |
-| `promotion.py` | WI-49, WI-52, WI-52a, WI-54 | `should_cut(state, lkg, open_promotion, now, owners) -> tuple[bool, str]`; `build_manifest(lkg, commits, main_reverts) -> dict`; `render_pr_body(manifest) -> str`; `classify_promotion_failure(jobs: list[dict], main_status: dict) -> str`; `on_promotion_failure(record, kind, now) -> tuple[dict, list[Action]]` |
+| `promotion.py` | WI-49, WI-52, WI-52a, WI-54 | `should_cut(state, lkg, open_promotion, now, owners) -> tuple[bool, str]`; `promoted_commits(commits, ejected) -> list[StagingCommit]` (no syncs, ejected or reverted-in-window PRs); `build_manifest(lkg, commits, main_reverts) -> dict`; `render_pr_body(manifest) -> str` (with a *Conflicts with main* section when the merge with `main` conflicts); `amend(...)` and `refresh(record, from_sha, to_sha, title, now)` (amendments); `classify_promotion_failure(jobs: list[dict], main_status: dict) -> str`; `on_promotion_failure(record, kind, now) -> tuple[dict, list[Action]]` |
 | `signoff.py` | WI-50 | `area_expert_signoff(changed_files, area_owners: dict, approvals: list[str], tier1_strict: bool) -> CheckVerdict` |
 | `monitor.py` | WI-52b | `monitor_step(pr: dict, runs: list[dict], record: dict, now) -> list[Action]`; `on_promotion_merged(number, merge_sha, parents) -> tuple[dict, list[Action]]` (records `mergedAs`; a merge commit with fewer than 2 parents alerts the pipeline owners) |
 | `notify.py` | WI-45 | `incident_notifications(incident, run, owners, area_tests) -> list[Notification]`; `ado_task_payload(incident, assignee, area_path, tags) -> list[dict]`; `teams_card(notification) -> dict`; `dedupe_key(incident, channel, stage) -> str` |
@@ -112,4 +112,17 @@ type-specific fields. Modules return actions; `cli.py` executes them through `cl
   timeout stays pending (spec §4.2).
 - Promotion: weekdays 08:00 IST from the newest promotable LKG, only if it was never cut and staging is not frozen; no overlapping promotion PRs; true merge by the pipeline
   identity (a pull-request-only ruleset bypass), while every other PR into `main` stays squash-only.
-- The monitor reruns failed promotion test jobs up to 2 times; it never pushes to the PR.
+- Promotion base and branch: the manifest is the first-parent window after the LKG of the last merged promotion
+  (merge base with `main` only as a fallback), without sync merges, ejected PRs and PRs reverted in the window. The
+  `promote/<ts>` branch is a merge commit (first parent the LKG, second the current `main` head), so the PR diff is
+  exactly what staging adds even when `main` and staging have several merge bases; on a conflict it is the LKG itself
+  in a draft PR that lists the conflicting files.
+- No empty promotions: `validation-finish` records an LKG whose merge into `main` changes nothing
+  (`git merge-tree --write-tree`, git >= 2.38; treated as promotable with a warning when unavailable) as not promotable
+  (`sync-only: no changes beyond main`); the cut re-checks against the current `main` and skips (and retires the LKG)
+  with `nothing to promote`.
+- Merge gates the ruleset bypass would skip: all review threads resolved (fail closed when unreadable) and every
+  `promotionRequiredChecks` check (pipeline-owners.json) present and successful; drafts are never merged.
+- The monitor reruns failed promotion test jobs up to 2 times. Its only push is the refresh of a conflicting promotion
+  PR with `main` (a fast-forward merge commit, at most one per poll), recorded as an automatic amendment that resets
+  approvals and requires a new validated run; a conflicting refresh notifies the pipeline owners and stops refreshing.

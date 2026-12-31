@@ -540,8 +540,10 @@ class ValidationFlowTests(unittest.TestCase):
         out = Path(self.tmp.name) / "probe.json"
         code, _ = self.cli("probe-plan", "--incident", incident_id, "--ranked", str(ranked), "--out", str(out))
         self.assertEqual(code, 0)
-        # The top suspect #722, its parent #721, then #723 (after the suspect; the failing head needs no probe).
-        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [second, first, third])
+        # The LKG first, then the top suspect #722, its parent #721, then #723 (after the suspect; the failing head
+        # needs no probe).
+        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]],
+                         [self.lkg, second, first, third])
 
     def test_probe_record_confirms_while_a_revert_is_pending_and_reevaluates(self):
         first = commit(self.repo, "src/a.cpp", "Change (#731)")
@@ -654,6 +656,115 @@ class ValidationFlowTests(unittest.TestCase):
         code, _ = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "WPF.N::Tests::A"))
         self.assertEqual(code, 0)
         self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [762])
+
+    def probe_legs(self, incident_id, sha, failures=(), ran=("T::x", "T::y")):
+        summary = Path(self.tmp.name) / f"legs-{sha[:7]}.json"
+        summary.write_text(json.dumps({"legs": {"x64fre": {"failures": list(failures)}}, "changeTestsRun": list(ran)}))
+        return self.cli("probe-record", "--incident", incident_id, "--sha", sha,
+                        "--result", "fail" if failures else "pass", "--tests-run", str(summary))
+
+    def failing_incident(self, run_id, failures):
+        parent = commit(self.repo, f"src/{run_id}a.cpp", f"Change (#{run_id}1)")
+        head = commit(self.repo, f"src/{run_id}b.cpp", f"Change (#{run_id}2)")
+        self.finish(self.plan(head)[0], run_id, x64={"bvt": "fail", "failures": failures})
+        return self.store.list("incidents")[0][0], parent, head
+
+    def test_a_failure_the_lkg_already_has_is_pre_existing_and_blames_no_pr(self):
+        same = {"test": "T::x", "arch": "x64fre", "signature": "img"}
+        incident_id, parent, _ = self.failing_incident(800, [same])
+        self.assertEqual(self.probe_legs(incident_id, parent, [same])[0], 0)
+        self.assertEqual(self.probe_legs(incident_id, self.lkg, [same])[0], 0)
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+        self.assertIn("fails the same way at the LKG", value["history"][-1]["reason"])
+        self.assertEqual(self.store.get("probes", incident_id).value, {})
+
+    def test_only_the_tests_the_lkg_passes_are_bisected(self):
+        old = {"test": "T::x", "arch": "x64fre", "signature": "img"}
+        new = {"test": "T::y", "arch": "x64fre", "signature": "crash"}
+        incident_id, parent, _ = self.failing_incident(810, [old, new])
+        self.probe_legs(incident_id, self.lkg, [old])
+        out = Path(self.tmp.name) / "probe-810.json"
+        self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        plan = json.loads(out.read_text())
+        self.assertEqual((plan["preExisting"], plan["probes"][0]["tests"]), (["T::x"], ["T::y"]))
+        # The parent still fails T::x (pre-existing) but passes T::y: the head's PR is the culprit.
+        self.assertEqual(self.probe_legs(incident_id, parent, [old])[0], 0)
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [8102])
+
+    def test_a_probe_failing_for_another_reason_is_not_a_reproduction(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(820, [failure])
+        self.probe_legs(incident_id, self.lkg)
+        self.probe_legs(incident_id, parent, [dict(failure, signature="timeout")])
+        self.assertEqual(self.store.get("probes", incident_id).value, {parent: "different-failure"})
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+
+    def test_a_reproduced_failure_counts_when_another_failing_test_did_not_run(self):
+        crash = {"test": "T::x", "arch": "x64fre", "signature": "crash"}
+        other = {"test": "T::y", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(840, [crash, other])
+        # T::x crashes the host again, so T::y never runs: still a reproduction.
+        self.assertEqual(self.probe_legs(incident_id, parent, [crash], ran=("T::x",))[0], 0)
+        self.assertEqual(self.store.get("probes", incident_id).value, {parent: "fail"})
+        # A pass still needs every failing test to have run.
+        code, _ = self.probe_legs(incident_id, self.lkg, (), ran=("T::x",))
+        self.assertEqual(code, 0)  # the LKG's outcomes are kept as evidence, never as a window result
+        code, _ = self.probe_legs(incident_id, parent, (), ran=("T::x",))
+        self.assertEqual(code, 1)
+
+    def test_a_pr_is_not_blamed_when_the_lkg_fails_differently(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(850, [failure])
+        self.probe_legs(incident_id, self.lkg)
+        self.probe_legs(incident_id, parent, [failure])
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [8501])
+        self.probe_legs(incident_id, self.lkg, [dict(failure, signature="timeout")])
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+
+    def test_a_one_pr_window_is_not_blamed_without_a_passing_lkg_probe(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        head = commit(self.repo, "src/a.cpp", "Change (#861)")
+        self.finish(self.plan(head)[0], 860, x64={"bvt": "fail", "failures": [failure]})
+        incident_id = self.store.list("incidents")[0][0]
+
+        def verdict():
+            value = self.store.get("incidents", incident_id).value
+            return value["state"], value["culprits"]
+
+        def planned():
+            out = Path(self.tmp.name) / "probe-860.json"
+            self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+            return [p["sha"] for p in json.loads(out.read_text())["probes"]]
+
+        # The head reproduces, but the LKG has no result yet (still running, or lost to infrastructure).
+        _, text = self.probe_legs(incident_id, head, [failure])
+        self.assertEqual(verdict(), ("unconfirmed", []))
+        self.assertIn('"lkgResult": "not-run"', text)
+        self.assertEqual(planned(), [self.lkg])
+        # An LKG that doesn't build never ran the tests: kept as evidence and not queued again.
+        code, text = self.cli("probe-record", "--incident", incident_id, "--sha", self.lkg, "--result", "unbuildable")
+        self.assertEqual((code, verdict()), (0, ("unconfirmed", [])))
+        self.assertIn('"lkgResult": "unbuildable"', text)
+        self.assertEqual(self.store.get("probes", incident_id).value, {head: "fail", self.lkg: "unbuildable"})
+        self.assertEqual(planned(), [])
+        # A later probe of the LKG that runs the tests replaces it.
+        self.probe_legs(incident_id, self.lkg)
+        self.assertEqual(verdict(), ("culprit-confirmed", [861]))
+
+    def test_a_new_failure_while_frozen_gets_its_own_culprit_search(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#831)")
+        self.finish(self.plan(head)[0], 830, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        head = commit(self.repo, "src/b.cpp", "Change (#832)")
+        self.finish(self.plan(head)[0], 831, x64={"bvt": "fail", "failures": [{"test": "T::other", "arch": "x64fre"}]})
+        incidents = sorted(k for k, _ in self.store.list("incidents"))
+        self.assertEqual(len(incidents), 2)
+        queued = [c[1][2]["incidentId"] for c in self.ado.calls if c[0] == "queue_build"]
+        self.assertEqual(sorted(queued), incidents)
+        run = self.store.get("runs", "831").value
+        self.assertNotIn("revert", [a["type"] for a in run.get("pendingActions", [])])
 
     def test_probe_record_decides_on_the_window_of_the_run_the_incident_tracks_now(self):
         parent = commit(self.repo, "src/a.cpp", "Change (#771)")
@@ -866,6 +977,21 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("Approvals after amendment 1: 0/2", status)
         self.assertIn("### Amendments", status)
 
+    def test_amend_lists_only_commits_since_the_accepted_head(self):
+        # The cut merged main into the branch (h1): comparing with the LKG would list main's commits too.
+        self.stopped_promotion()
+        self.store.update("promotions", "promote/a", lambda v: dict(v, expectedHeadSha="h1"))
+
+        def compare(base, head):
+            shas = {"l1": ["main1", "h1", "c1"], "h1": ["c1"]}[base]
+            return {"status": "ahead", "behind_by": 0,
+                    "commits": [{"sha": s, "commit": {"message": s, "author": {"name": "Dev"}}} for s in shas]}
+
+        self.github.compare = compare
+        self.assertEqual(self.amend(), "done")
+        amendment = self.store.get("promotions", "promote/a").value["amendments"][-1]
+        self.assertEqual((amendment["fromSha"], [c["sha"] for c in amendment["commits"]]), ("h1", ["c1"]))
+
     def test_amend_rejects_heads_not_built_on_the_lkg_and_other_prs(self):
         self.stopped_promotion()
         self.github.compare = lambda base, head: {"status": "diverged", "behind_by": 2, "ahead_by": 1, "commits": []}
@@ -1045,6 +1171,40 @@ class PromotionReviewerTests(unittest.TestCase):
         self.assertEqual(cli.promotion_reviewers(commits, area_owners, exclude={"coredev"}),
                          ["Shared", "navdev"])
 
+    def test_authors_come_from_the_trailer_and_the_staging_pr_without_bots_or_the_automation(self):
+        from agentstaging.models import StagingCommit
+
+        class GitHub:
+            def get_pr(self, number):
+                if number == 3:
+                    raise RuntimeError("404")
+                return {"user": {"login": {1: "Dev-A", 2: "copilot-swe-agent[bot]", 4: "automation"}[number]}}
+
+        commits = [StagingCommit(sha="1", pr=1, owner="dev-a"), StagingCommit(sha="2", pr=2, owner="dev-b"),
+                   StagingCommit(sha="3", pr=3, owner="dev-c"), StagingCommit(sha="4", pr=4),
+                   StagingCommit(sha="5", pr=0)]
+        self.assertEqual(cli.promotion_authors(GitHub(), commits, exclude={"Automation"}),
+                         {1: ["dev-a"], 2: ["dev-b"], 3: ["dev-c"]})
+        self.assertEqual(cli.promotion_authors(None, commits), {1: ["dev-a"], 2: ["dev-b"], 3: ["dev-c"]})
+
+    def test_authors_are_requested_first_but_leave_room_for_area_experts(self):
+        authors = [f"a{i}" for i in range(12)]
+        picked = cli.promotion_review_requests(authors, ["A0", "e1", "e2", "e3", "e4", "e5", "e6"])
+        self.assertEqual(picked, authors[:10] + ["e1", "e2", "e3", "e4", "e5"])
+
+    def test_a_refused_reviewer_does_not_block_the_others(self):
+        class GitHub:
+            requested = []
+
+            def request_reviewers(self, number, reviewers):
+                if "outsider" in reviewers:
+                    raise RuntimeError("422 not a collaborator")
+                self.requested += reviewers
+
+        github = GitHub()
+        cli._request_promotion_reviewers(github, 9, ["dev-a", "outsider", "expert"])
+        self.assertEqual(github.requested, ["dev-a", "expert"])
+
 
 class ReviewPrepareTests(unittest.TestCase):
     def test_request_matches_cortex_contract(self):
@@ -1167,6 +1327,231 @@ class SyncMainTests(unittest.TestCase):
             env = cli._git_env()
         self.assertEqual(env["GIT_AUTHOR_NAME"], cli.DEFAULT_GIT_NAME)
         self.assertEqual(env["GIT_COMMITTER_EMAIL"], "sync-bot@users.noreply.github.com")
+
+
+TUESDAY_0900_IST = datetime(2026, 12, 15, 3, 30, tzinfo=timezone.utc)
+
+
+class PromotionBranchTests(unittest.TestCase):
+    """promotion-cut, validation-finish and the monitor's refresh against a local origin (main and staging)."""
+
+    cli = ValidationFlowTests.cli
+    plan = ValidationFlowTests.plan
+    finish = ValidationFlowTests.finish
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.repo, self.origin, self.state_dir = root / "repo", root / "origin.git", root / "state"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", cli.MAIN_BRANCH)
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        self.base = commit(self.repo, "shared.txt", "base")
+        git(self.repo, "branch", cli.STAGING_BRANCH)
+        git(root, "init", "-q", "--bare", str(self.origin))
+        git(self.repo, "remote", "add", "origin", str(self.origin))
+        git(self.repo, "push", "-q", "origin", cli.MAIN_BRANCH, cli.STAGING_BRANCH)
+        self.store = FileStore(self.state_dir)
+        self.store.create("state", "pipeline", PipelineState().to_dict())
+        env = {"AGENT_STAGING_GIT_DIR": str(self.repo), "GITHUB_STEP_SUMMARY": ""}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.github, self.ado, self.teams = Recorder(), Recorder(), Recorder()
+        clients = mock.patch.object(cli, "_clients", return_value=(self.github, self.ado, self.teams))
+        clients.start()
+        self.addCleanup(clients.stop)
+
+    def on(self, branch, path, subject, body=""):
+        git(self.repo, "checkout", "-q", branch)
+        sha = commit(self.repo, path, subject, body)
+        git(self.repo, "push", "-q", "origin", branch)
+        return sha
+
+    def merge(self, into, other, subject):
+        git(self.repo, "checkout", "-q", into)
+        git(self.repo, "merge", "-q", "--no-ff", "-m", subject, other)
+        git(self.repo, "push", "-q", "origin", into)
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def lkg(self, sha, stamp):
+        tag = f"staging-lkg/{stamp}"
+        self.store.create("lkg", tag, {"sha": sha, "tag": tag, "runId": stamp, "prs": [],
+                                       "createdAt": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T00:00:00Z"})
+        return tag
+
+    def promoted(self, lkg_sha):
+        self.store.create("promotions", "promote/old", {"pr": 500, "state": "merged", "lkgSha": lkg_sha,
+                                                        "openedAt": "2026-12-01T03:00:00Z",
+                                                        "mergedAt": "2026-12-02T03:00:00Z"})
+
+    def cut(self):
+        with mock.patch.object(cli, "now_utc", return_value=TUESDAY_0900_IST):
+            return self.cli("promotion-cut")
+
+    def opened(self):
+        return [c for c in self.github.calls if c[0] == "create_pr"]
+
+    def open_promotion(self):
+        key, stored = next((k, s) for k, s in self.store.list("promotions") if s.value["state"] == "open")
+        return key, stored.value
+
+    def origin_head(self, branch):
+        out = git(self.repo, "ls-remote", "origin", f"refs/heads/{branch}")
+        self.assertTrue(out, f"{branch} was not pushed")
+        return out.split()[0]
+
+    def test_manifest_lists_only_staging_prs_since_the_last_promoted_lkg(self):
+        self.on(cli.STAGING_BRANCH, "a.txt", "A (#101)")
+        lkg1 = git(self.repo, "rev-parse", cli.STAGING_BRANCH)
+        self.lkg(lkg1, "20261201-0000")
+        self.on(cli.MAIN_BRANCH, "m1.txt", "Main one (#900)")
+        # Sync before the promotion merged, then the promotion's true merge: main and staging criss-cross.
+        self.merge(cli.STAGING_BRANCH, cli.MAIN_BRANCH, "Merge main into staging/agentic_signoff (1 commits)")
+        self.merge(cli.MAIN_BRANCH, lkg1, "Merge pull request #500 from promote/old")
+        self.promoted(lkg1)
+        main_head = self.on(cli.MAIN_BRANCH, "m2.txt", "Main two (#901)")
+        self.on(cli.STAGING_BRANCH, "b.txt", "B (#102)", "PR-Owner: @dev-b")
+        self.on(cli.STAGING_BRANCH, "c.txt", "C (#103)")
+        git(self.repo, "revert", "--no-edit", "HEAD")
+        git(self.repo, "commit", "-q", "--amend", "-m", 'Revert "C (#103)" (#104)')
+        git(self.repo, "push", "-q", "origin", cli.STAGING_BRANCH)
+        lkg2 = git(self.repo, "rev-parse", "HEAD")
+        tag2 = self.lkg(lkg2, "20261214-0000")
+
+        code, out = self.cut()
+        self.assertEqual(code, 0, out)
+        key, promo = self.open_promotion()
+        self.assertEqual([p["pr"] for p in promo["manifest"]["prs"]], [102])
+        self.assertEqual(promo["authors"], ["dev-b"])
+        self.assertEqual(promo["manifest"]["title"], "[Agent batch] 2026-12-14: B (#102)")
+        requested = [c[1] for c in self.github.calls if c[0] == "request_reviewers"]
+        self.assertEqual(requested[0][1][0], "dev-b")
+        notes = [c[1] for c in self.github.calls if c[0] == "create_comment"]
+        self.assertEqual([n[0] for n in notes], [102])
+        self.assertTrue(notes[0][1].startswith("@dev-b your change #102 is included in promotion PR #1 "))
+        head = self.origin_head(key)
+        self.assertEqual(git(self.repo, "rev-list", "--parents", "-n", "1", head).split()[1:], [lkg2, main_head])
+        self.assertEqual(git(self.repo, "log", "-1", "--format=%s", head), f"Merge main into promotion of {tag2}")
+        self.assertEqual((promo["expectedHeadSha"], promo["lkgSha"]), (head, lkg2))
+        git(self.repo, "fetch", "-q", "origin")
+        self.assertEqual(git(self.repo, "diff", "--name-only", main_head, head).split(), ["b.txt"])
+        _, _, kwargs = self.opened()[0]
+        self.assertEqual((kwargs["head"], kwargs["base"], kwargs.get("draft", False)), (key, cli.MAIN_BRANCH, False))
+        self.assertNotIn("create_ref", [c[0] for c in self.github.calls])
+
+    def sync_only_lkg(self):
+        self.on(cli.STAGING_BRANCH, "a.txt", "A (#101)")
+        lkg1 = git(self.repo, "rev-parse", cli.STAGING_BRANCH)
+        self.merge(cli.MAIN_BRANCH, lkg1, "Merge pull request #500 from promote/old")
+        self.on(cli.MAIN_BRANCH, "m1.txt", "Main one (#900)")
+        return lkg1, self.merge(cli.STAGING_BRANCH, cli.MAIN_BRANCH,
+                                "Merge main into staging/agentic_signoff (2 commits)")
+
+    def test_cut_skips_and_retires_an_lkg_that_adds_nothing_to_main(self):
+        lkg1, synced = self.sync_only_lkg()
+        self.promoted(lkg1)
+        tag = self.lkg(synced, "20261214-0000")
+        code, out = self.cut()
+        self.assertEqual(code, 0)
+        self.assertIn(f"nothing to promote: {tag} adds no changes to main", out)
+        self.assertEqual(self.opened(), [])
+        record = self.store.get("lkg", tag).value
+        self.assertEqual((record["promotable"], record["notPromotableReason"]),
+                         (False, f"nothing to promote: {tag} adds no changes to main"))
+
+    def test_green_sync_only_run_creates_a_non_promotable_lkg(self):
+        lkg1, synced = self.sync_only_lkg()
+        self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=lkg1))
+        plan_path, _ = self.plan(synced)
+        self.assertEqual(self.finish(plan_path, 1)[0], 0)
+        (_, stored), = self.store.list("lkg")
+        self.assertEqual((stored.value["sha"], stored.value["promotable"], stored.value["notPromotableReason"]),
+                         (synced, False, "sync-only: no changes beyond main"))
+        self.assertEqual(PipelineState.from_dict(self.store.get("state", "pipeline").value).lkgSha, synced)
+        head = self.on(cli.STAGING_BRANCH, "b.txt", "B (#102)")
+        plan_path, _ = self.plan(head)
+        self.assertEqual(self.finish(plan_path, 2)[0], 0)
+        self.assertTrue(next(s.value for _, s in self.store.list("lkg") if s.value["sha"] == head)["promotable"])
+
+    def conflicting_cut(self):
+        self.on(cli.STAGING_BRANCH, "shared.txt", "Staging edit (#101)")
+        lkg = git(self.repo, "rev-parse", cli.STAGING_BRANCH)
+        self.lkg(lkg, "20261214-0000")
+        self.on(cli.MAIN_BRANCH, "shared.txt", "Main edit (#900)")
+        self.assertEqual(self.cut()[0], 0)
+        return lkg
+
+    def test_conflict_with_main_opens_a_draft_on_the_lkg_that_is_never_merged(self):
+        lkg = self.conflicting_cut()
+        key, promo = self.open_promotion()
+        self.assertEqual((self.origin_head(key), promo["expectedHeadSha"]), (lkg, lkg))
+        _, _, kwargs = self.opened()[0]
+        self.assertTrue(kwargs["draft"])
+        self.assertIn("### Conflicts with main", kwargs["body"])
+        self.assertIn("- `shared.txt`", kwargs["body"])
+        self.assertIn("/promotion amend <reason>", kwargs["body"])
+        self.assertEqual(promo["conflictsWithMain"], ["shared.txt"])
+
+        self.github.get_pr = lambda number: {"number": 1, "state": "open", "merged": False, "draft": True,
+                                             "mergeable": False, "mergeable_state": "dirty",
+                                             "head": {"sha": lkg, "ref": key}, "merge_commit_sha": "m1"}
+        self.github.list_approval_reviews = lambda number: [{"login": "a"}, {"login": "b"}]
+        self.github.list_check_conclusions = lambda sha: {"license/cla": "success",
+                                                          "WinUI-GitHub-PR (OneBranch)": "success"}
+        self.github.unresolved_review_threads = lambda number: 0
+        with mock.patch.object(cli, "now_utc", return_value=TUESDAY_0900_IST):
+            self.assertEqual(self.cli("promotion-monitor")[0], 0)
+        self.assertNotIn("merge_pr", [c[0] for c in self.github.calls])
+        self.assertEqual(self.origin_head(key), lkg, "a draft with known conflicts is not refreshed")
+        self.assertEqual([c for c in self.teams.calls if c[0] == "post_card"], [])
+
+    def monitor_conflicting(self, key, head):
+        self.github.get_pr = lambda number: {"number": 1, "state": "open", "merged": False, "draft": False,
+                                             "mergeable": False, "mergeable_state": "dirty", "body": "Manifest",
+                                             "head": {"sha": head, "ref": key}, "merge_commit_sha": None}
+        self.github.list_approval_reviews = lambda number: []
+        self.github.list_check_conclusions = lambda sha: {}
+        with mock.patch.object(cli, "now_utc", return_value=datetime(2026, 12, 15, 6, 0, tzinfo=timezone.utc)):
+            self.assertEqual(self.cli("promotion-monitor")[0], 0)
+
+    def test_monitor_refreshes_a_conflicting_promotion_with_main_as_an_amendment(self):
+        self.on(cli.STAGING_BRANCH, "a.txt", "A (#101)")
+        self.lkg(git(self.repo, "rev-parse", cli.STAGING_BRANCH), "20261214-0000")
+        self.assertEqual(self.cut()[0], 0)
+        key, promo = self.open_promotion()
+        first = promo["expectedHeadSha"]
+        main_head = self.on(cli.MAIN_BRANCH, "m2.txt", "Main two (#901)")
+        self.monitor_conflicting(key, first)
+        head = self.origin_head(key)
+        self.assertEqual(git(self.repo, "rev-list", "--parents", "-n", "1", head).split()[1:], [first, main_head])
+        promo = self.store.get("promotions", key).value
+        self.assertEqual((promo["expectedHeadSha"], promo["amendedAt"]), (head, "2026-12-15T06:00:00Z"))
+        amendment = promo["amendments"][-1]
+        self.assertEqual((amendment["actor"], amendment["reason"], amendment["fromSha"], amendment["toSha"]),
+                         ("promotion-monitor", "refresh with main", first, head))
+        body = next(c[1][1] for c in self.github.calls if c[0] == "update_pr_body")
+        self.assertIn("refresh with main", body)
+        self.assertNotIn("merge_pr", [c[0] for c in self.github.calls])
+
+    def test_monitor_refresh_conflict_notifies_owners_once_and_stops_refreshing(self):
+        self.on(cli.STAGING_BRANCH, "a.txt", "A (#101)")
+        self.lkg(git(self.repo, "rev-parse", cli.STAGING_BRANCH), "20261214-0000")
+        self.assertEqual(self.cut()[0], 0)
+        key, promo = self.open_promotion()
+        first = promo["expectedHeadSha"]
+        self.on(cli.MAIN_BRANCH, "a.txt", "Main edits a (#902)")
+        self.monitor_conflicting(key, first)
+        self.assertEqual(self.origin_head(key), first)
+        promo = self.store.get("promotions", key).value
+        self.assertEqual((promo["refreshStopped"], promo.get("amendments")), (True, None))
+        cards = [json.dumps(c[1]) for c in self.teams.calls if c[0] == "post_card"]
+        self.assertEqual(len(cards), 1)
+        self.assertIn("a.txt", cards[0])
+        self.monitor_conflicting(key, first)
+        self.assertEqual(len([c for c in self.teams.calls if c[0] == "post_card"]), 1)
 
 
 if __name__ == "__main__":
