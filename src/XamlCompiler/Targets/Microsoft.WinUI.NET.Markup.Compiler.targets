@@ -90,4 +90,79 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </ItemGroup>
   </Target>
 
+  <!--
+    With MSIX tooling, IncludeProjectPriFile is only set by GetPriOutputs during a build, so a pack that skips the build
+    (the NoBuild option of dotnet pack) leaves out the library's .pri, and apps can't find its XAML at ms-appx:///<Library>/.
+    Only when the XBF is embedded in the DLL: loose .xbf files aren't packed, so their .pri would break the app build.
+    A project that already packs a file at the .pri's package path (lib/<tfm>/<name>.pri) keeps its own file. This runs
+    before NuGet's _GetBuildOutputFilesWithTfm (after its TargetsForTfmSpecificBuildOutput targets), so it sees every other
+    build-output item.
+  -->
+  <Target Name="AddWinUIPriToNugetPackage"
+          BeforeTargets="_GetBuildOutputFilesWithTfm"
+          Condition="'$(OutputType)'=='Library' and '$(EnableMsixTooling)'=='true' and '$(DesignTimeBuild)'!='true'
+                     and '$(IncludeBuildOutput)'=='true' and '$(DisableEmbeddedXbf)'!='true'
+                     and '$(IncludeProjectPriFile)'=='' and $([System.IO.File]::Exists('$(ProjectPriFullPath)'))">
+    <PropertyGroup>
+      <_WinUIPriPackagePathPattern>(?i)^$([System.Text.RegularExpressions.Regex]::Escape($(BuildOutputTargetFolder.Replace('\','/').Trim('/'))))/[^/]+/$([System.Text.RegularExpressions.Regex]::Escape('$(ProjectPriFileName)'))$</_WinUIPriPackagePathPattern>
+    </PropertyGroup>
+    <!--
+      The project's own pack items (the item types and Pack conditions of NuGet's _GetPackageFiles), with the package path
+      NuGet gives them: like NuGet's pack task, a PackagePath whose extension differs from the file's is a folder.
+    -->
+    <ItemGroup Condition="'$(IncludeContentInPack)'=='true'">
+      <_WinUIProjectPackFile Include="@(None)" Condition="'%(None.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(Content)" Condition="'%(Content.Pack)'!='false'" />
+      <_WinUIProjectPackFile Include="@(Compile)" Condition="'%(Compile.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(EmbeddedResource)" Condition="'%(EmbeddedResource.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(ApplicationDefinition)" Condition="'%(ApplicationDefinition.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(Page)" Condition="'%(Page.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(Resource)" Condition="'%(Resource.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(SplashScreen)" Condition="'%(SplashScreen.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(DesignData)" Condition="'%(DesignData.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(DesignDataWithDesignTimeCreatableTypes)" Condition="'%(DesignDataWithDesignTimeCreatableTypes.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(CodeAnalysisDictionary)" Condition="'%(CodeAnalysisDictionary.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(AndroidAsset)" Condition="'%(AndroidAsset.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(AndroidResource)" Condition="'%(AndroidResource.Pack)'=='true'" />
+      <_WinUIProjectPackFile Include="@(BundleResource)" Condition="'%(BundleResource.Pack)'=='true'" />
+      <!-- One item per destination: NuGet splits PackagePath on ';' and trims each entry. -->
+      <_WinUIProjectPackDestination Include="%(_WinUIProjectPackFile.PackagePath)" Condition="'%(_WinUIProjectPackFile.PackagePath)'!=''">
+        <_WinUISourceFileName>%(_WinUIProjectPackFile.Filename)%(_WinUIProjectPackFile.Extension)</_WinUISourceFileName>
+        <_WinUISourceExtension>%(_WinUIProjectPackFile.Extension)</_WinUISourceExtension>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination>
+        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackDestination.Identity)').Replace('\','/').TrimStart('/'))</_WinUIPackageFile>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination>
+        <_WinUIPackageFileExtension>$([System.IO.Path]::GetExtension('%(_WinUIProjectPackDestination._WinUIPackageFile)'))</_WinUIPackageFileExtension>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination Condition="'%(_WinUIProjectPackDestination._WinUISourceExtension)'=='' or '%(_WinUIProjectPackDestination._WinUIPackageFileExtension)'!='%(_WinUIProjectPackDestination._WinUISourceExtension)'">
+        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackDestination._WinUIPackageFile)').TrimEnd('/'))/%(_WinUIProjectPackDestination._WinUISourceFileName)</_WinUIPackageFile>
+      </_WinUIProjectPackDestination>
+      <_WinUIPriPackedByProject Include="@(_WinUIProjectPackDestination)"
+                                Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WinUIPackageFile)', '$(_WinUIPriPackagePathPattern)'))" />
+    </ItemGroup>
+    <!--
+      Build output NuGet's _GetBuildOutputFilesWithTfm will pack: its output groups (already run as its dependencies) and
+      BuildOutputInPackage. Like NuGet's pack task, the package path is TargetPath, or else the file name of FinalOutputPath
+      or of the item.
+    -->
+    <ItemGroup>
+      <_WinUIBuildOutputFile Include="@(BuiltProjectOutputGroupOutput);@(DocumentationProjectOutputGroupOutput);@(SatelliteDllsProjectOutputGroupOutput);@(_PathToPriFile);@(BuildOutputInPackage)" />
+      <_WinUIBuildOutputFile>
+        <_WinUIPackageFile>%(_WinUIBuildOutputFile.TargetPath)</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIBuildOutputFile Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'=='' and '%(_WinUIBuildOutputFile.FinalOutputPath)'!=''">
+        <_WinUIPackageFile>$([System.IO.Path]::GetFileName('%(_WinUIBuildOutputFile.FinalOutputPath)'))</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIBuildOutputFile Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'==''">
+        <_WinUIPackageFile>%(_WinUIBuildOutputFile.Filename)%(_WinUIBuildOutputFile.Extension)</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIPriPackedByProject Include="@(_WinUIBuildOutputFile)" Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'=='$(ProjectPriFileName)'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_WinUIPriPackedByProject)'==''">
+      <BuildOutputInPackage Include="$(ProjectPriFullPath)" TargetPath="$(ProjectPriFileName)" FinalOutputPath="$(ProjectPriFullPath)"/>
+    </ItemGroup>
+  </Target>
+
 </Project>
