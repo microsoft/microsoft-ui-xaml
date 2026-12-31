@@ -172,6 +172,11 @@ namespace DirectUI
             _In_ wfc::IObservableVector<xaml_controls::ICommandBarElement*>* pSender,
             _In_ wfc::IVectorChangedEventArgs* pArgs);
 
+        _Check_return_ HRESULT TryApplySecondaryCommandChangeToDynamicCommands(
+            wfc::CollectionChange change,
+            UINT32 changeIndex,
+            _Out_ bool* applied);
+
         _Check_return_ HRESULT OnSecondaryItemsControlLoaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs);
 
         _Check_return_ HRESULT OnOverflowContentRootSizeChanged(_In_ IInspectable* pSender, _In_ xaml::ISizeChangedEventArgs* pArgs);

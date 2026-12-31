@@ -1897,13 +1897,19 @@ CommandBar::OnSecondaryCommandsChanged(
     _In_ wfc::IVectorChangedEventArgs* pArgs
     )
 {
-    IFC_RETURN(ResetDynamicCommands());
-
     wfc::CollectionChange change = wfc::CollectionChange_Reset;
     IFC_RETURN(pArgs->get_CollectionChange(&change));
 
     UINT32 changeIndex = 0;
     IFC_RETURN(pArgs->get_Index(&changeIndex));
+
+    bool updatedIncrementally = false;
+    IFC_RETURN(TryApplySecondaryCommandChangeToDynamicCommands(change, changeIndex, &updatedIncrementally));
+
+    if (!updatedIncrementally)
+    {
+        IFC_RETURN(ResetDynamicCommands());
+    }
 
     IFC_RETURN(SetOverflowStyleParams());
 
@@ -1932,6 +1938,125 @@ CommandBar::OnSecondaryCommandsChanged(
     IFC_RETURN(UpdateVisualState());
     IFC_RETURN(UpdateTemplateSettings());
 
+    return S_OK;
+}
+
+// While no primary command has moved into the overflow, the dynamic secondary collection (the overflow
+// ItemsControl's items) is the same list as SecondaryCommands. In that case apply a single insert, removal or
+// replacement to it directly, instead of having ResetDynamicCommands clear and re-add every primary and
+// secondary command, which makes adding N secondary commands cost O(N^2) ItemsControl work.
+_Check_return_ HRESULT
+CommandBar::TryApplySecondaryCommandChangeToDynamicCommands(
+    wfc::CollectionChange change,
+    UINT32 changeIndex,
+    _Out_ bool* applied)
+{
+    *applied = false;
+
+    if (m_SecondaryCommandStartIndex != 0 || change == wfc::CollectionChange_Reset)
+    {
+        return S_OK;
+    }
+
+    // ResetDynamicCommands also rebuilds the dynamic primary list, which restores a primary separator that was
+    // trimmed without moving any primary command into the overflow. Only skip it while that list is complete.
+    UINT32 primaryItemsCount = 0;
+    UINT32 dynamicPrimaryItemsCount = 0;
+    IFC_RETURN(m_tpPrimaryCommands->get_Size(&primaryItemsCount));
+    IFC_RETURN(m_tpDynamicPrimaryCommands->get_Size(&dynamicPrimaryItemsCount));
+    if (dynamicPrimaryItemsCount != primaryItemsCount)
+    {
+        return S_OK;
+    }
+
+    UINT32 secondaryItemsCount = 0;
+    UINT32 dynamicSecondaryItemsCount = 0;
+    IFC_RETURN(m_tpSecondaryCommands->get_Size(&secondaryItemsCount));
+    IFC_RETURN(m_tpDynamicSecondaryCommands->get_Size(&dynamicSecondaryItemsCount));
+
+    switch (change)
+    {
+    case wfc::CollectionChange_ItemInserted:
+    {
+        if (dynamicSecondaryItemsCount + 1 != secondaryItemsCount || changeIndex > dynamicSecondaryItemsCount)
+        {
+            return S_OK;
+        }
+        break;
+    }
+
+    case wfc::CollectionChange_ItemRemoved:
+    {
+        if (dynamicSecondaryItemsCount != secondaryItemsCount + 1 || changeIndex >= dynamicSecondaryItemsCount)
+        {
+            return S_OK;
+        }
+        break;
+    }
+
+    case wfc::CollectionChange_ItemChanged:
+    {
+        if (dynamicSecondaryItemsCount != secondaryItemsCount || changeIndex >= dynamicSecondaryItemsCount)
+        {
+            return S_OK;
+        }
+        break;
+    }
+
+    default:
+        return S_OK;
+    }
+
+    // As in ResetDynamicCommands: the change can show the More button and move a focused primary command into the
+    // overflow on the next measure, and the arrange-time restore needs the focused command saved first.
+    IFC_RETURN(StoreFocusedCommandBarElement());
+
+    switch (change)
+    {
+    case wfc::CollectionChange_ItemInserted:
+    {
+        ctl::ComPtr<xaml_controls::ICommandBarElement> element;
+        IFC_RETURN(m_tpSecondaryCommands->GetAt(changeIndex, &element));
+
+        // Set the overflow style before the element enters the overflow ItemsControl (see InsertTransitionPrimaryCommandIntoOverflow).
+        IFC_RETURN(SetOverflowStyleUsage(element.Get(), true /*isItemInOverflow*/));
+        IFC_RETURN(m_tpDynamicSecondaryCommands->InsertAt(changeIndex, element.Get()));
+        break;
+    }
+
+    case wfc::CollectionChange_ItemRemoved:
+    {
+        IFC_RETURN(m_tpDynamicSecondaryCommands->RemoveAt(changeIndex));
+        break;
+    }
+
+    case wfc::CollectionChange_ItemChanged:
+    {
+        ctl::ComPtr<xaml_controls::ICommandBarElement> element;
+        IFC_RETURN(m_tpSecondaryCommands->GetAt(changeIndex, &element));
+
+        // SetAt is carried out as InsertAt + RemoveAt, whose own notifications usually already put the new element in place.
+        ctl::ComPtr<xaml_controls::ICommandBarElement> dynamicElement;
+        IFC_RETURN(m_tpDynamicSecondaryCommands->GetAt(changeIndex, &dynamicElement));
+
+        IFC_RETURN(SetOverflowStyleUsage(element.Get(), true /*isItemInOverflow*/));
+        if (dynamicElement.Get() != element.Get())
+        {
+            IFC_RETURN(m_tpDynamicSecondaryCommands->RemoveAt(changeIndex));
+            IFC_RETURN(m_tpDynamicSecondaryCommands->InsertAt(changeIndex, element.Get()));
+        }
+        break;
+    }
+
+    default:
+        break;
+    }
+
+    // As in ResetDynamicCommands: refresh the template settings (OverflowContentHeight among them) before
+    // OnSecondaryCommandsChanged updates the visual state, which picks the overflow's open direction from them.
+    IFC_RETURN(UpdateTemplateSettings());
+
+    *applied = true;
     return S_OK;
 }
 
