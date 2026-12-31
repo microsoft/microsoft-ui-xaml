@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.System;
 
 namespace MUXControlsTestApp
 {
@@ -85,6 +86,23 @@ namespace MUXControlsTestApp
         {
             KeyHandlingRating.HandlePreviewKeyDown = HandlePreviewKeyDownCheckBox.IsChecked == true;
             KeyHandlingRating.HandleKeyDown = HandleKeyDownCheckBox.IsChecked == true;
+        }
+
+        private int _shortcutRatingParentKeyDownCount;
+
+        private void OnShortcutRatingParentKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case VirtualKey.Left:
+                case VirtualKey.Right:
+                case VirtualKey.Up:
+                case VirtualKey.Down:
+                case VirtualKey.Home:
+                case VirtualKey.End:
+                    ShortcutRatingParentKeyDown.Text = $"{++_shortcutRatingParentKeyDownCount}:{e.Key}";
+                    break;
+            }
         }
 
         private static DependencyObject FindDescendantByName(DependencyObject root, string name)

@@ -42,5 +42,13 @@
         <CheckBox x:Name="HandleKeyDownCheckBox" Content="Handle KeyDown before the rating"
             AutomationProperties.AutomationId="HandleKeyDownCheckBox"
             Checked="OnHandleKeysChanged" Unchecked="OnHandleKeysChanged"/>
+
+        <!-- The panel's KeyDown handler reports the arrow, Home and End keys that the rating leaves unhandled. -->
+        <StackPanel KeyDown="OnShortcutRatingParentKeyDown">
+            <muxcontrols:RatingControl x:Name="ShortcutRating" MaxRating="5" Value="3"
+                AutomationProperties.AutomationId="ShortcutRating"/>
+        </StackPanel>
+        <TextBlock x:Name="ShortcutRatingParentKeyDown" Text="none"
+            AutomationProperties.AutomationId="ShortcutRatingParentKeyDown"/>
     </StackPanel>
 </local:TestPage>

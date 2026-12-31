@@ -981,7 +981,15 @@ void RatingControl::OnKeyDown(winrt::KeyRoutedEventArgs const& eventArgs)
         return;
     }
 
-    if (!IsReadOnly())
+    // Leave Alt, Ctrl and Windows key combinations, such as Alt+Left for Back, to the app.
+    const auto isKeyDown = [](winrt::VirtualKey modifier)
+    {
+        return (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(modifier) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    };
+    const bool isShortcut = isKeyDown(winrt::VirtualKey::Menu) || isKeyDown(winrt::VirtualKey::Control) ||
+        isKeyDown(winrt::VirtualKey::LeftWindows) || isKeyDown(winrt::VirtualKey::RightWindows);
+
+    if (!IsReadOnly() && !isShortcut)
     {
         bool handled = false;
         winrt::VirtualKey key = eventArgs.as<winrt::KeyRoutedEventArgs>().Key();
