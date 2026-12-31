@@ -27,8 +27,8 @@ winrt::Size WrapPanel::MeasureOverride(winrt::Size const& availableSize)
 {
     const auto padding = Padding();
     const winrt::Size childAvailableSize{
-        availableSize.Width - (float)padding.Left - (float)padding.Right,
-        availableSize.Height - (float)padding.Top - (float)padding.Bottom
+        std::max(0.0f, availableSize.Width - (float)padding.Left - (float)padding.Right),
+        std::max(0.0f, availableSize.Height - (float)padding.Top - (float)padding.Bottom)
     };
 
     for (auto const& child : Children())
@@ -42,11 +42,19 @@ winrt::Size WrapPanel::MeasureOverride(winrt::Size const& availableSize)
 
 winrt::Size WrapPanel::ArrangeOverride(winrt::Size const& finalSize)
 {
-    auto orientation = Orientation();
-    if ((orientation == winrt::Orientation::Horizontal && finalSize.Width < DesiredSize().Width) ||
-        (orientation == winrt::Orientation::Vertical && finalSize.Height < DesiredSize().Height))
+    const auto orientation = Orientation();
+    const bool isHorizontal = orientation == winrt::Orientation::Horizontal;
+    const float finalPrimary = isHorizontal ? finalSize.Width : finalSize.Height;
+    const float desiredPrimary = isHorizontal ? DesiredSize().Width : DesiredSize().Height;
+    const bool needsLastStretchUpdate =
+        ItemsStretch() == winrt::WrapPanelItemsStretch::Last &&
+        (std::isfinite(m_lastAvailablePrimarySize)
+            ? finalPrimary != m_lastAvailablePrimarySize
+            : finalPrimary != m_lastRequiredPrimarySize);
+
+    if (finalPrimary < desiredPrimary || needsLastStretchUpdate)
     {
-        // We haven't received our desired size. We need to refresh the rows.
+        // We haven't received our desired size, or the last item needs to stretch to fill the final size.
         UpdateRows(finalSize);
     }
 
@@ -83,6 +91,8 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
 {
     m_rows.clear();
     const auto orientation = Orientation();
+    const bool isHorizontal = orientation == winrt::Orientation::Horizontal;
+    m_lastAvailablePrimarySize = isHorizontal ? availableSize.Width : availableSize.Height;
     const auto padding = Padding();
     UvMeasure paddingStart(orientation, padding.Left, padding.Top);
     UvMeasure paddingEnd(orientation, padding.Right, padding.Bottom);
@@ -91,6 +101,7 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
     if (children.Size() == 0)
     {
         auto emptySize = paddingStart.Add(paddingEnd.U, paddingEnd.V).ToSize(orientation);
+        m_lastRequiredPrimarySize = isHorizontal ? emptySize.Width : emptySize.Height;
         return emptySize;
     }
 
@@ -109,7 +120,8 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
             }
 
             UvMeasure desiredMeasure(orientation, child.DesiredSize());
-            if ((desiredMeasure.U + position.U + paddingEnd.U) > parentMeasure.U)
+            if (!currentRow.ChildrenRects.empty() &&
+                ((desiredMeasure.U + position.U + paddingEnd.U) > parentMeasure.U || (position.U + paddingEnd.U) >= parentMeasure.U))
             {
                 // next row!
                 position.U = paddingStart.U;
@@ -119,9 +131,9 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
             }
 
             // Stretch the last item to fill the available space
-            if (isLast)
+            if (isLast && std::isfinite(parentMeasure.U))
             {
-                desiredMeasure.U = parentMeasure.U - position.U;
+                desiredMeasure.U = std::max(desiredMeasure.U, parentMeasure.U - position.U - paddingEnd.U);
             }
 
             currentRow.Add(position, desiredMeasure);
@@ -152,6 +164,7 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
     if (m_rows.empty())
     {
         auto emptySize = paddingStart.Add(paddingEnd.U, paddingEnd.V).ToSize(orientation);
+        m_lastRequiredPrimarySize = isHorizontal ? emptySize.Width : emptySize.Height;
         return emptySize;
     }
 
@@ -159,5 +172,6 @@ winrt::Size WrapPanel::UpdateRows(winrt::Size availableSize)
     auto lastRowRect = m_rows.back().Rect();
     finalMeasure.V = lastRowRect.Position.V + lastRowRect.Size.V;
     auto finalRect = finalMeasure.Add(paddingEnd.U, paddingEnd.V).ToSize(orientation);
+    m_lastRequiredPrimarySize = isHorizontal ? finalRect.Width : finalRect.Height;
     return finalRect;
 }

@@ -174,6 +174,228 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyItemsStretchLastWithInfinitePrimaryMeasure()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var orientation in new[] { Orientation.Horizontal, Orientation.Vertical })
+                {
+                    Log.Comment("Verify finite DesiredSize for {0} orientation when measured with an infinite primary axis", orientation);
+                    var panel = new WrapPanel
+                    {
+                        Orientation = orientation,
+                        ItemsStretch = WrapPanelItemsStretch.Last
+                    };
+                    var child1 = new Border { Width = 40, Height = 20 };
+                    var child2 = new Border { Width = 40, Height = 20 };
+
+                    panel.Children.Add(child1);
+                    panel.Children.Add(child2);
+
+                    var availableSize = orientation == Orientation.Horizontal ?
+                        new Size(float.PositiveInfinity, 100) :
+                        new Size(100, float.PositiveInfinity);
+
+                    panel.Measure(availableSize);
+
+                    Verify.IsTrue(
+                        !double.IsInfinity(panel.DesiredSize.Width) && !double.IsNaN(panel.DesiredSize.Width) &&
+                        !double.IsInfinity(panel.DesiredSize.Height) && !double.IsNaN(panel.DesiredSize.Height),
+                        "WrapPanel DesiredSize should remain finite.");
+
+                    panel.Arrange(new Rect(0, 0, panel.DesiredSize.Width, panel.DesiredSize.Height));
+
+                    var expectedLastChildLayoutSlot = orientation == Orientation.Horizontal ?
+                        new Rect(40, 0, 40, 20) :
+                        new Rect(0, 20, 40, 20);
+                    Verify.AreEqual(
+                        expectedLastChildLayoutSlot,
+                        LayoutInformation.GetLayoutSlot(child2),
+                        "The last child should retain its desired primary-axis size.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyItemsStretchLastWithInfinitePrimaryMeasureAndLargerFiniteArrange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var orientation in new[] { Orientation.Horizontal, Orientation.Vertical })
+                {
+                    Log.Comment("Verify last child stretches for {0} orientation when infinite Measure is followed by larger finite Arrange", orientation);
+                    var panel = new WrapPanel
+                    {
+                        Orientation = orientation,
+                        ItemsStretch = WrapPanelItemsStretch.Last,
+                        Padding = orientation == Orientation.Horizontal ?
+                            new Thickness(0, 0, 10, 0) :
+                            new Thickness(0, 0, 0, 10)
+                    };
+                    var child1 = new Border { Width = 40, Height = 20 };
+                    var child2 = new Border { Width = 40, Height = 20 };
+
+                    panel.Children.Add(child1);
+                    panel.Children.Add(child2);
+
+                    var availableSize = orientation == Orientation.Horizontal ?
+                        new Size(float.PositiveInfinity, 100) :
+                        new Size(100, float.PositiveInfinity);
+
+                    panel.Measure(availableSize);
+
+                    var arrangeRect = orientation == Orientation.Horizontal ?
+                        new Rect(0, 0, 200, 100) :
+                        new Rect(0, 0, 100, 200);
+                    panel.Arrange(arrangeRect);
+
+                    // Horizontal: 200 - 40 (child1) - 10 (right padding) = 150
+                    // Vertical: 200 - 20 (child1) - 10 (bottom padding) = 170
+                    var expectedLastChildLayoutSlot = orientation == Orientation.Horizontal ?
+                        new Rect(40, 0, 150, 20) :
+                        new Rect(0, 20, 40, 170);
+                    Verify.AreEqual(
+                        expectedLastChildLayoutSlot,
+                        LayoutInformation.GetLayoutSlot(child2),
+                        "The last child should stretch to fill the larger finite Arrange extent without overflowing end padding.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyZeroSizedLastChildWrapsAndStretchesToFullLine()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var orientation in new[] { Orientation.Horizontal, Orientation.Vertical })
+                {
+                    Log.Comment("Verify full-line wrapping for {0} orientation", orientation);
+
+                    var panel = new WrapPanel
+                    {
+                        Orientation = orientation,
+                        ItemsStretch = WrapPanelItemsStretch.Last,
+                        Padding = orientation == Orientation.Horizontal ?
+                            new Thickness(0, 0, 10, 0) :
+                            new Thickness(0, 0, 0, 10)
+                    };
+
+                    for (int i = 0; i < 3; i++)
+                    {
+                        panel.Children.Add(new Border { Width = 44, Height = 44 });
+                    }
+
+                    var lastChild = orientation == Orientation.Horizontal ?
+                        new Border { Height = 44 } :
+                        new Border { Width = 44 };
+                    panel.Children.Add(lastChild);
+
+                    var panelSize = orientation == Orientation.Horizontal ?
+                        new Size(142, 88) :
+                        new Size(88, 142);
+
+                    panel.Measure(panelSize);
+                    Verify.AreEqual(
+                        panelSize,
+                        panel.DesiredSize,
+                        "DesiredSize should not exceed availableSize when stretching the last child with end padding.");
+
+                    panel.Arrange(new Rect(0, 0, panelSize.Width, panelSize.Height));
+
+                    var expectedLastChildLayoutSlot = orientation == Orientation.Horizontal ?
+                        new Rect(0, 44, 132, 44) :
+                        new Rect(44, 0, 44, 132);
+                    Verify.AreEqual(
+                        expectedLastChildLayoutSlot,
+                        LayoutInformation.GetLayoutSlot(lastChild),
+                        "The zero-desired-size last child should wrap and stretch across the available content extent on the new line.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyEmptyRowDoesNotWrapWhenPaddingOrZeroSizeExceedsAvailableSpace()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var orientation in new[] { Orientation.Horizontal, Orientation.Vertical })
+                {
+                    Log.Comment("Verify zero primary available size does not add LineSpacing offset for {0} orientation", orientation);
+                    var zeroPanel = new WrapPanel
+                    {
+                        Orientation = orientation,
+                        LineSpacing = 12,
+                        ItemsStretch = WrapPanelItemsStretch.Last
+                    };
+                    var zeroChild = new Border { Width = 40, Height = 20 };
+                    zeroPanel.Children.Add(zeroChild);
+
+                    var zeroSize = orientation == Orientation.Horizontal ?
+                        new Size(0, 100) :
+                        new Size(100, 0);
+                    zeroPanel.Measure(zeroSize);
+                    zeroPanel.Arrange(new Rect(0, 0, zeroSize.Width, zeroSize.Height));
+
+                    var expectedZeroSlot = orientation == Orientation.Horizontal ?
+                        new Rect(0, 0, 0, 20) :
+                        new Rect(0, 0, 40, 0);
+                    Verify.AreEqual(
+                        expectedZeroSlot,
+                        LayoutInformation.GetLayoutSlot(zeroChild),
+                        "First child should stay at origin without a spurious LineSpacing offset or negative stretch.");
+
+                    Log.Comment("Verify padding exceeding arrange size does not add LineSpacing offset or negative stretch for {0} orientation", orientation);
+                    var padding = orientation == Orientation.Horizontal ?
+                        new Thickness(20, 5, 20, 5) :
+                        new Thickness(5, 20, 5, 20);
+                    var paddedPanel = new WrapPanel
+                    {
+                        Orientation = orientation,
+                        Padding = padding,
+                        LineSpacing = 12,
+                        ItemsStretch = WrapPanelItemsStretch.Last
+                    };
+                    var paddedChild = new Border { Width = 40, Height = 20 };
+                    paddedPanel.Children.Add(paddedChild);
+
+                    // Measure with 10px of content extent so DesiredSize is non-zero (10px primary),
+                    // then arrange at 30px where paddingStart + paddingEnd (40px) exceeds finalSize.
+                    var measureSize = orientation == Orientation.Horizontal ?
+                        new Size(50, 100) :
+                        new Size(100, 50);
+                    var smallArrangeRect = orientation == Orientation.Horizontal ?
+                        new Rect(0, 0, 30, 100) :
+                        new Rect(0, 0, 100, 30);
+                    paddedPanel.Measure(measureSize);
+                    paddedPanel.Arrange(smallArrangeRect);
+
+                    var expectedPaddedSlot = orientation == Orientation.Horizontal ?
+                        new Rect(padding.Left, padding.Top, 10, 20) :
+                        new Rect(padding.Left, padding.Top, 40, 10);
+                    Verify.AreEqual(
+                        expectedPaddedSlot,
+                        LayoutInformation.GetLayoutSlot(paddedChild),
+                        "First child should stay at padding start and clamp stretch to DesiredSize without a spurious LineSpacing offset.");
+
+                    // Also verify direct Measure when padding exceeds availableSize does not throw or shift by LineSpacing.
+                    var smallMeasureSize = orientation == Orientation.Horizontal ?
+                        new Size(30, 100) :
+                        new Size(100, 30);
+                    paddedPanel.Measure(smallMeasureSize);
+                    paddedPanel.Arrange(smallArrangeRect);
+
+                    var expectedSmallMeasureSlot = orientation == Orientation.Horizontal ?
+                        new Rect(padding.Left, padding.Top, 0, 20) :
+                        new Rect(padding.Left, padding.Top, 40, 0);
+                    Verify.AreEqual(
+                        expectedSmallMeasureSlot,
+                        LayoutInformation.GetLayoutSlot(paddedChild),
+                        "Measuring with padding exceeding availableSize should keep the first child at padding start without negative dimensions.");
+                }
+            });
+        }
+
+        [TestMethod]
         public void VerifyItemsStretchNone()
         {
             RunOnUIThread.Execute(() =>
