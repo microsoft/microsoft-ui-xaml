@@ -1244,6 +1244,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a ScrollBar gets its acrylic track brushes only when it expands, and keeps them while the track fades out.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyScrollBarTrackUsesAcrylicOnlyWhenExpanded()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var content = new StackPanel();
+                for (int i = 0; i < 50; i++)
+                {
+                    content.Children.Add(new TextBlock { Text = "Row " + i, Height = 40 });
+                }
+
+                var scrollViewer = new ScrollViewer { Width = 200, Height = 200, Content = content };
+                Content = scrollViewer;
+                Content.UpdateLayout();
+
+                var scrollBar = (ScrollBar)GetVisualChildByName(scrollViewer, "VerticalScrollBar");
+                scrollBar.ApplyTemplate();
+                var consciousStates = VisualStateManager.GetVisualStateGroups(GetVisualChildByName(scrollBar, "Root"))
+                    .First(group => group.Name == "ConsciousStates");
+                var tracks = new[] { "HorizontalTrackRect", "VerticalTrackRect" }
+                    .Select(name => (Microsoft.UI.Xaml.Shapes.Shape)GetVisualChildByName(scrollBar, name))
+                    .ToArray();
+
+                void VerifyTrackBrushes(bool expectAcrylic, string when)
+                {
+                    foreach (var track in tracks)
+                    {
+                        Verify.AreEqual(expectAcrylic, track.Fill is AcrylicBrush, $"{track.Name}.Fill is an AcrylicBrush {when}");
+                        Verify.AreEqual(expectAcrylic, track.Stroke is AcrylicBrush, $"{track.Name}.Stroke is an AcrylicBrush {when}");
+                    }
+                }
+
+                // With animations on, a bar that isn't under the pointer starts in Collapsed.
+                if (consciousStates.CurrentState?.Name == "Collapsed")
+                {
+                    VerifyTrackBrushes(false, "after the template is applied");
+                }
+
+                Verify.IsTrue(VisualStateManager.GoToState(scrollBar, "Collapsed", false));
+                VerifyTrackBrushes(false, "in the Collapsed state");
+
+                Verify.IsTrue(VisualStateManager.GoToState(scrollBar, "Expanded", false));
+                VerifyTrackBrushes(true, "in the Expanded state");
+
+                Verify.IsTrue(VisualStateManager.GoToState(scrollBar, "Collapsed", true));
+                VerifyTrackBrushes(true, "while the track fades out");
+
+                Verify.IsTrue(VisualStateManager.GoToState(scrollBar, "ExpandedWithoutAnimation", false));
+                Verify.IsTrue(VisualStateManager.GoToState(scrollBar, "CollapsedWithoutAnimation", false));
+                VerifyTrackBrushes(true, "in the CollapsedWithoutAnimation state");
+            });
+        }
+
         private string XamlStringForControl(string controlName)
         {
             return $@"<Grid Width='400' Height='400' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'> 

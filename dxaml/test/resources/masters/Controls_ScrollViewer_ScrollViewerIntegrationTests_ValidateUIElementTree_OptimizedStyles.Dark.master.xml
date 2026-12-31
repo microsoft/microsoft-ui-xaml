@@ -104,7 +104,7 @@
                       <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                         <Property Name="ActualHeight" Value="0" />
                         <Property Name="ActualWidth" Value="0" />
-                        <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                        <Property Name="Fill" Value="#00FFFFFF" />
                         <Property Name="Grid.ColumnSpan" Value="5" />
                         <Property Name="Margin" Value="0,0,0,0" />
                         <Property Name="Name" Value="HorizontalTrackRect" />
@@ -112,7 +112,7 @@
                         <Property Name="RadiusX" Value="6" />
                         <Property Name="RadiusY" Value="6" />
                         <Property Name="RenderSize" Value="0x0" />
-                        <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                        <Property Name="Stroke" Value="#00FFFFFF" />
                         <Property Name="StrokeThickness" Value="0" />
                       </Element>
                       <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -294,7 +294,7 @@
                       <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                         <Property Name="ActualHeight" Value="24" />
                         <Property Name="ActualWidth" Value="12" />
-                        <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                        <Property Name="Fill" Value="#00FFFFFF" />
                         <Property Name="Grid.RowSpan" Value="5" />
                         <Property Name="Margin" Value="0,0,0,0" />
                         <Property Name="Name" Value="VerticalTrackRect" />
@@ -302,7 +302,7 @@
                         <Property Name="RadiusX" Value="6" />
                         <Property Name="RadiusY" Value="6" />
                         <Property Name="RenderSize" Value="12x24" />
-                        <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                        <Property Name="Stroke" Value="#00FFFFFF" />
                         <Property Name="StrokeThickness" Value="0" />
                       </Element>
                       <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -632,7 +632,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -640,7 +640,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -924,7 +924,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -932,7 +932,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -1134,7 +1134,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -1142,7 +1142,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -1426,7 +1426,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -1434,7 +1434,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -1636,7 +1636,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -1644,7 +1644,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -1928,7 +1928,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -1936,7 +1936,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -2138,7 +2138,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -2146,7 +2146,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -2430,7 +2430,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -2438,7 +2438,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -2640,7 +2640,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -2648,7 +2648,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -2932,7 +2932,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -2940,7 +2940,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -3142,7 +3142,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -3150,7 +3150,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -3434,7 +3434,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -3442,7 +3442,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -3644,7 +3644,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="12" />
                 <Property Name="ActualWidth" Value="400" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -3652,7 +3652,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="400x12" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -3936,7 +3936,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -3944,7 +3944,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -4146,7 +4146,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -4154,7 +4154,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -4339,7 +4339,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -4347,7 +4347,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -4557,7 +4557,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -4565,7 +4565,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -4747,7 +4747,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -4755,7 +4755,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -5059,7 +5059,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -5067,7 +5067,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -5249,7 +5249,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -5257,7 +5257,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -5561,7 +5561,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -5569,7 +5569,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -5751,7 +5751,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -5759,7 +5759,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -6063,7 +6063,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -6071,7 +6071,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -6253,7 +6253,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -6261,7 +6261,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -6565,7 +6565,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -6573,7 +6573,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -6755,7 +6755,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -6763,7 +6763,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -7067,7 +7067,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -7075,7 +7075,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -7257,7 +7257,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -7265,7 +7265,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -7569,7 +7569,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -7577,7 +7577,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -7759,7 +7759,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="100" />
                 <Property Name="ActualWidth" Value="12" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -7767,7 +7767,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="12x100" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -8071,7 +8071,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.ColumnSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="HorizontalTrackRect" />
@@ -8079,7 +8079,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
@@ -8261,7 +8261,7 @@
               <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                 <Property Name="ActualHeight" Value="0" />
                 <Property Name="ActualWidth" Value="0" />
-                <Property Name="Fill" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Fill" Value="#00FFFFFF" />
                 <Property Name="Grid.RowSpan" Value="5" />
                 <Property Name="Margin" Value="0,0,0,0" />
                 <Property Name="Name" Value="VerticalTrackRect" />
@@ -8269,7 +8269,7 @@
                 <Property Name="RadiusX" Value="6" />
                 <Property Name="RadiusY" Value="6" />
                 <Property Name="RenderSize" Value="0x0" />
-                <Property Name="Stroke" Value="[Microsoft.UI.Xaml.Media.AcrylicBrush]" />
+                <Property Name="Stroke" Value="#00FFFFFF" />
                 <Property Name="StrokeThickness" Value="0" />
               </Element>
               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.RepeatButton">
