@@ -3,11 +3,32 @@
 
 #include "precomp.h"
 #include "PropertyProviderPropertyAccess.h"
+#include "DynamicValueConverter.h"
 #include "XamlTelemetry.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
 using namespace xaml_data;
+
+namespace
+{
+    // For "Windows.Foundation.IReference`1<T>" with a built-in T (as CsWinRT names a C# T? property), returns T.
+    const CClassInfo* TryGetBoxedTypeFromReferenceTypeName(_In_opt_ HSTRING name)
+    {
+        static constexpr wchar_t c_prefix[] = L"Windows.Foundation.IReference`1<";
+        constexpr size_t prefixLength = ARRAYSIZE(c_prefix) - 1;
+
+        UINT32 length = 0;
+        const wchar_t* buffer = WindowsGetStringRawBuffer(name, &length);
+        if (length <= prefixLength + 1 || buffer[length - 1] != L'>' || wcsncmp(buffer, c_prefix, prefixLength) != 0)
+        {
+            return nullptr;
+        }
+
+        return MetadataAPI::GetBuiltinClassInfoByName(
+            XSTRING_PTR_EPHEMERAL2(buffer + prefixLength, static_cast<XUINT32>(length - prefixLength - 1)));
+    }
+}
 
 void
 PropertyProviderPropertyAccess::Initialize(
@@ -85,8 +106,20 @@ PropertyProviderPropertyAccess::CreateInstance(
         }
     }
 
+    // A Nullable<T> (IReference<T>) property of a primitive T is reported as Object like other complex types, but
+    // remember T so SetValue can convert a TwoWay value to it (a double written back to a float?, for example).
+    const CClassInfo* pBoxedType = pPropertyType ? MetadataAPI::TryGetBoxedType(pPropertyType) : nullptr;
+    if (!pBoxedType && typeName.Get().Kind == wxaml_interop::TypeKind_Metadata)
+    {
+        // The app's metadata provider only describes Nullable<T> for types its XAML uses, so a view model set from
+        // code can have a float? property whose type is unknown. Read T from the WinRT name IReference`1<T> instead.
+        pBoxedType = TryGetBoxedTypeFromReferenceTypeName(typeName.Get().Name);
+    }
+    const CClassInfo* pPrimitiveBoxedType = nullptr;
+    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pBoxedType, &pPrimitiveBoxedType));
+
     // Translate to a primitive WinRT type (int, string, ..., object).
-    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType))
+    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType));
 
     ctl::ComPtr<PropertyProviderPropertyAccess> spResult;
     IFC_RETURN(ctl::make<PropertyProviderPropertyAccess>(&spResult));
@@ -95,6 +128,10 @@ PropertyProviderPropertyAccess::CreateInstance(
         pSource,
         spProperty.Get(),
         pPropertyType);
+    if (pPrimitiveBoxedType->GetIndex() != KnownTypeIndex::Object)
+    {
+        spResult->m_pBoxedPropertyType = pPrimitiveBoxedType;
+    }
 
     if (fListenToChanges)
     {
@@ -126,6 +163,40 @@ HRESULT
 PropertyProviderPropertyAccess::SetValue(_In_ IInspectable *pValue)
 {
     IFCEXPECT_RETURN(IsConnected());
+
+    ctl::ComPtr<IInspectable> spConverted;
+    bool isIntegerConversion = false;
+    if (m_pBoxedPropertyType && !PropertyValue::IsNullOrEmpty(pValue) &&
+        SUCCEEDED(DynamicValueConverter::TryConvertIntegerToNullableValue(pValue, m_pBoxedPropertyType, &isIntegerConversion, &spConverted)) &&
+        isIntegerConversion)
+    {
+        // An integer converted exactly to an integer T. (One that doesn't fit T goes to the setter unchanged, as before.)
+        pValue = spConverted.Get();
+    }
+    else if (m_pBoxedPropertyType && !isIntegerConversion && !PropertyValue::IsNullOrEmpty(pValue) &&
+        DynamicValueConverter::IsRepresentableAsNullableValue(pValue, m_pBoxedPropertyType))
+    {
+        ctl::ComPtr<IValueConverterInternal> spConverter;
+        IFC_RETURN(DynamicValueConverter::CreateConverter(&spConverter));
+        if (SUCCEEDED(spConverter->ConvertBack(pValue, m_pBoxedPropertyType, nullptr, &spConverted)))
+        {
+            // Keep a value that already has the right type (a UInt64 box would lose precision through double).
+            wf::PropertyType valueType = wf::PropertyType_Empty;
+            wf::PropertyType convertedType = wf::PropertyType_Empty;
+            if (FAILED(ctl::do_get_property_type(pValue, &valueType)) ||
+                FAILED(ctl::do_get_property_type(spConverted.Get(), &convertedType)) ||
+                valueType != convertedType)
+            {
+                pValue = spConverted.Get();
+            }
+        }
+        else
+        {
+            // Let the property's setter decide, as before.
+            IFC_RETURN(ErrorHelper::ClearError());
+        }
+    }
+
     IFC_RETURN(m_tpProperty->SetValue(m_tpSource.Get(), pValue));
     return S_OK;
 }

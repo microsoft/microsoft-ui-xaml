@@ -18,6 +18,17 @@ namespace DirectUI
     public:
         static _Check_return_ HRESULT CreateConverter(_Outptr_ IValueConverterInternal **ppConverter);
 
+        // False for a NaN, infinite or out-of-range number going to an integer Nullable<T>'s T.
+        static bool IsRepresentableAsNullableValue(_In_ IInspectable *pValue, _In_ const CClassInfo *pBoxedType);
+
+        // For an integer value and an integer T, sets *pIsIntegerConversion and converts exactly: returns the value as
+        // a T box (the same box if it already is one), or E_FAIL if it doesn't fit T. Otherwise does nothing.
+        static _Check_return_ HRESULT TryConvertIntegerToNullableValue(
+            _In_ IInspectable *pValue,
+            _In_ const CClassInfo *pBoxedType,
+            _Out_ bool *pIsIntegerConversion,
+            _COM_Outptr_result_maybenull_ IInspectable **ppResult);
+
     private:
         //
         //  DynamicValueConverter (constructor)

@@ -65,6 +65,8 @@ private:
     TrackerPtr<xaml_data::ICustomProperty> m_tpProperty;
     TrackerPtr<xaml_data::ICustomPropertyProvider> m_tpSource;
     const CClassInfo *m_pPropertyType = nullptr;
+    // For a Nullable<T> (IReference<T>) property of a primitive T: T. SetValue converts values to it.
+    const CClassInfo *m_pBoxedPropertyType = nullptr;
 };
 
 };
