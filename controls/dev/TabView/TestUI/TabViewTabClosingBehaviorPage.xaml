@@ -35,6 +35,8 @@
                 <TextBlock x:Name="ScrollButtonStatus" AutomationProperties.Name="ScrollButtonStatus" />
                 <TextBlock Text="Header Width"/>
                 <TextBlock x:Name="TabViewHeaderWidth" AutomationProperties.Name="TabViewHeaderWidth"/>
+                <TextBlock Text="Last closed tab"/>
+                <TextBlock x:Name="LastClosedTab" AutomationProperties.Name="LastClosedTab"/>
             </StackPanel>
             <StackPanel>
                 <Button AutomationProperties.Name="GetActualWidthButton"

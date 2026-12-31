@@ -2,7 +2,9 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Private.Controls;
@@ -15,8 +17,20 @@ using WEX.Logging.Interop;
 namespace MUXControlsTestApp.Utilities
 {
     // Utility class used to turn on private logging and automatically turn it off when the instance gets disposed.
+    //
+    // The controls raise LoggingMessage synchronously on the UI thread, thousands of times per layout pass, and a single
+    // Log.Comment call can block for several seconds when the test machine is slow to write its log. Writing from the event
+    // handler therefore stalls the UI thread that the test is waiting on. So the messages are only queued there, with the
+    // time they were raised, and Dispose writes them to the log after the logging is turned off. Only the latest ones are
+    // kept: they show what led up to a timeout, and some tests raise tens of thousands of messages.
     public class PrivateLoggingHelper : IDisposable
     {
+        private const int MaxMessages = 2000;
+
+        private readonly ConcurrentQueue<string> _messages = new ConcurrentQueue<string>();
+        private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
+        private int _droppedMessages = 0;
+
         public PrivateLoggingHelper() : this(null)
         {
         }
@@ -75,11 +89,17 @@ namespace MUXControlsTestApp.Utilities
                 }
                 MUXControlsTestHooks.LoggingMessage -= MUXControlsTestHooks_LoggingMessage;
             });
+
+            Log.Comment("Private log messages, with the time since the logging was turned on ({0} earlier ones were dropped):", _droppedMessages);
+            while (_messages.TryDequeue(out string message))
+            {
+                Log.Comment(message);
+            }
         }
 
         private void Initialize(bool isLoggingInfoLevel, bool isLoggingVerboseLevel)
         {
-            System.Diagnostics.Debug.Assert(isLoggingInfoLevel || isLoggingVerboseLevel);
+            Debug.Assert(isLoggingInfoLevel || isLoggingVerboseLevel);
 
             RunOnUIThread.Execute(() =>
             {
@@ -121,13 +141,12 @@ namespace MUXControlsTestApp.Utilities
             {
             }
 
-            if (args.IsVerboseLevel)
+            string level = args.IsVerboseLevel ? "Verbose: " : "Info:    ";
+            _messages.Enqueue("  " + _stopwatch.ElapsedMilliseconds + "ms " + level + senderName + "m:" + msg);
+
+            if (_messages.Count > MaxMessages && _messages.TryDequeue(out _))
             {
-                Log.Comment("  Verbose: " + senderName + "m:" + msg);
-            }
-            else
-            {
-                Log.Comment("  Info:    " + senderName + "m:" + msg);
+                _droppedMessages++;
             }
         }
     }

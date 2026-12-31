@@ -260,6 +260,8 @@ CFrameworkElement::SetValue(_In_ const SetValueParams& args)
                 }
                 break;
             }
+        default:
+            break;
     }
 
     IFC_RETURN(CUIElement::SetValue(args));
@@ -458,6 +460,8 @@ CFrameworkElement::SetValue(_In_ const SetValueParams& args)
             {
                 UpdateRequiresCompNodeForRoundedCorners();
             }
+            break;
+        default:
             break;
     }
 
@@ -998,6 +1002,8 @@ _Check_return_ HRESULT CFrameworkElement::OnPropertyChanged(_In_ const PropertyC
 
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1296,7 +1302,7 @@ CFrameworkElement::InvokeApplyTemplate(_Out_ BOOLEAN* bAddedVisuals)
 
     IFC_RETURN(ApplyTemplate(fAddedVisuals));
 
-    if (auto visualTree = VisualTree::GetForElementNoRef(pControl))
+    if (VisualTree::GetForElementNoRef(pControl))
     {
         // Create VisualState StateTriggers and perform evaulation to determine initial state,
         // if we're in the visual tree (since we need it to get our qualifier context).
@@ -3665,49 +3671,6 @@ Cleanup:
     }
 
     RRETURN(hr);
-}
-
-namespace CoreImports
-{
-    _Check_return_ HRESULT CFrameworkElement_GetLayoutInformation(
-        _In_ CFrameworkElement* pElement,
-        _Out_ XUINT32* pcFloats,
-        _Out_writes_(*pcFloats) XFLOAT** ppFloats)
-    {
-        HRESULT hr = S_OK;
-        CLayoutStorage* pLS = pElement->GetLayoutStorage();
-
-        if (pLS)
-        {
-            // We add one to accommodate the flags
-            *pcFloats = (sizeof(CLayoutStorage) / sizeof(XFLOAT)) + 1;
-
-            // A temp buffer, This will hold the LayoutStorage info PLUS one more XFLOAT to
-            // hold the LayoutFlags
-            XFLOAT* tempResult = new XFLOAT[*pcFloats];
-
-            // Step 1: Copy LayoutStorage into the first (cFloats - 1) elements of the temp buffer
-            memcpy(tempResult, &pLS->m_previousAvailableSize, (*pcFloats - 1) * sizeof(XFLOAT));
-
-            // Step 2: Copy LayoutFlags into the last element of the buffer
-            XUINT32 flags = pElement->GetLayoutFlagsRaw();
-            XUINT32* pFlags = (XUINT32*)(&tempResult[*pcFloats-1]);
-            *pFlags = flags;
-
-            *ppFloats = tempResult;
-        }
-        else
-        {
-            // We add one to accommodate the flags
-            *pcFloats = 1;
-            XUINT32 flags = pElement->GetLayoutFlagsRaw();
-            XFLOAT* pFlags = reinterpret_cast<XFLOAT*>(&flags);
-            *ppFloats = new XFLOAT[*pcFloats];
-            *ppFloats[0] = *pFlags;
-        }
-
-        RRETURN(hr);//RRETURN_REMOVAL
-    }
 }
 
 XINT32 CFrameworkElement::IsDefaultHeight()

@@ -22,10 +22,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
     // process falls about 100 ms behind (for example while the machine is busy starting processes), MITA injects all
     // the overdue frames back-to-back, and Windows rejects one partway through that burst. Every failed attempt is
     // logged with the frames MITA injected and some machine state.
-    internal static class TouchInjection
+    //
+    // A tap is also behind each time it hits the element that was tapped last: MITA first waits 550 ms on the same clock,
+    // so that the two taps don't become a double tap. The app gets the input of a rejected attempt too, so a tap that is
+    // retried counts twice. That's why Run holds back the overdue frames of a tap, so that they leave at MITA's own pace.
+    public static class TouchInjection
     {
         private const int ErrorInvalidParameter = 87;
         private const int MaxAttempts = 3;
+        private const int FrameIntervalMs = 10; // between two frames of MITA
         private const int SM_CXSCREEN = 0;
         private const int SM_CYSCREEN = 1;
 
@@ -51,6 +56,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             // MITA's log hook is process-wide, so other threads (for example UI Automation event callbacks) can log
             // through it while the gesture runs.
             var frames = new ConcurrentQueue<string>();
+            int gestureThread = Environment.CurrentManagedThreadId;
+            double nextFrameMs = 0;
             var clock = Stopwatch.StartNew();
             DateTime startTime = DateTime.Now;
             string screenAtStart = DescribeScreen();
@@ -59,8 +66,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Action<string, object[]> previousOut = MitaLog.OutImplementation;
             MitaLog.OutImplementation = (format, args) =>
             {
-                frames.Enqueue($"+{clock.Elapsed.TotalMilliseconds:F1} ms: {Format(format, args)}");
                 previousOut?.Invoke(format, args);
+
+                // MITA logs each frame right before it injects it, so a frame leaves when this returns.
+                string message = Format(format, args);
+                bool isTapFrame = gesture == "Tap" && Environment.CurrentManagedThreadId == gestureThread && message.StartsWith("Inject Pointer: ", StringComparison.Ordinal);
+                while (isTapFrame && clock.Elapsed.TotalMilliseconds < nextFrameMs)
+                {
+                    Thread.Sleep(1);
+                }
+                frames.Enqueue($"+{clock.Elapsed.TotalMilliseconds:F1} ms: {message}");
+                if (isTapFrame)
+                {
+                    nextFrameMs = clock.Elapsed.TotalMilliseconds + FrameIntervalMs;
+                }
             };
 
             try

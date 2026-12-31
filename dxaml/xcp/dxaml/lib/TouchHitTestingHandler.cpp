@@ -327,7 +327,8 @@ TouchHitTestingHandler::TouchHitTestingInternal(
     CContentRoot* contentRoot = nullptr;
     if (!isVisualRelative && inputs.subtreeRootElement)
     {
-        if (contentRoot = VisualTree::GetContentRootForElement(inputs.subtreeRootElement))
+        contentRoot = VisualTree::GetContentRootForElement(inputs.subtreeRootElement);
+        if (contentRoot)
         {
             isVisualRelative = contentRoot->GetType() == CContentRoot::Type::XamlIslandRoot;
         }

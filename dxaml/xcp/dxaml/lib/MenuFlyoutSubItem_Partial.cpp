@@ -24,6 +24,7 @@
 #include "XamlRoot.g.h"
 #include "ElementSoundPlayerService_Partial.h"
 #include "WrlHelper.h"
+#include <ContentRoot.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -232,7 +233,10 @@ _In_ xaml_input::IKeyRoutedEventArgs* args)
     }
 
     IFC_RETURN(m_menuHelper->OnKeyDown(args));
-    IFC_RETURN(args->put_Handled(!!shouldHandleEvent));
+    if (shouldHandleEvent)
+    {
+        IFC_RETURN(args->put_Handled(TRUE));
+    }
     return S_OK;
 }
 
@@ -509,7 +513,8 @@ _In_ BOOLEAN isOpen)
     BOOLEAN isOpened = FALSE;
     BOOLEAN focusUpdated = FALSE;
 
-    IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened))
+    // There is no popup before the sub menu opens for the first time. get_IsOpen reports that as closed.
+    IFC_RETURN(get_IsOpen(&isOpened));
 
 #ifdef MFSI_DEBUG
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"MFSI[0x%p]: SetIsOpen isOpen=%d, isOpened=%d.", this, isOpen, isOpened));
@@ -517,6 +522,18 @@ _In_ BOOLEAN isOpen)
 
     if (isOpen != isOpened)
     {
+        CPopup* popupCore = static_cast<CPopup*>(m_tpPopup.Cast<Popup>()->GetHandle());
+
+        // Captured before the sub menu popup is closed below: a closed popup may no longer be in a content root, and
+        // hiding a windowed popup moves Win32 focus away.
+        xref_ptr<CContentRoot> focusRestoreContentRoot;
+        HWND subMenuWin32FocusRoot = nullptr;
+        if (!isOpen && CPopup::IsLightDismissFocusRestoreFeatureEnabled())
+        {
+            focusRestoreContentRoot = VisualTree::GetContentRootForElement(popupCore);
+            subMenuWin32FocusRoot = CPopup::GetPopupWin32FocusRoot(focusRestoreContentRoot.get(), popupCore);
+        }
+
         IFC_RETURN(m_tpPresenter.Cast<MenuFlyoutPresenter>()->put_Owner(isOpen ? this : nullptr));
 
         ctl::ComPtr<MenuFlyoutPresenter> parentPresenter;
@@ -566,15 +583,42 @@ _In_ BOOLEAN isOpen)
         {
             ctl::ComPtr<xaml::IDependencyObject> spThisAsDO = this;
 
-            // Set the focus to the sub menu item
-            IFC_RETURN(DependencyObject::SetFocusedElement(
+            // Set the focus to the sub menu item. Like CPopup::Close's focus restore, this doesn't take Win32 focus back
+            // into a XAML island when it has moved to another HWND (e.g. the sub menu is closing because the island lost focus).
+            const InputActivationBehavior inputActivationBehavior =
+                (!focusRestoreContentRoot ||
+                 CPopup::ShouldRestoreFocusRequestInputActivation(focusRestoreContentRoot.get(), subMenuWin32FocusRoot))
+                    ? InputActivationBehavior::RequestActivation
+                    : InputActivationBehavior::NoActivate;
+            IFC_RETURN(DependencyObject::SetFocusedElementWithDirection(
                 spThisAsDO.Cast<DependencyObject>(),
                 xaml::FocusState_Programmatic,
                 FALSE /*animateIfBringIntoView*/,
-                &focusUpdated));
+                &focusUpdated,
+                xaml_input::FocusNavigationDirection::FocusNavigationDirection_None,
+                false /*forceBringIntoView*/,
+                inputActivationBehavior));
         }
 
         IFC_RETURN(UpdateVisualState());
+
+        // This is where the sub menu opens and closes, so tell UI Automation clients here. The menu helper doesn't see
+        // the sub menu close with Left or Escape, because an item was picked, or together with the whole menu.
+        BOOLEAN isListener = FALSE;
+        IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListener));
+        if (isListener)
+        {
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spAutomationPeer;
+            IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
+
+            // The app can open or close the sub menu again while focus moves above. Then isOpen is out of date, so
+            // don't tell clients about it. The newer state is up to the call that set it.
+            IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened));
+            if (spAutomationPeer && isOpened == isOpen)
+            {
+                IFC_RETURN(spAutomationPeer.Cast<MenuFlyoutSubItemAutomationPeer>()->RaiseExpandCollapseAutomationEvent(isOpen));
+            }
+        }
     }
 
     return S_OK;
@@ -1001,18 +1045,7 @@ _Check_return_ HRESULT
 MenuFlyoutSubItem::RaiseAutomationPeerExpandCollapseImpl(
     _In_ BOOLEAN isOpen)
 {
-    ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spAutomationPeer;
-    BOOLEAN isListener = FALSE;
-
-    IFC_RETURN(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListener));
-    if (isListener)
-    {
-        IFC_RETURN(GetOrCreateAutomationPeer(&spAutomationPeer));
-        if (spAutomationPeer)
-        {
-            IFC_RETURN(spAutomationPeer.Cast<MenuFlyoutSubItemAutomationPeer>()->RaiseExpandCollapseAutomationEvent(isOpen));
-        }
-    }
+    // Telling UI Automation clients is up to SetIsOpen, which runs before the menu helper calls this.
     return S_OK;
 }
 

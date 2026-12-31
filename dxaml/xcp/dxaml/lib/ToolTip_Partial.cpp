@@ -228,6 +228,8 @@ _Check_return_ HRESULT ToolTip::OnPropertyChanged2(_In_ const PropertyChangedPar
                 IFC_RETURN(OnPlacementCriteriaChanged());
                 break;
             }
+        default:
+            break;
     }
 
     return S_OK;
@@ -577,12 +579,14 @@ _Check_return_ HRESULT ToolTip::OpenPopup()
     ctl::ComPtr<IInspectable> spNewDataContext;
     BOOLEAN bTemplateApplied = FALSE;
     ctl::ComPtr<IControlTemplate> spTemplate;
+    VisualTree* targetVisualTree = nullptr;
+    BOOLEAN popupIsOpen = FALSE;
 
     IFC(m_wrPopup.As(&spPopup));
     ASSERT(spPopup.Get(), L"popup from weak reference expected to be non-null");
     IFCPTR(spPopup);
 
-    VisualTree* targetVisualTree = VisualTree::GetForElementNoRef(spPopup.Cast<Popup>()->GetHandle());
+    targetVisualTree = VisualTree::GetForElementNoRef(spPopup.Cast<Popup>()->GetHandle());
 
     // If the visual tree is null, there are two circumstances that might lead to this:
     // either we haven't yet parented the popup to a visual tree, in which case we can fall back
@@ -611,7 +615,6 @@ _Check_return_ HRESULT ToolTip::OpenPopup()
 
     ToolTipService::EnsureHandlersAttachedToRootElement(targetVisualTree);
 
-    BOOLEAN popupIsOpen = FALSE;
     IFC(spPopup->get_IsOpen(&popupIsOpen));
     ASSERT(!popupIsOpen);
     IFC(spPopup->put_IsOpen(TRUE));
@@ -1234,6 +1237,8 @@ _Check_return_ HRESULT ToolTip::PerformNonMousePlacementWithPopup(
         case AutomaticToolTipInputMode::Touch:
             horizontalOffset = DEFAULT_TOUCH_OFFSET;
             break;
+        case AutomaticToolTipInputMode::None:
+            break;
         }
     }
 
@@ -1253,6 +1258,8 @@ _Check_return_ HRESULT ToolTip::PerformNonMousePlacementWithPopup(
             break;
         case AutomaticToolTipInputMode::Touch:
             verticalOffset = DEFAULT_TOUCH_OFFSET;
+            break;
+        case AutomaticToolTipInputMode::None:
             break;
         }
     }
@@ -1727,6 +1734,8 @@ _Check_return_ HRESULT ToolTip::PerformDirectionalPlacementWithWindowedPopup(
         case AutomaticToolTipInputMode::Touch:
             horizontalOffset = DEFAULT_TOUCH_OFFSET;
             break;
+        case AutomaticToolTipInputMode::None:
+            break;
         }
     }
 
@@ -1746,6 +1755,8 @@ _Check_return_ HRESULT ToolTip::PerformDirectionalPlacementWithWindowedPopup(
             break;
         case AutomaticToolTipInputMode::Touch:
             verticalOffset = DEFAULT_TOUCH_OFFSET;
+            break;
+        case AutomaticToolTipInputMode::None:
             break;
         }
     }

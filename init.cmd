@@ -58,6 +58,11 @@ goto :DoneSettingPath
 set PATH=%_OriginalPathBeforeInit%
 :DoneSettingPath
 
+if defined _WinUISdkIncludePrefix call set "INCLUDE=%%INCLUDE:%_WinUISdkIncludePrefix%=%%"
+if defined _WinUISdkLibPrefix call set "LIB=%%LIB:%_WinUISdkLibPrefix%=%%"
+set _WinUISdkIncludePrefix=
+set _WinUISdkLibPrefix=
+
 set x86=
 set amd64=
 set ARM64=
@@ -66,7 +71,7 @@ set fre=
 set chk=
 set _BuildArch=
 set _BuildType=
-set _DotNetMoniker=net8.0
+set _DotNetMoniker=net10.0
 set _archIsSet=
 set _noPgo=
 
@@ -131,6 +136,8 @@ if /i "%1"=="" (
     set _DotNetMoniker=net7.0
 ) else if /i "%1"=="net8" (
     set _DotNetMoniker=net8.0
+) else if /i "%1"=="net10" (
+    set _DotNetMoniker=net10.0
 ) else if /i "%1"=="/nopgo" (
     set _noPgo=1
 )  else (
@@ -274,7 +281,27 @@ goto :SkipDevCmd
     if errorlevel 1 (echo Could not set up a developer command prompt && exit /b %ERRORLEVEL%)
 :SkipDevCmd
 
-if "%VisualStudioVersion%" == "16.0" (echo Visual Studio 2019 is not supported. && exit /b /1)
+rem Prefer the restored SDK package for native header and library lookup while
+rem retaining the initialized VS environment as the fallback.
+set _SdkPackageConfig=%RepoRoot%\packages.%Platform%.config
+if not exist "%_SdkPackageConfig%" set _SdkPackageConfig=%RepoRoot%\packages.x86.config
+set _WindowsSdkArch=%Platform%
+if /i "%Platform%"=="Win32" set _WindowsSdkArch=x86
+if /i "%Platform%"=="ARM64" set _WindowsSdkArch=arm64
+if /i "%Platform%"=="ARM64EC" set _WindowsSdkArch=arm64
+if /i "%Platform%"=="x64" set _WindowsSdkArch=x64
+set _WindowsSdkCppVersion=
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command "$c=[IO.File]::ReadAllText($env:_SdkPackageConfig); [regex]::Match($c,'id='+[char]34+'Microsoft\.Windows\.SDK\.cpp\.'+$env:_WindowsSdkArch+[char]34+'\s+version='+[char]34+'(.*?)'+[char]34).Groups[1].Value"`) do set _WindowsSdkCppVersion=%%A
+if "%_WindowsSdkCppVersion%"=="" (echo Could not determine Microsoft.Windows.SDK.cpp version && exit /b 1)
+for /f "tokens=1-3 delims=." %%A in ("%_WindowsSdkCppVersion%") do set _WindowsSdkTargetVersion=%%A.%%B.%%C.0
+set _WindowsSdkRoot=%RepoRoot%\packages\Microsoft.Windows.SDK.cpp.%_WindowsSdkCppVersion%\c
+set _WindowsSdkArchRoot=%RepoRoot%\packages\Microsoft.Windows.SDK.cpp.%_WindowsSdkArch%.%_WindowsSdkCppVersion%\c
+set "_WinUISdkIncludePrefix=%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\ucrt;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\shared;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\um;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\winrt;"
+set "_WinUISdkLibPrefix=%_WindowsSdkArchRoot%\ucrt\%_WindowsSdkArch%;%_WindowsSdkArchRoot%\um\%_WindowsSdkArch%;"
+call :SetEnviromentVariable INCLUDE "%_WinUISdkIncludePrefix%%INCLUDE%"
+call :SetEnviromentVariable LIB "%_WinUISdkLibPrefix%%LIB%"
+
+if "%VisualStudioVersion%" LSS "18.0" (echo Visual Studio 2026 or later is required for the .NET 10 SDK. && exit /b 1)
 
 set PATH=%RepoRoot%\.buildtools\MSBuild\Current\Bin\amd64;%RepoRoot%\.tools;%RepoRoot%\.tools\VSS.NuGet.AuthHelper;%RepoRoot%\tools;%RepoRoot%\dxaml\scripts;%PATH%
 

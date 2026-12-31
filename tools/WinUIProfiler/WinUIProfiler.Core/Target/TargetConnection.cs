@@ -318,8 +318,7 @@ public sealed class TargetConnection : IAsyncDisposable
         Changed?.Invoke(this, EventArgs.Empty);
         History = new(Scope.Process, Stopwatch.Frequency);
         sampling = new(Path.GetFullPath(Path.Combine(options.PayloadDirectory, "..", "WinUIProfiler.Native.dll")),
-            Scope.Process,
-History);
+            Scope.Process, History, reading => recordings?.PostMetric(reading));
         sampling.Start();
         var first = await Task.WhenAny(sampling.FirstSample, sampling.Completion).WaitAsync(token).ConfigureAwait(false);
         await first.ConfigureAwait(false);
@@ -757,17 +756,7 @@ History);
             errors.Add(error);
         }
 
-        try
-        {
-            recordings?.Close(targetExited ? "Target exited" : Failure is not null ? "Connection failed" : "Disconnected",
-                etw?.EventsLost);
-        }
-        catch (Exception error)
-        {
-            errors.Add(error);
-        }
-
-        SaveStartupRecordings(targetExited ? "Target exited" : Failure is not null ? "Connection failed" : "Disconnected");
+        // Join metric polling before closing the writer, including an acquisition already in flight.
         if (sampling is not null)
         {
             try
@@ -787,6 +776,17 @@ History);
             }
             sampling = null;
         }
+        try
+        {
+            recordings?.Close(targetExited ? "Target exited" : Failure is not null ? "Connection failed" : "Disconnected",
+                etw?.EventsLost);
+        }
+        catch (Exception error)
+        {
+            errors.Add(error);
+        }
+
+        SaveStartupRecordings(targetExited ? "Target exited" : Failure is not null ? "Connection failed" : "Disconnected");
         if (nativeLaunch is not null) nativeLaunch.Dispose();
         else target?.Dispose();
         if (errors.Count > 0)

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <functional>
 #include <wrl\module.h>
 #include <UIAutomation.h>
@@ -28,6 +29,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
         }
 
+        virtual ~AutomationEventHandlerBase() = default;
+
         virtual void RemoveEventHandler()
         {
         }
@@ -48,7 +51,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ConfirmAndUnregister()
         {
             HRESULT hr = S_OK;
-            Confirm();
+            try
+            {
+                Confirm();
+            }
+            catch (...)
+            {
+                // The handler must not keep listening while later tests run.
+                WEX::SafeInvoke([&]() -> bool { RemoveEventHandler(); return true; });
+                throw;
+            }
             RemoveEventHandler();
 
             hr = m_hrForHandler;
@@ -86,12 +98,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         IFACEMETHODIMP_(ULONG) Release()
         {
-            if (--m_refCount <= 0)
+            const ULONG count = --m_refCount;
+            if (count == 0)
             {
                 delete this;
-                return 0;
             }
-            return m_refCount;
+            return count;
         }
 
         IFACEMETHODIMP QueryInterface(REFIID riid, void** ppInterface)
@@ -118,12 +130,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     protected:
-        ULONG m_refCount;
+        // UI Automation calls the handler on its own threads, also for a short time after it has been removed.
+        std::atomic<ULONG> m_refCount;
         std::shared_ptr<AutomationClientManager> m_spAClientManager;
         std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_spEvent;
         wrl::ComPtr<IUIAutomationElement> m_spUIAutomationElement;
         TreeScope m_treeScope;
-        HRESULT m_hrForHandler;
+        std::atomic<HRESULT> m_hrForHandler;
     };
 
 
@@ -133,26 +146,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     class AutomationStructureChangeHandler : public AutomationEventHandlerBase<IUIAutomationStructureChangedEventHandler>
     {
     public:
-        AutomationStructureChangeHandler(std::shared_ptr<AutomationClientManager> spAClientManager, std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> spEvent, TreeScope tScope)
+        // Listens for events of one type. If senderNamePrefix is set, only events whose sender has a name that starts with it
+        // are counted. The sender of ChildAdded is the new child, and the sender of all other events is the parent.
+        //
+        // UI Automation can still call the handler after it has been removed. What it listens for therefore can't be changed:
+        // use a new handler with a new event for each check.
+        AutomationStructureChangeHandler(
+            std::shared_ptr<AutomationClientManager> spAClientManager,
+            std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> spEvent,
+            TreeScope tScope,
+            StructureChangeType eventType,
+            const std::wstring& senderNamePrefix = std::wstring())
             : AutomationEventHandlerBase(spAClientManager, spEvent, tScope)
             , m_fStructureChangedEventHandlerEnabled(false)
+            , m_EventType(eventType)
+            , m_senderNamePrefix(senderNamePrefix)
         {
         }
 
-        void Init(StructureChangeType eventType)
+        // An event whose sender can't be identified could be the unwanted one, so by default it fails the check as well.
+        void ConfirmNegativeAndUnregister(bool failOnUnknownSender = true)
         {
-            m_spEvent->Reset();
-            m_EventType = eventType;
+            AutomationEventHandlerBase::ConfirmNegativeAndUnregister();
+            LogThrow_IfFailedWithMessage(failOnUnknownSender && m_hasUnknownSender ? E_UNEXPECTED : S_OK, L"AutomationStructureChangeHandler::ConfirmNegativeAndUnregister: An event of this type came from an element whose name could not be read.");
         }
 
         HRESULT STDMETHODCALLTYPE HandleStructureChangedEvent(
-            __RPC__in_opt IUIAutomationElement* /*sender*/,
+            __RPC__in_opt IUIAutomationElement* sender,
             enum StructureChangeType eventType,
             __RPC__in SAFEARRAY* runtimeId)
         {
-            m_hrForHandler = E_UNEXPECTED;
+            HRESULT hr = E_UNEXPECTED;
 
-            if (eventType == m_EventType)
+            if (eventType == m_EventType && IsCountedSender(sender))
             {
                 // According to the documentation, the runtime IDs correspond to the child elements
                 // of the provider node where the tree change occurred. This parameter is used only
@@ -161,13 +187,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 if (m_EventType != StructureChangeType::StructureChangeType_ChildRemoved
                     || runtimeId != nullptr)
                 {
-                    m_hrForHandler = S_OK;
+                    hr = S_OK;
                 }
 
+                // Only events of the expected type decide the result. Events of other types can arrive before or after
+                // the expected one.
+                m_hrForHandler = hr;
                 m_spEvent->Set();
             }
 
-            return m_hrForHandler;
+            return hr;
         }
 
         void AttachEventHandler()
@@ -198,8 +227,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     private:
+        bool IsCountedSender(_In_opt_ IUIAutomationElement* sender)
+        {
+            if (m_senderNamePrefix.empty())
+            {
+                return true;
+            }
+
+            wil::unique_bstr name;
+            const HRESULT hr = sender ? sender->get_CurrentName(&name) : E_POINTER;
+            if (FAILED(hr) || !name)
+            {
+                LOG_OUTPUT(L"The name of the sender of a StructureChanged event of type %d could not be read: 0x%08X", m_EventType, hr);
+                m_hasUnknownSender = true;
+                return false;
+            }
+            return std::wstring(name.get()).compare(0, m_senderNamePrefix.size(), m_senderNamePrefix) == 0;
+        }
+
         bool m_fStructureChangedEventHandlerEnabled;
-        StructureChangeType m_EventType;
+        const StructureChangeType m_EventType;
+        const std::wstring m_senderNamePrefix;
+        std::atomic<bool> m_hasUnknownSender{ false };
     };
 
     // Basic Implementation of Property Changed EventHandler. This handler can handle all of the generic UIA Property change events.

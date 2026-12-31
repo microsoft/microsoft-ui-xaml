@@ -75,6 +75,7 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj6;
             private global::System.String obj6TextDeferredValue;
+            private global::System.Boolean hasDeferredValue_obj6_Text;
             private global::System.Boolean obj6LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.Grid obj5;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -105,7 +106,7 @@ namespace BindTestbed
                     case 6: // Templates.xaml line 62
                         this.obj6 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // Templates.xaml line 62
-                        if (this.obj6 != null)
+                        if (this.obj6 != null && this.hasDeferredValue_obj6_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, this.obj6TextDeferredValue, null);
                         }
@@ -163,7 +164,10 @@ namespace BindTestbed
                     {
                         if (this.obj6 != null)
                         {
-                            this.obj6TextDeferredValue = this.obj6.Text;
+                            if (this.hasDeferredValue_obj6_Text)
+                            {
+                                this.obj6TextDeferredValue = this.obj6.Text;
+                            }
                             this.obj6 = null;
                         }
                         break;
@@ -241,13 +245,11 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // Templates.xaml line 62
+                    this.obj6TextDeferredValue = (global::System.String)obj;
+                    this.hasDeferredValue_obj6_Text = true;
                     if (this.obj6 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, (global::System.String)obj, null);
-                    }
-                    else
-                    {
-                        this.obj6TextDeferredValue = (global::System.String)obj;
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, this.obj6TextDeferredValue, null);
                     }
                 }
             }
@@ -371,6 +373,7 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj10;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj11;
             private global::System.String obj11TextDeferredValue;
+            private global::System.Boolean hasDeferredValue_obj11_Text;
             private global::System.Boolean obj11LoadDeferredValue;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj9;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -410,7 +413,7 @@ namespace BindTestbed
                     case 11: // Templates.xaml line 55
                         this.obj11 = global::WinRT.CastExtensions.As<global::Microsoft.UI.Xaml.Controls.TextBlock>(target);
                         // Templates.xaml line 55
-                        if (this.obj11 != null)
+                        if (this.obj11 != null && this.hasDeferredValue_obj11_Text)
                         {
                             XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, this.obj11TextDeferredValue, null);
                         }
@@ -468,7 +471,10 @@ namespace BindTestbed
                     {
                         if (this.obj11 != null)
                         {
-                            this.obj11TextDeferredValue = this.obj11.Text;
+                            if (this.hasDeferredValue_obj11_Text)
+                            {
+                                this.obj11TextDeferredValue = this.obj11.Text;
+                            }
                             this.obj11 = null;
                         }
                         break;
@@ -569,13 +575,11 @@ namespace BindTestbed
                     // Templates.xaml line 52
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, (global::System.String)obj, null);
                     // Templates.xaml line 55
+                    this.obj11TextDeferredValue = (global::System.String)obj;
+                    this.hasDeferredValue_obj11_Text = true;
                     if (this.obj11 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, (global::System.String)obj, null);
-                    }
-                    else
-                    {
-                        this.obj11TextDeferredValue = (global::System.String)obj;
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, this.obj11TextDeferredValue, null);
                     }
                 }
             }
@@ -809,6 +813,15 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj24;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj16;
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj17;
+
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj24_Text;
 
             private Templates_obj21_BindingsTracking bindingsTracking;
 
@@ -1044,16 +1057,46 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // Templates.xaml line 34
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj24, obj, null);
+                    this.SetTwoWay_24_Text(this.obj24, obj);
                 }
             }
             private void UpdateTwoWay_24_Text()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj24_Text.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj24.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj24_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj24_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.obj17 != null)
                     {
                         this.obj17.Text = this.obj24.Text;
+                    }
+                }
+            }
+            private void SetTwoWay_24_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj24_Text.TargetValue = targetValue;
+                this.twoWayState_obj24_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj24_Text.Depth--;
+                    if (this.twoWayState_obj24_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj24_Text.TargetValue = default(global::System.String);
                     }
                 }
             }
@@ -1972,6 +2015,15 @@ namespace BindTestbed
             // Fields for each control that has bindings.
             private global::System.WeakReference obj26;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj26_Text;
+
             private Templates_obj26_BindingsTracking bindingsTracking;
 
             public Templates_obj26_Bindings()
@@ -2117,9 +2169,12 @@ namespace BindTestbed
                 if ((phase & ((1 << 1) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // Templates.xaml line 12
-                    if ((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
+                        var targetObj = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                        if (targetObj != null)
+                        {
+                            this.SetTwoWay_26_Text(targetObj, obj);
+                        }
                     }
                 }
             }
@@ -2127,9 +2182,39 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj26_Text.Depth > 0)
+                    {
+                        var currentTargetValue = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj26_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj26_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                    }
+                }
+            }
+            private void SetTwoWay_26_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj26_Text.TargetValue = targetValue;
+                this.twoWayState_obj26_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj26_Text.Depth--;
+                    if (this.twoWayState_obj26_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj26_Text.TargetValue = default(global::System.String);
                     }
                 }
             }

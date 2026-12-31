@@ -214,7 +214,7 @@ void TreeViewItem::OnDragEnter(winrt::DragEventArgs const& args)
                     else
                     {
                         // Initialize timer.
-                        const winrt::TimeSpan interval = winrt::TimeSpan::duration(c_dragOverInterval);
+                        const winrt::TimeSpan interval = winrt::TimeSpan(c_dragOverInterval);
 
                         m_expandContentTimer = winrt::DispatcherTimer();
                         m_expandContentTimer.Interval(interval);
@@ -278,7 +278,14 @@ void TreeViewItem::OnApplyTemplate()
     const auto node = TreeNode();
     if (node && IsInContentMode())
     {
-        UpdateNodeIsExpandedAsync(node, IsExpanded());
+        // Copy the row's IsExpanded (for example from a binding in the item template) to its node only when they
+        // differ, as OnPropertyChanged does. The copy runs later, so copying an equal value could only undo a change
+        // that the app makes to the node in between, such as expanding it in TreeView.Loaded.
+        const bool isExpanded = IsExpanded();
+        if (node.IsExpanded() != isExpanded)
+        {
+            UpdateNodeIsExpandedAsync(node, isExpanded);
+        }
         node.HasUnrealizedChildren(HasUnrealizedChildren());
     }
 
@@ -621,7 +628,7 @@ void TreeViewItem::HandleReorder(winrt::VirtualKey key)
     winrt::TreeViewNode parentNode = targetNode.Parent();
     const auto listControl = AncestorTreeView()->ListControl();
     unsigned int position = listControl->IndexFromContainer(*this);
-    if (key == winrt::VirtualKey::Up || key == winrt::VirtualKey::Left && position != 0)
+    if (key == winrt::VirtualKey::Up || (key == winrt::VirtualKey::Left && position != 0))
     {
         unsigned int childIndex;
         parentNode.Children().IndexOf(targetNode, childIndex);

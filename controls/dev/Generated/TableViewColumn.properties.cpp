@@ -14,8 +14,8 @@ namespace winrt::Microsoft::UI::Xaml::Controls::Tabular
 #include "TableViewColumn.g.cpp"
 
 GlobalDependencyProperty TableViewColumnProperties::s_ActualWidthProperty{ nullptr };
-GlobalDependencyProperty TableViewColumnProperties::s_CanSortProperty{ nullptr };
 GlobalDependencyProperty TableViewColumnProperties::s_CanUserResizeProperty{ nullptr };
+GlobalDependencyProperty TableViewColumnProperties::s_CanUserSortProperty{ nullptr };
 GlobalDependencyProperty TableViewColumnProperties::s_CellContextFlyoutProperty{ nullptr };
 GlobalDependencyProperty TableViewColumnProperties::s_FrozenEdgeProperty{ nullptr };
 GlobalDependencyProperty TableViewColumnProperties::s_HeaderProperty{ nullptr };
@@ -50,17 +50,6 @@ void TableViewColumnProperties::EnsureProperties()
                 ValueHelper<double>::BoxValueIfNecessary(120.0),
                 nullptr);
     }
-    if (!s_CanSortProperty)
-    {
-        s_CanSortProperty =
-            InitializeDependencyProperty(
-                L"CanSort",
-                winrt::name_of<bool>(),
-                winrt::name_of<winrt::TableViewColumn>(),
-                false /* isAttached */,
-                ValueHelper<bool>::BoxValueIfNecessary(true),
-                winrt::PropertyChangedCallback(&OnCanSortPropertyChanged));
-    }
     if (!s_CanUserResizeProperty)
     {
         s_CanUserResizeProperty =
@@ -71,6 +60,17 @@ void TableViewColumnProperties::EnsureProperties()
                 false /* isAttached */,
                 ValueHelper<bool>::BoxValueIfNecessary(true),
                 winrt::PropertyChangedCallback(&OnCanUserResizePropertyChanged));
+    }
+    if (!s_CanUserSortProperty)
+    {
+        s_CanUserSortProperty =
+            InitializeDependencyProperty(
+                L"CanUserSort",
+                winrt::name_of<bool>(),
+                winrt::name_of<winrt::TableViewColumn>(),
+                false /* isAttached */,
+                ValueHelper<bool>::BoxValueIfNecessary(true),
+                winrt::PropertyChangedCallback(&OnCanUserSortPropertyChanged));
     }
     if (!s_CellContextFlyoutProperty)
     {
@@ -202,7 +202,7 @@ void TableViewColumnProperties::EnsureProperties()
                 winrt::name_of<winrt::TableViewColumn>(),
                 false /* isAttached */,
                 ValueHelper<winrt::SortDirection>::BoxValueIfNecessary(winrt::SortDirection::None),
-                nullptr);
+                winrt::PropertyChangedCallback(&OnSortDirectionPropertyChanged));
     }
     if (!s_SortMemberPathProperty)
     {
@@ -242,8 +242,8 @@ void TableViewColumnProperties::EnsureProperties()
 void TableViewColumnProperties::ClearProperties()
 {
     s_ActualWidthProperty = nullptr;
-    s_CanSortProperty = nullptr;
     s_CanUserResizeProperty = nullptr;
+    s_CanUserSortProperty = nullptr;
     s_CellContextFlyoutProperty = nullptr;
     s_FrozenEdgeProperty = nullptr;
     s_HeaderProperty = nullptr;
@@ -261,7 +261,7 @@ void TableViewColumnProperties::ClearProperties()
     s_WidthProperty = nullptr;
 }
 
-void TableViewColumnProperties::OnCanSortPropertyChanged(
+void TableViewColumnProperties::OnCanUserResizePropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
 {
@@ -269,7 +269,7 @@ void TableViewColumnProperties::OnCanSortPropertyChanged(
     winrt::get_self<TableViewColumn>(owner)->OnPropertyChanged(args);
 }
 
-void TableViewColumnProperties::OnCanUserResizePropertyChanged(
+void TableViewColumnProperties::OnCanUserSortPropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
 {
@@ -341,6 +341,14 @@ void TableViewColumnProperties::OnMinWidthPropertyChanged(
     winrt::get_self<TableViewColumn>(owner)->OnPropertyChanged(args);
 }
 
+void TableViewColumnProperties::OnSortDirectionPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::TableViewColumn>();
+    winrt::get_self<TableViewColumn>(owner)->OnPropertyChanged(args);
+}
+
 void TableViewColumnProperties::OnVisibilityPropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
@@ -359,7 +367,7 @@ void TableViewColumnProperties::OnWidthPropertyChanged(
 
 void TableViewColumnProperties::ActualWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_ActualWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -370,22 +378,9 @@ double TableViewColumnProperties::ActualWidth()
     return ValueHelper<double>::CastOrUnbox(static_cast<TableViewColumn*>(this)->GetValue(s_ActualWidthProperty));
 }
 
-void TableViewColumnProperties::CanSort(bool value)
-{
-    [[gsl::suppress(con)]]
-    {
-    static_cast<TableViewColumn*>(this)->SetValue(s_CanSortProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
-    }
-}
-
-bool TableViewColumnProperties::CanSort()
-{
-    return ValueHelper<bool>::CastOrUnbox(static_cast<TableViewColumn*>(this)->GetValue(s_CanSortProperty));
-}
-
 void TableViewColumnProperties::CanUserResize(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_CanUserResizeProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -396,9 +391,22 @@ bool TableViewColumnProperties::CanUserResize()
     return ValueHelper<bool>::CastOrUnbox(static_cast<TableViewColumn*>(this)->GetValue(s_CanUserResizeProperty));
 }
 
+void TableViewColumnProperties::CanUserSort(bool value)
+{
+    [[gsl::suppress("con")]]
+    {
+    static_cast<TableViewColumn*>(this)->SetValue(s_CanUserSortProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
+    }
+}
+
+bool TableViewColumnProperties::CanUserSort()
+{
+    return ValueHelper<bool>::CastOrUnbox(static_cast<TableViewColumn*>(this)->GetValue(s_CanUserSortProperty));
+}
+
 void TableViewColumnProperties::CellContextFlyout(winrt::FlyoutBase const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_CellContextFlyoutProperty, ValueHelper<winrt::FlyoutBase>::BoxValueIfNecessary(value));
     }
@@ -411,7 +419,7 @@ winrt::FlyoutBase TableViewColumnProperties::CellContextFlyout()
 
 void TableViewColumnProperties::FrozenEdge(winrt::TableViewFrozenEdge const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_FrozenEdgeProperty, ValueHelper<winrt::TableViewFrozenEdge>::BoxValueIfNecessary(value));
     }
@@ -424,7 +432,7 @@ winrt::TableViewFrozenEdge TableViewColumnProperties::FrozenEdge()
 
 void TableViewColumnProperties::Header(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -437,7 +445,7 @@ winrt::IInspectable TableViewColumnProperties::Header()
 
 void TableViewColumnProperties::HeaderContextFlyout(winrt::FlyoutBase const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderContextFlyoutProperty, ValueHelper<winrt::FlyoutBase>::BoxValueIfNecessary(value));
     }
@@ -450,7 +458,7 @@ winrt::FlyoutBase TableViewColumnProperties::HeaderContextFlyout()
 
 void TableViewColumnProperties::HeaderStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -463,7 +471,7 @@ winrt::Style TableViewColumnProperties::HeaderStyle()
 
 void TableViewColumnProperties::HeaderTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -476,7 +484,7 @@ winrt::DataTemplate TableViewColumnProperties::HeaderTemplate()
 
 void TableViewColumnProperties::HeaderTemplateSelector(winrt::DataTemplateSelector const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderTemplateSelectorProperty, ValueHelper<winrt::DataTemplateSelector>::BoxValueIfNecessary(value));
     }
@@ -489,7 +497,7 @@ winrt::DataTemplateSelector TableViewColumnProperties::HeaderTemplateSelector()
 
 void TableViewColumnProperties::HeaderToolTip(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_HeaderToolTipProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -502,7 +510,7 @@ winrt::IInspectable TableViewColumnProperties::HeaderToolTip()
 
 void TableViewColumnProperties::MaxWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_MaxWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -515,7 +523,7 @@ double TableViewColumnProperties::MaxWidth()
 
 void TableViewColumnProperties::MinWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_MinWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -528,7 +536,7 @@ double TableViewColumnProperties::MinWidth()
 
 void TableViewColumnProperties::SortCycle(winrt::TableViewSortCycle const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_SortCycleProperty, ValueHelper<winrt::TableViewSortCycle>::BoxValueIfNecessary(value));
     }
@@ -541,7 +549,7 @@ winrt::TableViewSortCycle TableViewColumnProperties::SortCycle()
 
 void TableViewColumnProperties::SortDirection(winrt::SortDirection const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_SortDirectionProperty, ValueHelper<winrt::SortDirection>::BoxValueIfNecessary(value));
     }
@@ -554,7 +562,7 @@ winrt::SortDirection TableViewColumnProperties::SortDirection()
 
 void TableViewColumnProperties::SortMemberPath(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_SortMemberPathProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -567,7 +575,7 @@ winrt::hstring TableViewColumnProperties::SortMemberPath()
 
 void TableViewColumnProperties::Visibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_VisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -580,7 +588,7 @@ winrt::Visibility TableViewColumnProperties::Visibility()
 
 void TableViewColumnProperties::Width(winrt::GridLength const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewColumn*>(this)->SetValue(s_WidthProperty, ValueHelper<winrt::GridLength>::BoxValueIfNecessary(value));
     }

@@ -238,8 +238,6 @@ areas:
     reviewers: [dipeshmsft]
     paths:
       - controls/dev/TabularShaping/**
-      - controls/dev/ShapedItemsSource/**
-      - controls/dev/GroupedSourceAdapter/**
 
   # ---------------------------------------------------------------- Tier 3
   - id: T1
@@ -307,6 +305,15 @@ areas:
     paths:
       - Samples/**
       - external/**
+
+  # Overlaps T3 (build/**) on purpose: CMake changes also need the CMake owner.
+  - id: T6
+    name: CMake Build
+    tier: Tier 3 - Test / Perf / Engineering
+    reviewers: [sundaramramaswamy]
+    paths:
+      - '**/CMakeLists.txt'
+      - build/cmake/**
 
   # ---------------------------------------------------------------- Tier 4
   - id: M1

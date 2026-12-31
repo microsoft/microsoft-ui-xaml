@@ -153,7 +153,13 @@ private:
     void ShowHideChildrenItemsRepeater(const winrt::NavigationViewItem& nvi);
     winrt::NavigationViewItem FindLowestLevelContainerToDisplaySelectionIndicator();
     void UpdateIsChildSelectedForIndexPath(const winrt::IndexPath& ip, bool isChildSelected);
-    void UpdateIsChildSelectedForPreparedContainer(const winrt::NavigationViewItem& nvi);
+    struct PreparedContainerSelectionState
+    {
+        bool isSelected{ false };
+        bool isChildSelected{ false };
+    };
+    PreparedContainerSelectionState ComputePreparedContainerSelectionState(const winrt::NavigationViewItem& nvi, const winrt::ItemsRepeater& ir, int preparedIndex, bool checkSelectedItem = true);
+    void SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem& nvi);
     bool IsContainerInMenuItemsTree(const winrt::NavigationViewItemBase& nvib);
     void UpdateIsChildSelected(const winrt::IndexPath& prevIP, const winrt::IndexPath& nextIP);
     void RaiseExpandingEvent(const winrt::NavigationViewItemBase& container);
@@ -324,6 +330,7 @@ private:
     void ClosePane();
     bool AttemptClosePaneLightly();
     void SetPaneToggleButtonAutomationName();
+    void AnnouncePaneOpenStateChange();
     void SwapPaneHeaderContent(tracker_ref<winrt::ContentControl> newParent, tracker_ref<winrt::ContentControl> oldParent, winrt::hstring const& propertyPathName);
     void UpdateSettingsItemToolTip();
     void UpdatePaneTitleFrameworkElementParents();
@@ -481,6 +488,8 @@ private:
     winrt::NavigationViewItem::LayoutUpdated_revoker m_selectedItemLayoutUpdatedRevoker{};
 
     bool m_wasForceClosed{ false };
+    // Matches IsPaneOpenProperty's default value of true.
+    bool m_previousIsPaneOpen{ true };
     bool m_isClosedCompact{ false };
     bool m_blockNextClosingEvent{ false };
     bool m_initialListSizeStateSet{ false };
@@ -515,9 +524,6 @@ private:
     // Customer select an item from SelectedItem property->ChangeSelection update ListView->LIstView raise OnSelectChange(we want stop here)->change property do do animation again.
     // Customer clicked listview->listview raised OnSelectChange->SelectedItem property changed->ChangeSelection->Undo the selection by SelectedItem(prevItem) (we want it stop here)->ChangeSelection again ->...
     bool m_shouldIgnoreNextSelectionChange{ false };
-    // Defers SelectionChanged when clearing SelectedItem from a SelectionModel callback (e.g.
-    // collection removal before the repeater remaps indices).
-    bool m_deferNullSelectionChanged{ false };
     // A flag to track that the selectionchange is caused by selection a item in topnav overflow menu
     bool m_selectionChangeFromOverflowMenu{ false };
     // Flag indicating whether selection change should raise item invoked. This is needed to be able to raise ItemInvoked before SelectionChanged while SelectedItem should point to the clicked item

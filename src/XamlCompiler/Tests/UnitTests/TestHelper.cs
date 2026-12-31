@@ -80,10 +80,10 @@ namespace UnitTests
 
             CompilerDomRootToken compilerDomRootToken = new CompilerDomRootToken(null);
 
-            Assembly[] currentAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            DirectUISchemaContext directUISchemaContext = new DirectUISchemaContext(currentAssemblies, null, null, null, true);
+            // The .NET build of the compiler only reflects over the assemblies it reads from metadata (like the Native AOT one, which
+            // shares its code), which is all the product ever gives it (see CompileXamlInternal), not over runtime assemblies
+            DirectUISchemaContext directUISchemaContext = LoadSchema(SchemaMode.ManagedRuntime);
 
-            CompileXaml compileXaml = new CompileXaml();
             EventAssignment eventAssignment = new EventAssignment(null);
             FieldDefinition fieldDefinition = new FieldDefinition(null);
             InternalTypeEntry internalTypeEntry = new InternalTypeEntry(null);
@@ -384,7 +384,7 @@ namespace UnitTests
         private static readonly Dictionary<SchemaMode, UniverseEntry> s_universeCache =
             new Dictionary<SchemaMode, UniverseEntry>();
 
-        public DirectUISchemaContext LoadSchema(SchemaMode schemaMode)
+        public DirectUISchemaContext LoadSchema(SchemaMode schemaMode, bool isStringNullable = true)
         {
             // Clear process-wide per-compilation caches before building each schema. The universe is
             // cached because it is immutable and expensive; assembly-classification caches must not
@@ -400,7 +400,7 @@ namespace UnitTests
 
             // Create a fresh schema context and assembly-list copy so schema state and downstream
             // mutations remain isolated per test.
-            var schema = new DirectUISchemaContext(new List<Assembly>(entry.Assemblies), null, null, null, true);
+            var schema = new DirectUISchemaContext(new List<Assembly>(entry.Assemblies), null, null, null, isStringNullable);
 
             if (isNewUniverse)
             {
@@ -743,8 +743,8 @@ namespace UnitTests
                 {
                     _frameworkAssemblyFilePaths = new List<string>();
 
-                    // Load .NET 8 references first because LibManagedDll and its C#/WinRT projection
-                    // closure target net8.0. The universe resolves the first simple-name match, so
+                    // Load .NET 10 references first because LibManagedDll and its C#/WinRT projection
+                    // closure target net10.0. The universe resolves the first simple-name match, so
                     // this order selects the matching BCL surface.
                     _frameworkAssemblyFilePaths.AddRange(Directory.EnumerateFiles(StagedFrameworkReferencesPath, "*.dll"));
 

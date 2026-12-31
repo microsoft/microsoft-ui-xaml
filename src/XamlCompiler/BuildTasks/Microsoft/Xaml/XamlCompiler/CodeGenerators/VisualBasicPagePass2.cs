@@ -783,6 +783,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
 
 this.Write("\r\n");
 
+                         if (bindAssignment.HasDeferredValueProxy)
+                         {
+this.Write("            Private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" As Global.System.Boolean\r\n");
+
+                         }
                      }
                  }
              }
@@ -908,6 +917,64 @@ this.Write(" As Boolean = False\r\n");
 
                      }
                  }
+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); 
+             if (guardedTwoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n            Private Structure TwoWayTargetUpdateState(Of T)\r\n                Pu" +
+        "blic Depth As Integer\r\n                Public TargetValue As T\r\n            End " +
+        "Structure\r\n");
+
+                 if (guardedTwoWayBindAssignments.Any(NeedsTwoWayObjectEqualityHelper)) 
+                 {
+this.Write(@"
+            Private Shared Function AreTwoWayTargetValuesEqual(left As Global.System.Object, right As Global.System.Object) As Boolean
+                If Global.System.Object.ReferenceEquals(left, right) Then
+                    Return True
+                End If
+                If left Is Nothing OrElse right Is Nothing Then
+                    Return False
+                End If
+                If TypeOf left Is Global.System.String OrElse left.GetType().IsValueType Then
+                    Return left.Equals(right)
+                End If
+                Return False
+            End Function
+");
+
+                 }
+this.Write("\r\n            \' Fields for two-way binding target update state.\r\n");
+
+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+                 {
+this.Write("            Private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(" As TwoWayTargetUpdateState(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(")\r\n");
+
+                 }
+                 var numberedSteps = bindUniverse.BindPathSteps.Values.Where(step => NeedsUpdateNumber(step, bindUniverse)).ToList();
+                 if (numberedSteps.Any())
+                 {
+this.Write("\r\n            \' Number of the latest update of each path. Setting a target can st" +
+        "art a newer update of the same path, and the rest of the older one is skipped th" +
+        "en.\r\n");
+
+                 }
+                 foreach (BindPathStep bindStep in numberedSteps)
+                 {
+this.Write("            Private updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(" As Long\r\n");
+
+                 }
+             }
 this.Write("\r\n            Public Sub New()\r\n");
 
              if (bindUniverse.NeedsBindingsTracking)
@@ -1648,7 +1715,11 @@ this.Write(" IsNot Nothing) Then\r\n");
 
                          foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))
                          {
-this.Write("                            Me.");
+this.Write("                            If (Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(") Then\r\n                                Me.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
@@ -1656,7 +1727,7 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(bindAssignment)));
 
-this.Write("\r\n");
+this.Write("\r\n                            End If\r\n");
 
                          }
 this.Write("                            Me.");
@@ -1836,6 +1907,9 @@ this.Write(this.ToStringHelper.ToStringWithCulture(GetUpdateParams(bindStep)));
 
 this.Write(")\r\n");
 
+                 // The function of a function step is only queued here. It is called and numbered later.
+                 BindPathStep numberedStep = !(bindStep is FunctionStep) && NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+                 Output_StartUpdate(numberedStep, true);
                  if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { 
 this.Write("                Dim bindings As ");
 
@@ -1853,13 +1927,13 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 this.Write("(obj)\r\n");
 
                  }
-                 Output_Update_Steps(bindStep.ValueType.IsNullable, "Me", bindStep.Children, true, "phase");
+                 Output_Update_Steps(bindStep.ValueType.IsNullable, "Me", bindStep.Children, true, "phase", numberedStep);
                  // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
-                 Output_Update_Steps(false, "Me", bindStep.Dependents, false, "phase");
+                 Output_Update_Steps(false, "Me", bindStep.Dependents, false, "phase", numberedStep);
                  foreach (int distinctPhase in bindStep.DistinctPhases)
                  {
-                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
-                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);
+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, numberedStep);
+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, numberedStep);
                  }
                  if (bindStep is RootStep) { 
                      Output_Update_Steps(false, "Me", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");
@@ -1886,22 +1960,19 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 
 this.Write("(phase As Integer)\r\n");
 
-                     foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))
+                     BindPathStep numberedStep = NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+                     var stepsWithFallback = bindStep.Children.Concat(bindStep.Dependents).Where(s => s.BindStatus.HasFlag(BindStatus.HasFallbackValue)).ToList();
+                     Output_StartUpdate(numberedStep, stepsWithFallback.Any(s => s.IsTrackingSource) || bindStep.BindAssignments.Any(ba => ba.IsTrackingSource && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)));
+                     PushIndent();
+                     foreach (BindPathStep childStep in stepsWithFallback)
                      {
-                         if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))
-                         {
-this.Write("                Me.UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(phase)\r\n");
-
-                         }
+                         Output_Visit(numberedStep, childStep, "phase", Indent.None, () => Output_FallbackCall("Me", childStep, "phase"));
                      }
+                     PopIndent();
                      foreach (int distinctPhase in bindStep.DistinctPhases) 
                      {
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, numberedStep);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, numberedStep);
                      }
 this.Write("            End Sub\r\n");
 
@@ -1910,6 +1981,9 @@ this.Write("            End Sub\r\n");
              // UpdateTwoWay generators 
              foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { 
                  Output_UpdateTwoWay(ba); 
+                 if (ba.NeedsTwoWayReentrancyGuard) { 
+                     Output_SetTwoWay(ba); 
+                 } 
              } 
  if (ProjectInfo.IsInputValidationEnabled) {
              Output_UpdateErrors(bindUniverse); 
@@ -2007,7 +2081,7 @@ this.Write(")\r\n                        If Global.System.String.IsNullOrEmpty(p
         "");
 
                          PushIndent(Indent.ThreeTabs);
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings",step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          PopIndent();
 this.Write("                        Else\r\n                            Select Case propName\r\n");
 
@@ -2077,7 +2151,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(")\r\n");
 
-                     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                     Output_Update_TrackingSteps(step, bindUniverse);
                      if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
@@ -2111,7 +2185,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(")\r\n");
 
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
@@ -2145,7 +2219,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
 this.Write(")\r\n");
 
-                         Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          if (bindUniverse.NeedsCompleteUpdate) { 
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED)\r\n");
 
@@ -2575,13 +2649,9 @@ this.Write("                Dim bindingObj As ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.BindUniverse.BindingsClassName));
 
 this.Write(" = Me.TryGetBindingObject()\r\n                If bindingObj IsNot Nothing Then\r\n  " +
-        "                  bindingObj.UpdateTwoWay_");
+        "                  bindingObj.");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("()\r\n                End If\r\n            End Sub");
 
@@ -2594,18 +2664,60 @@ this.Write("\r\n");
 this.Write("        End Sub\r\n");
 
  } 
+ private bool NeedsTwoWayObjectEqualityHelper(BindAssignment ba)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return false;
+     }
+     string fullName = ba.MemberType.UnderlyingType.FullName;
+     return ba.MemberType.IsObject() || ba.MemberType.UnderlyingType.IsInterface || fullName == "System.ValueType" || fullName == "System.Enum";
+ }
+ private string GetTwoWayEqualityExpression(BindAssignment ba, string currentExpr, string targetExpr)
+ {
+     if (ba.MemberType.UnderlyingType.IsValueType || ba.MemberType.IsString())
+     {
+         return $"Global.System.Collections.Generic.EqualityComparer(Of {ba.MemberType.VBName()}).Default.Equals({currentExpr}, {targetExpr})";
+     }
+     if (NeedsTwoWayObjectEqualityHelper(ba))
+     {
+         return $"AreTwoWayTargetValuesEqual({currentExpr}, {targetExpr})";
+     }
+     return $"Global.System.Object.ReferenceEquals({currentExpr}, {targetExpr})";
+ }
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
-this.Write("            Private Sub UpdateTwoWay_");
+this.Write("            Private Sub ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("()\r\n                If Me.initialized Then\r\n");
 
+         if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("                    If Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth > 0 Then\r\n                        Dim currentTargetValue As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).VBName()));
+
+this.Write("\r\n                        If ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(GetTwoWayEqualityExpression(ba, "currentTargetValue", $"Me.{ba.TwoWayStateFieldName}.TargetValue")));
+
+this.Write(" Then\r\n                            Return\r\n                        End If\r\n      " +
+        "                  Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = currentTargetValue\r\n                    End If\r\n");
+
+         } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
          if (bindBackStep != null)
          {
@@ -2631,6 +2743,91 @@ this.Write("\r\n");
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
          }
 this.Write("                End If\r\n            End Sub\r\n");
+
+ } 
+ private void Output_SetTwoWay(BindAssignment ba)
+ {
+this.Write("            Private Sub ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(targetObj As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
+
+this.Write(", targetValue As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(")\r\n");
+
+     if (ba.ConnectionIdElement.IsWeakRef) { 
+this.Write("                If targetObj Is Nothing Then\r\n                    Return\r\n       " +
+        "         End If\r\n");
+
+     } 
+     if (ba.MemberType.IsNullable) { 
+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+this.Write("                If targetValue Is Nothing Then\r\n                    targetValue =" +
+        " ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsString() ? ba.TargetNullValueExpression.VBName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).VBName()));
+
+this.Write("\r\n                End If\r\n");
+
+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { 
+this.Write("                If targetValue Is Nothing Then\r\n                    targetValue =" +
+        " Global.System.String.Empty\r\n                End If\r\n");
+
+         } 
+     } 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = targetValue\r\n                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth += 1\r\n                Try\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue, Nothing)\r\n");
+
+     } else { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue)\r\n");
+
+     } 
+this.Write("                Finally\r\n                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth -= 1\r\n                    If Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth = 0 Then\r\n                        Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = Nothing\r\n                    End If\r\n                End Try\r\n    " +
+        "        End Sub\r\n");
 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
@@ -2886,7 +3083,100 @@ this.Write(" = value\r\n");
 this.Write("            End Sub\r\n");
 
      }
- private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
+ private void Output_StartUpdate(BindPathStep numberedStep, bool isNumberUsed)
+ {
+     if (numberedStep != null && isNumberUsed)
+     {
+this.Write("                Me.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(" += 1\r\n                Dim updateNumber As Long = Me.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write("\r\n");
+
+     }
+     else if (numberedStep != null)
+     {
+this.Write("                Me.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(" += 1\r\n");
+
+     }
+ }
+ // Writes an action of an update, which is skipped if a newer update of the same path has started in the meantime.
+ private void Output_UnlessOutdated(BindPathStep numberedStep, Indent indent, Action output, bool goesOnInitially = false, string context = "Me")
+ {
+     if (numberedStep == null)
+     {
+         output();
+         return;
+     }
+     PushIndent(indent);
+this.Write("            If ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(goesOnInitially ? "phase <> DATA_CHANGED OrElse " : ""));
+
+this.Write("updateNumber = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(context));
+
+this.Write(".updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(" Then\r\n");
+
+     PopIndent();
+     PushIndent();
+     output();
+     PopIndent();
+     PushIndent(indent);
+this.Write("            End If\r\n");
+
+     PopIndent();
+ }
+ private void Output_Visit(BindPathStep numberedStep, BindPathStep next, string phaseParam, Indent indent, Action outputCall, string context = "Me")
+ {
+     bool goesOnInitially = phaseParam == "phase" && GoesOnInitially(numberedStep, next);
+     Output_UnlessOutdated(GetStepToCheck(numberedStep, next.IsTrackingSource), indent, outputCall, goesOnInitially, context);
+ }
+ private void Output_Update_TrackingSteps(BindPathStep step, BindUniverse bindUniverse)
+ {
+     BindPathStep numberedStep = step.TrackingSteps.Any() && NeedsUpdateNumber(step, bindUniverse) ? step : null;
+     if (numberedStep != null)
+     {
+this.Write("                Dim updateNumber As Long = bindings.updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("\r\n");
+
+     }
+     Output_Update_Steps(step.ValueType.IsNullable, "bindings", step.TrackingSteps, false, KnownStrings.DataChanged, numberedStep);
+ }
+ private void Output_FallbackCall(string context, BindPathStep step, string phaseParam)
+ {
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(context));
+
+this.Write(".UpdateFallback_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
+
+this.Write(")\r\n");
+
+ }
+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -2901,14 +3191,14 @@ this.Write(" Then\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue(bindAssignment, isFunctionResult);
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.OneTab, () => Output_Binding_SetValue(bindAssignment, isFunctionResult));
          }
          PopIndent();
 this.Write("                End If\r\n");
 
      }
  }
- private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)
+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -2923,7 +3213,7 @@ this.Write(" Then\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.VBName(), true);
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.OneTab, () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.VBName(), true));
          }
          PopIndent();
 this.Write("                End If\r\n");
@@ -3052,16 +3342,56 @@ this.Write(")\r\n");
 this.Write("                End If\r\n");
 
          } else { 
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
+             // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
+             bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; 
+             string setterValue = value; 
+             if (storesDeferredValue) { 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write("\r\n                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = True\r\n");
+
+                 setterValue = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName(); 
+             } 
+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+             var guards = new List<string>(); 
+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " IsNot Nothing"); } 
+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("Me." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.VBName()); } 
+             if (guards.Count > 0) { 
 this.Write("                If ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(" AndAlso ", guards)));
 
-this.Write(" IsNot Nothing Then\r\n");
+this.Write(" Then\r\n");
 
              PushIndent();
              }
-             if (bindAssignment.MemberType.IsNullable) { 
+             if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
+
+this.Write(")\r\n");
+
+             } else if (bindAssignment.MemberType.IsNullable) { 
 this.Write("                XamlBindingSetters.Set_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberDeclaringType.MemberFriendlyName()));
@@ -3076,7 +3406,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(", ");
 
@@ -3099,25 +3429,13 @@ this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(")\r\n");
 
              }
-             if (element.NeedsNullCheckBeforeSetValue) { 
+             if (guards.Count > 0) { 
                  PopIndent();
-                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("                Else\r\n                    Me.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write("\r\n");
-
-                 }
 this.Write("                End If\r\n");
 
              }
@@ -3157,7 +3475,7 @@ this.Write("        End If\r\n");
 
      }
  }
- private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)
+ private void Output_Update_Steps(bool checkForNull, string context, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, BindPathStep numberedStep = null)
  {
      if (steps.Count() > 0) 
      {
@@ -3170,7 +3488,7 @@ this.Write("        If obj IsNot Nothing Then\r\n");
          }
          List<BindPathStep> stepsWithFallback = new List<BindPathStep>();
          string lastCondition = null;
-         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))
+         foreach (BindPathStep childStep in GetVisitedSteps(steps))
          {
              if(checkPhaseCondition)
              {
@@ -3191,7 +3509,7 @@ this.Write(" Then\r\n");
 
                  }
                  PushIndent();
-                 Output_UpdateCall(context, childStep, phaseParam);
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_UpdateCall(context, childStep, phaseParam), context);
                  PopIndent();
              }
              else
@@ -3202,7 +3520,7 @@ this.Write("            End If\r\n");
 
                  }
                  lastCondition = null;
-                 Output_UpdateCall(context, childStep, phaseParam);
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_UpdateCall(context, childStep, phaseParam), context);
              }
              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))
              {
@@ -3228,37 +3546,17 @@ this.Write("            If ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(GetPhaseCondition(childStep)));
 
-this.Write(" Then\r\n                ");
+this.Write(" Then\r\n");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(context));
-
-this.Write(".UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(")\r\n            End If\r\n");
+                         PushIndent();
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(context, childStep, phaseParam), context);
+                         PopIndent();
+this.Write("            End If\r\n");
 
                      }
                      else
                      {
-this.Write("            ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(context));
-
-this.Write(".UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(")\r\n");
-
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(context, childStep, phaseParam), context);
                      }
                  }
              }
@@ -3390,6 +3688,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.CodeName));
 
 this.Write("(phase As Integer)\r\n");
 
+         BindPathStep numberedStep = NeedsUpdateNumber(functionStep, bindUniverse) ? functionStep : null;
+         Output_StartUpdate(numberedStep, true);
          foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {
              if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {
 this.Write("                Dim ");
@@ -3463,8 +3763,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 this.Write("\r\n");
 
          foreach (int distinctPhase in functionStep.DistinctPhases) {
-             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
-             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);
+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, numberedStep);
+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, numberedStep);
          }
 this.Write("            End Sub\r\n");
 

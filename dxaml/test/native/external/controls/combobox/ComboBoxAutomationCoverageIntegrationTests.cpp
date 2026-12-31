@@ -704,4 +704,171 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxAutomationCoverageIntegrationTests::VerifyComboBoxItemDataPeerSelectionAndScroll()
+    {
+        TestCleanupWrapper cleanup;
+
+        LOG_OUTPUT(L"AddToSelection on an item data peer of an open ComboBox with no selection selects the item and closes the drop-down.");
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_automation_peers::AutomationPeer^ dataPeer = nullptr;
+        auto releasePeer = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { dataPeer = nullptr; }); } catch (...) {}
+        });
+        DropDownTracker dd;
+        RunOnUIThread([&]()
+        {
+            comboBox = CreateComboBoxWithStringItems();
+            dd.Attach(comboBox);
+        });
+        WaitForIdle();
+        dd.SetOpenAndWait(true);
+
+        bool isDataPeer = false;
+        bool added = false;
+        int selectedBefore = -2;
+        RunOnUIThread([&]()
+        {
+            auto comboPeer = safe_cast<xaml_automation_peers::ItemsControlAutomationPeer^>(PeerFor(comboBox));
+            dataPeer = comboPeer->CreateItemAutomationPeer(comboBox->Items->GetAt(1));
+            isDataPeer = dynamic_cast<xaml_automation_peers::ComboBoxItemDataAutomationPeer^>(dataPeer) != nullptr;
+            selectedBefore = comboBox->SelectedIndex;
+            dd->closed.Reset();
+            if (isDataPeer)
+            {
+                added = CallProduct(L"AddToSelection", [&]() { safe_cast<xaml_automation::Provider::ISelectionItemProvider^>(dataPeer)->AddToSelection(); });
+            }
+        });
+        VERIFY_ARE_EQUAL(-1, selectedBefore);
+        VERIFY_IS_TRUE(isDataPeer);
+        VERIFY_IS_TRUE(added);
+        VERIFY_IS_TRUE(dd->closed.WaitForNoThrow(std::chrono::milliseconds(5000)));
+        WaitForIdle();
+        int selectedIndex = -2;
+        bool isOpen = true;
+        int closedCount = -1;
+        int selectionChangedCount = -1;
+        auto readState = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                selectedIndex = comboBox->SelectedIndex;
+                isOpen = comboBox->IsDropDownOpen;
+            });
+            closedCount = dd->closedCount;
+            selectionChangedCount = dd->selectionChangedCount;
+            LOG_OUTPUT(L"SelectedIndex=%d IsDropDownOpen=%d closed=%d selectionChanged=%d", selectedIndex, isOpen, closedCount, selectionChangedCount);
+        };
+        readState();
+        VERIFY_ARE_EQUAL(1, selectedIndex);
+        VERIFY_IS_FALSE(isOpen);
+        VERIFY_ARE_EQUAL(1, closedCount);
+        VERIFY_ARE_EQUAL(1, selectionChangedCount);
+
+        // A ComboBox requires a selection; RemoveFromSelection must not deselect the item.
+        LOG_OUTPUT(L"RemoveFromSelection on the selected item succeeds and keeps the selection.");
+        bool removed = false;
+        RunOnUIThread([&]()
+        {
+            removed = CallProduct(L"RemoveFromSelection", [&]() { safe_cast<xaml_automation::Provider::ISelectionItemProvider^>(dataPeer)->RemoveFromSelection(); });
+            dataPeer = nullptr;
+        });
+        VERIFY_IS_TRUE(removed);
+        WaitForIdle();
+        readState();
+        VERIFY_ARE_EQUAL(1, selectedIndex);
+        VERIFY_ARE_EQUAL(1, selectionChangedCount);
+
+        LOG_OUTPUT(L"In an open drop-down, ScrollIntoView and Realize of unrealized item data peers bring their containers into the drop-down viewport.");
+        xaml_controls::ComboBox^ longComboBox = nullptr;
+        xaml_automation_peers::AutomationPeer^ scrollPeer = nullptr;
+        xaml_automation_peers::AutomationPeer^ realizePeer = nullptr;
+        auto releasePeers = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { scrollPeer = nullptr; realizePeer = nullptr; }); } catch (...) {}
+        });
+        DropDownTracker longDd;
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            longComboBox = ref new xaml_controls::ComboBox();
+            longComboBox->Width = 200;
+            longComboBox->MaxDropDownHeight = 150;
+            longComboBox->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            for (int i = 0; i < 100; ++i)
+            {
+                longComboBox->Items->Append(ref new Platform::String((L"item" + std::to_wstring(i)).c_str()));
+            }
+            longComboBox->SelectedIndex = 0;
+            root->Children->Append(longComboBox);
+            longDd.Attach(longComboBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        WaitForIdle();
+        longDd.SetOpenAndWait(true);
+
+        // Must run on the UI thread. Whether the item's container exists and lies inside the viewport of the drop-down's ScrollViewer.
+        auto isShown = [](xaml_controls::ComboBox^ combo, int index)
+        {
+            auto container = dynamic_cast<xaml::FrameworkElement^>(combo->ContainerFromIndex(index));
+            xaml_controls::ScrollViewer^ viewer = nullptr;
+            for (auto parent = container ? xaml_media::VisualTreeHelper::GetParent(container) : nullptr; parent && !viewer; parent = xaml_media::VisualTreeHelper::GetParent(parent))
+            {
+                viewer = dynamic_cast<xaml_controls::ScrollViewer^>(parent);
+            }
+            if (!container || !viewer)
+            {
+                LOG_OUTPUT(L"Item %d: container %d, ScrollViewer %d.", index, container != nullptr, viewer != nullptr);
+                return false;
+            }
+            const auto top = container->TransformToVisual(viewer)->TransformPoint(wf::Point(0, 0)).Y;
+            LOG_OUTPUT(L"Item %d spans %f..%f of %f.", index, top, top + container->ActualHeight, viewer->ActualHeight);
+            return top >= -0.5 && top + container->ActualHeight <= viewer->ActualHeight + 0.5;
+        };
+        bool unrealizedBefore = false;
+        bool scrollItemIsPeer = false;
+        bool virtualizedItemIsPeer = false;
+        bool scrolled = false;
+        RunOnUIThread([&]()
+        {
+            unrealizedBefore = !longComboBox->ContainerFromIndex(60) && !longComboBox->ContainerFromIndex(95);
+            auto comboPeer = safe_cast<xaml_automation_peers::ItemsControlAutomationPeer^>(PeerFor(longComboBox));
+            scrollPeer = comboPeer->CreateItemAutomationPeer(longComboBox->Items->GetAt(60));
+            realizePeer = comboPeer->CreateItemAutomationPeer(longComboBox->Items->GetAt(95));
+            if (!unrealizedBefore || !scrollPeer || !realizePeer)
+            {
+                return;
+            }
+            auto scrollPattern = scrollPeer->GetPattern(PatternInterface::ScrollItem);
+            scrollItemIsPeer = ControlHelper::AreSameObject(scrollPeer, scrollPattern);
+            virtualizedItemIsPeer = ControlHelper::AreSameObject(realizePeer, realizePeer->GetPattern(PatternInterface::VirtualizedItem));
+            if (scrollItemIsPeer)
+            {
+                scrolled = CallProduct(L"ScrollIntoView", [&]() { safe_cast<xaml_automation::Provider::IScrollItemProvider^>(scrollPattern)->ScrollIntoView(); });
+            }
+        });
+        VERIFY_IS_TRUE(unrealizedBefore);
+        VERIFY_IS_TRUE(scrollItemIsPeer);
+        VERIFY_IS_TRUE(virtualizedItemIsPeer);
+        VERIFY_IS_TRUE(scrolled);
+        WaitForIdle();
+
+        bool scrolledShown = false;
+        bool realized = false;
+        RunOnUIThread([&]()
+        {
+            scrolledShown = isShown(longComboBox, 60);
+            realized = CallProduct(L"Realize", [&]() { safe_cast<xaml_automation::Provider::IVirtualizedItemProvider^>(realizePeer)->Realize(); });
+        });
+        VERIFY_IS_TRUE(scrolledShown);
+        VERIFY_IS_TRUE(realized);
+        WaitForIdle();
+
+        bool realizedShown = false;
+        RunOnUIThread([&]() { realizedShown = isShown(longComboBox, 95); });
+        VERIFY_IS_TRUE(realizedShown);
+        VERIFY_ARE_EQUAL(0, longDd->closedCount);
+        VERIFY_ARE_EQUAL(0, longDd->selectionChangedCount);
+    }
+
 } } } } } }

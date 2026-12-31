@@ -48,6 +48,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ComboBoxAutomationPeerCreatedForOwnerDescribesComboBox)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a ComboBoxAutomationPeer constructed for a ComboBox owns and describes it, and that its activation factory can be retrieved.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyComboBoxItemDataPeerSelectionAndScroll)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that AddToSelection on an item data peer of an open ComboBox without a selection selects the item and closes the drop-down once, that RemoveFromSelection succeeds and keeps the selection, and that in an open drop-down the ScrollItem and VirtualizedItem providers of unrealized item data peers bring their containers into the drop-down viewport without closing it or changing the selection.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

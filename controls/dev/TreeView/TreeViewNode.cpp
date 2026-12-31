@@ -222,6 +222,9 @@ void TreeViewNode::OnItemsSourceChanged(const winrt::IInspectable& sender, const
             AddToChildrenNodes(args.NewStartingIndex(), args.NewItems().Size());
             break;
         }
+
+        case winrt::NotifyCollectionChangedAction::Move:
+            break;
         }
     }
 }
@@ -472,6 +475,16 @@ void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const>
         }
 
         inner->ReplaceAll(values);
+    }
+    else
+    {
+        // A node without children gets the new ones as Append gives them. Clear would collapse it, and replacing the
+        // inner vector raises Reset, which makes an expanded node collapse and expand again: an app that fills the node
+        // in its Expanding handler would then be called again while the node is still empty.
+        for (auto const& value : values)
+        {
+            Append(value, updateItemsSource);
+        }
     }
 }
 

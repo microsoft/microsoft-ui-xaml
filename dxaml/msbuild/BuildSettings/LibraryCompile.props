@@ -209,9 +209,4 @@
             _USE_DEV11_CRT;
         </XamlPreprocessorDefinitionsForNonWinRt>
     </PropertyGroup>
-    <Target Name="SuppressStaticLibrary" Condition="'$(SuppressStaticLibrary)'=='true'" AfterTargets="ComputeCLGeneratedLibInputs" DependsOnTargets="ComputeCLOutputs">
-        <ItemGroup>
-            <Obj Remove="@(Obj)"/>
-        </ItemGroup>
-    </Target>
 </Project>

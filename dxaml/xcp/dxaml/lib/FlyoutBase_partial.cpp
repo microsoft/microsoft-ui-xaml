@@ -914,7 +914,7 @@ _Check_return_ HRESULT FlyoutBase::EnsureAssociatedXamlRoot(_In_opt_ xaml::IDepe
         nullptr,
         &visualTree));
 
-    if (visualTree)
+    if (visualTree && visualTree->GetOrCreateXamlRootNoRef() != nullptr)
     {
         visualTree->AttachElement(GetHandle());
     }
@@ -995,8 +995,12 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
     ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
     IFC_RETURN(this->get_XamlRoot(&xamlRoot));
 
-    // The call to EnsureAssociatedXamlRoot guarantees that if it succeeds we'll have a valid xamlRoot pointer.
-    FAIL_FAST_ASSERT(xamlRoot != nullptr);
+    if (!xamlRoot)
+    {
+        // The associated VisualTree has already shut down (e.g. a delayed ShowAt call on an
+        // element from a closed window); silently skip opening just like a non-live placement target.
+        return S_OK;
+    }
 
     // If we're going to need to transform to root, let's create the transform now.
     if (placementTarget && (position || exclusionRect))
@@ -2328,6 +2332,7 @@ _Check_return_ HRESULT FlyoutBase::OnPresenterUnloaded(
 
     bool wasTargetPositionSet = m_isTargetPositionSet;
     wf::Point targetPoint{ m_targetPoint.X, m_targetPoint.Y };
+    UNREFERENCED_PARAMETER(targetPoint);
 
     IFC_RETURN(OnClosed());
 
@@ -3323,6 +3328,9 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
             case xaml_primitives::FlyoutPlacementMode_LeftEdgeAlignedTop:
                 horizontalOffset -= presenterSize.Width;
                 break;
+            case xaml_primitives::FlyoutPlacementMode_Full:
+            case xaml_primitives::FlyoutPlacementMode_Auto:
+                break;
         }
     }
 
@@ -3372,6 +3380,8 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
                 break;
             case FlyoutBase::MajorPlacementMode::Right:
                 horizontalOffset = m_exclusionRect.X + m_exclusionRect.Width;
+                break;
+            case FlyoutBase::MajorPlacementMode::Full:
                 break;
             }
 

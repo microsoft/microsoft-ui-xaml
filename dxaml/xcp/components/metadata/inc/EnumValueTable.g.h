@@ -77,7 +77,7 @@ extern __declspec(selectany) const XTABLE satAppBarClosedDisplayMode[] =
 extern __declspec(selectany) const XTABLE satApplicationHighContrastAdjustment[] =
 {
     { XSTRING_PTR_STORAGE(L"None"), 0x0 },
-    { XSTRING_PTR_STORAGE(L"Auto"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"Auto"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satApplicationRequiresPointerMode[] =
@@ -440,6 +440,22 @@ extern __declspec(selectany) const XTABLE satCollectionChange[] =
     { XSTRING_PTR_STORAGE(L"ItemChanged"), 3 },
 };
 
+extern __declspec(selectany) const XTABLE satCollectionViewSortDirection[] =
+{
+    { XSTRING_PTR_STORAGE(L"Ascending"), 0 },
+    { XSTRING_PTR_STORAGE(L"Descending"), 1 },
+};
+
+extern __declspec(selectany) const XTABLE satCollectionViewStringComparison[] =
+{
+    { XSTRING_PTR_STORAGE(L"CurrentCulture"), 0 },
+    { XSTRING_PTR_STORAGE(L"CurrentCultureIgnoreCase"), 1 },
+    { XSTRING_PTR_STORAGE(L"InvariantCulture"), 2 },
+    { XSTRING_PTR_STORAGE(L"InvariantCultureIgnoreCase"), 3 },
+    { XSTRING_PTR_STORAGE(L"Ordinal"), 4 },
+    { XSTRING_PTR_STORAGE(L"OrdinalIgnoreCase"), 5 },
+};
+
 extern __declspec(selectany) const XTABLE satColorInterpolationMode[] =
 {
     { XSTRING_PTR_STORAGE(L"ScRgbLinearInterpolation"), 0 },
@@ -573,7 +589,7 @@ extern __declspec(selectany) const XTABLE satDisabledFormattingAccelerators[] =
     { XSTRING_PTR_STORAGE(L"Bold"), 0x1 },
     { XSTRING_PTR_STORAGE(L"Italic"), 0x2 },
     { XSTRING_PTR_STORAGE(L"Underline"), 0x4 },
-    { XSTRING_PTR_STORAGE(L"All"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"All"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satDockPosition[] =
@@ -612,8 +628,8 @@ extern __declspec(selectany) const XTABLE satElementCompositeMode[] =
 extern __declspec(selectany) const XTABLE satElementHighContrastAdjustment[] =
 {
     { XSTRING_PTR_STORAGE(L"None"), 0x0 },
-    { XSTRING_PTR_STORAGE(L"Application"), 0x80000000 },
-    { XSTRING_PTR_STORAGE(L"Auto"), 0xFFFFFFFF },
+    { XSTRING_PTR_STORAGE(L"Application"), (-2147483647 - 1) },
+    { XSTRING_PTR_STORAGE(L"Auto"), -1 },
 };
 
 extern __declspec(selectany) const XTABLE satElementSoundKind[] =

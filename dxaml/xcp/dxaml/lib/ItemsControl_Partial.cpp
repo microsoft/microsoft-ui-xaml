@@ -67,6 +67,8 @@ ItemsControl::~ItemsControl()
     }
 
     m_tpDisplayMemberTemplate.Clear();
+
+    DetachCollectionViewGroupingHandler();
 }
 
 // Prepares object's state.
@@ -192,6 +194,8 @@ _Check_return_ HRESULT ItemsControl::OnPropertyChanged2(_In_ const PropertyChang
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         ItemsControl::TraceVirtualizationEnabledByModernPanel();
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -207,6 +211,7 @@ _Check_return_
 {
     ctl::ComPtr<wfc::IIterable<IInspectable*>> spSource;
     ctl::ComPtr<IInspectable> newValue(pNewValue);
+    DetachCollectionViewGroupingHandler();
     // Give all the existing visual children a chance to clean up in ClearContainerForItemOverride().
     IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
 
@@ -257,6 +262,75 @@ _Check_return_
     IFC_RETURN(get_Items(&spItems));
     IFC_RETURN(spItems.Cast<ItemCollection>()->UpdateItemsSourceList(spSource.Get()));
 
+    IFC_RETURN(AttachCollectionViewGroupingHandler(pNewValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControl::AttachCollectionViewGroupingHandler(_In_opt_ IInspectable* pSource)
+{
+    DetachCollectionViewGroupingHandler();
+
+    if (!pSource || !ctl::is<xaml_data::ICollectionView>(pSource) || !ctl::is<xaml_data::ICollectionViewShaping>(pSource))
+    {
+        return S_OK;
+    }
+
+    auto spNotify = ctl::query_interface_cast<xaml_data::INotifyPropertyChanged>(pSource);
+    if (!spNotify)
+    {
+        return S_OK;
+    }
+
+    SetPtrValue(m_tpCollectionViewForGrouping, spNotify.Get());
+    IFC_RETURN(m_epCollectionViewPropertyChangedHandler.AttachEventHandler(spNotify.Get(),
+        [this](IInspectable*, xaml_data::IPropertyChangedEventArgs* pArgs)
+        {
+            auto pegThis = ctl::try_make_autopeg(this);
+            if (pegThis)
+            {
+                IFC_RETURN(OnCollectionViewPropertyChanged(pArgs));
+            }
+            return S_OK;
+        }));
+    return S_OK;
+}
+
+void ItemsControl::DetachCollectionViewGroupingHandler()
+{
+    if (m_epCollectionViewPropertyChangedHandler)
+    {
+        auto spNotify = m_tpCollectionViewForGrouping.GetSafeReference();
+        if (spNotify)
+        {
+            VERIFYHR(m_epCollectionViewPropertyChangedHandler.DetachEventHandler(spNotify.Get()));
+        }
+        else
+        {
+            m_epCollectionViewPropertyChangedHandler = ctl::EventPtr<PropertyChangedEventCallback>();
+        }
+    }
+    m_tpCollectionViewForGrouping.Clear();
+}
+
+_Check_return_ HRESULT ItemsControl::OnCollectionViewPropertyChanged(_In_ xaml_data::IPropertyChangedEventArgs* pArgs)
+{
+    wrl_wrappers::HString name;
+    IFC_RETURN(pArgs->get_PropertyName(name.GetAddressOf()));
+    if (wrl_wrappers::HStringReference(L"CollectionGroups") == name.Get())
+    {
+        // Measure updates IsGrouping; until then, a view that stopped grouping must not be read as grouped.
+        auto spView = m_tpCollectionViewForGrouping.AsOrNull<xaml_data::ICollectionView>();
+        if (spView)
+        {
+            ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spGroups;
+            IFC_RETURN(spView->get_CollectionGroups(&spGroups));
+            if (!spGroups)
+            {
+                IFC_RETURN(SetIsGrouping(FALSE));
+            }
+        }
+        IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+    }
     return S_OK;
 }
 
@@ -461,10 +535,91 @@ _Check_return_
     IFCEXPECT(spItemsControl);
     spTemp.Reset();
 
-    spItemsControl->m_tpDisplayMemberTemplate.Clear();
+    IFC(spItemsControl->ReplaceDisplayMemberTemplate());
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ItemsControl::EnsureDisplayMemberTemplate()
+{
+    if (!m_tpDisplayMemberTemplate)
+    {
+        wrl_wrappers::HString strDisplayMemberPath;
+        ctl::ComPtr<DisplayMemberTemplate> spDisplayMemberTemplate;
+
+        IFC_RETURN(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
+        IFC_RETURN(ctl::make(&spDisplayMemberTemplate));
+        IFC_RETURN(spDisplayMemberTemplate->put_DisplayMemberPath(strDisplayMemberPath.Get()));
+        SetPtrValue(m_tpDisplayMemberTemplate, spDisplayMemberTemplate);
+    }
+
+    return S_OK;
+}
+
+// Drops the template for the previous DisplayMemberPath and moves the containers that use it to the new one.
+_Check_return_ HRESULT ItemsControl::ReplaceDisplayMemberTemplate()
+{
+    ctl::ComPtr<IDataTemplate> spOldTemplate(m_tpDisplayMemberTemplate.Get());
+    ctl::ComPtr<IPanel> spItemsHost;
+    UINT count = 0;
+
+    if (spOldTemplate)
+    {
+        wrl_wrappers::HString strOldPath;
+        wrl_wrappers::HString strNewPath;
+
+        // This is also called when the same path is set again.
+        IFC_RETURN(spOldTemplate.Cast<DisplayMemberTemplate>()->get_DisplayMemberPath(strOldPath.GetAddressOf()));
+        IFC_RETURN(get_DisplayMemberPath(strNewPath.GetAddressOf()));
+        if (strOldPath == strNewPath)
+        {
+            return S_OK;
+        }
+    }
+
+    m_tpDisplayMemberTemplate.Clear();
+
+    // Virtualizing hosts prepare their containers again. Other hosts keep the prepared containers, so update those here.
+    IFC_RETURN(get_ItemsHost(&spItemsHost));
+    if (!spOldTemplate || !m_tpItems || spItemsHost.AsOrNull<IVirtualizingPanel>() || spItemsHost.AsOrNull<ICustomGeneratorItemsHost>())
+    {
+        return S_OK;
+    }
+
+    // A recycled container isn't always prepared when it is used again, so don't keep any that has the old template.
+    if (m_tpGenerator)
+    {
+        IFC_RETURN(m_tpGenerator.Cast<ItemContainerGenerator>()->ClearRecyclingQueue());
+    }
+
+    IFC_RETURN(EnsureDisplayMemberTemplate());
+    IFC_RETURN(m_tpItems->get_Size(&count));
+    for (UINT i = 0; i < count; ++i)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainer;
+        ctl::ComPtr<IDataTemplate> spTemplate;
+
+        IFC_RETURN(ContainerFromIndex(i, &spContainer));
+        if (auto spContentPresenter = spContainer.AsOrNull<IContentPresenter>())
+        {
+            IFC_RETURN(spContentPresenter->get_ContentTemplate(&spTemplate));
+            if (spTemplate == spOldTemplate)
+            {
+                IFC_RETURN(spContentPresenter->put_ContentTemplate(m_tpDisplayMemberTemplate.Get()));
+            }
+        }
+        else if (auto spContentControl = spContainer.AsOrNull<IContentControl>())
+        {
+            IFC_RETURN(spContentControl->get_ContentTemplate(&spTemplate));
+            if (spTemplate == spOldTemplate)
+            {
+                IFC_RETURN(spContentControl->put_ContentTemplate(m_tpDisplayMemberTemplate.Get()));
+            }
+        }
+    }
+
+    return S_OK;
 }
 
 _Check_return_
@@ -901,7 +1056,6 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
     ctl::ComPtr<IDataTemplate> spItemTemplate;
     ctl::ComPtr<IDataTemplateSelector> spItemTemplateSelector;
     wrl_wrappers::HString strDisplayMemberPath;
-    ctl::ComPtr<DisplayMemberTemplate> spDisplayMemberTemplate;
     bool skipExpensivePrepareWork = false;
 
     BOOLEAN deferredBehavior = FALSE;
@@ -946,21 +1100,19 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
         IFC(get_ItemTemplateSelector(&spItemTemplateSelector));
         IFC(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
 
-        // TODO: Report Error Resx.ItemsControls_CannotSetItemTemplateAndDisplayMemberPathSimultaneously
-        // Bug#95997
-        IFCEXPECT(!(spItemTemplate || spItemTemplateSelector) || !strDisplayMemberPath.Get());
+        // DisplayMemberPath stands for a template of its own, so it can't be used together with another one. We check that
+        // here and not where the properties are set, because an app can set the new one before it clears the old one.
+        if (strDisplayMemberPath.Get() && (spItemTemplate || spItemTemplateSelector))
+        {
+            IFC(ErrorHelper::OriginateErrorUsingResourceID(E_UNEXPECTED, ERROR_DISPLAYMEMBERPATH_WITH_ITEMTEMPLATE));
+        }
 
         // In this case there is no DataTemplate the item itself will simply be added to the visual tree.
         if (!ctl::is<IUIElement>(spItemAsDO) && !spItemTemplate && !spItemTemplateSelector)
         {
             // All the content presenters can share a single copy of this default template.
             // This hardcoded template will expand to a TextBlock with a databinding to the specified path.
-            if (!m_tpDisplayMemberTemplate)
-            {
-                IFC(ctl::make(&spDisplayMemberTemplate));
-                IFC(spDisplayMemberTemplate->put_DisplayMemberPath(strDisplayMemberPath.Get()));
-                SetPtrValue(m_tpDisplayMemberTemplate, spDisplayMemberTemplate);
-            }
+            IFC(EnsureDisplayMemberTemplate());
             IFC(m_tpDisplayMemberTemplate.As(&spItemTemplate));
         }
 
@@ -1101,6 +1253,8 @@ _Check_return_
             m_elementCountRemovedThisLayoutTick += 1;
             break;
         }
+    case wfc::CollectionChange_ItemChanged:
+        break;
     }
 
     if (spItemsHost)

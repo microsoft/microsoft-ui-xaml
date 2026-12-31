@@ -524,6 +524,8 @@ _Check_return_ HRESULT ScrollViewer::OnPropertyChanged2(_In_ const PropertyChang
         IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &spNewValue));
         IFC(OnHeaderPropertyChanged(TRUE /*isTopHeader*/, FALSE /*isLeftHeader*/, spOldValue.Get(), spNewValue.Get()));
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -3533,7 +3535,6 @@ _Check_return_ HRESULT ScrollViewer::ChangeViewInternal(
     ctl::ComPtr<IManipulationDataProvider> spProvider = NULL;
     ctl::ComPtr<IScrollInfo> spScrollInfo = NULL;
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Horizontal;
-    wf::Size sizeFirstVisibleItem = { 0, 0 };
 
     ASSERT(!transformIsInertiaEnd || (forceChangeToCurrentView && disableAnimation));
 
@@ -6011,6 +6012,8 @@ _Check_return_ HRESULT ScrollViewer::ComputeHorizontalAlignment(
                 case xaml::HorizontalAlignment_Left:
                     alignment = DMAlignmentNear;
                     break;
+                case xaml::HorizontalAlignment_Center:
+                    break;
                 case xaml::HorizontalAlignment_Right:
                     alignment = DMAlignmentFar;
                     break;
@@ -6146,6 +6149,8 @@ _Check_return_ HRESULT ScrollViewer::ComputeVerticalAlignment(
                 {
                 case xaml::VerticalAlignment_Top:
                     alignment = DMAlignmentNear;
+                    break;
+                case xaml::VerticalAlignment_Center:
                     break;
                 case xaml::VerticalAlignment_Bottom:
                     alignment = DMAlignmentFar;
@@ -9160,6 +9165,11 @@ _Check_return_ HRESULT ScrollViewer::CanScrollForFocusNavigation(_In_ wsy::Virtu
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             IFC_RETURN(get_HorizontalScrollMode(&scrollMode));
             break;
+
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
+            break;
         }
 
         // if scroll mode is disabled, we cannot scroll
@@ -9286,7 +9296,7 @@ _Check_return_ HRESULT ScrollViewer::GetGamepadNavigationCandidate(
 
     if (isPageNavigation)
     {
-        xaml_input::FocusNavigationDirection oppositeDirection;
+        xaml_input::FocusNavigationDirection oppositeDirection = direction;
         wf::Rect unobstructedViewportGlobalBounds = { 0.0f, 0.0f, 0.0f, 0.0f };
 
         IFC_RETURN(GetUnobstructedScrollViewerGlobalBounds(&unobstructedViewportGlobalBounds));
@@ -9312,6 +9322,10 @@ _Check_return_ HRESULT ScrollViewer::GetGamepadNavigationCandidate(
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             hintRect.X += static_cast<float>(viewportWidth * numPagesLookAhead);
             oppositeDirection = xaml_input::FocusNavigationDirection::FocusNavigationDirection_Left;
+            break;
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
             break;
         }
 
@@ -9418,6 +9432,11 @@ _Check_return_ HRESULT ScrollViewer::ScrollForFocusNavigation(
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             IFC_RETURN(PropertyValue::CreateFromDouble(horizontalOffset + viewportWidth*viewportScrollPercent, &spHorizontalOffset));
             IFC_RETURN(spHorizontalOffset.As(&spHorizontalOffsetReference));
+            break;
+
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
             break;
         }
 
@@ -9724,6 +9743,10 @@ _Check_return_ HRESULT ScrollViewer::ProcessGamepadNavigation(
             case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Left:
                 viewportTopLeft.X += unobstructedViewportOffsetFromScrollViewer.X;
                 viewportTopLeft.X -= static_cast<float>(unobstructedViewportWidth*viewportLookaheadPercent);
+                break;
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
                 break;
             }
 
@@ -10034,6 +10057,10 @@ _Check_return_ HRESULT ScrollViewer::OnSnapPointsAffectingPropertyChanged(
 
     case DMMotionTypeZoom:
         IFC(OnSnapPointsChanged(DMMotionTypeZoom));
+        break;
+    case DMMotionTypeNone:
+    case DMMotionTypeCenterX:
+    case DMMotionTypeCenterY:
         break;
     }
 
@@ -11361,7 +11388,6 @@ _Check_return_ HRESULT ScrollViewer::GetManipulationPrimaryContent(
     DOUBLE boundsW = 0;
     DOUBLE boundsH = 0;
     FLOAT zoomFactor = 1.0f;
-    XSIZEF offsets = {};
     xaml_controls::ZoomMode zoomMode;
 
     IFCPTR(pManipulatedElement);
@@ -14298,6 +14324,9 @@ _Check_return_ HRESULT ScrollViewer::GetDManipElementAndProperty(
             case KnownPropertyIndex::ScrollViewer_ZoomFactor:
                 *pDManipProperty = static_cast<XUINT32>(XcpDMPropertyZoom);
                 break;
+
+            default:
+                break;
         }
     }
 
@@ -15221,6 +15250,9 @@ _Out_ BOOLEAN& continueRouting)
         }
         IFC(get_IsHorizontalScrollChainingEnabled(&chainingEnabled));
         IFC(get_HorizontalScrollMode(&scrollMode));
+        break;
+
+    default:
         break;
     }
 
@@ -16157,8 +16189,13 @@ ScrollViewer::GetEffectiveDMOverpanMode(
     _In_ BOOLEAN isForHorizontal,
     _Out_ DMOverpanMode* pDMOverpanMode)
 {
+    // Overpan bounces the content past its edge and springs it back, so it is suppressed when OS animations are turned off.
+    if (!IsAnimationEnabled())
+    {
+        *pDMOverpanMode = DMOverpanModeNone;
+    }
     // for DMOverpanModeNone, the effective overpan mode is always DMOverpanModeNone
-    if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
+    else if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
     {
         *pDMOverpanMode = DMOverpanModeNone;
     }

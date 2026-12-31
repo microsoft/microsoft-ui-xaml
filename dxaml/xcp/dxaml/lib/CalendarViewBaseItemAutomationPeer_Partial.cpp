@@ -64,7 +64,7 @@ _Check_return_ HRESULT CalendarViewBaseItemAutomationPeer::get_ContainingGridImp
     IFC_RETURN(get_Owner(&spOwner));
     
     ctl::ComPtr<IAutomationPeer> spAutomationPeer;
-    CalendarView *pParent = spOwner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     IFC_RETURN(pParent->GetOrCreateAutomationPeer(&spAutomationPeer));
@@ -89,7 +89,7 @@ _Check_return_ HRESULT CalendarViewBaseItemAutomationPeer::ScrollIntoViewImpl()
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     IFC_RETURN(pParent->SetDisplayDate(date));
@@ -105,6 +105,11 @@ _Check_return_ HRESULT CalendarViewBaseItemAutomationPeer::IsItemVisible(bool& i
     IFC_RETURN(get_Owner(&owner));
 
     auto parent = owner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
+    if (!parent)
+    {
+        // An item that an app creates itself belongs to no CalendarView, so it has no cell in a grid.
+        return S_OK;
+    }
 
     ctl::ComPtr<CalendarViewGeneratorHost> host;
     IFC_RETURN(parent->GetActiveGeneratorHost(&host));
