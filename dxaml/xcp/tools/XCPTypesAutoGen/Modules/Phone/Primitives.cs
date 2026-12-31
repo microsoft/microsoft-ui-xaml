@@ -116,9 +116,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "f2120228-0659-4f89-9357-91ac7daa0dff")]
-    public sealed class LoopingSelectorPanel : Controls.Canvas
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class LoopingSelectorPanel : Controls.Canvas
     {
-        internal LoopingSelectorPanel() { }
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public LoopingSelectorPanel() { }
     }
 
     [DXamlIdlGroup("Phone")]
