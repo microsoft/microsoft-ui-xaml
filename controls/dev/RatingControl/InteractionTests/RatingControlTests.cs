@@ -121,6 +121,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Right and middle mouse clicks on a star neither set nor clear the rating; left clicks still do.")]
+        public void NonPrimaryMouseClicksDoNotChangeRating()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            {
+                UIObject rating = FindElement.ByName("TestRatingControl");
+                Verify.IsNotNull(rating, "Verifying that we found a UIElement called TestRatingControl");
+                var rangeValue = new RangeValueImplementation(rating);
+                var textBlock = new TextBlock(FindElement.ByName("TestTextBlockControl"));
+                const int thirdStar = (2 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+                const int fifthStar = (4 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+
+                Log.Comment("Right-click on an unset rating");
+                InputHelper.RightClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(0.0, rangeValue.Value, "The rating stays unset");
+                Verify.AreEqual("Test Not Started", textBlock.DocumentText, "ValueChanged was not raised");
+
+                InputHelper.LeftClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("Right-click on the current star does not clear the rating");
+                InputHelper.RightClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Right-click and middle-click on another star do not change the rating");
+                InputHelper.RightClick(rating, fifthStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(3.0, rangeValue.Value);
+                rating.Click(PointerButtons.Middle, fifthStar, RATING_ITEM_HEIGHT / 2);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+                Verify.AreEqual("3", textBlock.DocumentText);
+            }
+        }
+
+        [TestMethod]
         public void MaxRatingTest()
         {
             using (var setup = new TestSetupHelper("RatingControl Tests")) // This clicks the button corresponding to the test page, and navs there

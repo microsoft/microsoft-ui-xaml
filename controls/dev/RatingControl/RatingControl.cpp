@@ -25,6 +25,16 @@ const wchar_t c_fontSizeForRenderingKey[] = L"RatingControlFontSizeForRendering"
 const wchar_t c_itemSpacingKey[] = L"RatingControlItemSpacing";
 const wchar_t c_captionTopMarginKey[] = L"RatingControlCaptionTopMargin";
 
+// Mouse input sets or clears the rating only with the primary button. Touch and pen input is not filtered.
+static bool IsPrimaryPointerAction(const winrt::PointerRoutedEventArgs& args, winrt::PointerUpdateKind primaryButtonKind)
+{
+    const auto deviceType = args.Pointer().PointerDeviceType();
+
+    return deviceType == winrt::PointerDeviceType::Touch ||
+        deviceType == winrt::PointerDeviceType::Pen ||
+        args.GetCurrentPoint(nullptr).Properties().PointerUpdateKind() == primaryButtonKind;
+}
+
 
 RatingControl::RatingControl()
 {
@@ -908,7 +918,7 @@ void RatingControl::PointerExitedImpl(const winrt::PointerRoutedEventArgs& args,
 
 void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly())
+    if (!IsReadOnly() && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonPressed))
     {
         m_isPointerDown = true;
 
@@ -921,7 +931,7 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
 
 void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly())
+    if (!IsReadOnly() && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonReleased))
     {
         const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
         const auto xPosition = point.Position().X;
