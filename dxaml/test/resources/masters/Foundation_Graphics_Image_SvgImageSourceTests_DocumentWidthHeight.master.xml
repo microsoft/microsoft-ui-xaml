@@ -16,7 +16,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="2" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="3" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="3" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="3" />
@@ -43,7 +43,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="6" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="7" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="7" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="7" />
@@ -70,7 +70,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="10" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="11" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="11" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="11" />
@@ -97,7 +97,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="14" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="15" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="15" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="15" />
@@ -205,7 +205,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="28" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="29" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="29" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="29" />
@@ -232,7 +232,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="32" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="33" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="33" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="33" />
@@ -256,10 +256,10 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="35" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="60" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -1.192e-06}" Surface="36" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY30x60$$}" Surface="36" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="15" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6522, 0, 0, 0.6667, 0, -5.96e-07}" Surface="37" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6522, 0, 0, 0.6667, 0, $$BrushOffsetY15x30$$}" Surface="37" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6522, 0, 0, 0.6667, 7.5, 0}" Surface="37" />
@@ -286,7 +286,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="40" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="41" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="41" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="41" />
@@ -313,7 +313,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="44" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="45" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="45" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="45" />
@@ -340,7 +340,7 @@
             <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="48" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="10" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
-            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, -7.823e-07}" Surface="49" />
+            <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 0, $$BrushOffsetY10x30$$}" Surface="49" />
           </wucSpriteVisual>
           <wucSpriteVisual SizeX="30" SizeY="30" BorderMode="Soft" OffsetX="2" OffsetY="2" OffsetZ="0">
             <SurfaceBrush Transform="1112_2122 dxdy {0.6667, 0, 0, 0.6667, 10, 0}" Surface="49" />

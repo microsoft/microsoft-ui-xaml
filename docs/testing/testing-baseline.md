@@ -28,7 +28,7 @@ A mismatch fails verification and preserves the available comparison files for r
 
    The script replaces existing source masters; add masters for a new test explicitly. For a final-release baseline,
    pass `-release` so the matching file under `masters\release` is updated.
-3. Preserve `$$Name$$` placeholders in XML masters. Tests supply OS-dependent values through
+3. Preserve `$$Name$$` placeholders in XML masters. Tests supply OS- or architecture-dependent values through
    `SetDCompXmlVariable`, and `VerificationComparer` substitutes them before comparison. A placeholder on its own line
    can represent an optional complete XML line.
 4. Rebuild the resource project so packaged tests receive the updated masters. For x64 Debug:

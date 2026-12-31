@@ -765,6 +765,20 @@ void SvgImageSourceTests::DocumentWidthHeight()
     auto utilities = TestServices::Utilities;
 
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    // An ImageBrush is centered with half of (height - natural height * scale). That's 0 in all of these cases, except for
+    // a floating point error that depends on whether the product is rounded to a float before the subtraction. SSE rounds
+    // it and x87 doesn't, so the master has a variable for each brush size where the two differ.
+#if defined(_WIN64)
+    utilities->SetDCompXmlVariable(L"BrushOffsetY10x30", L"-9.537e-07");
+    utilities->SetDCompXmlVariable(L"BrushOffsetY30x60", L"-1.907e-06");
+    utilities->SetDCompXmlVariable(L"BrushOffsetY15x30", L"-9.537e-07");
+#else
+    utilities->SetDCompXmlVariable(L"BrushOffsetY10x30", L"-7.823e-07");
+    utilities->SetDCompXmlVariable(L"BrushOffsetY30x60", L"-1.192e-06");
+    utilities->SetDCompXmlVariable(L"BrushOffsetY15x30", L"-5.96e-07");
+#endif
+
     windowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(600, 600), 1.5f);
 
     std::vector<std::shared_ptr<Event>> svgOpenedEvents;
