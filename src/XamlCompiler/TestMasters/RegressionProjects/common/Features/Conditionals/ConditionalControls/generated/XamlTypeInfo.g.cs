@@ -20,16 +20,12 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     public sealed partial class XamlMetaDataProvider : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
     {
-        private global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlTypeInfoProvider _provider = null;
+        private static readonly global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlTypeInfoProvider _provider = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlTypeInfoProvider();
 
         private global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlTypeInfoProvider Provider
         {
             get
             {
-                if (_provider == null)
-                {
-                    _provider = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlTypeInfoProvider();
-                }
                 return _provider;
             }
         }
@@ -64,39 +60,59 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     internal partial class XamlTypeInfoProvider
     {
+        [global::System.ThreadStatic]
+        private static string _lastMissingName;
+
+        [global::System.ThreadStatic]
+        private static global::System.Type _lastMissingType;
+
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByType(global::System.Type type)
         {
             global::Microsoft.UI.Xaml.Markup.IXamlType xamlType;
-            lock (_xamlTypeCacheByType) 
-            { 
+            lock (_xamlTypeCacheByType)
+            {
                 if (_xamlTypeCacheByType.TryGetValue(type, out xamlType))
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByType(type);
-                if(typeIndex != -1)
+            }
+            if (type == _lastMissingType)
+            {
+                return null;
+            }
+            int typeIndex = LookupTypeIndexByType(type);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            string localName = null;
+            var userXamlType = xamlType as global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localName = xamlType.FullName;
+            }
+            if (xamlType == null)
+            {
+                _lastMissingType = type;
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localName != null)
+                {
+                    _xamlTypeCacheByName.TryAdd(localName, xamlType);
+                }
+                _xamlTypeCacheByType.TryAdd(type, xamlType);
+                return _xamlTypeCacheByType[type];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByName(string typeName)
@@ -112,30 +128,44 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByName(typeName);
-                if(typeIndex != -1)
+            }
+            if (object.ReferenceEquals(typeName, _lastMissingName))
+            {
+                return null;
+            }
+            int typeIndex = LookupTypeIndexByName(typeName);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            global::System.Type localType = null;
+            var userXamlType = xamlType as global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localType = xamlType.UnderlyingType;
+            }
+            if (xamlType == null)
+            {
+                _lastMissingName = typeName;
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localType != null)
+                {
+                    _xamlTypeCacheByType.TryAdd(localType, xamlType);
+                }
+                _xamlTypeCacheByName.TryAdd(typeName, xamlType);
+                return _xamlTypeCacheByName[typeName];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlMember GetMemberByLongName(string longMemberName)
@@ -151,13 +181,17 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 {
                     return xamlMember;
                 }
-                xamlMember = CreateXamlMember(longMemberName);
-                if (xamlMember != null)
-                {
-                    _xamlMembers.Add(longMemberName, xamlMember);
-                }
             }
-            return xamlMember;
+            xamlMember = CreateXamlMember(longMemberName);
+            if (xamlMember == null)
+            {
+                return null;
+            }
+            lock (_xamlMembers)
+            {
+                _xamlMembers.TryAdd(longMemberName, xamlMember);
+                return _xamlMembers[longMemberName];
+            }
         }
 
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlType>
@@ -169,71 +203,62 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>
                 _xamlMembers = new global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>();
 
-        string[] _typeNameTable = null;
-        global::System.Type[] _typeTable = null;
-        
-        private void InitTypeTables()
-        {
-            _typeNameTable = new string[15];
-            _typeNameTable[0] = "ConditionalControlsV2.Button1";
-            _typeNameTable[1] = "Microsoft.UI.Xaml.Controls.UserControl";
-            _typeNameTable[2] = "String";
-            _typeNameTable[3] = "ConditionalControlsV2.Button2";
-            _typeNameTable[4] = "ConditionalControlsV2.Button3";
-            _typeNameTable[5] = "ConditionalControlsV2.TextBlock1";
-            _typeNameTable[6] = "ConditionalControlsV2.TextBlock2";
-            _typeNameTable[7] = "ConditionalControlsV2.TextBlock3";
-            _typeNameTable[8] = "ConditionalControlsV2.TextBox1";
-            _typeNameTable[9] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
-            _typeNameTable[10] = "Microsoft.UI.Xaml.DependencyObject";
-            _typeNameTable[11] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
-            _typeNameTable[12] = "Object";
-            _typeNameTable[13] = "Int32";
-            _typeNameTable[14] = "Boolean";
+        private global::System.Type[] _typeTable = null;
 
-            _typeTable = new global::System.Type[15];
-            _typeTable[0] = typeof(global::ConditionalControlsV2.Button1);
-            _typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
-            _typeTable[2] = typeof(global::System.String);
-            _typeTable[3] = typeof(global::ConditionalControlsV2.Button2);
-            _typeTable[4] = typeof(global::ConditionalControlsV2.Button3);
-            _typeTable[5] = typeof(global::ConditionalControlsV2.TextBlock1);
-            _typeTable[6] = typeof(global::ConditionalControlsV2.TextBlock2);
-            _typeTable[7] = typeof(global::ConditionalControlsV2.TextBlock3);
-            _typeTable[8] = typeof(global::ConditionalControlsV2.TextBox1);
-            _typeTable[9] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
-            _typeTable[10] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
-            _typeTable[11] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
-            _typeTable[12] = typeof(global::System.Object);
-            _typeTable[13] = typeof(global::System.Int32);
-            _typeTable[14] = typeof(global::System.Boolean);
+        private static global::System.Type[] CreateTypeTable()
+        {
+            var typeTable = new global::System.Type[15];
+            typeTable[0] = typeof(global::ConditionalControlsV2.Button1);
+            typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
+            typeTable[2] = typeof(global::System.String);
+            typeTable[3] = typeof(global::ConditionalControlsV2.Button2);
+            typeTable[4] = typeof(global::ConditionalControlsV2.Button3);
+            typeTable[5] = typeof(global::ConditionalControlsV2.TextBlock1);
+            typeTable[6] = typeof(global::ConditionalControlsV2.TextBlock2);
+            typeTable[7] = typeof(global::ConditionalControlsV2.TextBlock3);
+            typeTable[8] = typeof(global::ConditionalControlsV2.TextBox1);
+            typeTable[9] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
+            typeTable[10] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
+            typeTable[11] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+            typeTable[12] = typeof(global::System.Object);
+            typeTable[13] = typeof(global::System.Int32);
+            typeTable[14] = typeof(global::System.Boolean);
+            return typeTable;
         }
 
-        private int LookupTypeIndexByName(string typeName)
+        private static int LookupTypeIndexByName(string typeName)
         {
-            if (_typeNameTable == null)
+            switch (typeName)
             {
-                InitTypeTables();
+            case "ConditionalControlsV2.Button1": return 0;
+            case "Microsoft.UI.Xaml.Controls.UserControl": return 1;
+            case "String": return 2;
+            case "ConditionalControlsV2.Button2": return 3;
+            case "ConditionalControlsV2.Button3": return 4;
+            case "ConditionalControlsV2.TextBlock1": return 5;
+            case "ConditionalControlsV2.TextBlock2": return 6;
+            case "ConditionalControlsV2.TextBlock3": return 7;
+            case "ConditionalControlsV2.TextBox1": return 8;
+            case "Microsoft.UI.Xaml.Controls.TreeViewNode": return 9;
+            case "Microsoft.UI.Xaml.DependencyObject": return 10;
+            case "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>": return 11;
+            case "Object": return 12;
+            case "Int32": return 13;
+            case "Boolean": return 14;
+            default: return -1;
             }
-            for (int i=0; i<_typeNameTable.Length; i++)
-            {
-                if(0 == string.CompareOrdinal(_typeNameTable[i], typeName))
-                {
-                    return i;
-                }
-            }
-            return -1;
         }
 
         private int LookupTypeIndexByType(global::System.Type type)
         {
-            if (_typeTable == null)
+            global::System.Type[] typeTable = _typeTable;
+            if (typeTable == null)
             {
-                InitTypeTables();
+                _typeTable = typeTable = CreateTypeTable();
             }
-            for(int i=0; i<_typeTable.Length; i++)
+            for(int i=0; i<typeTable.Length; i++)
             {
-                if(type == _typeTable[i])
+                if(type == typeTable[i])
                 {
                     return i;
                 }
@@ -267,14 +292,12 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
         {
             global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType xamlType = null;
             global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType userType;
-            string typeName = _typeNameTable[typeIndex];
-            global::System.Type type = _typeTable[typeIndex];
 
             switch (typeIndex)
             {
 
             case 0:   //  ConditionalControlsV2.Button1
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.Button1", typeof(global::ConditionalControlsV2.Button1), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_0_Button1;
                 userType.StaticInitializer = StaticInitializer_0_Button1;
                 userType.AddMemberName("Text");
@@ -287,15 +310,15 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 1:   //  Microsoft.UI.Xaml.Controls.UserControl
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.Controls.UserControl", typeof(global::Microsoft.UI.Xaml.Controls.UserControl));
                 break;
 
             case 2:   //  String
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("String", typeof(global::System.String));
                 break;
 
             case 3:   //  ConditionalControlsV2.Button2
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.Button2", typeof(global::ConditionalControlsV2.Button2), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_3_Button2;
                 userType.StaticInitializer = StaticInitializer_3_Button2;
                 userType.AddMemberName("Text");
@@ -308,7 +331,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 4:   //  ConditionalControlsV2.Button3
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.Button3", typeof(global::ConditionalControlsV2.Button3), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_4_Button3;
                 userType.StaticInitializer = StaticInitializer_4_Button3;
                 userType.AddMemberName("Text");
@@ -321,7 +344,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 5:   //  ConditionalControlsV2.TextBlock1
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.TextBlock1", typeof(global::ConditionalControlsV2.TextBlock1), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_5_TextBlock1;
                 userType.StaticInitializer = StaticInitializer_5_TextBlock1;
                 userType.AddMemberName("Text");
@@ -330,7 +353,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 6:   //  ConditionalControlsV2.TextBlock2
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.TextBlock2", typeof(global::ConditionalControlsV2.TextBlock2), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_6_TextBlock2;
                 userType.StaticInitializer = StaticInitializer_6_TextBlock2;
                 userType.AddMemberName("Text");
@@ -339,7 +362,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 7:   //  ConditionalControlsV2.TextBlock3
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.TextBlock3", typeof(global::ConditionalControlsV2.TextBlock3), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_7_TextBlock3;
                 userType.StaticInitializer = StaticInitializer_7_TextBlock3;
                 userType.AddMemberName("Text");
@@ -348,7 +371,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 8:   //  ConditionalControlsV2.TextBox1
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "ConditionalControlsV2.TextBox1", typeof(global::ConditionalControlsV2.TextBox1), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_8_TextBox1;
                 userType.StaticInitializer = StaticInitializer_8_TextBox1;
                 userType.AddMemberName("Text");
@@ -357,7 +380,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 9:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "Microsoft.UI.Xaml.Controls.TreeViewNode", typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode), GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
                 userType.Activator = Activate_9_TreeViewNode;
                 userType.AddMemberName("Children");
                 userType.AddMemberName("Content");
@@ -371,26 +394,26 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                 break;
 
             case 10:   //  Microsoft.UI.Xaml.DependencyObject
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.DependencyObject", typeof(global::Microsoft.UI.Xaml.DependencyObject));
                 break;
 
             case 11:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
-                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, typeName, type, null);
+                userType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlUserType(this, "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>", typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>), null);
                 userType.CollectionAdd = VectorAdd_11_IList;
                 userType.SetIsReturnTypeStub();
                 xamlType = userType;
                 break;
 
             case 12:   //  Object
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("Object", typeof(global::System.Object));
                 break;
 
             case 13:   //  Int32
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("Int32", typeof(global::System.Int32));
                 break;
 
             case 14:   //  Boolean
-                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::ConditionalControlsV2.ConditionalControls_XamlTypeInfo.XamlSystemBaseType("Boolean", typeof(global::System.Boolean));
                 break;
             }
             return xamlType;

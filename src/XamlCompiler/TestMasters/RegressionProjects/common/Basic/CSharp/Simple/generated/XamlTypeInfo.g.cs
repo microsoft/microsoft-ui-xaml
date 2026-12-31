@@ -72,16 +72,12 @@ namespace Simple.SimpleCS_XamlTypeInfo
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     public sealed partial class XamlMetaDataProvider : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
     {
-        private global::Simple.SimpleCS_XamlTypeInfo.XamlTypeInfoProvider _provider = null;
+        private static readonly global::Simple.SimpleCS_XamlTypeInfo.XamlTypeInfoProvider _provider = new global::Simple.SimpleCS_XamlTypeInfo.XamlTypeInfoProvider();
 
         private global::Simple.SimpleCS_XamlTypeInfo.XamlTypeInfoProvider Provider
         {
             get
             {
-                if (_provider == null)
-                {
-                    _provider = new global::Simple.SimpleCS_XamlTypeInfo.XamlTypeInfoProvider();
-                }
                 return _provider;
             }
         }
@@ -119,36 +115,45 @@ namespace Simple.SimpleCS_XamlTypeInfo
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByType(global::System.Type type)
         {
             global::Microsoft.UI.Xaml.Markup.IXamlType xamlType;
-            lock (_xamlTypeCacheByType) 
-            { 
+            lock (_xamlTypeCacheByType)
+            {
                 if (_xamlTypeCacheByType.TryGetValue(type, out xamlType))
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByType(type);
-                if(typeIndex != -1)
+            }
+            int typeIndex = LookupTypeIndexByType(type);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            string localName = null;
+            var userXamlType = xamlType as global::Simple.SimpleCS_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::Simple.SimpleCS_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localName = xamlType.FullName;
+            }
+            if (xamlType == null)
+            {
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localName != null)
+                {
+                    _xamlTypeCacheByName.TryAdd(localName, xamlType);
+                }
+                _xamlTypeCacheByType.TryAdd(type, xamlType);
+                return _xamlTypeCacheByType[type];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByName(string typeName)
@@ -164,30 +169,39 @@ namespace Simple.SimpleCS_XamlTypeInfo
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByName(typeName);
-                if(typeIndex != -1)
+            }
+            int typeIndex = LookupTypeIndexByName(typeName);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            global::System.Type localType = null;
+            var userXamlType = xamlType as global::Simple.SimpleCS_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::Simple.SimpleCS_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localType = xamlType.UnderlyingType;
+            }
+            if (xamlType == null)
+            {
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localType != null)
+                {
+                    _xamlTypeCacheByType.TryAdd(localType, xamlType);
+                }
+                _xamlTypeCacheByName.TryAdd(typeName, xamlType);
+                return _xamlTypeCacheByName[typeName];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlMember GetMemberByLongName(string longMemberName)
@@ -203,13 +217,17 @@ namespace Simple.SimpleCS_XamlTypeInfo
                 {
                     return xamlMember;
                 }
-                xamlMember = CreateXamlMember(longMemberName);
-                if (xamlMember != null)
-                {
-                    _xamlMembers.Add(longMemberName, xamlMember);
-                }
             }
-            return xamlMember;
+            xamlMember = CreateXamlMember(longMemberName);
+            if (xamlMember == null)
+            {
+                return null;
+            }
+            lock (_xamlMembers)
+            {
+                _xamlMembers.TryAdd(longMemberName, xamlMember);
+                return _xamlMembers[longMemberName];
+            }
         }
 
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlType>
@@ -221,69 +239,60 @@ namespace Simple.SimpleCS_XamlTypeInfo
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>
                 _xamlMembers = new global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>();
 
-        string[] _typeNameTable = null;
-        global::System.Type[] _typeTable = null;
-        
-        private void InitTypeTables()
-        {
-            _typeNameTable = new string[14];
-            _typeNameTable[0] = "Simple.BlankPage";
-            _typeNameTable[1] = "Microsoft.UI.Xaml.Controls.Page";
-            _typeNameTable[2] = "Microsoft.UI.Xaml.Controls.UserControl";
-            _typeNameTable[3] = "Simple.FieldModifierTests";
-            _typeNameTable[4] = "Simple.PropertyBag";
-            _typeNameTable[5] = "Object";
-            _typeNameTable[6] = "String";
-            _typeNameTable[7] = "Int32";
-            _typeNameTable[8] = "Double";
-            _typeNameTable[9] = "Boolean";
-            _typeNameTable[10] = "Simple.MainPage";
-            _typeNameTable[11] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
-            _typeNameTable[12] = "Microsoft.UI.Xaml.DependencyObject";
-            _typeNameTable[13] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
+        private global::System.Type[] _typeTable = null;
 
-            _typeTable = new global::System.Type[14];
-            _typeTable[0] = typeof(global::Simple.BlankPage);
-            _typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.Page);
-            _typeTable[2] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
-            _typeTable[3] = typeof(global::Simple.FieldModifierTests);
-            _typeTable[4] = typeof(global::Simple.PropertyBag);
-            _typeTable[5] = typeof(global::System.Object);
-            _typeTable[6] = typeof(global::System.String);
-            _typeTable[7] = typeof(global::System.Int32);
-            _typeTable[8] = typeof(global::System.Double);
-            _typeTable[9] = typeof(global::System.Boolean);
-            _typeTable[10] = typeof(global::Simple.MainPage);
-            _typeTable[11] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
-            _typeTable[12] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
-            _typeTable[13] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+        private static global::System.Type[] CreateTypeTable()
+        {
+            var typeTable = new global::System.Type[14];
+            typeTable[0] = typeof(global::Simple.BlankPage);
+            typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.Page);
+            typeTable[2] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
+            typeTable[3] = typeof(global::Simple.FieldModifierTests);
+            typeTable[4] = typeof(global::Simple.PropertyBag);
+            typeTable[5] = typeof(global::System.Object);
+            typeTable[6] = typeof(global::System.String);
+            typeTable[7] = typeof(global::System.Int32);
+            typeTable[8] = typeof(global::System.Double);
+            typeTable[9] = typeof(global::System.Boolean);
+            typeTable[10] = typeof(global::Simple.MainPage);
+            typeTable[11] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
+            typeTable[12] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
+            typeTable[13] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+            return typeTable;
         }
 
-        private int LookupTypeIndexByName(string typeName)
+        private static int LookupTypeIndexByName(string typeName)
         {
-            if (_typeNameTable == null)
+            switch (typeName)
             {
-                InitTypeTables();
+            case "Simple.BlankPage": return 0;
+            case "Microsoft.UI.Xaml.Controls.Page": return 1;
+            case "Microsoft.UI.Xaml.Controls.UserControl": return 2;
+            case "Simple.FieldModifierTests": return 3;
+            case "Simple.PropertyBag": return 4;
+            case "Object": return 5;
+            case "String": return 6;
+            case "Int32": return 7;
+            case "Double": return 8;
+            case "Boolean": return 9;
+            case "Simple.MainPage": return 10;
+            case "Microsoft.UI.Xaml.Controls.TreeViewNode": return 11;
+            case "Microsoft.UI.Xaml.DependencyObject": return 12;
+            case "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>": return 13;
+            default: return -1;
             }
-            for (int i=0; i<_typeNameTable.Length; i++)
-            {
-                if(0 == string.CompareOrdinal(_typeNameTable[i], typeName))
-                {
-                    return i;
-                }
-            }
-            return -1;
         }
 
         private int LookupTypeIndexByType(global::System.Type type)
         {
-            if (_typeTable == null)
+            global::System.Type[] typeTable = _typeTable;
+            if (typeTable == null)
             {
-                InitTypeTables();
+                _typeTable = typeTable = CreateTypeTable();
             }
-            for(int i=0; i<_typeTable.Length; i++)
+            for(int i=0; i<typeTable.Length; i++)
             {
-                if(type == _typeTable[i])
+                if(type == typeTable[i])
                 {
                     return i;
                 }
@@ -307,36 +316,34 @@ namespace Simple.SimpleCS_XamlTypeInfo
         {
             global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType xamlType = null;
             global::Simple.SimpleCS_XamlTypeInfo.XamlUserType userType;
-            string typeName = _typeNameTable[typeIndex];
-            global::System.Type type = _typeTable[typeIndex];
 
             switch (typeIndex)
             {
 
             case 0:   //  Simple.BlankPage
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "Simple.BlankPage", typeof(global::Simple.BlankPage), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
                 userType.Activator = Activate_0_BlankPage;
                 userType.SetIsLocalType();
                 xamlType = userType;
                 break;
 
             case 1:   //  Microsoft.UI.Xaml.Controls.Page
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.Controls.Page", typeof(global::Microsoft.UI.Xaml.Controls.Page));
                 break;
 
             case 2:   //  Microsoft.UI.Xaml.Controls.UserControl
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.Controls.UserControl", typeof(global::Microsoft.UI.Xaml.Controls.UserControl));
                 break;
 
             case 3:   //  Simple.FieldModifierTests
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "Simple.FieldModifierTests", typeof(global::Simple.FieldModifierTests), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
                 userType.Activator = Activate_3_FieldModifierTests;
                 userType.SetIsLocalType();
                 xamlType = userType;
                 break;
 
             case 4:   //  Simple.PropertyBag
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Object"));
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "Simple.PropertyBag", typeof(global::Simple.PropertyBag), GetXamlTypeByName("Object"));
                 userType.Activator = Activate_4_PropertyBag;
                 userType.AddMemberName("StringProp");
                 userType.AddMemberName("IntProp");
@@ -347,34 +354,34 @@ namespace Simple.SimpleCS_XamlTypeInfo
                 break;
 
             case 5:   //  Object
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Object", typeof(global::System.Object));
                 break;
 
             case 6:   //  String
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("String", typeof(global::System.String));
                 break;
 
             case 7:   //  Int32
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Int32", typeof(global::System.Int32));
                 break;
 
             case 8:   //  Double
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Double", typeof(global::System.Double));
                 break;
 
             case 9:   //  Boolean
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Boolean", typeof(global::System.Boolean));
                 break;
 
             case 10:   //  Simple.MainPage
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "Simple.MainPage", typeof(global::Simple.MainPage), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.Page"));
                 userType.Activator = Activate_10_MainPage;
                 userType.SetIsLocalType();
                 xamlType = userType;
                 break;
 
             case 11:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "Microsoft.UI.Xaml.Controls.TreeViewNode", typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode), GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
                 userType.Activator = Activate_11_TreeViewNode;
                 userType.AddMemberName("Children");
                 userType.AddMemberName("Content");
@@ -388,11 +395,11 @@ namespace Simple.SimpleCS_XamlTypeInfo
                 break;
 
             case 12:   //  Microsoft.UI.Xaml.DependencyObject
-                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::Simple.SimpleCS_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.DependencyObject", typeof(global::Microsoft.UI.Xaml.DependencyObject));
                 break;
 
             case 13:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
-                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, typeName, type, null);
+                userType = new global::Simple.SimpleCS_XamlTypeInfo.XamlUserType(this, "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>", typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>), null);
                 userType.CollectionAdd = VectorAdd_13_IList;
                 userType.SetIsReturnTypeStub();
                 xamlType = userType;

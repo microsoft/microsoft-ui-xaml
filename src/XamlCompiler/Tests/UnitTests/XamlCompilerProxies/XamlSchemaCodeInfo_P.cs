@@ -14,6 +14,7 @@ namespace Win8Xaml.CompilerProxies
         static PropertyInfo _userTypeInfoProperty;
         static PropertyInfo _userMemberInfoProperty;
         static PropertyInfo _otherMetadataProvidersProperty;
+        static PropertyInfo _hasOnlyFixedMetadataProvidersProperty;
         static MethodInfo _getFullGenericNestedName;
         static MethodInfo _addTypeMethod;
         static MethodInfo _addTypeAndPropertiesMethod;
@@ -28,6 +29,7 @@ namespace Win8Xaml.CompilerProxies
             _userMemberInfoProperty = _xamlSchemaCodeInfoType.GetProperty("UserMemberInfo");
             _getFullGenericNestedName = _xamlSchemaCodeInfoType.GetStaticMethod("GetFullGenericNestedName", 3);
             _otherMetadataProvidersProperty = _xamlSchemaCodeInfoType.GetProperty("OtherMetadataProviders");
+            _hasOnlyFixedMetadataProvidersProperty = _xamlSchemaCodeInfoType.GetProperty("HasOnlyFixedMetadataProviders");
             _addTypeMethod = _xamlSchemaCodeInfoType.GetMethod("AddType");
             _addTypeAndPropertiesMethod = _xamlSchemaCodeInfoType.GetMethod("AddTypeAndProperties");
         }
@@ -75,6 +77,24 @@ namespace Win8Xaml.CompilerProxies
             }
         }
 
+
+        public void SetOtherMetadataProviders(DirectUISchemaContext schema, IEnumerable<Type> providers)
+        {
+            var typeForCodeGen = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.CodeGen.TypeForCodeGen");
+            Type elementType = _otherMetadataProvidersProperty.PropertyType.GetGenericArguments()[0];
+            IList list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType));
+            foreach (Type provider in providers)
+            {
+                list.Add(typeForCodeGen.CreateInstance(new object[] { new DirectUIXamlType(provider, schema).Instance }));
+            }
+            _otherMetadataProvidersProperty.SetValue(_instance, list);
+        }
+
+        public bool HasOnlyFixedMetadataProviders
+        {
+            get { return (bool)_hasOnlyFixedMetadataProvidersProperty.GetValue(_instance, null); }
+            set { _hasOnlyFixedMetadataProvidersProperty.SetValue(_instance, value); }
+        }
 
         public List<InternalTypeEntry> TypeTable
         {

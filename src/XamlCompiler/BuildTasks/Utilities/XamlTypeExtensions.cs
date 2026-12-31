@@ -966,6 +966,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return exists;
         }
 
+        public static bool IsGeneratedByXamlCompiler(this Type type)
+        {
+            return Microsoft.UI.Xaml.Markup.Compiler.DirectUI.ReflectionHelper.GetCustomAttributeData(
+                type, false, KnownTypes.GeneratedCodeAttribute)
+                .Any(a => a.ConstructorArguments.Count > 0 && a.ConstructorArguments[0].Value as string == KnownStrings.XAMLBuildTaskAsmName);
+        }
+
+        /// <summary>
+        /// Checks whether a generated metadata provider was built with EnableOptimizedXamlTypeInfo, which makes its field static.
+        /// </summary>
+        public static bool HasSharedTypeInfo(this Type provider)
+        {
+            return provider.GetFieldLmr("_provider", BindingFlags.NonPublic | BindingFlags.Static) != null;
+        }
+
         public static bool IsBoxedType(this XamlType type)
         {
             return IsBoxedType(type.UnderlyingType);

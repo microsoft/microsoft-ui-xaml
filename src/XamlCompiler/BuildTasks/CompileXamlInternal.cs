@@ -174,6 +174,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool EnableWin32Codegen { get; private set; }
         public bool UsingCSWinRT { get; private set; }
         public bool EnableBindingDiagnostics { get; private set; }
+        public bool EnableOptimizedXamlTypeInfo { get; private set; }
 
         // Controls whether or not usage of features (platform API, x:Bind functionality,
         // conditional XAML, etc.) should be validated against TargetPlatformMinVersion
@@ -327,6 +328,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             EnableWin32Codegen = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableWin32Codegen);
             UsingCSWinRT = FeatureControlFlags.HasFlag(FeatureCtrlFlags.UsingCSWinRT);
             EnableBindingDiagnostics = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableBindingDiagnostics);
+            EnableOptimizedXamlTypeInfo = FeatureControlFlags.HasFlag(FeatureCtrlFlags.EnableOptimizedXamlTypeInfo);
             IgnoreSpecifiedTargetPlatformMinVersion = IgnoreSpecifiedTargetPlatformMinVersion;
 
             XamlApplications = GetFileItems(i.XamlApplications);
@@ -485,7 +487,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 PerformanceUtility.FireCodeMarker(CodeMarkerEvent.perfXC_FingerprintCheck, "Reference Assemblies Fingerprint Changed");
             }
 
-            return listDiffers | localDifferent | refDifferent;
+            // Both passes use the same saved state, and pass 1 has already updated it when pass 2 runs.
+            bool didAssembliesChange = listDiffers | localDifferent | refDifferent;
+            if (IsPass1)
+            {
+                SaveState.HaveAssembliesChangedSincePass2 |= didAssembliesChange;
+            }
+            else
+            {
+                didAssembliesChange |= SaveState.HaveAssembliesChangedSincePass2;
+                SaveState.HaveAssembliesChangedSincePass2 = false;
+            }
+            return didAssembliesChange;
         }
 
         /// <summary>
@@ -518,13 +531,28 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private bool DidFeatureControlFlagsChange()
         {
             string featureCtrlFlags = FeatureControlFlags.ToString();
-            if (string.Compare(SaveState.XamlFeatureControlFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
+
+            // Both passes use the same saved state, but generate different files. Each pass has to compare with the flags
+            // it used itself: otherwise pass 1 hides a change from pass 2, which then restores its previous files.
+            // The saved state of an older compiler has no flags for pass 1.
+            string savedFlags = IsPass1 && !string.IsNullOrEmpty(SaveState.XamlFeatureControlFlagsPass1)
+                ? SaveState.XamlFeatureControlFlagsPass1
+                : SaveState.XamlFeatureControlFlags;
+
+            if (string.Compare(savedFlags, featureCtrlFlags, StringComparison.OrdinalIgnoreCase) != 0)
             {
                 // A design-time build doesn't generate pass 2 code (for example the entry point in App.xaml.g.hpp).
                 // Keep the old flags saved so that the next real build still sees the change and regenerates it.
                 if (!IsDesignTimeBuild)
                 {
-                    SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                    if (IsPass1)
+                    {
+                        SaveState.XamlFeatureControlFlagsPass1 = featureCtrlFlags;
+                    }
+                    else
+                    {
+                        SaveState.XamlFeatureControlFlags = featureCtrlFlags;
+                    }
                 }
                 return true;
             }
@@ -996,6 +1024,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 if (!IsPass1 && !ShouldSuppressTypeInfoCodeGen())
                 {
                     _typeInfoCollector.AddMetadataAndBindableTypes(_loadedNonSystemAssemblies, _localAssembly);
+                    if (EnableOptimizedXamlTypeInfo)
+                    {
+                        _typeInfoCollector.CheckForFixedMetadataProviders(_loadedAssemblies);
+                    }
                     if (!ReportSchemaErrors(String.Empty))
                     {
                         return false;
@@ -2015,6 +2047,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             projectInfo.ShouldGenerateDisableXBind = this.EnableXBindDiagnostics;
             projectInfo.EnableTypeInfoReflection = EnableTypeInfoReflection;
             projectInfo.EnableDefaultValidationContextGeneration = EnableDefaultValidationContextGeneration;
+            projectInfo.EnableOptimizedXamlTypeInfo = EnableOptimizedXamlTypeInfo;
 
             if (this.IgnoreSpecifiedTargetPlatformMinVersion)
             {

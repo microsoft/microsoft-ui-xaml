@@ -78,6 +78,23 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
+        /// <summary>
+        /// Whether all instances of each of the other metadata providers are known to always give the same answers.
+        /// </summary>
+        public bool HasOnlyFixedMetadataProviders { get; set; } = true;
+
+        /// <summary>
+        /// Whether each type in the table has its own standard name. For example, System.UInt16 and a type named UInt16 have the same.
+        /// </summary>
+        public bool HasUniqueTypeNames
+        {
+            get
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                return TypeTable.All(t => names.Add(t.StandardName));
+            }
+        }
+
         public bool TypeInfoReflectionEnabled {
             get
             {
@@ -541,6 +558,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
 
             return globalizerToken + result + arraySuffix;
+        }
+
+        /// <summary>
+        /// The name that the generated code uses for a type, without the arguments of a generic one.
+        /// </summary>
+        internal static string GetStandardName(Type type)
+        {
+            return ProjectionNameTranslation(FixNestedTypeName(type), ProgrammingLanguage.IdlWinRT);
         }
 
         internal static string FixNestedTypeName(Type type)

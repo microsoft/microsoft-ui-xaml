@@ -21,16 +21,12 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
     [global::Microsoft.UI.Xaml.Markup.FullXamlMetadataProvider()]
     public sealed partial class XamlMetaDataProvider : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
     {
-        private global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlTypeInfoProvider _provider = null;
+        private static readonly global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlTypeInfoProvider _provider = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlTypeInfoProvider();
 
         private global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlTypeInfoProvider Provider
         {
             get
             {
-                if (_provider == null)
-                {
-                    _provider = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlTypeInfoProvider();
-                }
                 return _provider;
             }
         }
@@ -65,39 +61,59 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     internal partial class XamlTypeInfoProvider
     {
+        [global::System.ThreadStatic]
+        private static string _lastMissingName;
+
+        [global::System.ThreadStatic]
+        private static global::System.Type _lastMissingType;
+
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByType(global::System.Type type)
         {
             global::Microsoft.UI.Xaml.Markup.IXamlType xamlType;
-            lock (_xamlTypeCacheByType) 
-            { 
+            lock (_xamlTypeCacheByType)
+            {
                 if (_xamlTypeCacheByType.TryGetValue(type, out xamlType))
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByType(type);
-                if(typeIndex != -1)
+            }
+            if (type == _lastMissingType)
+            {
+                return null;
+            }
+            int typeIndex = LookupTypeIndexByType(type);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            string localName = null;
+            var userXamlType = xamlType as global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForType(type);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localName = xamlType.FullName;
+            }
+            if (xamlType == null)
+            {
+                _lastMissingType = type;
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localName != null)
+                {
+                    _xamlTypeCacheByName.TryAdd(localName, xamlType);
+                }
+                _xamlTypeCacheByType.TryAdd(type, xamlType);
+                return _xamlTypeCacheByType[type];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlTypeByName(string typeName)
@@ -113,30 +129,44 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
                 {
                     return xamlType;
                 }
-                int typeIndex = LookupTypeIndexByName(typeName);
-                if(typeIndex != -1)
+            }
+            if (object.ReferenceEquals(typeName, _lastMissingName))
+            {
+                return null;
+            }
+            int typeIndex = LookupTypeIndexByName(typeName);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+            global::System.Type localType = null;
+            var userXamlType = xamlType as global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
                 {
-                    xamlType = CreateXamlType(typeIndex);
-                }
-                var userXamlType = xamlType as global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType;
-                if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
-                {
-                    global::Microsoft.UI.Xaml.Markup.IXamlType libXamlType = CheckOtherMetadataProvidersForName(typeName);
-                    if (libXamlType != null)
-                    {
-                        if(libXamlType.IsConstructible || xamlType == null)
-                        {
-                            xamlType = libXamlType;
-                        }
-                    }
-                }
-                if (xamlType != null)
-                {
-                    _xamlTypeCacheByName.Add(xamlType.FullName, xamlType);
-                    _xamlTypeCacheByType.Add(xamlType.UnderlyingType, xamlType);
+                    xamlType = libXamlType;
                 }
             }
-            return xamlType;
+            else
+            {
+                localType = xamlType.UnderlyingType;
+            }
+            if (xamlType == null)
+            {
+                _lastMissingName = typeName;
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localType != null)
+                {
+                    _xamlTypeCacheByType.TryAdd(localType, xamlType);
+                }
+                _xamlTypeCacheByName.TryAdd(typeName, xamlType);
+                return _xamlTypeCacheByName[typeName];
+            }
         }
 
         public global::Microsoft.UI.Xaml.Markup.IXamlMember GetMemberByLongName(string longMemberName)
@@ -152,13 +182,17 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
                 {
                     return xamlMember;
                 }
-                xamlMember = CreateXamlMember(longMemberName);
-                if (xamlMember != null)
-                {
-                    _xamlMembers.Add(longMemberName, xamlMember);
-                }
             }
-            return xamlMember;
+            xamlMember = CreateXamlMember(longMemberName);
+            if (xamlMember == null)
+            {
+                return null;
+            }
+            lock (_xamlMembers)
+            {
+                _xamlMembers.TryAdd(longMemberName, xamlMember);
+                return _xamlMembers[longMemberName];
+            }
         }
 
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlType>
@@ -170,61 +204,52 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
         global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>
                 _xamlMembers = new global::System.Collections.Generic.Dictionary<string, global::Microsoft.UI.Xaml.Markup.IXamlMember>();
 
-        string[] _typeNameTable = null;
-        global::System.Type[] _typeTable = null;
-        
-        private void InitTypeTables()
-        {
-            _typeNameTable = new string[10];
-            _typeNameTable[0] = "SubControlsCS.S";
-            _typeNameTable[1] = "Microsoft.UI.Xaml.Controls.UserControl";
-            _typeNameTable[2] = "String";
-            _typeNameTable[3] = "SubControlsCS.T";
-            _typeNameTable[4] = "Microsoft.UI.Xaml.Controls.TreeViewNode";
-            _typeNameTable[5] = "Microsoft.UI.Xaml.DependencyObject";
-            _typeNameTable[6] = "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>";
-            _typeNameTable[7] = "Object";
-            _typeNameTable[8] = "Int32";
-            _typeNameTable[9] = "Boolean";
+        private global::System.Type[] _typeTable = null;
 
-            _typeTable = new global::System.Type[10];
-            _typeTable[0] = typeof(global::SubControlsCS.S);
-            _typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
-            _typeTable[2] = typeof(global::System.String);
-            _typeTable[3] = typeof(global::SubControlsCS.T);
-            _typeTable[4] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
-            _typeTable[5] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
-            _typeTable[6] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
-            _typeTable[7] = typeof(global::System.Object);
-            _typeTable[8] = typeof(global::System.Int32);
-            _typeTable[9] = typeof(global::System.Boolean);
+        private static global::System.Type[] CreateTypeTable()
+        {
+            var typeTable = new global::System.Type[10];
+            typeTable[0] = typeof(global::SubControlsCS.S);
+            typeTable[1] = typeof(global::Microsoft.UI.Xaml.Controls.UserControl);
+            typeTable[2] = typeof(global::System.String);
+            typeTable[3] = typeof(global::SubControlsCS.T);
+            typeTable[4] = typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode);
+            typeTable[5] = typeof(global::Microsoft.UI.Xaml.DependencyObject);
+            typeTable[6] = typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>);
+            typeTable[7] = typeof(global::System.Object);
+            typeTable[8] = typeof(global::System.Int32);
+            typeTable[9] = typeof(global::System.Boolean);
+            return typeTable;
         }
 
-        private int LookupTypeIndexByName(string typeName)
+        private static int LookupTypeIndexByName(string typeName)
         {
-            if (_typeNameTable == null)
+            switch (typeName)
             {
-                InitTypeTables();
+            case "SubControlsCS.S": return 0;
+            case "Microsoft.UI.Xaml.Controls.UserControl": return 1;
+            case "String": return 2;
+            case "SubControlsCS.T": return 3;
+            case "Microsoft.UI.Xaml.Controls.TreeViewNode": return 4;
+            case "Microsoft.UI.Xaml.DependencyObject": return 5;
+            case "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>": return 6;
+            case "Object": return 7;
+            case "Int32": return 8;
+            case "Boolean": return 9;
+            default: return -1;
             }
-            for (int i=0; i<_typeNameTable.Length; i++)
-            {
-                if(0 == string.CompareOrdinal(_typeNameTable[i], typeName))
-                {
-                    return i;
-                }
-            }
-            return -1;
         }
 
         private int LookupTypeIndexByType(global::System.Type type)
         {
-            if (_typeTable == null)
+            global::System.Type[] typeTable = _typeTable;
+            if (typeTable == null)
             {
-                InitTypeTables();
+                _typeTable = typeTable = CreateTypeTable();
             }
-            for(int i=0; i<_typeTable.Length; i++)
+            for(int i=0; i<typeTable.Length; i++)
             {
-                if(type == _typeTable[i])
+                if(type == typeTable[i])
                 {
                     return i;
                 }
@@ -246,14 +271,12 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
         {
             global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType xamlType = null;
             global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType userType;
-            string typeName = _typeNameTable[typeIndex];
-            global::System.Type type = _typeTable[typeIndex];
 
             switch (typeIndex)
             {
 
             case 0:   //  SubControlsCS.S
-                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, "SubControlsCS.S", typeof(global::SubControlsCS.S), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_0_S;
                 userType.AddMemberName("StringPropertyOnS");
                 userType.AddMemberName("TPropertyOnS");
@@ -262,15 +285,15 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
                 break;
 
             case 1:   //  Microsoft.UI.Xaml.Controls.UserControl
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.Controls.UserControl", typeof(global::Microsoft.UI.Xaml.Controls.UserControl));
                 break;
 
             case 2:   //  String
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("String", typeof(global::System.String));
                 break;
 
             case 3:   //  SubControlsCS.T
-                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
+                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, "SubControlsCS.T", typeof(global::SubControlsCS.T), GetXamlTypeByName("Microsoft.UI.Xaml.Controls.UserControl"));
                 userType.Activator = Activate_3_T;
                 userType.AddMemberName("StringPropertyOnT");
                 userType.SetIsLocalType();
@@ -278,7 +301,7 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
                 break;
 
             case 4:   //  Microsoft.UI.Xaml.Controls.TreeViewNode
-                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, typeName, type, GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
+                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, "Microsoft.UI.Xaml.Controls.TreeViewNode", typeof(global::Microsoft.UI.Xaml.Controls.TreeViewNode), GetXamlTypeByName("Microsoft.UI.Xaml.DependencyObject"));
                 userType.Activator = Activate_4_TreeViewNode;
                 userType.AddMemberName("Children");
                 userType.AddMemberName("Content");
@@ -292,26 +315,26 @@ namespace SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo
                 break;
 
             case 5:   //  Microsoft.UI.Xaml.DependencyObject
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("Microsoft.UI.Xaml.DependencyObject", typeof(global::Microsoft.UI.Xaml.DependencyObject));
                 break;
 
             case 6:   //  System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>
-                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, typeName, type, null);
+                userType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlUserType(this, "System.Collections.Generic.IList`1<Microsoft.UI.Xaml.Controls.TreeViewNode>", typeof(global::System.Collections.Generic.IList<global::Microsoft.UI.Xaml.Controls.TreeViewNode>), null);
                 userType.CollectionAdd = VectorAdd_6_IList;
                 userType.SetIsReturnTypeStub();
                 xamlType = userType;
                 break;
 
             case 7:   //  Object
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("Object", typeof(global::System.Object));
                 break;
 
             case 8:   //  Int32
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("Int32", typeof(global::System.Int32));
                 break;
 
             case 9:   //  Boolean
-                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType(typeName, type);
+                xamlType = new global::SubControlsCS.LinkedMdSubControlsCS_XamlTypeInfo.XamlSystemBaseType("Boolean", typeof(global::System.Boolean));
                 break;
             }
             return xamlType;

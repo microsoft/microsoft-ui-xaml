@@ -55,6 +55,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public const string RequiredAttribute = "DataAnnotations.RequiredAttribute";
 
         // System
+        public const string GeneratedCodeAttribute = "System.CodeDom.Compiler.GeneratedCodeAttribute";
         public const string MulticastDelegate = "System.MulticastDelegate";
         public const string Nullable = "System.Nullable";
         public const string ObsoleteAttribute = "System.ObsoleteAttribute";

@@ -14,6 +14,8 @@ namespace Win8Xaml.CompilerProxies
         static ProxyHelper _typeInfoCollectorType;
         static MethodInfo _collectMethod;
         static MethodInfo _addMetadataAndBindableTypestMethod;
+        static MethodInfo _haveOnlyFixedAnswersMethod;
+        static MethodInfo _haveUniqueTypeNamesMethod;
         static PropertyInfo _schemaInfoProperty;
         static PropertyInfo _rootLog;
 
@@ -24,6 +26,8 @@ namespace Win8Xaml.CompilerProxies
             _typeInfoCollectorType = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.TypeInfoCollector");
             _collectMethod = _typeInfoCollectorType.GetMethod("Collect");
             _addMetadataAndBindableTypestMethod = _typeInfoCollectorType.GetMethod("AddMetadataAndBindableTypes");
+            _haveOnlyFixedAnswersMethod = _typeInfoCollectorType.GetMethod("HaveOnlyFixedAnswers", BindingFlags.NonPublic | BindingFlags.Static);
+            _haveUniqueTypeNamesMethod = _typeInfoCollectorType.GetMethod("HaveUniqueTypeNames", BindingFlags.NonPublic | BindingFlags.Static);
             _schemaInfoProperty = _typeInfoCollectorType.GetProperty("SchemaInfo");
             _rootLog = _typeInfoCollectorType.GetProperty("RootLog");
         }
@@ -66,6 +70,16 @@ namespace Win8Xaml.CompilerProxies
         {
             Object[] args = new Object[] { loadedAssemblies, localAssembly };
             _addMetadataAndBindableTypestMethod.Invoke(_instance, args);
+        }
+
+        public static bool HaveOnlyFixedAnswers(IEnumerable<Type> providers, List<Assembly> visibleAssemblies, params string[] incompleteAssemblies)
+        {
+            return (bool)_haveOnlyFixedAnswersMethod.Invoke(null, new Object[] { providers, visibleAssemblies, new HashSet<string>(incompleteAssemblies) });
+        }
+
+        public static bool HaveUniqueTypeNames(List<Assembly> visibleAssemblies, string[] generatedAssemblies, string[] referencedAssemblies)
+        {
+            return (bool)_haveUniqueTypeNamesMethod.Invoke(null, new Object[] { visibleAssemblies, new HashSet<string>(generatedAssemblies), new HashSet<string>(referencedAssemblies) });
         }
     }
 }

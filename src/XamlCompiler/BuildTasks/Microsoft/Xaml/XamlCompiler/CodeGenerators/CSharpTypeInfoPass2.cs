@@ -73,7 +73,19 @@ using System.Diagnostics.CodeAnalysis;
             this.Write(" : ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlMetadataProvider)));
             this.Write("\r\n    {\r\n");
-  if (!Model.IsPass1)
+  if (!Model.IsPass1 && Model.SharesTypeInfo)
+  {
+      //  All instances share this, because every assembly that references the generated one creates its own.  
+            this.Write("        private static readonly ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
+            this.Write(".XamlTypeInfoProvider _provider = new ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
+            this.Write(".XamlTypeInfoProvider();\r\n\r\n        private ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
+            this.Write(".XamlTypeInfoProvider Provider\r\n        {\r\n            get\r\n            {\r\n      " +
+                    "          return _provider;\r\n            }\r\n        }\r\n\r\n");
+  }
+  else if (!Model.IsPass1)
   {
             this.Write("        private ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
@@ -172,7 +184,14 @@ using System.Diagnostics.CodeAnalysis;
             this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
             this.Write("\r\n    ");
             this.Write(this.ToStringHelper.ToStringWithCulture(DebuggerNonUserCodeAttribute));
-            this.Write("\r\n    internal partial class XamlTypeInfoProvider\r\n    {\r\n        public ");
+            this.Write("\r\n    internal partial class XamlTypeInfoProvider\r\n    {\r\n");
+      if(Model.SharesTypeInfo)                
+      {                                       
+          Output_SharedLookups();             
+      }                                       
+      else                                    
+      {                                       
+            this.Write("        public ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
             this.Write(" GetXamlTypeByType(global::System.Type type)\r\n        {\r\n            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
@@ -278,7 +297,9 @@ using System.Diagnostics.CodeAnalysis;
             return xamlMember;
         }
 
-        global::System.Collections.Generic.Dictionary<string, ");
+");
+      }                                       
+            this.Write("        global::System.Collections.Generic.Dictionary<string, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
             this.Write(">\r\n                _xamlTypeCacheByName = new global::System.Collections.Generic." +
                     "Dictionary<string, ");
@@ -295,7 +316,14 @@ using System.Diagnostics.CodeAnalysis;
                     "ry<string, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlMember)));
             this.Write(">();\r\n\r\n");
-      Output_TypeTables();            
+      if(Model.SharesTypeInfo)        
+      {                               
+          Output_SharedTypeTables();  
+      }                               
+      else                            
+      {                               
+          Output_TypeTables();        
+      }                               
             this.Write("\r\n");
       Output_Activators();            
       Output_StaticInitializers();    
@@ -590,6 +618,208 @@ using System.Diagnostics.CodeAnalysis;
             return this.GenerationEnvironment.ToString();
         }
  
+            private void Output_SharedLookups()                 
+            {                                                   
+                //  The generated object is shared by all threads. The locks only protect the caches: they are never held while    
+                //  calling other providers or their types. If two threads create the same type or member, the first one in the    
+                //  cache wins.                                 
+                if(ProjectInfo.IsLibrary)                       
+                {                                               
+                    //  One lookup can ask a library for the same type many times, once for each assembly that references it. If    
+                    //  the type isn't found, only the last one has to be remembered. Names are compared by reference, because all    
+                    //  of these calls pass on the same string.  
+this.Write("        [global::System.ThreadStatic]\r\n        private static string _lastMissing" +
+        "Name;\r\n\r\n        [global::System.ThreadStatic]\r\n        private static global::S" +
+        "ystem.Type _lastMissingType;\r\n\r\n");
+
+                }                                               
+this.Write("        public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(" GetXamlTypeByType(global::System.Type type)\r\n        {\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(" xamlType;\r\n            lock (_xamlTypeCacheByType)\r\n            {\r\n             " +
+        "   if (_xamlTypeCacheByType.TryGetValue(type, out xamlType))\r\n                {\r" +
+        "\n                    return xamlType;\r\n                }\r\n            }\r\n");
+
+                if(ProjectInfo.IsLibrary)                       
+                {                                               
+this.Write("            if (type == _lastMissingType)\r\n            {\r\n                return " +
+        "null;\r\n            }\r\n");
+
+                }                                               
+this.Write("            int typeIndex = LookupTypeIndexByType(type);\r\n            if(typeInde" +
+        "x != -1)\r\n            {\r\n                xamlType = CreateXamlType(typeIndex);\r\n" +
+        "            }\r\n");
+
+                //  Only set if the other overload also has this answer: local names and types are unique.    
+this.Write("            string localName = null;\r\n");
+
+                if(SchemaInfo.OtherMetadataProviders.Count > 0) 
+                {                                               
+this.Write("            var userXamlType = xamlType as ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
+
+this.Write(".XamlUserType;\r\n            if(xamlType == null || (userXamlType != null && userX" +
+        "amlType.IsReturnTypeStub && !userXamlType.IsLocalType))\r\n            {\r\n        " +
+        "        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(@" libXamlType = CheckOtherMetadataProvidersForType(type);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
+                {
+                    xamlType = libXamlType;
+                }
+            }
+            else
+            {
+                localName = xamlType.FullName;
+            }
+");
+
+                }                                               
+                else                                            
+                {                                               
+this.Write("            if (xamlType != null)\r\n            {\r\n                localName = xam" +
+        "lType.FullName;\r\n            }\r\n");
+
+                }                                               
+this.Write("            if (xamlType == null)\r\n            {\r\n");
+
+                if(ProjectInfo.IsLibrary)                       
+                {                                               
+this.Write("                _lastMissingType = type;\r\n");
+
+                }                                               
+this.Write(@"                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localName != null)
+                {
+                    _xamlTypeCacheByName.TryAdd(localName, xamlType);
+                }
+                _xamlTypeCacheByType.TryAdd(type, xamlType);
+                return _xamlTypeCacheByType[type];
+            }
+        }
+
+        public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(" GetXamlTypeByName(string typeName)\r\n        {\r\n            if (string.IsNullOrEm" +
+        "pty(typeName))\r\n            {\r\n                return null;\r\n            }\r\n    " +
+        "        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(" xamlType;\r\n            lock (_xamlTypeCacheByType)\r\n            {\r\n             " +
+        "   if (_xamlTypeCacheByName.TryGetValue(typeName, out xamlType))\r\n              " +
+        "  {\r\n                    return xamlType;\r\n                }\r\n            }\r\n");
+
+                if(ProjectInfo.IsLibrary)                       
+                {                                               
+this.Write("            if (object.ReferenceEquals(typeName, _lastMissingName))\r\n            " +
+        "{\r\n                return null;\r\n            }\r\n");
+
+                }                                               
+this.Write("            int typeIndex = LookupTypeIndexByName(typeName);\r\n            if(type" +
+        "Index != -1)\r\n            {\r\n                xamlType = CreateXamlType(typeIndex" +
+        ");\r\n            }\r\n");
+
+                //  Only set if the other overload also has this answer: local names and types are unique.    
+this.Write("            global::System.Type localType = null;\r\n");
+
+                if(SchemaInfo.OtherMetadataProviders.Count > 0) 
+                {                                               
+this.Write("            var userXamlType = xamlType as ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
+
+this.Write(".XamlUserType;\r\n            if(xamlType == null || (userXamlType != null && userX" +
+        "amlType.IsReturnTypeStub && !userXamlType.IsLocalType))\r\n            {\r\n        " +
+        "        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlType)));
+
+this.Write(@" libXamlType = CheckOtherMetadataProvidersForName(typeName);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
+                {
+                    xamlType = libXamlType;
+                }
+            }
+            else
+            {
+                localType = xamlType.UnderlyingType;
+            }
+");
+
+                }                                               
+                else                                            
+                {                                               
+this.Write("            if (xamlType != null)\r\n            {\r\n                localType = xam" +
+        "lType.UnderlyingType;\r\n            }\r\n");
+
+                }                                               
+this.Write("            if (xamlType == null)\r\n            {\r\n");
+
+                if(ProjectInfo.IsLibrary)                       
+                {                                               
+this.Write("                _lastMissingName = typeName;\r\n");
+
+                }                                               
+this.Write(@"                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localType != null)
+                {
+                    _xamlTypeCacheByType.TryAdd(localType, xamlType);
+                }
+                _xamlTypeCacheByName.TryAdd(typeName, xamlType);
+                return _xamlTypeCacheByName[typeName];
+            }
+        }
+
+        public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlMember)));
+
+this.Write(" GetMemberByLongName(string longMemberName)\r\n        {\r\n            if (string.Is" +
+        "NullOrEmpty(longMemberName))\r\n            {\r\n                return null;\r\n     " +
+        "       }\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IXamlMember)));
+
+this.Write(@" xamlMember;
+            lock (_xamlMembers)
+            {
+                if (_xamlMembers.TryGetValue(longMemberName, out xamlMember))
+                {
+                    return xamlMember;
+                }
+            }
+            xamlMember = CreateXamlMember(longMemberName);
+            if (xamlMember == null)
+            {
+                return null;
+            }
+            lock (_xamlMembers)
+            {
+                _xamlMembers.TryAdd(longMemberName, xamlMember);
+                return _xamlMembers[longMemberName];
+            }
+        }
+
+");
+
+            }                                                   
          private void Output_CheckOtherMetadataProviders()   
          {                                                   
              if(SchemaInfo.OtherMetadataProviders.Count > 0)            
@@ -715,6 +945,79 @@ this.Write(@" xmp in OtherProviders)
 
              }                           
          }                               
+            private void Output_SharedTypeTables()              
+            {                                                   
+this.Write("        private global::System.Type[] _typeTable = null;\r\n\r\n        private stati" +
+        "c global::System.Type[] CreateTypeTable()\r\n        {\r\n            var typeTable " +
+        "= new global::System.Type[");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(SchemaInfo.TypeTableFromAllAssemblies.Count));
+
+this.Write("];\r\n");
+
+                foreach(InternalTypeEntry entry in SchemaInfo.TypeTable)
+                {                                               
+                    if (entry.IsDeprecated)                     
+                    {                                           
+this.Write("#pragma warning disable 0612, 0618  //   Warning on Deprecated usage\r\n");
+
+                    }                                           
+this.Write("            typeTable[");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(entry.TypeIndex));
+
+this.Write("] = typeof(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(entry.FullName));
+
+this.Write(");\r\n");
+
+                    if (entry.IsDeprecated)                     
+                    {                                           
+this.Write("#pragma warning restore 0612, 0618\r\n");
+
+                    }                                           
+                }                                               
+this.Write("            return typeTable;\r\n        }\r\n\r\n        private static int LookupType" +
+        "IndexByName(string typeName)\r\n        {\r\n            switch (typeName)\r\n        " +
+        "    {\r\n");
+
+                foreach(InternalTypeEntry entry in SchemaInfo.TypeTable)
+                {                                               
+this.Write("            case \"");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(entry.StandardName));
+
+this.Write("\": return ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(entry.TypeIndex));
+
+this.Write(";\r\n");
+
+                }                                               
+this.Write(@"            default: return -1;
+            }
+        }
+
+        private int LookupTypeIndexByType(global::System.Type type)
+        {
+            global::System.Type[] typeTable = _typeTable;
+            if (typeTable == null)
+            {
+                _typeTable = typeTable = CreateTypeTable();
+            }
+            for(int i=0; i<typeTable.Length; i++)
+            {
+                if(type == typeTable[i])
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+");
+
+            }                                                   
          private void Output_TypeTables()     
          {                                       
 this.Write("        string[] _typeNameTable = null;\r\n        global::System.Type[] _typeTable" +
@@ -828,9 +1131,15 @@ this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
 
-this.Write(".XamlUserType userType;\r\n            string typeName = _typeNameTable[typeIndex];" +
-        "\r\n            global::System.Type type = _typeTable[typeIndex];\r\n\r\n            s" +
-        "witch (typeIndex)\r\n            {\r\n");
+this.Write(".XamlUserType userType;\r\n");
+
+                 if(!Model.SharesTypeInfo)                                   
+                 {                                                           
+this.Write("            string typeName = _typeNameTable[typeIndex];\r\n            global::Sys" +
+        "tem.Type type = _typeTable[typeIndex];\r\n");
+
+                 }                                                           
+this.Write("\r\n            switch (typeIndex)\r\n            {\r\n");
 
                  foreach(InternalTypeEntry entry in SchemaInfo.TypeTable)    
                  {                                                           
@@ -844,13 +1153,30 @@ this.Write(this.ToStringHelper.ToStringWithCulture(entry.StandardName));
 
 this.Write("\r\n");
 
+                     string nameAndType = Model.SharesTypeInfo ? $"\"{entry.StandardName}\", typeof({ToStringWithCulture(entry.FullName)})" : "typeName, type"; 
+                     if(Model.SharesTypeInfo && entry.IsDeprecated)  
+                     {                                   
+this.Write("#pragma warning disable 0612, 0618  //   Warning on Deprecated usage\r\n");
+
+                     }                                   
                      if(entry.IsSystemType)              
                      {                                   
 this.Write("                xamlType = new ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
 
-this.Write(".XamlSystemBaseType(typeName, type);\r\n                break;\r\n");
+this.Write(".XamlSystemBaseType(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(nameAndType));
+
+this.Write(");\r\n");
+
+                     if(Model.SharesTypeInfo && entry.IsDeprecated)  
+                     {                                   
+this.Write("#pragma warning restore 0612, 0618\r\n");
+
+                     }                                   
+this.Write("                break;\r\n");
 
                      }                                   
                      else                                
@@ -862,7 +1188,11 @@ this.Write("                userType = new ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
 
-this.Write(".XamlUserType(this, typeName, type, null);\r\n");
+this.Write(".XamlUserType(this, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(nameAndType));
+
+this.Write(", null);\r\n");
 
                          }                               
                          else                            
@@ -871,13 +1201,22 @@ this.Write("                userType = new ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(ProjectInfo.XamlTypeInfoNamespace)));
 
-this.Write(".XamlUserType(this, typeName, type, GetXamlTypeByName(\"");
+this.Write(".XamlUserType(this, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(nameAndType));
+
+this.Write(", GetXamlTypeByName(\"");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(uentry.BaseType.StandardName));
 
 this.Write("\"));\r\n");
 
                          }
+                         if(Model.SharesTypeInfo && entry.IsDeprecated)  
+                         {                               
+this.Write("#pragma warning restore 0612, 0618\r\n");
+
+                         }                               
                          if (uentry.BoxedType != null) 
                          { 
 this.Write("                userType.SetBoxedType(GetXamlTypeByName(\"");
