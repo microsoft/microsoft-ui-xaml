@@ -24,6 +24,9 @@ public:
         return DependencyObjectTraits<CPolygon>::Index;
     }
 
+    // CUIElement overrides
+    bool GetIsLayoutElement() const final { return IsCustomType(); }
+
     // CShape overrides
     _Check_return_ HRESULT UpdateRenderGeometry() override;
 
