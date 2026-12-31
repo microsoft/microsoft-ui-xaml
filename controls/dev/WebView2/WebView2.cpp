@@ -196,7 +196,7 @@ void WebView2::CloseInternal(bool inShutdownPath)
 
 WebView2::~WebView2()
 {
-    CloseInternal(true /* inShutdownPath */);
+    CleanupIgnoringExitedThread([this] { CloseInternal(true /* inShutdownPath */); });
 }
 
 void WebView2::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args)

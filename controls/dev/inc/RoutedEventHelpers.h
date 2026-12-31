@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "RuntimeClassHelpers.h"
+
 // These helpers are for attaching to UIElement AddHandler RoutedEvents. In C++/WinRT the pattern
 // is more obtuse than in C# because you have to manually box the delegate. But even in C# the pattern
 // is not type-safe. These helpers do two things:
@@ -48,7 +50,7 @@ struct RoutedEventHandler_revoker
 
         if (auto object = m_object.get())
         {
-            object.RemoveHandler(m_event, m_handler);
+            CleanupIgnoringExitedThread([&] { object.RemoveHandler(m_event, m_handler); });
         }
 
         m_object = nullptr;
