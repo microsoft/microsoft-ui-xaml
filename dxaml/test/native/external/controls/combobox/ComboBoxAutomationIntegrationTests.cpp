@@ -12,6 +12,8 @@
 
 #include <CustomPropertySupport.h>
 #include <ComboBoxHelper.h>
+#include <FocusTestHelper.h>
+#include <TreeHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Automation;
@@ -734,6 +736,99 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(ref new Platform::String(L"Font"), comboBoxAP->GetName(), L"The ComboBox around it.");
         });
     }
+
+    void ComboBoxAutomationIntegrationTests::VerifyEditableComboBoxShowsHeaderOnceWithCustomTextBoxStyle()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ defaultComboBox = nullptr;
+        xaml_controls::ComboBox^ styledComboBox = nullptr;
+        xaml_controls::TextBox^ defaultTextBox = nullptr;
+        xaml_controls::TextBox^ styledTextBox = nullptr;
+        double defaultHeight = 0;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" >
+                        <ComboBox x:Name="defaultComboBox" IsEditable="True" Header="Move to folder" Width="350">
+                            <x:String>Red</x:String>
+                        </ComboBox>
+                        <ComboBox x:Name="styledComboBox" IsEditable="True" Header="Move to folder" Width="350">
+                            <ComboBox.TextBoxStyle>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="FontFamily" Value="Consolas" />
+                                </Style>
+                            </ComboBox.TextBoxStyle>
+                            <x:String>Red</x:String>
+                        </ComboBox>
+                    </StackPanel>)"));
+
+            defaultComboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"defaultComboBox"));
+            styledComboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"styledComboBox"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            defaultTextBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(defaultComboBox, L"EditableText"));
+            styledTextBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(styledComboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(defaultTextBox);
+            VERIFY_IS_NOT_NULL(styledTextBox);
+        });
+
+        auto verifyNames = [](xaml_controls::ComboBox^ comboBox, xaml_controls::TextBox^ textBox, Platform::String^ expectedName)
+        {
+            VERIFY_ARE_EQUAL(expectedName, xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox)->GetName(), L"Name of the editable TextBox.");
+            VERIFY_ARE_EQUAL(expectedName, xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(comboBox)->GetName(), L"Name of the ComboBox.");
+        };
+
+        // The editable TextBox has no size until it has focus.
+        FocusTestHelper::EnsureFocus(defaultTextBox, xaml::FocusState::Keyboard);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            defaultHeight = defaultComboBox->ActualHeight;
+            verifyNames(defaultComboBox, defaultTextBox, L"Move to folder");
+        });
+
+        FocusTestHelper::EnsureFocus(styledTextBox, xaml::FocusState::Keyboard);
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyStyledComboBox = [&](Platform::String^ expectedName)
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Consolas"), styledTextBox->FontFamily->Source, L"The custom TextBoxStyle applies.");
+
+            auto comboBoxHeader = TreeHelper::GetVisualChildByName(styledComboBox, L"HeaderContentPresenter");
+            VERIFY_IS_NOT_NULL(comboBoxHeader);
+            VERIFY_IS_TRUE(comboBoxHeader->Visibility == xaml::Visibility::Visible);
+
+            auto textBoxHeader = TreeHelper::GetVisualChildByName(styledTextBox, L"HeaderContentPresenter");
+            VERIFY_IS_TRUE(textBoxHeader == nullptr || textBoxHeader->Visibility == xaml::Visibility::Collapsed, L"The TextBox does not repeat the header.");
+            VERIFY_IS_LESS_THAN(std::abs(styledComboBox->ActualHeight - defaultHeight), 4.0, L"Same height as with the default TextBoxStyle.");
+
+            verifyNames(styledComboBox, styledTextBox, expectedName);
+        };
+
+        RunOnUIThread([&]()
+        {
+            verifyStyledComboBox(L"Move to folder");
+
+            LOG_OUTPUT(L"Change the header after the TextBox template is applied.");
+            styledComboBox->Header = nullptr;
+            styledComboBox->Header = L"Copy to folder";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyStyledComboBox(L"Copy to folder");
+        });
+    }
+
     
     void ComboBoxAutomationIntegrationTests::VerifySelectedUIAutomationElementNameMatchesExpectedString(Platform::String^ automationId, Platform::String^ expectedString)
     {

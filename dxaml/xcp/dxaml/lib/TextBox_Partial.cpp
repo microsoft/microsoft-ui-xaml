@@ -28,6 +28,7 @@
 #include "ManipulationCompletedRoutedEventArgs.g.h"
 #include "ContextRequestedEventArgs.g.h"
 #include "TextBoxView.h"
+#include "ComboBox.g.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -1146,6 +1147,17 @@ _Check_return_ HRESULT TextBox::ShouldHeaderBeVisible(_Out_ bool* visible)
     ctl::ComPtr<IInspectable> spHeaderValue;
 
     *visible = false;
+
+    // ComboBox binds its Header to its editable TextBox to give the TextBox an accessible name,
+    // and shows the header itself. A custom TextBoxStyle must not show it a second time.
+    ctl::ComPtr<DependencyObject> templatedParent;
+    IFC_RETURN(get_TemplatedParent(&templatedParent));
+
+    auto comboBox = templatedParent.AsOrNull<xaml_controls::IComboBox>();
+    if (comboBox && comboBox.Cast<ComboBox>()->IsEditableTextPart(this))
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(get_HeaderTemplate(&spHeaderTemplate));
     IFC_RETURN(get_Header(&spHeaderValue));

@@ -57,6 +57,11 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetEditableTextPart(_Outptr_ xaml::IUIElement** ppUIElement);
 
+        bool IsEditableTextPart(_In_ xaml_controls::ITextBox* textBox) const
+        {
+            return m_tpEditableTextPart.Get() == textBox;
+        }
+
         _Check_return_ HRESULT IsInlineMode(_Out_ BOOLEAN* isInlineMode);
 
         DirectUI::InputDeviceType GetInputDeviceTypeUsedToOpen();
