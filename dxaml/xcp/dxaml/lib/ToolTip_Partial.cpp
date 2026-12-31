@@ -1217,6 +1217,8 @@ _Check_return_ HRESULT ToolTip::PerformNonMousePlacementWithPopup(
         rcDockTo.bottom = static_cast<LONG>(targetTopLeft.Y + targetActualHeight);
     }
 
+    IFC_RETURN(AvoidSliderHeader(rcDockTo, &placement));
+
     OffsetRect(&rcDockTo, static_cast<INT>(origin.X), static_cast<INT>(origin.Y));
 
     // If horizontal & vertical offset are not specified, use the system defaults.
@@ -1716,6 +1718,8 @@ _Check_return_ HRESULT ToolTip::PerformDirectionalPlacementWithWindowedPopup(
         rcDockTo.bottom = static_cast<LONG>(currentPoint.Y + targetActualHeight);
     }
 
+    IFC_RETURN(AvoidSliderHeader(rcDockTo, &placement));
+
     // If horizontal & vertical offset are not specified, use the system defaults.
     IFC_RETURN(IsPropertyLocal(
         MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ToolTip_HorizontalOffset),
@@ -1869,6 +1873,42 @@ _Check_return_ HRESULT ToolTip::GetPlacementRectInWindowCoordinates(
     }
 
     *placementRect = placementRectLocal;
+    return S_OK;
+}
+
+// A keyboard focused Slider keeps its thumb ToolTip open, so open it below the thumb instead of over a Header above.
+_Check_return_ HRESULT ToolTip::AvoidSliderHeader(
+    _In_ const RECT& rcDockTo,
+    _Inout_ xaml_primitives::PlacementMode* placement)
+{
+    if (*placement != xaml_primitives::PlacementMode_Top || m_inputMode != AutomaticToolTipInputMode::Keyboard)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IUIElement> header;
+    IFC_RETURN(m_wrSliderHeader.As(&header));
+    if (!header)
+    {
+        return S_OK;
+    }
+
+    // A collapsed or empty Header has no width.
+    wf::Size headerSize = {};
+    IFC_RETURN(header->get_DesiredSize(&headerSize));
+    if (headerSize.Width > 0 && headerSize.Height > 0)
+    {
+        ctl::ComPtr<IGeneralTransform> transformToRoot;
+        wf::Rect headerBounds = { 0, 0, headerSize.Width, headerSize.Height };
+        IFC_RETURN(header->TransformToVisual(nullptr, &transformToRoot));
+        IFC_RETURN(transformToRoot->TransformBounds(headerBounds, &headerBounds));
+
+        if (headerBounds.Y + headerBounds.Height / 2 < rcDockTo.top)
+        {
+            *placement = xaml_primitives::PlacementMode_Bottom;
+        }
+    }
+
     return S_OK;
 }
 

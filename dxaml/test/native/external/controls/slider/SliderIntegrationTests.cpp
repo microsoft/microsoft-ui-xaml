@@ -1807,4 +1807,96 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipDoesNotCoverHeader()
+    {
+        VerifyKeyboardThumbToolTipAroundHeader(true /* startWithHeader */);
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipStaysAboveThumbWithoutHeader()
+    {
+        VerifyKeyboardThumbToolTipAroundHeader(false /* startWithHeader */);
+    }
+
+    // Opens the thumb ToolTip by keyboard focus, then adds or removes the Header while the ToolTip stays open.
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipAroundHeader(bool startWithHeader)
+    {
+        TestCleanupWrapper cleanup;
+
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="300" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Button" />
+                        <Slider x:Name="slider" Value="50" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            if (startWithHeader)
+            {
+                slider->Header = "Header";
+            }
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ControlHelper::EnsureFocused(button);
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyToolTipPlacement = [&](bool hasHeader)
+        {
+            RunOnUIThread([&]()
+            {
+                auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+                auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+                VERIFY_IS_TRUE(toolTip->IsOpen);
+
+                const wf::Rect thumbBounds = ControlHelper::GetBounds(thumb);
+                const wf::Rect toolTipBounds = ControlHelper::GetBounds(toolTip);
+                LOG_OUTPUT(L"Has header %d, thumb (%f, %f, %f, %f), ToolTip (%f, %f, %f, %f)", hasHeader,
+                    thumbBounds.X, thumbBounds.Y, thumbBounds.Width, thumbBounds.Height,
+                    toolTipBounds.X, toolTipBounds.Y, toolTipBounds.Width, toolTipBounds.Height);
+
+                if (hasHeader)
+                {
+                    auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
+                    const wf::Rect headerBounds = ControlHelper::GetBounds(header);
+                    LOG_OUTPUT(L"Header (%f, %f, %f, %f)", headerBounds.X, headerBounds.Y, headerBounds.Width, headerBounds.Height);
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, headerBounds.Y + headerBounds.Height);
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, thumbBounds.Y + thumbBounds.Height);
+                }
+                else
+                {
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(toolTipBounds.Y + toolTipBounds.Height, thumbBounds.Y);
+                }
+            });
+        };
+
+        verifyToolTipPlacement(startWithHeader);
+
+        LOG_OUTPUT(L"Change the Header while the ToolTip is open; the next value change repositions it.");
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ newHeader = nullptr;
+            if (!startWithHeader)
+            {
+                newHeader = "Header";
+            }
+            slider->Header = newHeader;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+
+        verifyToolTipPlacement(!startWithHeader);
+
+        // Move focus away so that the thumb ToolTip does not stay open.
+        ControlHelper::EnsureFocused(button);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

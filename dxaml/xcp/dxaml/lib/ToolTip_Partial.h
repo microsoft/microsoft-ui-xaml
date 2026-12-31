@@ -65,6 +65,8 @@ namespace DirectUI
             BOOLEAN m_bInputEventsHookedUp{};
             AutomaticToolTipInputMode m_inputMode{};
             BOOLEAN m_isSliderThumbToolTip{};
+            // Set by a horizontal Slider on its thumb ToolTip.
+            ctl::WeakRefPtr m_wrSliderHeader;
 
             // Top - Default PlacementMode for ToolTips in Jupiter.
             static const xaml_primitives::PlacementMode DefaultPlacementMode =
@@ -247,6 +249,10 @@ namespace DirectUI
                 _Out_ wf::Rect* placementRect);
 
             _Check_return_ HRESULT PerformPlacementInternal();
+
+            _Check_return_ HRESULT AvoidSliderHeader(
+                _In_ const RECT& rcDockTo,
+                _Inout_ xaml_primitives::PlacementMode* placement);
             
             static bool IsControlKeyOnly(
                 _In_ wsy::VirtualKey key);

@@ -141,6 +141,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that re-templating a Slider uses the new template parts, rounds the stroke thickness of its FocusVisual{White,Black}{Horizontal,Vertical} rectangles, and that a right-to-left Slider in both orientations steps in the mirrored direction for the Left/Right keys (Up still increases a vertical one), sizes its decrease rectangle from the value and docks the keyboard thumb ToolTip next to the moved thumb.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipDoesNotCoverHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the thumb ToolTip of a keyboard focused horizontal Slider with a Header opens below the thumb, clear of the Header, and moves back above the thumb once the Header is removed.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipStaysAboveThumbWithoutHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the thumb ToolTip of a keyboard focused horizontal Slider without a Header opens above the thumb, and moves below it once a Header is added.")
+        END_TEST_METHOD()
+
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
     private:
@@ -160,6 +168,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void VerifyToolTipOpen(xaml_controls::Slider^ slider);
 
         void DoVerifyToolTipShowAndHide(InputDevice inputDevice, bool isFocusEngagementEnabledOnSlider, bool toolTipShouldOnlyShowWhenEngaged);
+        void VerifyKeyboardThumbToolTipAroundHeader(bool startWithHeader);
     };
 
 } } } } } }

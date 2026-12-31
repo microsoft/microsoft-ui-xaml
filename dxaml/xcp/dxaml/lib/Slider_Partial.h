@@ -383,6 +383,10 @@ namespace DirectUI
         // Updates the visibility of the Header ContentPresenter
         _Check_return_ HRESULT UpdateHeaderPresenterVisibility();
 
+        // Lets the thumb ToolTip of a horizontal Slider avoid covering its Header.
+        _Check_return_ HRESULT SetThumbToolTipHeader(
+            _In_ ToolTip* thumbToolTip);
+
         _Check_return_ HRESULT OnIsFocusEngagedChanged();
     };
 
