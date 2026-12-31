@@ -1582,6 +1582,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
 <#+                 Output_NullCheckedAssignment(bindBackStep, null);#>
 <#+             }#>
+<#+             else if (ba.ConvertBackNeedsUnsetValueCheck)#>
+<#+             {#>
+<#+                 Output_NullCheckedAssignment(ba.PathStep, null, ba);#>
+<#+             }#>
 <#+             else#>
 <#+             {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
@@ -1628,7 +1632,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             }
 <#+ } #>
 
-<#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
+<#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value, BindAssignment convertBackAssignment = null) #>
 <#+ { #>
 <#+     PushIndent(Indent.TwoTabs);#>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
@@ -1636,7 +1640,16 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
 <#+         PushIndent(); #>
 <#+     } #>
-<#+     if (value != null) { #>
+<#+     if (convertBackAssignment != null) { #>
+<#+         if (convertBackAssignment.ConvertBackSourceDeclaration != null) { #>
+            <#=convertBackAssignment.ConvertBackSourceDeclaration#>;
+<#+         } #>
+            <#=convertBackAssignment.ConvertBackResultDeclaration#>;
+            if (<#=convertBackAssignment.ConverterResultIsSetCondition#>)
+            {
+                <#=convertBackAssignment.ConvertBackSetExpression#>;
+            }
+<#+     } else if (value != null) { #>
             <#=step.CodeGen().PathSetExpression(value)#>;
 <#+     } else { #>
             <#=step.CodeGen().PathExpression#>;
@@ -1909,6 +1922,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
 <#+             }#>
 <#+         }#>
+<#+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)#>
+<#+         {#>
+<#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");#>
+<#+         }#>
 <#+         else#>
 <#+         {#>
 <#+             string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").CSharpName();#>
@@ -1916,10 +1933,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         }#>
 <#+     }#>
 
-<#+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet)#>
+<#+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet, string converterInput = null)#>
 <#+     {#>
 <#+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;#>
-<#+         string objRef = element.ReferenceExpression.CSharpName();#>
                 // <#=element.LineNumberAndXamlFile#>
 <#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
 <#+         {#>
@@ -1928,6 +1944,37 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             PushIndent();#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Push(bindAssignment.ApiInformation, Indent.OneTab); #>
+<#+         if (converterInput != null) { #>
+                <#=bindAssignment.GetConverterResultDeclaration(new LanguageSpecificString(() => converterInput))#>;
+                if (<#=bindAssignment.ConverterResultIsSetCondition#>)
+                {
+<#+             PushIndent();#>
+<#+             Output_Binding_SetTargetValue(bindAssignment, bindAssignment.GetConverterResultCast(false).CSharpName(), includeDeferredSet);#>
+<#+             PopIndent();#>
+                }
+<#+             if (bindAssignment.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { #>
+                else
+                {
+<#+                 PushIndent();#>
+<#+                 Output_Binding_SetTargetValue(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), includeDeferredSet);#>
+<#+                 PopIndent();#>
+                }
+<#+             }#>
+<#+         } else { #>
+<#+             Output_Binding_SetTargetValue(bindAssignment, value, includeDeferredSet);#>
+<#+         }#>
+<#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>
+<#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
+<#+         {#>
+<#+             PopIndent();#>
+                }
+<#+         }#>
+<#+     }#>
+
+<#+     private void Output_Binding_SetTargetValue(BindAssignment bindAssignment, string value, bool includeDeferredSet)#>
+<#+     {#>
+<#+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;#>
+<#+         string objRef = element.ReferenceExpression.CSharpName();#>
 <#+         if (bindAssignment is BoundLoadAssignment) { #>
 <#+             if (includeDeferredSet) { #>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
@@ -2001,12 +2048,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
 <#+                 }#>
 <#+             }#>
-<#+         }#>
-<#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>
-<#+         if (ProjectInfo.ShouldGenerateDisableXBind) #>
-<#+         {#>
-<#+             PopIndent();#>
-                }
 <#+         }#>
 <#+     }#>
 

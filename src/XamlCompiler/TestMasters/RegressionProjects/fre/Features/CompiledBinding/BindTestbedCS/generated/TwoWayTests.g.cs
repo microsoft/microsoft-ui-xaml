@@ -264,7 +264,11 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TwoWayTests.xaml line 28
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj5, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                    object obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null);
+                    if (obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj5, (global::System.String)obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult, null);
+                    }
                 }
             }
             private void UpdateTwoWay_4_Text()
@@ -835,7 +839,11 @@ namespace BindTestbed
                     if (updateNumber == this.updateNumber_Model_ColorPropWithINPC)
                     {
                         // TwoWayTests.xaml line 64
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                        object obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null);
+                        if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult, null);
+                        }
                     }
                     if (updateNumber == this.updateNumber_Model_ColorPropWithINPC)
                     {
@@ -1175,7 +1183,12 @@ namespace BindTestbed
                     {
                         if (this.dataRoot.Model != null)
                         {
-                            this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            var obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource = this.dataRoot.Model;
+                            object obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                            {
+                                obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource.ColorPropWithINPC = (global::Windows.UI.Color)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult;
+                            }
                         }
                     }
                 }

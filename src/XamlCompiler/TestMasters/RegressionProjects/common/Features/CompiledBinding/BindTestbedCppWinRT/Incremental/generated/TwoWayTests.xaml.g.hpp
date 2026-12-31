@@ -369,7 +369,11 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TwoWayTests.xaml line 28
-                Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj5, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
+                ::winrt::Windows::Foundation::IInspectable obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{});
+                if (obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj5, ::winrt::unbox_value<::winrt::hstring>(obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult));
+                }
             }
         }
 
@@ -664,7 +668,12 @@ namespace winrt::BindTestbed::implementation
                                     {
                                         if (GetDataRoot().Model() != nullptr)
                                         {
-                                            GetDataRoot().Model().ColorPropWithINPC(::winrt::unbox_value<::winrt::Windows::UI::Color>(LookupConverter(L"ColorToStringConverter").ConvertBack(::winrt::box_value(obj14.Text()), ::winrt::xaml_typename<::winrt::Windows::UI::Color>(), nullptr, ::winrt::hstring{})));
+                                            auto obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource = GetDataRoot().Model();
+                                            ::winrt::Windows::Foundation::IInspectable obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = LookupConverter(L"ColorToStringConverter").ConvertBack(::winrt::box_value(obj14.Text()), ::winrt::xaml_typename<::winrt::Windows::UI::Color>(), nullptr, ::winrt::hstring{});
+                                            if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                                            {
+                                                obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource.ColorPropWithINPC(::winrt::unbox_value<::winrt::Windows::UI::Color>(obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult));
+                                            }
                                         }
                                     }
                                 }
@@ -1434,7 +1443,11 @@ namespace winrt::BindTestbed::implementation
                 if (updateNumber == updateNumber_Model_ColorPropWithINPC)
                 {
                     // TwoWayTests.xaml line 63
-                    Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{})));
+                    ::winrt::Windows::Foundation::IInspectable obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = LookupConverter(L"ColorToStringConverter").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::hstring>(), nullptr, ::winrt::hstring{});
+                    if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                    {
+                        Set_Microsoft_UI_Xaml_Controls_TextBox_Text(obj14, ::winrt::unbox_value<::winrt::hstring>(obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult));
+                    }
                 }
                 if (updateNumber == updateNumber_Model_ColorPropWithINPC)
                 {

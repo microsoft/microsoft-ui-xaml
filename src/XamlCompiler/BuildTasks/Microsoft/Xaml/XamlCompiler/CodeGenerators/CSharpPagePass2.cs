@@ -2846,6 +2846,10 @@ this.Write(";\r\n");
 
                  Output_NullCheckedAssignment(bindBackStep, null);
              }
+             else if (ba.ConvertBackNeedsUnsetValueCheck)
+             {
+                 Output_NullCheckedAssignment(ba.PathStep, null, ba);
+             }
              else
              {
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
@@ -2937,7 +2941,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
 this.Write(");\r\n                    }\r\n                }\r\n            }\r\n");
 
  } 
- void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value, BindAssignment convertBackAssignment = null) 
  { 
      PushIndent(Indent.TwoTabs);
      foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { 
@@ -2949,7 +2953,30 @@ this.Write(" != null)\r\n            {\r\n");
 
          PushIndent(); 
      } 
-     if (value != null) { 
+     if (convertBackAssignment != null) { 
+         if (convertBackAssignment.ConvertBackSourceDeclaration != null) { 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackSourceDeclaration));
+
+this.Write(";\r\n");
+
+         } 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackResultDeclaration));
+
+this.Write(";\r\n            if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConverterResultIsSetCondition));
+
+this.Write(")\r\n            {\r\n                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackSetExpression));
+
+this.Write(";\r\n            }\r\n");
+
+     } else if (value != null) { 
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeGen().PathSetExpression(value)));
@@ -3426,16 +3453,19 @@ this.Write("                }\r\n");
 
              }
          }
+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)
+         {
+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");
+         }
          else
          {
              string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").CSharpName();
              Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true);
          }
      }
-     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet)
+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet, string converterInput = null)
      {
          ConnectionIdElement element = bindAssignment.ConnectionIdElement;
-         string objRef = element.ReferenceExpression.CSharpName();
 this.Write("                // ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.LineNumberAndXamlFile));
@@ -3453,6 +3483,46 @@ this.Write(")\r\n                {\r\n");
              PushIndent();
          }
          Output_ApiInformationCall_Push(bindAssignment.ApiInformation, Indent.OneTab); 
+         if (converterInput != null) { 
+this.Write("                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.GetConverterResultDeclaration(new LanguageSpecificString(() => converterInput))));
+
+this.Write(";\r\n                if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ConverterResultIsSetCondition));
+
+this.Write(")\r\n                {\r\n");
+
+             PushIndent();
+             Output_Binding_SetTargetValue(bindAssignment, bindAssignment.GetConverterResultCast(false).CSharpName(), includeDeferredSet);
+             PopIndent();
+this.Write("                }\r\n");
+
+             if (bindAssignment.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
+this.Write("                else\r\n                {\r\n");
+
+                 PushIndent();
+                 Output_Binding_SetTargetValue(bindAssignment, bindAssignment.FallbackValueExpression.CSharpName(), includeDeferredSet);
+                 PopIndent();
+this.Write("                }\r\n");
+
+             }
+         } else { 
+             Output_Binding_SetTargetValue(bindAssignment, value, includeDeferredSet);
+         }
+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
+         if (ProjectInfo.ShouldGenerateDisableXBind) 
+         {
+             PopIndent();
+this.Write("                }\r\n");
+
+         }
+     }
+     private void Output_Binding_SetTargetValue(BindAssignment bindAssignment, string value, bool includeDeferredSet)
+     {
+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;
+         string objRef = element.ReferenceExpression.CSharpName();
          if (bindAssignment is BoundLoadAssignment) { 
              if (includeDeferredSet) { 
 this.Write("                this.");
@@ -3651,13 +3721,6 @@ this.Write(";\r\n                }\r\n");
 
                  }
              }
-         }
-         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
-         if (ProjectInfo.ShouldGenerateDisableXBind) 
-         {
-             PopIndent();
-this.Write("                }\r\n");
-
          }
      }
  private void Output_Update_DataChanged_Step(string context, BindPathStep step)

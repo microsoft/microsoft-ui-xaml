@@ -79,6 +79,7 @@ namespace Microsoft.UI.Xaml
 {
     public sealed class DependencyProperty
     {
+        public static object UnsetValue { get; } = new object();
         public string Name { get; }
         public DependencyProperty(string name) { Name = name; }
     }
@@ -1073,6 +1074,47 @@ public static class Harness
                 page.Model = Create(""C"");
                 if (first.Text != ""none"" || second.Text != ""none"")
                     throw new Exception($""Expected the fallback in both targets, got '{first.Text}' and '{second.Text}'"");");
+        }
+
+        // ConvertBack is app code and can clear or replace an object on the binding's own path. The converted value belongs to
+        // the object that was bound when ConvertBack was called.
+        [TestMethod]
+        [DataRow("Model.Name", "page.Model", "null")]
+        [DataRow("Model.Name", "page.Model", "new TwoWayModel()")]
+        [DataRow("Model.Detail.Name", "page.Model.Detail", "null")]
+        [DataRow("Model.Detail.Name", "page.Model", "null")]
+        public void TwoWayBinding_ConvertBackChangesTheSourceObject_WritesToTheOriginalObject(string path, string changedObject, string newObject)
+        {
+            RunCompiledScenario(
+                $@"<TextBox Text='{{x:Bind {path}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={{StaticResource TestConverter}}}}'/>",
+                $@"
+                var page = new TwoWayEnumBindingPage {{ Model = new TwoWayModel {{ Name = ""A"", Detail = new TwoWayModel {{ Name = ""A"" }} }} }};
+                var converter = new CallbackConverter();
+                page.Resources[""TestConverter""] = converter;
+                var textBox = new TextBox();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, textBox);
+                page.RaiseLoading();
+
+                var original = page.{path.Substring(0, path.LastIndexOf('.'))};
+                converter.OnConvertBack = () => {{ converter.OnConvertBack = null; {changedObject} = {newObject}; }};
+                textBox.Text = ""B"";
+
+                if (original.Name != ""B"")
+                    throw new Exception($""Expected 'B' in the original object, got '{{original.Name}}'"");
+                if (page.Model != null && page.Model != original && page.Model.Name == ""B"")
+                    throw new Exception(""The value was written to the new object"");",
+                @"
+public class CallbackConverter : Microsoft.UI.Xaml.Data.IValueConverter
+{
+    public Action OnConvertBack;
+    public object Convert(object value, Type targetType, object parameter, string language) => value;
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        OnConvertBack?.Invoke();
+        return value;
+    }
+}");
         }
 
         [TestMethod]
