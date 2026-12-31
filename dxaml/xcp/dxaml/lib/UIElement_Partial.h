@@ -836,6 +836,10 @@ namespace DirectUI
                 ctl::ComPtr<IInspectable> GetItem() const;
                 _Check_return_ HRESULT SetItem(_In_opt_ IInspectable* pDataitem);
 
+                // Advances whenever the item of any element is set, so that a cache of the items of elements can tell
+                // that it may be stale.
+                static UINT64 GetItemChangeCount() { return s_itemChangeCount.load(std::memory_order_relaxed); }
+
                 void SetIsRealized(bool isRealized);
                 bool GetIsRealized() const { return m_isRealized; }
 
@@ -873,6 +877,8 @@ namespace DirectUI
                 bool GetIsContainerFromTemplateRoot() const { return m_isContainerFromTemplateRoot; }
 
             private:
+                inline static std::atomic<UINT64> s_itemChangeCount{};
+
                 UIElement* m_pOwner;
                 wf::Rect m_bounds{};
                 TrackerPtr<IInspectable> m_tpDataItem;

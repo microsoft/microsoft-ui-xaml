@@ -150,6 +150,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyNear(headerPanelY + 30, itemY, L"first item y");
             VERIFY_IS_TRUE(linked);
         }
+
+        // ItemsControl's internal group header mapping (dxaml\xcp\dxaml\lib\winrtgeneratedclasses\IGroupHeaderMapping.g.h),
+        // the only way to call HeaderFromGroup. The out parameters are IDependencyObject** in the product.
+        struct __declspec(uuid("785ff7cd-7787-45bd-bc64-5fa4b48d619e")) __declspec(novtable) IGroupHeaderMappingInternal : public IInspectable
+        {
+            virtual HRESULT STDMETHODCALLTYPE GroupFromHeader(IInspectable* header, IInspectable** group) = 0;
+            virtual HRESULT STDMETHODCALLTYPE HeaderFromGroup(IInspectable* group, IInspectable** header) = 0;
+            virtual HRESULT STDMETHODCALLTYPE IndexFromHeader(IInspectable* header, BOOLEAN excludeHiddenEmptyGroups, INT* index) = 0;
+            virtual HRESULT STDMETHODCALLTYPE HeaderFromIndex(INT index, IInspectable** header) = 0;
+            virtual HRESULT STDMETHODCALLTYPE GroupHeaderContainerFromItemContainer(IInspectable* itemContainer, IInspectable** header) = 0;
+        };
+
+        wrl::ComPtr<IGroupHeaderMappingInternal> GetGroupHeaderMapping(xaml_controls::ListView^ list)
+        {
+            wrl::ComPtr<IGroupHeaderMappingInternal> mapping;
+            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(list)->QueryInterface(IID_PPV_ARGS(&mapping)));
+            return mapping;
+        }
+
+        // UI thread only. Counts the groups for which HeaderFromGroup doesn't return the realized header at the group's
+        // index (or null when there is none), and the groups with a realized header.
+        int CountHeaderFromGroupMismatches(const GroupScene& scene, int* realized)
+        {
+            auto mapping = GetGroupHeaderMapping(scene.list);
+            auto collectionGroups = scene.cvs->View->CollectionGroups;
+            int mismatches = 0;
+            *realized = 0;
+            for (unsigned int g = 0; mapping && g < collectionGroups->Size; ++g)
+            {
+                wrl::ComPtr<IInspectable> byIndex;
+                wrl::ComPtr<IInspectable> byGroup;
+                VERIFY_SUCCEEDED(mapping->HeaderFromIndex(static_cast<INT>(g), &byIndex));
+                VERIFY_SUCCEEDED(mapping->HeaderFromGroup(reinterpret_cast<IInspectable*>(collectionGroups->GetAt(g)), &byGroup));
+                *realized += byIndex ? 1 : 0;
+                if (!ControlHelper::AreSameObject(byIndex.Get(), byGroup.Get()))
+                {
+                    LOG_OUTPUT(L"HeaderFromGroup mismatch for group %u", g);
+                    ++mismatches;
+                }
+            }
+            return mismatches;
+        }
     }
 
     bool ModernPanelGroupHeaderLifecycleIntegrationTests::ClassSetup()
@@ -457,6 +499,129 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ChangeViewAndWait(scene.sv, nullptr, 150.0, nullptr, true /*disableAnimation*/);
         VerifyGroupLayout(scene, safe_cast<Groups^>(groups->GetAt(1)), 150);
         VerifyGroupLayout(scene, group2, 330);
+    }
+
+    void ModernPanelGroupHeaderLifecycleIntegrationTests::HeaderFromGroupReturnsRealizedHeaderOfGroup()
+    {
+        TestCleanupWrapper cleanup;
+        struct HeaderReuse
+        {
+            int groupIndex = -1;
+            xaml_controls::ListViewHeaderItem^ header = nullptr;
+            int handedOut = 0;
+        };
+        auto reuse = std::make_shared<HeaderReuse>();
+        auto groups = MakeGroups(30, 3);
+        auto choosing = CreateSafeEventRegistration(xaml_controls::ListViewBase, ChoosingGroupHeaderContainer);
+
+        // When armed, hands the given header out for the given group index (and keeps it from other groups).
+        auto scene = LoadGroupedList(300, groups, L"AreStickyGroupHeadersEnabled='False'", L"", [&](xaml_controls::ListView^ list)
+        {
+            // Without transitions a removed header is recycled right away.
+            list->ItemContainerTransitions = ref new xaml_animation::TransitionCollection();
+            choosing.Attach(list, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::ChoosingGroupHeaderContainerEventArgs^>(
+                [reuse](xaml_controls::ListViewBase^, xaml_controls::ChoosingGroupHeaderContainerEventArgs^ args)
+            {
+                if (!reuse->header)
+                {
+                    return;
+                }
+                if (args->GroupIndex == reuse->groupIndex)
+                {
+                    args->GroupHeaderContainer = reuse->header;
+                    reuse->header = nullptr;
+                    ++reuse->handedOut;
+                }
+                else if (ControlHelper::AreSameObject(args->GroupHeaderContainer, reuse->header))
+                {
+                    args->GroupHeaderContainer = ref new xaml_controls::ListViewHeaderItem();
+                }
+            }));
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        // Runs 'change' on the UI thread, then verifies the lookups right away and again after layout.
+        auto verifyAfter = [&](const wchar_t* step, const std::function<void()>& change)
+        {
+            int realized = 0, mismatches = -1;
+            RunOnUIThread([&]()
+            {
+                change();
+                mismatches = CountHeaderFromGroupMismatches(scene, &realized);
+            });
+            LOG_OUTPUT(L"%s, before layout: %d realized, %d mismatches", step, realized, mismatches);
+            VERIFY_ARE_EQUAL(0, mismatches);
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { mismatches = CountHeaderFromGroupMismatches(scene, &realized); });
+            LOG_OUTPUT(L"%s, after layout: %d realized, %d mismatches", step, realized, mismatches);
+            VERIFY_IS_GREATER_THAN(realized, 0);
+            VERIFY_ARE_EQUAL(0, mismatches);
+        };
+
+        verifyAfter(L"loaded", []() {});
+
+        // The same header shown again at the same realized position for another group: only the header's group changes.
+        // Nothing looks a header up between the change and the check, so the lookup itself has to notice the new group.
+        const int groupIndex = 1;
+        xaml_controls::ListViewHeaderItem^ header = nullptr;
+        Platform::Object^ oldGroup = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto mapping = GetGroupHeaderMapping(scene.list);
+            auto collectionGroups = scene.cvs->View->CollectionGroups;
+            wrl::ComPtr<IInspectable> byIndex;
+            wrl::ComPtr<IInspectable> unrealized;
+            VERIFY_SUCCEEDED(mapping->HeaderFromIndex(groupIndex, &byIndex));
+            header = dynamic_cast<xaml_controls::ListViewHeaderItem^>(reinterpret_cast<Platform::Object^>(byIndex.Get()));
+            oldGroup = collectionGroups->GetAt(groupIndex);
+            // Records the groups of all realized headers.
+            VERIFY_SUCCEEDED(mapping->HeaderFromGroup(reinterpret_cast<IInspectable*>(collectionGroups->GetAt(collectionGroups->Size - 1)), &unrealized));
+            VERIFY_IS_NULL(unrealized.Get());
+            reuse->groupIndex = groupIndex;
+            reuse->header = header;
+            groups->RemoveAt(groupIndex);
+            groups->InsertAt(groupIndex, MakeGroup(L"new", 3));
+        });
+        VERIFY_IS_NOT_NULL(header);
+        TestServices::WindowHelper->WaitForIdle();
+        bool newGroupFound = false, oldGroupFound = true, sameSlot = false;
+        int handedOut = 0, realized = 0, mismatches = -1;
+        RunOnUIThread([&]()
+        {
+            auto mapping = GetGroupHeaderMapping(scene.list);
+            wrl::ComPtr<IInspectable> byNewGroup;
+            wrl::ComPtr<IInspectable> byOldGroup;
+            wrl::ComPtr<IInspectable> byIndex;
+            // Look up the new group first: any other lookup could rebuild the cache.
+            VERIFY_SUCCEEDED(mapping->HeaderFromGroup(reinterpret_cast<IInspectable*>(scene.cvs->View->CollectionGroups->GetAt(groupIndex)), &byNewGroup));
+            VERIFY_SUCCEEDED(mapping->HeaderFromGroup(reinterpret_cast<IInspectable*>(oldGroup), &byOldGroup));
+            VERIFY_SUCCEEDED(mapping->HeaderFromIndex(groupIndex, &byIndex));
+            newGroupFound = ControlHelper::AreSameObject(reinterpret_cast<IUnknown*>(header), byNewGroup.Get());
+            oldGroupFound = byOldGroup != nullptr;
+            sameSlot = ControlHelper::AreSameObject(reinterpret_cast<IUnknown*>(header), byIndex.Get());
+            handedOut = reuse->handedOut;
+            mismatches = CountHeaderFromGroupMismatches(scene, &realized);
+        });
+        LOG_OUTPUT(L"header reused for another group: handed out %d, same slot %d, new group found %d, old group found %d, %d mismatches",
+            handedOut, sameSlot, newGroupFound, oldGroupFound, mismatches);
+        VERIFY_ARE_EQUAL(1, handedOut);
+        VERIFY_IS_TRUE(sameSlot);
+        VERIFY_IS_TRUE(newGroupFound);
+        VERIFY_IS_FALSE(oldGroupFound);
+        VERIFY_ARE_EQUAL(0, mismatches);
+
+        verifyAfter(L"group replaced", [&]() { groups->SetAt(3, MakeGroup(L"replaced", 3)); });
+        verifyAfter(L"group removed", [&]() { groups->RemoveAt(0); });
+        verifyAfter(L"group inserted", [&]() { groups->InsertAt(2, MakeGroup(L"inserted", 3)); });
+
+        // Recycling: scroll to the end and back.
+        ChangeViewAndWait(scene.sv, nullptr, ReadView(scene.sv).scrollableHeight, nullptr, true /*disableAnimation*/);
+        verifyAfter(L"scrolled to the end", []() {});
+        ChangeViewAndWait(scene.sv, nullptr, 0.0, nullptr, true /*disableAnimation*/);
+        verifyAfter(L"scrolled back", []() {});
     }
 
 } } } } } }

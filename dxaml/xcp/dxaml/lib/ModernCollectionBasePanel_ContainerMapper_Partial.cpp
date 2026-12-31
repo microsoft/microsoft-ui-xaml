@@ -1045,6 +1045,129 @@ _Check_return_ HRESULT
     return S_OK;
 }
 
+// Returns the first valid element whose item equals dataItem, or null.
+_Check_return_ HRESULT ModernCollectionBasePanel::ContainerManager::FindValidElementFromDataItem(
+    _In_ xaml_controls::ElementType type,
+    _In_opt_ IInspectable* dataItem,
+    _Out_ ctl::ComPtr<xaml::IUIElement>* pspElement)
+{
+    pspElement->Reset();
+
+    // An item that isn't a property value only equals itself, so it can be looked up by its COM identity.
+    // A lookup made while the identity cache is in use (re-entrancy) compares the items instead.
+    if (dataItem && !m_isUsingItemIdentityCache)
+    {
+        ctl::ComPtr<wf::IPropertyValue> spDataItemAsPropertyValue;
+        spDataItemAsPropertyValue.Attach(ctl::get_property_value(dataItem));
+        if (!spDataItemAsPropertyValue)
+        {
+            bool isResultValid = false;
+            IFC_RETURN(FindValidElementFromItemIdentity(type, ctl::query_interface_cast<IUnknown>(dataItem).Get(), pspElement, &isResultValid));
+            if (isResultValid)
+            {
+                return S_OK;
+            }
+        }
+    }
+
+    // fallback logic (slower)
+    auto elementIterator = std::find_if(begin(m_validElements[type]), end(m_validElements[type]),
+        [dataItem] (ctl::WeakRefPtr weakRef)
+    {
+        ctl::ComPtr<IUIElement> spCandidateElement = weakRef.AsOrNull<IUIElement>();
+        if (spCandidateElement)
+        {
+            bool areEqual = false;
+            VERIFYHR(PropertyValue::AreEqual(GetItemFromElement(spCandidateElement).Get(), dataItem, &areEqual));
+            return areEqual;
+        }
+        return false;
+    });
+
+    if (end(m_validElements[type]) != elementIterator)
+    {
+        IFC_RETURN((*elementIterator).As(pspElement));
+    }
+
+    return S_OK;
+}
+
+// Returns the first valid element whose item has the given COM identity, which is the element that comparing the
+// items with PropertyValue::AreEqual finds for an item that isn't a property value. UIA looks up the container of
+// an item for most queries about that item, so the identity of each valid element's item is cached instead of
+// resolving every element and querying its item again on each lookup.
+_Check_return_ HRESULT ModernCollectionBasePanel::ContainerManager::FindValidElementFromItemIdentity(
+    _In_ xaml_controls::ElementType type,
+    _In_ IUnknown* itemIdentity,
+    _Out_ ctl::ComPtr<xaml::IUIElement>* pspElement,
+    _Out_ bool* isResultValid)
+{
+    auto& cache = m_itemIdentityCache[type];
+    const auto& validElements = m_validElements[type];
+
+    pspElement->Reset();
+    *isResultValid = false;
+
+    m_isUsingItemIdentityCache = true;
+    auto guard = wil::scope_exit([&]()
+    {
+        m_isUsingItemIdentityCache = false;
+    });
+
+    const UINT64 itemChangeCount = UIElement::VirtualizationInformation::GetItemChangeCount();
+    if (m_itemIdentityCacheGeneration[type] != itemChangeCount)
+    {
+        // The item of an element was set since the cache was built.
+        cache.clear();
+        m_itemIdentityCacheGeneration[type] = itemChangeCount;
+    }
+
+    if (cache.size() > validElements.size())
+    {
+        cache.resize(validElements.size());
+    }
+
+    for (size_t i = 0; i < validElements.size(); ++i)
+    {
+        if (i < cache.size() && cache[i].element.Get() != validElements[i].Get())
+        {
+            // The valid elements changed from this position on.
+            cache.resize(i);
+        }
+
+        if (i == cache.size())
+        {
+            ItemIdentityEntry entry;
+            entry.element = validElements[i];
+            auto spElement = ctl::WeakRefPtr(entry.element).AsOrNull<IUIElement>();
+            if (spElement)
+            {
+                entry.itemIdentity = ctl::query_interface_cast<IUnknown>(GetItemFromElement(spElement).Get()).Get();
+            }
+            cache.push_back(std::move(entry));
+        }
+
+        if (cache[i].itemIdentity == itemIdentity)
+        {
+            auto spElement = ctl::WeakRefPtr(cache[i].element).AsOrNull<IUIElement>();
+            if (spElement && ctl::query_interface_cast<IUnknown>(GetItemFromElement(spElement).Get()).Get() == itemIdentity)
+            {
+                *pspElement = std::move(spElement);
+                *isResultValid = true;
+            }
+            else
+            {
+                // The element is gone or no longer holds the item; let the caller compare the items.
+                cache.resize(i);
+            }
+            return S_OK;
+        }
+    }
+
+    *isResultValid = true;
+    return S_OK;
+}
+
 _Check_return_ HRESULT
     ModernCollectionBasePanel::ContainerManager::Interface_ElementFromDataItem(
     _In_ xaml_controls::ElementType type,
@@ -1092,23 +1215,12 @@ _Check_return_ HRESULT
 
     if (!itemMatch)
     {
-        // fallback logic (slower)
-        auto elementIterator = std::find_if(begin(m_validElements[type]), end(m_validElements[type]),
-            [dataItem] (ctl::WeakRefPtr weakRef)
-        {
-            ctl::ComPtr<IUIElement> spCandidateElement = weakRef.AsOrNull<IUIElement>();
-            if (spCandidateElement)
-            {
-                bool areEqual = false;
-                VERIFYHR(PropertyValue::AreEqual(GetItemFromElement(spCandidateElement).Get(), dataItem, &areEqual));
-                return areEqual;
-            }
-            return false;
-        });
+        ctl::ComPtr<IUIElement> spValidElement;
+        IFC(FindValidElementFromDataItem(type, dataItem, &spValidElement));
 
-        if (end(m_validElements[type]) != elementIterator)
+        if (spValidElement)
         {
-            IFC((*elementIterator).CopyTo(ppReturnValue));
+            IFC(spValidElement.CopyTo(ppReturnValue));
         }
         else
         {

@@ -41,6 +41,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(RemovingEdgeItemsOfGroupsAtWindowEdgesKeepsLayoutContiguous)
             TEST_METHOD_PROPERTY(L"Description", L"Removing the first realized item (last of its group) or the first item of the last realized group keeps headers directly above their first items.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HeaderFromGroupReturnsRealizedHeaderOfGroup)
+            TEST_METHOD_PROPERTY(L"Description", L"HeaderFromGroup returns the realized header of the group (null when unrealized) before and after layout following group replacement, removal, insertion and recycling, and after a header is shown again at the same realized index for another group.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

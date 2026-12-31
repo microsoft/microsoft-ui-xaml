@@ -19,6 +19,11 @@ using namespace test_infra;
 
 namespace ModernPanelContainerLifecycleLocal
 {
+    // An item that is not a property value, so it only equals itself.
+    ref class ReferenceItem sealed
+    {
+    };
+
     // Picks Low for integer items below Threshold and High otherwise.
     [wf::Metadata::WebHostHidden]
     public ref class ThresholdTemplateSelector sealed : public xaml_controls::DataTemplateSelector
@@ -101,6 +106,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto cc = dynamic_cast<xaml_controls::ContentControl^>(container);
             return cc ? dynamic_cast<Platform::String^>(cc->Content) : nullptr;
+        }
+
+        // UI thread only. Counts the items for which ContainerFromItem doesn't return the container of the first realized
+        // index holding an equal item (twice per item, so that repeated lookups are covered too).
+        int CountContainerFromItemMismatches(
+            xaml_controls::ListViewBase^ list,
+            wfc::IVector<Platform::Object^>^ items,
+            const std::function<bool(Platform::Object^, Platform::Object^)>& areEqual,
+            int* realized)
+        {
+            int mismatches = 0;
+            *realized = 0;
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                for (unsigned int i = 0; i < items->Size; ++i)
+                {
+                    auto item = items->GetAt(i);
+                    xaml::DependencyObject^ expected = nullptr;
+                    for (unsigned int j = 0; j < items->Size && !expected; ++j)
+                    {
+                        if (areEqual(items->GetAt(j), item))
+                        {
+                            expected = list->ContainerFromIndex(j);
+                        }
+                    }
+                    if (pass == 0 && list->ContainerFromIndex(i))
+                    {
+                        ++*realized;
+                    }
+                    if (!ControlHelper::AreSameObject(expected, list->ContainerFromItem(item)))
+                    {
+                        LOG_OUTPUT(L"ContainerFromItem mismatch for item %u", i);
+                        ++mismatches;
+                    }
+                }
+            }
+            return mismatches;
         }
     }
 
@@ -533,5 +575,189 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(hasScrollViewer);
         VERIFY_IS_GREATER_THAN_OR_EQUAL(realized, 1);
         VERIFY_ARE_EQUAL(0, misplaced);
+    }
+
+    void ModernPanelContainerLifecycleIntegrationTests::ContainerFromItemReturnsFirstRealizedContainerOfItem()
+    {
+        TestCleanupWrapper cleanup;
+        std::function<bool(Platform::Object^, Platform::Object^)> areEqual = [](Platform::Object^ first, Platform::Object^ second)
+        {
+            return ControlHelper::AreSameObject(first, second);
+        };
+        auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+        for (int i = 0; i < 200; ++i)
+        {
+            items->Append(ref new ModernPanelContainerLifecycleLocal::ReferenceItem());
+        }
+        // The same item at indices 2 and 6.
+        auto duplicate = items->GetAt(2);
+        items->SetAt(6, duplicate);
+
+        // When armed, hands the given container out for the given index (and keeps it from other indices).
+        struct ContainerReuse
+        {
+            int index = -1;
+            xaml_controls::ListViewItem^ container = nullptr;
+            int handedOut = 0;
+        };
+        auto reuse = std::make_shared<ContainerReuse>();
+        auto choosing = CreateSafeEventRegistration(xaml_controls::ListViewBase, ChoosingItemContainer);
+        auto scene = LoadList(ListMarkup(300, 30), items, [&](xaml_controls::ListView^ list)
+        {
+            // Without transitions a removed container is recycled right away.
+            list->ItemContainerTransitions = ref new xaml_animation::TransitionCollection();
+            choosing.Attach(list, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::ChoosingItemContainerEventArgs^>(
+                [reuse](xaml_controls::ListViewBase^, xaml_controls::ChoosingItemContainerEventArgs^ args)
+            {
+                if (!reuse->container)
+                {
+                    return;
+                }
+                if (args->ItemIndex == reuse->index)
+                {
+                    args->ItemContainer = reuse->container;
+                    reuse->container = nullptr;
+                    ++reuse->handedOut;
+                }
+                else if (ControlHelper::AreSameObject(args->ItemContainer, reuse->container))
+                {
+                    args->ItemContainer = ref new xaml_controls::ListViewItem();
+                }
+            }));
+        });
+        if (!scene)
+        {
+            return;
+        }
+
+        // Runs 'change' on the UI thread, then verifies the lookups right away and again after layout.
+        auto verifyAfter = [&](const wchar_t* step, const std::function<void()>& change)
+        {
+            int realized = 0, mismatches = -1;
+            RunOnUIThread([&]()
+            {
+                change();
+                mismatches = CountContainerFromItemMismatches(scene.list, items, areEqual, &realized);
+            });
+            LOG_OUTPUT(L"%s, before layout: %d realized, %d mismatches", step, realized, mismatches);
+            VERIFY_ARE_EQUAL(0, mismatches);
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { mismatches = CountContainerFromItemMismatches(scene.list, items, areEqual, &realized); });
+            LOG_OUTPUT(L"%s, after layout: %d realized, %d mismatches", step, realized, mismatches);
+            VERIFY_IS_GREATER_THAN(realized, 0);
+            VERIFY_ARE_EQUAL(0, mismatches);
+        };
+
+        verifyAfter(L"loaded", []() {});
+        bool firstOccurrence = false;
+        RunOnUIThread([&]() { firstOccurrence = ControlHelper::AreSameObject(scene.list->ContainerFromIndex(2), scene.list->ContainerFromItem(duplicate)); });
+        VERIFY_IS_TRUE(firstOccurrence);
+
+        // The same container shown again at the same realized position for another item: only the container's item
+        // changes. Nothing looks an item up between the change and the check, so the lookup itself has to notice it.
+        const int reusedIndex = 4;
+        xaml_controls::ListViewItem^ reusedContainer = nullptr;
+        Platform::Object^ oldItem = nullptr;
+        Platform::Object^ newItem = ref new ModernPanelContainerLifecycleLocal::ReferenceItem();
+        RunOnUIThread([&]()
+        {
+            reusedContainer = dynamic_cast<xaml_controls::ListViewItem^>(scene.list->ContainerFromIndex(reusedIndex));
+            oldItem = items->GetAt(reusedIndex);
+            // Records the items of all realized containers.
+            VERIFY_IS_NULL(scene.list->ContainerFromItem(items->GetAt(items->Size - 1)));
+            reuse->index = reusedIndex;
+            reuse->container = reusedContainer;
+            items->RemoveAt(reusedIndex);
+            items->InsertAt(reusedIndex, newItem);
+        });
+        VERIFY_IS_NOT_NULL(reusedContainer);
+        TestServices::WindowHelper->WaitForIdle();
+        {
+            bool newItemFound = false, oldItemFound = true, sameSlot = false;
+            int handedOut = 0, realized = 0, mismatches = -1;
+            RunOnUIThread([&]()
+            {
+                // Look up the new item first: any other lookup could rebuild the cache.
+                newItemFound = ControlHelper::AreSameObject(reusedContainer, scene.list->ContainerFromItem(newItem));
+                oldItemFound = scene.list->ContainerFromItem(oldItem) != nullptr;
+                sameSlot = ControlHelper::AreSameObject(reusedContainer, scene.list->ContainerFromIndex(reusedIndex));
+                handedOut = reuse->handedOut;
+                mismatches = CountContainerFromItemMismatches(scene.list, items, areEqual, &realized);
+            });
+            LOG_OUTPUT(L"container reused for another item: handed out %d, same slot %d, new item found %d, old item found %d, %d mismatches",
+                handedOut, sameSlot, newItemFound, oldItemFound, mismatches);
+            VERIFY_ARE_EQUAL(1, handedOut);
+            VERIFY_IS_TRUE(sameSlot);
+            VERIFY_IS_TRUE(newItemFound);
+            VERIFY_IS_FALSE(oldItemFound);
+            VERIFY_ARE_EQUAL(0, mismatches);
+        }
+
+        verifyAfter(L"first occurrence of the duplicate removed", [&]() { items->RemoveAt(2); });
+
+        Platform::Object^ replaced = nullptr;
+        bool replacedHasContainer = true;
+        verifyAfter(L"item replaced", [&]()
+        {
+            replaced = items->GetAt(8);
+            items->SetAt(8, ref new ModernPanelContainerLifecycleLocal::ReferenceItem());
+            replacedHasContainer = scene.list->ContainerFromItem(replaced) != nullptr;
+        });
+        VERIFY_IS_FALSE(replacedHasContainer);
+
+        verifyAfter(L"item inserted", [&]() { items->InsertAt(3, ref new ModernPanelContainerLifecycleLocal::ReferenceItem()); });
+        verifyAfter(L"item moved", [&]()
+        {
+            auto moved = items->GetAt(10);
+            items->RemoveAt(10);
+            items->InsertAt(1, moved);
+        });
+        verifyAfter(L"duplicate added", [&]() { items->InsertAt(0, duplicate); });
+
+        // Recycling: scroll to the end and back.
+        ChangeViewAndWait(scene.sv, nullptr, 100000.0, nullptr, true /*disableAnimation*/);
+        verifyAfter(L"scrolled to the end", []() {});
+        ChangeViewAndWait(scene.sv, nullptr, 0.0, nullptr, true /*disableAnimation*/);
+        verifyAfter(L"scrolled back", []() {});
+
+        // A new ItemsSource with the same items in reverse order.
+        verifyAfter(L"ItemsSource replaced", [&]()
+        {
+            auto reversed = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (unsigned int i = items->Size; i > 0; --i)
+            {
+                reversed->Append(items->GetAt(i - 1));
+            }
+            items = reversed;
+            scene.list->ItemsSource = items;
+        });
+
+        // Items that are their own containers.
+        verifyAfter(L"items are their own containers", [&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 100; ++i)
+            {
+                auto container = ref new xaml_controls::ListViewItem();
+                container->Content = i;
+                items->Append(container);
+            }
+            scene.list->ItemsSource = items;
+        });
+
+        // Boxed values are equal by value, including different boxes of the same value.
+        areEqual = [](Platform::Object^ first, Platform::Object^ second)
+        {
+            return safe_cast<int>(first) == safe_cast<int>(second);
+        };
+        verifyAfter(L"boxed values", [&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 200; ++i)
+            {
+                items->Append(i % 50);
+            }
+            scene.list->ItemsSource = items;
+        });
     }
 } } } } } }

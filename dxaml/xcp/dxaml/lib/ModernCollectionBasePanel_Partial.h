@@ -932,12 +932,39 @@ namespace DirectUI
             // Helper to trim one type of sentinel
             void TrimEdgeSentinels(_In_ xaml_controls::ElementType type);
 
+            // Returns the first valid element whose item equals dataItem, or null.
+            _Check_return_ HRESULT FindValidElementFromDataItem(
+                _In_ xaml_controls::ElementType type,
+                _In_opt_ IInspectable* dataItem,
+                _Out_ ctl::ComPtr<xaml::IUIElement>* pspElement);
+
+            // Returns the first valid element whose item has the given COM identity, using m_itemIdentityCache.
+            // Sets isResultValid to false when the cache can't answer and the caller must compare the items itself.
+            _Check_return_ HRESULT FindValidElementFromItemIdentity(
+                _In_ xaml_controls::ElementType type,
+                _In_ IUnknown* itemIdentity,
+                _Out_ ctl::ComPtr<xaml::IUIElement>* pspElement,
+                _Out_ bool* isResultValid);
+
 
         private:
             // The valid range of containers and headers we use to maintain easy index-to-element lookups
             // NOTE: This collection may include sentinels and other hidden elements which won't participate in layout
             //       and won't ever be added to the visible children.
             std::array<std::deque<ctl::WeakRefPtr>, ElementType_Count> m_validElements;
+
+            // perf optimization: the identities of the items of the elements in a prefix of m_validElements, so that
+            // looking up the element of an item doesn't have to resolve every valid element and query its item again.
+            // An entry is only used while m_validElements still holds the same element at the same position and no
+            // element's item has been set since the entry was recorded (VirtualizationInformation::GetItemChangeCount).
+            struct ItemIdentityEntry
+            {
+                ctl::WeakRefPtr element;
+                IUnknown* itemIdentity = nullptr; // Not owned: only compared, never dereferenced.
+            };
+            std::array<std::vector<ItemIdentityEntry>, ElementType_Count> m_itemIdentityCache;
+            std::array<UINT64, ElementType_Count> m_itemIdentityCacheGeneration{};
+            bool m_isUsingItemIdentityCache = false;
 
             // perf optimization: last found indices
             std::array<INT32, ElementType_Count> m_lastFoundIndexElements;
