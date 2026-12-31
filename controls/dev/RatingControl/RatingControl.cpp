@@ -288,7 +288,7 @@ void RatingControl::UpdateRatingItemsAppearance()
         const double ratingValue = Value();
         double value = 0.0;
 
-        if (m_isPointerOver)
+        if (m_isPointerOver && !m_isHoverPreviewDismissed)
         {
             value = ceil(m_mousePercentage * MaxRating());
             if (ratingValue == c_noValueSetSentinel)
@@ -596,6 +596,9 @@ void RatingControl::SetRatingTo(double newRating, bool originatedFromMouse)
     // The base case, and the you have no rating, and you pressed left case [wherein nothing should happen]
     if (oldRatingValue > c_noValueSetSentinel || ratingValue != 0.0)
     {
+        // Only the pointer's own write keeps the hover preview. Later writes, for example from a binding, dismiss it.
+        m_isCommittingPointerValue = originatedFromMouse;
+
         if (!IsClearEnabled() && ratingValue <= 0.0)
         {
             Value(1.0);
@@ -615,6 +618,8 @@ void RatingControl::SetRatingTo(double newRating, bool originatedFromMouse)
         {
             Value(c_noValueSetSentinel);
         }
+
+        m_isCommittingPointerValue = false;
 
         // Notify that the Value has changed
         m_valueChangedEventSource(*this, nullptr);
@@ -804,6 +809,9 @@ void RatingControl::OnValueChanged(const winrt::DependencyPropertyChangedEventAr
         winrt::get_self<RatingControlAutomationPeer>(ratingPeer)->RaisePropertyChangedEvent(Value());
     }
 
+    // A resting pointer must not hide the new value behind its hover preview.
+    const bool isPointerCommit = std::exchange(m_isCommittingPointerValue, false);
+    m_isHoverPreviewDismissed = m_isPointerOver && !isPointerCommit;
     UpdateRatingItemsAppearance();
 }
 
@@ -849,6 +857,7 @@ void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspect
 
             m_mousePercentage = static_cast<double>(xPosition - m_firstItemOffset) / CalculateActualRatingWidth();
 
+            TrackPointerPosition(args);
             UpdateRatingItemsAppearance();
             args.Handled(true);
         }
@@ -860,6 +869,7 @@ void RatingControl::OnPointerEnteredBackgroundStackPanel(const winrt::IInspectab
     if (!IsReadOnly())
     {
         m_isPointerOver = true;
+        TrackPointerPosition(args);
 
         if (auto backgroundStackPanel = m_backgroundStackPanel.get())
         {
@@ -880,11 +890,31 @@ void RatingControl::OnPointerExitedBackgroundStackPanel(const winrt::IInspectabl
     PointerExitedImpl(args);
 }
 
+// XAML replays pointer events after layout or scene changes even when the pointer did not move.
+// Only a new position brings back a hover preview that a value change dismissed.
+void RatingControl::TrackPointerPosition(const winrt::PointerRoutedEventArgs& args)
+{
+    // Window coordinates, so that the control moving under a resting pointer does not count.
+    const auto position = args.GetCurrentPoint(nullptr).Position();
+    if (m_lastPointerPosition != position)
+    {
+        m_lastPointerPosition = position;
+        m_isHoverPreviewDismissed = false;
+    }
+}
+
+void RatingControl::ResetPointerTracking()
+{
+    m_lastPointerPosition.reset();
+    m_isHoverPreviewDismissed = false;
+}
+
 void RatingControl::PointerExitedImpl(const winrt::PointerRoutedEventArgs& args, bool resetScaleAnimation)
 {
     if (resetScaleAnimation)
     {
         m_isPointerOver = false;
+        ResetPointerTracking();
     }
 
     if (!m_isPointerDown)
@@ -916,6 +946,12 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
         // the drag off the left side to clear the rating scenario.
         m_backgroundStackPanel.get().CapturePointer(args.Pointer());
         m_hasPointerCapture = true;
+
+        if (m_isHoverPreviewDismissed)
+        {
+            m_isHoverPreviewDismissed = false;
+            UpdateRatingItemsAppearance();
+        }
     }
 }
 
@@ -927,16 +963,16 @@ void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspecta
         const auto xPosition = point.Position().X;
 
         const double mousePercentage = xPosition / CalculateActualRatingWidth();
+
+        // A click previews the star under the pointer again, unless the app then changes Value itself.
+        m_isHoverPreviewDismissed = false;
         SetRatingTo(ceil(mousePercentage * MaxRating()), true);
 
         winrt::ElementSoundPlayer::Play(winrt::ElementSoundKind::Invoke);
     }
 
-    if (m_isPointerDown)
-    {
-        m_isPointerDown = false;
-        UpdateRatingItemsAppearance();
-    }
+    m_isPointerDown = false;
+    UpdateRatingItemsAppearance();
 }
 
 double RatingControl::CalculateTotalRatingControlWidth()
@@ -1033,6 +1069,13 @@ void RatingControl::OnKeyDown(winrt::KeyRoutedEventArgs const& eventArgs)
             break;
         default:
             break;
+        }
+
+        // A rating key shows the value even when it does not change it, for example End at the maximum.
+        if (handled && m_isPointerOver && !m_isHoverPreviewDismissed)
+        {
+            m_isHoverPreviewDismissed = true;
+            UpdateRatingItemsAppearance();
         }
 
         eventArgs.Handled(handled);
@@ -1228,6 +1271,10 @@ void RatingControl::RecycleEvents(bool useSafeGet)
             m_captionSizeChangedToken.value = 0;
         }
     }
+
+    // The old template parts raise no PointerExited once unhooked.
+    m_isPointerOver = false;
+    ResetPointerTracking();
 }
 
 void RatingControl::EnsureResourcesLoaded()
