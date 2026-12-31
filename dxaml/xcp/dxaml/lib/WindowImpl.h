@@ -104,6 +104,8 @@ namespace DirectUI
             virtual void SetDXamlCore(_In_opt_ DXamlCore* pDXamlCore) = 0;
             virtual _Check_return_ HRESULT EnsureInitializedForIslands() = 0;
             virtual bool ShouldShrinkApplicationViewVisibleBounds() const = 0;
+            virtual VisualTree* GetVisualTreeNoRef() const { return nullptr; }
+            virtual CDependencyObject* GetContentHandleNoRef() const { return nullptr; }
 
             virtual ctl::ComPtr<xaml::IAtlasRequestCallback> GetAtlasRequestCallback() = 0;
 
