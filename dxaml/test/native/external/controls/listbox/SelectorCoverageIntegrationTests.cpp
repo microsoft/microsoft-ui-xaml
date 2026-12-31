@@ -309,6 +309,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ref new Platform::String(text);
         }
 
+        // Must run on the UI thread. Current state of the item container's DataVirtualizationStates group.
+        std::wstring DataVirtualizationState(xaml_controls::Control^ container)
+        {
+            if (!container || xaml_media::VisualTreeHelper::GetChildrenCount(container) == 0)
+            {
+                return std::wstring(L"<no container>");
+            }
+            auto root = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(container, 0));
+            if (root)
+            {
+                for (auto group : xaml::VisualStateManager::GetVisualStateGroups(root))
+                {
+                    if (group->Name == L"DataVirtualizationStates")
+                    {
+                        return group->CurrentState ? std::wstring(group->CurrentState->Name->Data()) : std::wstring(L"<no state>");
+                    }
+                }
+            }
+            return std::wstring(L"<no group>");
+        }
+
+        // ListView item containers whose template has DataAvailable/DataPlaceholder states.
+        const std::wstring c_dataStatesItemStyle =
+            L"<ListView.ItemContainerStyle><Style TargetType='ListViewItem'><Setter Property='Height' Value='30'/><Setter Property='MinHeight' Value='0'/>"
+            L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListViewItem'><Grid>"
+            L"<VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='DataVirtualizationStates'>"
+            L"<VisualState x:Name='DataAvailable'/><VisualState x:Name='DataPlaceholder'/></VisualStateGroup></VisualStateManager.VisualStateGroups>"
+            L"<ContentPresenter/></Grid></ControlTemplate></Setter.Value></Setter></Style></ListView.ItemContainerStyle>";
+
         void VerifyText(const wchar_t* expected, Platform::String^ actual)
         {
             const std::wstring text = actual ? actual->Data() : L"";
@@ -1934,23 +1963,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Must run on the UI thread. Current state of the container's DataVirtualizationStates group.
         auto dataState = [](xaml_controls::ItemsControl^ list, int index)
         {
-            auto container = dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(index));
-            if (!container || xaml_media::VisualTreeHelper::GetChildrenCount(container) == 0)
-            {
-                return std::wstring(L"<no container>");
-            }
-            auto root = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(container, 0));
-            if (root)
-            {
-                for (auto group : xaml::VisualStateManager::GetVisualStateGroups(root))
-                {
-                    if (group->Name == L"DataVirtualizationStates")
-                    {
-                        return group->CurrentState ? std::wstring(group->CurrentState->Name->Data()) : std::wstring(L"<no state>");
-                    }
-                }
-            }
-            return std::wstring(L"<no group>");
+            return DataVirtualizationState(dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(index)));
         };
 
         // A null data item is a data-virtualization placeholder: its container shows DataPlaceholder, every other one DataAvailable.
@@ -1960,12 +1973,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto items = Numbered(5);
             auto scene = LoadList<xaml_controls::ListView>(
                 L"<ListView x:Name='list' Width='200' Height='300' Padding='0' BorderThickness='0'>"
-                L"<ListView.ItemContainerStyle><Style TargetType='ListViewItem'><Setter Property='Height' Value='30'/><Setter Property='MinHeight' Value='0'/>"
-                L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ListViewItem'><Grid>"
-                L"<VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='DataVirtualizationStates'>"
-                L"<VisualState x:Name='DataAvailable'/><VisualState x:Name='DataPlaceholder'/></VisualStateGroup></VisualStateManager.VisualStateGroups>"
-                L"<ContentPresenter/></Grid></ControlTemplate></Setter.Value></Setter></Style></ListView.ItemContainerStyle>"
-                + ItemsPanel(L"ListView", panel) + L"</ListView>",
+                + c_dataStatesItemStyle + ItemsPanel(L"ListView", panel) + L"</ListView>",
                 SetItemsSource(items));
             if (!scene.list)
             {
@@ -2003,6 +2011,125 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Idle();
             verifyStates(L"AAAPAA");
         }
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyRetiredContainersAreNotDataPlaceholders()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadList<xaml_controls::ListView>(
+            L"<ListView x:Name='list' Width='200' Height='300' Padding='0' BorderThickness='0'>"
+            + c_dataStatesItemStyle + ItemsPanel(L"ListView", L"<ItemsStackPanel/>") + L"</ListView>",
+            SetItemsSource(Numbered(100)));
+        if (!scene.viewer)
+        {
+            return;
+        }
+
+        LOG_OUTPUT(L"With a smaller cache, scrolling recycles containers that the panel keeps in the tree; they are cleared there and still go to DataPlaceholder.");
+        // The realized range only shrinks when the panel scrolls, so the cache is reduced first.
+        RunOnUIThread([&]()
+        {
+            safe_cast<xaml_controls::ItemsStackPanel^>(scene.list->ItemsPanelRoot)->CacheLength = 0.5;
+            scene.viewer->ChangeView(nullptr, ref new Platform::Box<double>(2700.0), nullptr, true);
+        });
+        Idle();
+        // Recycled containers are cleared in budgeted batches, so wait (bounded) until some have been.
+        unsigned int clearedInTree = 0;
+        for (int attempt = 0; attempt < 50 && clearedInTree == 0; ++attempt)
+        {
+            if (attempt > 0)
+            {
+                Sleep(100);
+                Idle();
+            }
+            RunOnUIThread([&]()
+            {
+                auto children = scene.list->ItemsPanelRoot->Children;
+                for (unsigned int i = 0; i < children->Size; ++i)
+                {
+                    auto container = dynamic_cast<xaml_controls::ListViewItem^>(children->GetAt(i));
+                    if (container && !container->Content && scene.list->IndexFromContainer(container) == -1 && xaml_media::VisualTreeHelper::GetParent(container))
+                    {
+                        ++clearedInTree;
+                        const auto state = DataVirtualizationState(container);
+                        if (state != L"DataPlaceholder")
+                        {
+                            LOG_OUTPUT(L"Recycled container in the tree in state '%s'.", state.c_str());
+                        }
+                        VERIFY_ARE_EQUAL(std::wstring(L"DataPlaceholder"), state);
+                    }
+                }
+            });
+        }
+        LOG_OUTPUT(L"%u recycled containers were cleared in the tree.", clearedInTree);
+        VERIFY_IS_TRUE(clearedInTree > 0);
+
+        std::vector<xaml_controls::ListViewItem^> retired;
+        RunOnUIThread([&]()
+        {
+            for (unsigned int i = 0; i < scene.list->Items->Size; ++i)
+            {
+                if (auto container = dynamic_cast<xaml_controls::ListViewItem^>(scene.list->ContainerFromIndex(i)))
+                {
+                    retired.push_back(container);
+                }
+            }
+        });
+        LOG_OUTPUT(L"%u containers realized for the first source.", static_cast<unsigned int>(retired.size()));
+        VERIFY_IS_TRUE(!retired.empty());
+
+        LOG_OUTPUT(L"Replacing the source retires those containers; they are cleared after they leave the tree.");
+        auto replacement = Strings({ L"a", L"b", nullptr, L"d" });
+        RunOnUIThread([&]() { scene.list->ItemsSource = replacement; });
+        Idle();
+        // Retired containers are cleared in budgeted batches, so wait (bounded) until some have been.
+        unsigned int cleared = 0;
+        for (int attempt = 0; attempt < 50 && cleared == 0; ++attempt)
+        {
+            if (attempt > 0)
+            {
+                Sleep(100);
+                Idle();
+            }
+            RunOnUIThread([&]()
+            {
+                for (auto container : retired)
+                {
+                    if (!container->Content && scene.list->IndexFromContainer(container) == -1 && !xaml_media::VisualTreeHelper::GetParent(container))
+                    {
+                        ++cleared;
+                        const auto state = DataVirtualizationState(container);
+                        if (state != L"DataAvailable")
+                        {
+                            LOG_OUTPUT(L"Retired container in state '%s'.", state.c_str());
+                        }
+                        VERIFY_ARE_EQUAL(std::wstring(L"DataAvailable"), state);
+                    }
+                }
+            });
+        }
+        LOG_OUTPUT(L"%u retired containers were cleared outside the tree.", cleared);
+        VERIFY_IS_TRUE(cleared > 0);
+
+        LOG_OUTPUT(L"Containers of the new source still show the null item as a data virtualization placeholder.");
+        auto verifyStates = [&](const wchar_t* expected)
+        {
+            RunOnUIThread([&]()
+            {
+                std::wstring actual;
+                for (int i = 0; i < static_cast<int>(scene.list->Items->Size); ++i)
+                {
+                    const auto state = DataVirtualizationState(dynamic_cast<xaml_controls::Control^>(scene.list->ContainerFromIndex(i)));
+                    actual += state == L"DataPlaceholder" ? L'P' : (state == L"DataAvailable" ? L'A' : L'?');
+                }
+                LOG_OUTPUT(L"Data states: %s (expected %s)", actual.c_str(), expected);
+                VERIFY_ARE_EQUAL(std::wstring(expected), actual);
+            });
+        };
+        verifyStates(L"AAPA");
+        RunOnUIThread([&]() { replacement->SetAt(2, Str(L"c")); });
+        Idle();
+        verifyStates(L"AAAA");
     }
 
     void SelectorCoverageIntegrationTests::VerifySelectAllInListBox()

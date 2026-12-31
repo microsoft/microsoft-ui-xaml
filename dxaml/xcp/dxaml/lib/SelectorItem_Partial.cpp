@@ -93,7 +93,7 @@ IFACEMETHODIMP SelectorItem::OnContentChanged(
     // Check if this SelectorItem is a data virtualized item that hasn't been
     // realized yet (or was a data virtualized item we just realized now)
     IFC(GetParentSelector(&spSelector));
-    if (spSelector)
+    if (spSelector && !m_isClearingDetachedContent)
     {
         IFC(spSelector->ShowPlaceholderIfVirtualized(this));
     }

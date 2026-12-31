@@ -100,6 +100,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"With a StackPanel and an ItemsStackPanel items panel, a ListView item container whose data item is null (replaced or inserted as null) is in the DataPlaceholder state and every other container (including one whose item was restored) in DataAvailable.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyRetiredContainersAreNotDataPlaceholders)
+            TEST_METHOD_PROPERTY(L"Description", L"Item containers that a scrolled ItemsStackPanel recycles and keeps in the tree go to DataPlaceholder when they are cleared there; when the ItemsSource is replaced, the retired containers, cleared after leaving the tree, stay in DataAvailable instead, while the containers of the new source still show its null item as DataPlaceholder until the item is set.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifySelectAllInListBox)
             TEST_METHOD_PROPERTY(L"Description", L"ListBox.SelectAll fails with E_NOT_SUPPORTED in Single mode without changing the selection or raising SelectionChanged, and selects every item of an empty selection with one SelectionChanged in Multiple and Extended mode.")
         END_TEST_METHOD()
