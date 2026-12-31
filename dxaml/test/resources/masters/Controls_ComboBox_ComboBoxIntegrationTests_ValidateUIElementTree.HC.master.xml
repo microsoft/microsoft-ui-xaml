@@ -227,6 +227,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="152x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -457,6 +458,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="203x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -687,6 +689,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="174x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -917,6 +920,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="177x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -1147,6 +1151,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="258x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -1397,6 +1402,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="180x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
@@ -1626,6 +1632,7 @@
             <Property Name="Grid.Row" Value="2" />
             <Property Name="Name" Value="DescriptionPresenter" />
             <Property Name="RenderSize" Value="70x0" />
+            <Property Name="TextWrapping" Value="2" />
             <Property Name="Visibility" Value="0" />
           </Element>
           <Element Type="Microsoft.UI.Xaml.Controls.Primitives.Popup">
