@@ -1131,6 +1131,269 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void WMC1511_StaticResourceTypeCannotBeAssignedToProperty()
+        {
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+    <CornerRadius x:Key='MyRadius'>4</CornerRadius>
+    <x:Boolean x:Key='MyFlag'>True</x:Boolean>
+  </Page.Resources>
+  <StackPanel>
+    <Button Content='Double' Margin='{StaticResource MyMargin}' />
+    <Button Content='CornerRadius' Padding='{StaticResource ResourceKey=MyRadius}' />
+    <Button Content='Boolean' Width='{StaticResource MyFlag}' />
+    <Grid>
+      <Grid.Resources>
+        <x:Double x:Key='Nested'>5</x:Double>
+      </Grid.Resources>
+      <Border Margin='{StaticResource Nested}' />
+    </Grid>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string[] expectedWarnings = { "WMC1511", "WMC1511", "WMC1511", "WMC1511" };
+            string result = _testHelper.MatchErrors(validator, new string[] { }, expectedWarnings);
+            Assert.IsNull(result, result);
+
+            string message = validator.Warnings[0].Message;
+            Assert.IsTrue(message.Contains("MyMargin") && message.Contains("Double") && message.Contains("Margin") && message.Contains("Thickness"), message);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsValuesTheRuntimeAcceptsOrCannotResolveLocally()
+        {
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:absent='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,1)'>
+  <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key='Default'>
+          <x:Double x:Key='ThemeOnly'>3</x:Double>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <x:Double x:Key='Size'>10</x:Double>
+      <x:Int32 x:Key='Count'>2</x:Int32>
+      <x:String x:Key='MarginText'>1,2,3,4</x:String>
+      <Thickness x:Key='RealMargin'>1</Thickness>
+      <x:Double x:Key='Shadowed'>1</x:Double>
+      <StaticResource x:Key='Alias' ResourceKey='RealMargin' />
+      <x:Double x:Key='DefinedLater'>2</x:Double>
+      <Thickness x:Key='Conditional'>2</Thickness>
+    </ResourceDictionary>
+  </Page.Resources>
+  <StackPanel>
+    <Button Margin='{StaticResource MarginText}' />
+    <Button Margin='{StaticResource RealMargin}' />
+    <Button Margin='{StaticResource Alias}' />
+    <Button Margin='{StaticResource NotInThisFile}' />
+    <Button Margin='{StaticResource ThemeOnly}' />
+    <Button Width='{StaticResource Size}' Height='{StaticResource Count}' Tag='{StaticResource Size}' Visibility='{StaticResource Count}' />
+    <Grid>
+      <Grid.Resources>
+        <Border x:Key='LaterUse' Margin='{StaticResource DefinedLater}' />
+        <Thickness x:Key='DefinedLater'>2</Thickness>
+      </Grid.Resources>
+    </Grid>
+    <Grid>
+      <Grid.Resources>
+        <absent:CornerRadius x:Key='Conditional'>2</absent:CornerRadius>
+      </Grid.Resources>
+      <Button Margin='{StaticResource Conditional}' />
+    </Grid>
+    <Grid>
+      <Grid.Resources>
+        <absent:ResourceDictionary>
+          <x:Double x:Key='RealMargin'>2</x:Double>
+        </absent:ResourceDictionary>
+      </Grid.Resources>
+      <Button Margin='{StaticResource RealMargin}' />
+    </Grid>
+    <Grid>
+      <Grid.Resources>
+        <ResourceDictionary>
+          <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source='ms-appx:///Margins.xaml' />
+          </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+      </Grid.Resources>
+      <Button Margin='{StaticResource Shadowed}' />
+    </Grid>
+    <Grid>
+      <Button Margin='{StaticResource Shadowed}' />
+      <Grid.Resources>
+        <Thickness x:Key='Shadowed'>2</Thickness>
+      </Grid.Resources>
+    </Grid>
+    <Button Margin='{StaticResource Shadowed}'>
+      <Button.Resources>
+        <Thickness x:Key='Shadowed'>2</Thickness>
+      </Button.Resources>
+    </Button>
+    <ContentControl>
+      <ContentControl.ContentTemplate>
+        <DataTemplate>
+          <Border Margin='{StaticResource Size}' />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsDeferredElements()
+        {
+            // Deferred content is created later; app code may replace the resource before then.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <StackPanel>
+    <Grid x:Name='DeferredGrid' x:Load='False'>
+      <Button Margin='{StaticResource MyMargin}' />
+    </Grid>
+    <Button x:Name='DeferredButton' x:Load='False' Margin='{StaticResource MyMargin}' />
+    <Border x:Name='LazyBorder' x:DeferLoadStrategy='Lazy'>
+      <Button Padding='{StaticResource MyMargin}' />
+    </Border>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckStopsAtCustomElements()
+        {
+            // A custom element can fill Resources in its constructor or its own XAML, which this file can't see.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <StackPanel>
+    <dll:CustomResourcesPanel Margin='{StaticResource MyMargin}' />
+    <dll:CustomResourcesPanel>
+      <Button Margin='{StaticResource MyMargin}' />
+    </dll:CustomResourcesPanel>
+    <dll:CustomResourcesPanel>
+      <dll:CustomResourcesPanel.Resources>
+        <x:Double x:Key='InlineMargin'>5</x:Double>
+      </dll:CustomResourcesPanel.Resources>
+      <Button Margin='{StaticResource InlineMargin}' />
+    </dll:CustomResourcesPanel>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { "WMC1511" });
+            Assert.IsNull(result, result);
+            StringAssert.Contains(validator.Warnings[0].Message, "InlineMargin");
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsResourcesPropertyOfOtherTypes()
+        {
+            // The entry is first looked up in its own dictionary, which isn't a FrameworkElement's.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <ContentControl>
+    <dll:CustomResourcesObject>
+      <dll:CustomResourcesObject.Resources>
+        <ResourceDictionary>
+          <Thickness x:Key='MyMargin'>1</Thickness>
+          <Border x:Key='Entry' Margin='{StaticResource MyMargin}' />
+        </ResourceDictionary>
+      </dll:CustomResourcesObject.Resources>
+    </dll:CustomResourcesObject>
+  </ContentControl>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsHiddenResourcesProperty()
+        {
+            // The runtime doesn't look in the property that hides FrameworkElement.Resources; it finds the Page's Thickness.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <Thickness x:Key='MyMargin'>1</Thickness>
+  </Page.Resources>
+  <dll:HiddenResourcesPanel>
+    <dll:HiddenResourcesPanel.Resources>
+      <ResourceDictionary>
+        <x:Double x:Key='MyMargin'>10</x:Double>
+      </ResourceDictionary>
+    </dll:HiddenResourcesPanel.Resources>
+    <Button Margin='{StaticResource MyMargin}' />
+  </dll:HiddenResourcesPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckStopsAtTheDictionaryOfAnEntry()
+        {
+            // Keyed entries are created on first lookup; app code may replace a resource of an outer dictionary before then.
+            // Changing the entry's own dictionary creates its entries first, so a value found there is still reported.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+    <Border x:Key='SameDictionary' Padding='{StaticResource MyMargin}' />
+  </Page.Resources>
+  <Grid>
+    <Grid.Resources>
+      <Border x:Key='OuterDictionary' Margin='{StaticResource MyMargin}' />
+    </Grid.Resources>
+  </Grid>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { "WMC1511" });
+            Assert.IsNull(result, result);
+            StringAssert.Contains(validator.Warnings[0].Message, "Padding");
+        }
+
+        [TestMethod]
         public void WMC0145_XamlValidationErrorStyleBasedOnBadStyleTargetType()
         {
             string xaml = @"
