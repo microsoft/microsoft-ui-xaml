@@ -18,7 +18,6 @@ using System.Numerics;
 using Windows.Foundation;
 using Windows.Storage;
 using Windows.System;
-using ItemsViewTestHooks = Microsoft.UI.Private.Controls.ItemsViewTestHooks;
 
 namespace MUXControlsTestApp
 {
@@ -72,11 +71,9 @@ namespace MUXControlsTestApp
 
         private void OnMoveButtonClick(object sender, RoutedEventArgs e)
         {
-            var selectionModel = ItemsViewTestHooks.GetSelectionModel(itemsView);
-            if (selectionModel.SelectedIndex?.GetSize() > 0)
+            int selectedIndex = items.IndexOf(itemsView.SelectedItem as BitmapImage);
+            if (selectedIndex >= 0)
             {
-                int selectedIndex = selectionModel.SelectedIndex.GetAt(0);
-
                 var item = items[selectedIndex];
                 items.RemoveAt(selectedIndex);
                 items.Insert(0, item);
@@ -115,10 +112,9 @@ namespace MUXControlsTestApp
 
         private void DeleteSelectedItem()
         {
-            var selectionModel = ItemsViewTestHooks.GetSelectionModel(itemsView);
-            if (selectionModel.SelectedIndex?.GetSize() > 0)
+            int selectedIndex = items.IndexOf(itemsView.SelectedItem as BitmapImage);
+            if (selectedIndex >= 0)
             {
-                int selectedIndex = selectionModel.SelectedIndex.GetAt(0);
                 items.RemoveAt(selectedIndex);
             }
         }

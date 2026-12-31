@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Private.Controls;
 
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
+
 namespace MUXControlsTestApp
 {
     public sealed partial class ItemsViewBlankPage : TestPage

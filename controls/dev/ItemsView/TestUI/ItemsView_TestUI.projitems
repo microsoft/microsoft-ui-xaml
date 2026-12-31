@@ -31,6 +31,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ItemsViewPictureLibraryPage.xaml.cs">
       <DependentUpon>ItemsViewPictureLibraryPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)ItemsViewTestHooksHelper.cs" />
   </ItemGroup>
   <ItemGroup>
     <Page Include="$(MSBuildThisFileDirectory)ItemsViewSummaryPage.xaml">
