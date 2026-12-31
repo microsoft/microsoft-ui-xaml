@@ -152,10 +152,11 @@
                 </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
-            <Border x:Name="ProgressBarRoot" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}">
+            <Border x:Name="ProgressBarRoot" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+              <!-- ClipRect already excludes Padding, so Padding goes on the Grid inside the clipped element. -->
               <Border Clip="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ClipRect}">
-                <Grid Height="{TemplateBinding MinHeight}">
-                  <Rectangle x:Name="ProgressBarTrack" Fill="{TemplateBinding Background}" Height="{ThemeResource ProgressBarTrackHeight}" Width="{TemplateBinding Width}" VerticalAlignment="Center" RadiusX="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource TopLeftCornerRadiusDoubleValueConverter}}" RadiusY="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource BottomRightCornerRadiusDoubleValueConverter}}">
+                <Grid Height="{TemplateBinding MinHeight}" Margin="{TemplateBinding Padding}">
+                  <Rectangle x:Name="ProgressBarTrack" Fill="{TemplateBinding Background}" Height="{ThemeResource ProgressBarTrackHeight}" VerticalAlignment="Center" RadiusX="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource TopLeftCornerRadiusDoubleValueConverter}}" RadiusY="{Binding Source={StaticResource ProgressBarTrackCornerRadius}, Converter={StaticResource BottomRightCornerRadiusDoubleValueConverter}}">
                     <Rectangle.RenderTransform>
                       <CompositeTransform />
                     </Rectangle.RenderTransform>

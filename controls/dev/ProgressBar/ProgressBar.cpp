@@ -58,6 +58,12 @@ void ProgressBar::OnIndicatorWidthComponentChanged(const winrt::DependencyObject
 {
     // NOTE: This hits when the Value property changes, because we called RegisterPropertyChangedCallback.
     SetProgressBarIndicatorWidth();
+
+    // A Padding change may not change the size, so SizeChanged alone would leave ClipRect stale.
+    if (args == winrt::Control::PaddingProperty())
+    {
+        UpdateWidthBasedTemplateSettings();
+    }
 }
 
 void ProgressBar::OnIsIndeterminatePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
