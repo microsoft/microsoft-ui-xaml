@@ -25,7 +25,7 @@ using ScrollingScrollCompletedEventArgs = Microsoft.UI.Xaml.Controls.ScrollingSc
 using ScrollingZoomCompletedEventArgs = Microsoft.UI.Xaml.Controls.ScrollingZoomCompletedEventArgs;
 using MUXControlsTestHooks = Microsoft.UI.Private.Controls.MUXControlsTestHooks;
 using MUXControlsTestHooksLoggingMessageEventArgs = Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs;
-using ItemsViewTestHooks = Microsoft.UI.Private.Controls.ItemsViewTestHooks;
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
 
 namespace MUXControlsTestApp
 {

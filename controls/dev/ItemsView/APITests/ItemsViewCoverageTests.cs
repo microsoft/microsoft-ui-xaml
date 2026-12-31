@@ -24,6 +24,8 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
 
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
+
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // API-level ItemsView tests for selection policies, keyboard-focus handling, template
@@ -155,12 +157,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Log.Comment("Multiple mode: Select(2) then Select(5) makes item 5 the anchor.");
                     itemsView.Select(2);
                     itemsView.Select(5);
-                    Verify.AreEqual(5, GetAnchorIndex(itemsView), "The most recently selected item 5 is the anchor");
+                    VerifyAnchorIndex(5, itemsView, "The most recently selected item 5 is the anchor");
 
                     selectionChangedCount = 0;
                     GetItemContainer(itemsView, 2).IsSelected = false;
                     VerifySelectedIndexes(itemsView, itemCount, new[] { 5 }, "Multiple mode, after ItemContainer 2 IsSelected=false");
-                    Verify.AreEqual(5, GetAnchorIndex(itemsView), "Deselecting item 2 through its ItemContainer preserves anchor 5");
+                    VerifyAnchorIndex(5, itemsView, "Deselecting item 2 through its ItemContainer preserves anchor 5");
                     Verify.AreEqual(1, selectionChangedCount, "Deselecting through the ItemContainer raises exactly one SelectionChanged event");
 
                     Log.Comment("Multiple mode: deselecting through an ItemContainer after SelectAll removes only that item.");
@@ -173,10 +175,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     itemsView.DeselectAll();
                     itemsView.Select(1);
                     itemsView.Select(4);
-                    Verify.AreEqual(4, GetAnchorIndex(itemsView), "Item 4 is the anchor in Extended mode");
+                    VerifyAnchorIndex(4, itemsView, "Item 4 is the anchor in Extended mode");
                     GetItemContainer(itemsView, 1).IsSelected = false;
                     VerifySelectedIndexes(itemsView, itemCount, new[] { 4 }, "Extended mode, after ItemContainer 1 IsSelected=false");
-                    Verify.AreEqual(4, GetAnchorIndex(itemsView), "Deselecting item 1 through its ItemContainer preserves anchor 4");
+                    VerifyAnchorIndex(4, itemsView, "Deselecting item 1 through its ItemContainer preserves anchor 4");
 
                     Log.Comment("Single mode: deselecting the only selected item through its ItemContainer clears the selection.");
                     itemsView.SelectionMode = ItemsViewSelectionMode.Single;
@@ -277,8 +279,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyAllItemsRealized(itemsView, itemCount);
                     Verify.AreEqual(-1, itemsView.CurrentItemIndex, "No current item before keyboard focus");
 
-                    ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged += referenceChangedHandler;
-                    isReferenceHandlerAttached = true;
+                    if (ItemsViewTestHooks.ArePrivateHooksAvailable)
+                    {
+                        ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged += referenceChangedHandler;
+                        isReferenceHandlerAttached = true;
+                    }
 
                     // The keyboard navigation reference (the point Up/Down/PageUp/PageDown keys rail on) has no public API; the
                     // ItemsViewTestHooks offset and change event are the only in-process observation points for it.
@@ -294,7 +299,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsGreaterThanOrEqual(referenceChangedCount, 1, "KeyboardNavigationReferenceOffsetChanged is raised when the reference is established");
                         Verify.AreSame(itemsView, referenceChangedSender, "KeyboardNavigationReferenceOffsetChanged sender is the ItemsView");
                     }
-                    VerifyPointsAreClose(GetElementCenterInItemsRepeater(itemsView, itemContainer0), ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView), "Reference offset is the center of ItemContainer 0");
+                    VerifyKeyboardNavigationReference(
+                        itemsView,
+                        offset => VerifyPointsAreClose(GetElementCenterInItemsRepeater(itemsView, itemContainer0), offset, "Reference offset is the center of ItemContainer 0"),
+                        "Reference offset is the center of ItemContainer 0");
 
                     Log.Comment("None mode: moving keyboard focus to item 3 changes the current item but selects nothing.");
                     Verify.IsTrue(GetItemContainer(itemsView, 3).Focus(FocusState.Keyboard), "Keyboard focus on ItemContainer 3 succeeds");
@@ -333,8 +341,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(7, itemsView.CurrentItemIndex, "Item 7 is the current item");
                     VerifySelectedIndexes(itemsView, itemCount, new[] { 7 }, "Extended mode, after focusing item 7");
 
-                    ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged -= referenceChangedHandler;
-                    isReferenceHandlerAttached = false;
+                    if (isReferenceHandlerAttached)
+                    {
+                        ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged -= referenceChangedHandler;
+                        isReferenceHandlerAttached = false;
+                    }
                     referenceChangedCount = 0;
 
                     Log.Comment("Adding an item resets the keyboard navigation reference to the current item on the next layout.");
@@ -345,7 +356,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    VerifyPointsAreClose(GetElementCenterInItemsRepeater(itemsView, GetItemContainer(itemsView, 7)), ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView), "Reference offset is reset to the center of the current item 7");
+                    VerifyKeyboardNavigationReference(
+                        itemsView,
+                        offset => VerifyPointsAreClose(GetElementCenterInItemsRepeater(itemsView, GetItemContainer(itemsView, 7)), offset, "Reference offset is reset to the center of the current item 7"),
+                        "Reference offset is reset to the center of the current item 7");
                     Verify.AreEqual(0, referenceChangedCount, "A removed KeyboardNavigationReferenceOffsetChanged handler is not invoked");
                     Verify.AreEqual(7, itemsView.CurrentItemIndex, "Item 7 is still the current item");
                 });
@@ -399,8 +413,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Verify.IsTrue(GetItemContainer(itemsView, 0).Focus(FocusState.Keyboard), "Keyboard focus on ItemContainer 0 succeeds");
                     Verify.AreEqual(0, itemsView.CurrentItemIndex, "Item 0 is the current item");
-                    Point referenceOffset = ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView);
-                    Verify.AreNotEqual(-1.0, (double)referenceOffset.Y, "The keyboard navigation reference is established for item 0");
+                    VerifyKeyboardNavigationReference(
+                        itemsView,
+                        offset => Verify.AreNotEqual(-1.0, (double)offset.Y, "The keyboard navigation reference is established for item 0"),
+                        "The keyboard navigation reference is established for item 0");
 
                     Verify.IsTrue(outsideButton.Focus(FocusState.Keyboard), "Keyboard focus moves to the Button outside the ItemsView");
                     Verify.AreEqual(0, itemsView.CurrentItemIndex, "Item 0 remains the current item after focus leaves the ItemsView");
@@ -427,9 +443,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Point referenceOffset = ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView);
-                    Verify.AreEqual(-1.0, (double)referenceOffset.X, "The keyboard navigation reference is cleared while the current item is unrealized (X)");
-                    Verify.AreEqual(-1.0, (double)referenceOffset.Y, "The keyboard navigation reference is cleared while the current item is unrealized (Y)");
+                    VerifyKeyboardNavigationReference(
+                        itemsView,
+                        offset =>
+                        {
+                            Verify.AreEqual(-1.0, (double)offset.X, "The keyboard navigation reference is cleared while the current item is unrealized (X)");
+                            Verify.AreEqual(-1.0, (double)offset.Y, "The keyboard navigation reference is cleared while the current item is unrealized (Y)");
+                        },
+                        "The keyboard navigation reference is cleared while the current item is unrealized");
                     Verify.AreEqual(0, itemsView.CurrentItemIndex, "Item 0 remains the current item");
 
                     int visibleIndex = -1;
@@ -1729,12 +1750,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // ItemsViewTestHooks surface for tests; it is the only direct observation point for anchor preservation. The observable
         // consequence (Shift+click range extension from the preserved anchor) is verified by
         // ItemsViewCoverageInteractionTests.ShiftClickExtendsFromAnchorPreservedByItemContainerDeselection.
-        private static int GetAnchorIndex(ItemsView itemsView)
+        // Release builds have no ItemsViewTestHooks, so the anchor is only checked in Debug builds.
+        private static void VerifyAnchorIndex(int expectedIndex, ItemsView itemsView, string description)
         {
+            if (!ItemsViewTestHooks.ArePrivateHooksAvailable)
+            {
+                Log.Comment("Not checked in Release builds: " + description);
+                return;
+            }
+
             SelectionModel selectionModel = ItemsViewTestHooks.GetSelectionModel(itemsView);
             Verify.IsNotNull(selectionModel, "The ItemsView SelectionModel is available");
             IndexPath anchorIndex = selectionModel.AnchorIndex;
-            return anchorIndex == null ? -1 : anchorIndex.GetAt(0);
+            Verify.AreEqual(expectedIndex, anchorIndex == null ? -1 : anchorIndex.GetAt(0), description);
+        }
+
+        // Release builds have no ItemsViewTestHooks, so the keyboard navigation reference is only checked in Debug builds.
+        private static void VerifyKeyboardNavigationReference(ItemsView itemsView, Action<Point> verify, string description)
+        {
+            if (!ItemsViewTestHooks.ArePrivateHooksAvailable)
+            {
+                Log.Comment("Not checked in Release builds: " + description);
+                return;
+            }
+
+            verify(ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView));
         }
 
         private static Point GetElementCenterInItemsRepeater(ItemsView itemsView, FrameworkElement element)

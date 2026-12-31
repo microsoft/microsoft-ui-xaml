@@ -13,6 +13,8 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Private.Controls;
 using MUXControlsTestApp.Samples.Model;
 
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
+
 namespace MUXControlsTestApp
 {
     public sealed partial class ItemsViewInteractiveTestsPage : TestPage
@@ -406,7 +408,8 @@ namespace MUXControlsTestApp
 
         private void ScrollView_ScrollCompleted(ScrollView scrollView, ScrollingScrollCompletedEventArgs args)
         {
-            ScrollPresenterViewChangeResult result = ScrollPresenterTestHooks.GetScrollCompletedResult(args);
+            // The result is only logged, and ScrollPresenterTestHooks does not exist in Release builds.
+            string result = ItemsViewTestHooks.ArePrivateHooksAvailable ? ScrollPresenterTestHooks.GetScrollCompletedResult(args).ToString() : "n/a";
 
             _fullLogs.Add($"ScrollCompleted. OffsetsChangeCorrelationId={args.CorrelationId}, Result={result}");
             chkLogUpdated.IsChecked = false;
@@ -420,7 +423,8 @@ namespace MUXControlsTestApp
 
         private void ScrollView_ZoomCompleted(ScrollView scrollView, ScrollingZoomCompletedEventArgs args)
         {
-            ScrollPresenterViewChangeResult result = ScrollPresenterTestHooks.GetZoomCompletedResult(args);
+            // The result is only logged, and ScrollPresenterTestHooks does not exist in Release builds.
+            string result = ItemsViewTestHooks.ArePrivateHooksAvailable ? ScrollPresenterTestHooks.GetZoomCompletedResult(args).ToString() : "n/a";
 
             _fullLogs.Add($"ZoomCompleted. ZoomFactorChangeCorrelationId={args.CorrelationId}, Result={result}");
             chkLogUpdated.IsChecked = false;

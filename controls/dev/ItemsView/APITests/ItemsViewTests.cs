@@ -23,6 +23,8 @@ using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Windows.Foundation;
 
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
+
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     [TestClass]

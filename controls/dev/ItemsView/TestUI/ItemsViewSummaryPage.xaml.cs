@@ -16,6 +16,8 @@ using Microsoft.UI.Private.Controls;
 using Windows.Foundation;
 using MUXControlsTestApp.Samples.Model;
 
+using ItemsViewTestHooks = MUXControlsTestApp.Utilities.ItemsViewTestHooksHelper;
+
 namespace MUXControlsTestApp
 {
     public sealed partial class ItemsViewSummaryPage : TestPage
@@ -1644,6 +1646,11 @@ namespace MUXControlsTestApp
 
         private void UpdateItemsViewKeyboardNavigationReferenceOffsetVisual(bool log)
         {
+            if (!ItemsViewTestHooks.ArePrivateHooksAvailable)
+            {
+                return;
+            }
+
             Point keyboardNavigationReferenceOffset = ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(_itemsView);
 
             if (log)
@@ -3332,14 +3339,20 @@ namespace MUXControlsTestApp
 
         private void ChkShowKeyboardNavigationReferenceOffset_Checked(object sender, RoutedEventArgs e)
         {
-            ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged += ItemsViewTestHooks_KeyboardNavigationReferenceOffsetChanged;
+            if (ItemsViewTestHooks.ArePrivateHooksAvailable)
+            {
+                ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged += ItemsViewTestHooks_KeyboardNavigationReferenceOffsetChanged;
+            }
 
             UpdateItemsViewKeyboardNavigationReferenceOffsetVisual(log: true);
         }
 
         private void ChkShowKeyboardNavigationReferenceOffset_Unchecked(object sender, RoutedEventArgs e)
         {
-            ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged -= ItemsViewTestHooks_KeyboardNavigationReferenceOffsetChanged;
+            if (ItemsViewTestHooks.ArePrivateHooksAvailable)
+            {
+                ItemsViewTestHooks.KeyboardNavigationReferenceOffsetChanged -= ItemsViewTestHooks_KeyboardNavigationReferenceOffsetChanged;
+            }
 
             UpdateItemsViewKeyboardNavigationReferenceOffsetVisual(log: true);
         }
