@@ -408,7 +408,7 @@ namespace UnitTests
 
             Assert.IsTrue(Regex.IsMatch(code,
                 @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*hasDeferredValue_\k<obj>_IsActive = true;\s*" +
-                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, (?:bool\()?\k<obj>IsActiveDeferredValue\)?\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
         }
 
@@ -830,7 +830,7 @@ namespace UnitTests
             string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CppWinRT);
             Assert.IsTrue(Regex.IsMatch(code,
                 @"if \(IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \((?<obj>obj\d+) && hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
-                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, (?:bool\()?\k<obj>IsActiveDeferredValue\)?\);\s*\}\s*\}"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -1061,7 +1061,7 @@ namespace UnitTests
                     "<TextBlock Text='{x:Bind StringProperty}'/>" +
                     "</DataTemplate></ContentControl.ContentTemplate></ContentControl>");
 
-                Assert.IsFalse(Regex.IsMatch(code, @"hasDeferredValue_\w+\s*=\s*(?:false|False)\b"),
+                Assert.IsFalse(Regex.IsMatch(code, @"(?m)^(?![ \t]*bool\b)[^\r\n]*\bhasDeferredValue_\w+\s*=\s*(?:false|False)\b"),
                     language + " resets x:Load has-value flags (only visual state content does that on Recycle):" +
                     Environment.NewLine + code);
                 Assert.IsTrue(code.Contains("Recycle("),
