@@ -1189,6 +1189,8 @@ _Check_return_
                 // existing selection properties.
                 if (itemIndex < (nSize - 1))
                 {
+                    IFC(UpdateSelectedRanges());
+
                     IFC(get_SelectedIndex(&oldSelectedIndex));
                     if ((INT) itemIndex <= oldSelectedIndex && !IsInit())
                     {
@@ -1311,6 +1313,9 @@ _Check_return_ HRESULT
             else if (pSelectionChanger != NULL && !IsSelectionReentrancyAllowed())
             {
                 INT oldSelectedIndex = -1;
+
+                IFC(UpdateSelectedRanges());
+
                 IFC(get_SelectedIndex(&oldSelectedIndex));
                 if (itemIndex <= oldSelectedIndex && !IsInit())
                 {
@@ -1911,10 +1916,7 @@ _Check_return_
     std::vector<unsigned int> selectedIndexes;
     ctl::ComPtr<TrackerCollection<xaml_data::ItemIndexRange*>> spSelectedRanges;
 
-    // prevent reentrancy or
-    // other properties from being updated.
-    PreventSelectionReentrancy();
-
+    // This collection raises no events, so it needs no reentrancy lock. The caller can hold that lock already.
     spSelectedRanges = m_tpSelectedRangesImpl.Cast<TrackerCollection<xaml_data::ItemIndexRange*>>();
 
     IFC(spSelectedRanges->Clear());
@@ -1927,7 +1929,6 @@ _Check_return_
     IFC(ItemIndexRange::AppendItemIndexRangesFromSortedVectorToItemIndexRangeCollection(selectedIndexes, spSelectedRanges.Get()));
 
 Cleanup:
-    AllowSelectionReentrancy();
     return hr;
 }
 

@@ -241,6 +241,11 @@ namespace Microsoft.UI.Xaml.Markup
         void Disable(int lineNumber, int columnNumber);
     }
 
+    public static class XamlMarkupHelper
+    {
+        public static void UnloadObject(Microsoft.UI.Xaml.DependencyObject element) { }
+    }
+
     public static class XamlBindingHelper
     {
         public static void SetDataTemplateComponent(Microsoft.UI.Xaml.DependencyObject element, IDataTemplateComponent value) { }
@@ -1609,6 +1614,97 @@ public static class Harness
                     CompileGeneratedCSharpWithStubs(diagnosticsCode, harness);
                 }
             }
+        }
+
+        // The first pass of the compiler declares these members, and it is not part of the generated code here.
+        private static string CreateDeferredElementTypes(string elementType)
+        {
+            return $@"
+namespace LibManagedDll
+{{
+    public partial class TwoWayEnumBindingPage
+    {{
+        private {elementType} deferred;
+        partial void UnloadObject(Microsoft.UI.Xaml.DependencyObject unloadableObject);
+        public void Unload() => UnloadObject(deferred);
+    }}
+}}";
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_DeferredElement_ValueThatWasNeverAssignedIsNotApplied()
+        {
+            RunCompiledScenario(
+                "<StackPanel><TextBox x:Name='deferred' x:Load='False' Text='{x:Bind Model.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/></StackPanel>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                page.RaiseLoading();
+
+                // The path of the binding is not resolved, so there is no value to apply when the element is loaded.
+                var element = new TextBox();
+                ((IComponentConnector)page).Connect(2, element);
+                bindings.Connect(2, element);
+                if (element.TextSetCount != 0)
+                    throw new Exception($""Expected no value to be applied, got {element.TextSetCount} sets"");
+
+                // It is not a value to restore either, when the element is loaded again.
+                page.Unload();
+                var reloaded = new TextBox();
+                ((IComponentConnector)page).Connect(2, reloaded);
+                bindings.Connect(2, reloaded);
+                if (reloaded.TextSetCount != 0)
+                    throw new Exception($""Expected no value to be applied after loading again, got {reloaded.TextSetCount} sets"");
+
+                page.Model = new TwoWayModel { Name = ""Contoso"" };
+                if (reloaded.Text != ""Contoso"")
+                    throw new Exception($""Expected the value of the source to be applied, got '{reloaded.Text}'"");",
+                CreateDeferredElementTypes("TextBox"));
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_DeferredElement_KeepsTheValueWhenLoadedAgain()
+        {
+            RunCompiledScenario(
+                "<StackPanel><Slider x:Name='deferred' x:Load='False' Value='{x:Bind SliderValue, Mode=TwoWay}'/></StackPanel>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                Slider Load()
+                {
+                    var slider = new Slider();
+                    ((IComponentConnector)page).Connect(2, slider);
+                    bindings.Connect(2, slider);
+                    return slider;
+                }
+
+                var first = Load();
+                page.RaiseLoading();
+                first.Value = 75;
+                if (page.SliderValue != 75)
+                    throw new Exception($""Expected the source to be 75, got {page.SliderValue}"");
+
+                // The value that was set while the element was loaded.
+                page.Unload();
+                var second = Load();
+                if (second.Value != 75 || page.SliderValue != 75)
+                    throw new Exception($""Expected 75 after loading again, got {second.Value} and {page.SliderValue}"");
+
+                // The value that was set while the element was not loaded.
+                page.Unload();
+                page.SliderValue = 30;
+                var third = Load();
+                if (third.Value != 30 || page.SliderValue != 30)
+                    throw new Exception($""Expected 30 after loading again, got {third.Value} and {page.SliderValue}"");
+
+                // The binding still works in both directions.
+                third.Value = 40;
+                if (page.SliderValue != 40)
+                    throw new Exception($""Expected the source to be 40, got {page.SliderValue}"");
+                page.SliderValue = 60;
+                if (third.Value != 60)
+                    throw new Exception($""Expected the target to be 60, got {third.Value}"");",
+                CreateDeferredElementTypes("Slider"));
         }
 
         [TestMethod]

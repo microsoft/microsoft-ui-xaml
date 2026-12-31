@@ -330,6 +330,21 @@ _Check_return_ HRESULT CTextElement::EnterImpl(
     RENDERCHANGEDPFN pfnRenderChangedHandler = NULL;
     bool fPegged = false;
 
+    // An object stored in an attached property doesn't enter the tree by itself. Ask for the context notification, which also
+    // reaches such objects, so that their bindings find a source even if this element has no binding of its own.
+    if (const auto& values = GetValueTable(); params.fIsLive && !GetWantsInheritanceContextChanged() && values)
+    {
+        for (const auto& entry : *values)
+        {
+            if (entry.second.value.AsObject() &&
+                !DirectUI::MetadataAPI::GetDependencyPropertyByIndex(entry.first)->IsVisualTreeProperty())
+            {
+                SetWantsInheritanceContextChanged(true);
+                break;
+            }
+        }
+    }
+
     IFC(CDependencyObject::EnterImpl(pNamescopeOwner, params));
 
     pParent = GetParentInternal(false /* bPublicOnly */);

@@ -84,7 +84,10 @@ def apply_verdict(value, state, culprits, by, reason, now):
         history.append(_entry(now, current, INCIDENT_CULPRIT_SEARCH, by, "probe results"))
         current = INCIDENT_CULPRIT_SEARCH
     if current in VERDICT_STATES:
-        if current != state:
+        # A finished verdict can change its reason without changing state (e.g. a later LKG probe shows the failure is
+        # pre-existing): that is recorded too.
+        new_reason = state != INCIDENT_CULPRIT_SEARCH and (not history or history[-1].get("reason") != reason)
+        if current != state or new_reason:
             history.append(_entry(now, current, state, by, reason))
         value["state"] = state
     value["history"] = history

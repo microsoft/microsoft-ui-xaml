@@ -607,6 +607,174 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "A picture that arrives after the contact has changed is not shown for the person who came next: when two pictures were being opened and the first one was called off, when the picture was already being read, and when the contact was taken away and a DisplayName took its place. That person keeps the initials and the name for a screen reader.")]
+        public void CheckPersonPictureIgnoresPictureOfEarlierContact()
+        {
+            PersonPicture personPicture = null;
+
+            try
+            {
+                Log.Comment("Ann's picture is called off for Bob, and then Cat comes while Bob's picture is being opened");
+                var ann = new HeldPicture(40, 20);
+                var bob = new HeldPicture(20, 40);
+                ShowAnn(ann);
+                Verify.IsFalse(ann.Reference.CancelRequested.WaitOne(0), "Precondition: Ann's open is pending");
+                RunOnUI(() => personPicture.Contact = new Contact { Id = "b", FirstName = "Bob", LastName = "Ray", Thumbnail = bob.Reference });
+                Verify.IsTrue(ann.Reference.CancelRequested.WaitOne(LoadTimeout), "Setting Bob cancels Ann's pending picture open");
+                ann.Open();
+                Verify.IsFalse(bob.Reference.CancelRequested.WaitOne(0), "Precondition: Bob's open is pending");
+                RunOnUI(() => personPicture.Contact = new Contact { Id = "c", FirstName = "Cat", LastName = "Fox" });
+                Verify.IsTrue(bob.Reference.CancelRequested.WaitOne(LoadTimeout), "Setting Cat cancels Bob's pending picture open");
+                bob.Open();
+                bob.Read();
+                VerifyPersonWithoutPhoto("CF", "Cat Fox", "Cat, after Bob's picture has arrived");
+
+                Log.Comment("Cat comes while Ann's picture is being read");
+                ann = new HeldPicture(40, 20);
+                ShowAnn(ann);
+                ann.Open();
+                RunOnUI(() =>
+                {
+                    Verify.IsTrue(ann.IsBeingRead, "Precondition: Ann's picture is being read");
+                    personPicture.Contact = new Contact { Id = "c", FirstName = "Cat", LastName = "Fox" };
+                });
+                ann.Read();
+                VerifyPersonWithoutPhoto("CF", "Cat Fox", "Cat, after Ann's picture has arrived");
+
+                Log.Comment("Ann is taken away while her picture is being opened, and Dan comes with a DisplayName");
+                ann = new HeldPicture(40, 20);
+                ShowAnn(ann);
+                Verify.IsFalse(ann.Reference.CancelRequested.WaitOne(0), "Precondition: Ann's open is pending");
+                RunOnUI(() =>
+                {
+                    personPicture.Contact = null;
+                    personPicture.DisplayName = "Dan Orr";
+                });
+                Verify.IsTrue(ann.Reference.CancelRequested.WaitOne(LoadTimeout), "Clearing Contact cancels Ann's pending picture open");
+                ann.Open();
+                ann.Read();
+                VerifyPersonWithoutPhoto("DO", "Dan Orr", "Dan, after Ann's picture has arrived");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+
+            void ShowAnn(HeldPicture picture)
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    personPicture.Contact = new Contact { Id = "a", FirstName = "Ann", LastName = "Lee", Thumbnail = picture.Reference };
+                });
+            }
+
+            void VerifyPersonWithoutPhoto(string initials, string name, string what)
+            {
+                VerifyInitialsWithoutPhoto(personPicture, initials, what);
+                RunOnUI(() => Verify.AreEqual(name, AutomationProperties.GetName(personPicture), what + ": the name for a screen reader"));
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "When the pictures of three contacts are read at the same time and arrive in another order, only the one of the current contact is shown, and one that comes after it does not replace it. It is also shown when other properties change before it arrives, when the same contact is set again, and when the PersonPicture is taken out of the page and brought back.")]
+        public void CheckPersonPictureShowsPictureOfCurrentContactInAnyOrder()
+        {
+            var ann = new HeldPicture(20, 40);
+            var bob = new HeldPicture(20, 40);
+            var cy = new HeldPicture(40, 20);
+            PersonPicture personPicture = null;
+            VisualStateGroup commonStates = null;
+            Contact contactOfCy = null;
+            var photoShown = new ManualResetEvent(false);
+            VisualStateChangedEventHandler onStateChanged = (sender, args) =>
+            {
+                if (args.NewState != null && args.NewState.Name == "Photo")
+                {
+                    photoShown.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    personPicture.Contact = new Contact { Id = "a", FirstName = "Ann", LastName = "Lee", Thumbnail = ann.Reference };
+                });
+                ann.Open();
+                RunOnUI(() => personPicture.Contact = new Contact { Id = "b", FirstName = "Bob", LastName = "Ray", Thumbnail = bob.Reference });
+                bob.Open();
+                RunOnUI(() =>
+                {
+                    contactOfCy = new Contact { Id = "c", FirstName = "Cy", LastName = "Doe", Thumbnail = cy.Reference };
+                    personPicture.Contact = contactOfCy;
+                });
+                cy.Open();
+                RunOnUI(() => Verify.IsTrue(ann.IsBeingRead && bob.IsBeingRead && cy.IsBeingRead, "Precondition: all three pictures are being read"));
+
+                bob.Read();
+                VerifyInitialsWithoutPhoto(personPicture, "CD", "Cy, after Bob's picture has arrived");
+
+                RunOnUI(() =>
+                {
+                    personPicture.Contact = contactOfCy;
+                    personPicture.PreferSmallImage = true;
+                    personPicture.DisplayName = "Dan Orr";
+                    personPicture.Initials = "XY";
+                    personPicture.ProfilePicture = new BitmapImage();
+                    personPicture.ProfilePicture = null;
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUI(() =>
+                {
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    commonStates = CommonStates(personPicture);
+                    Verify.AreEqual("Initials", commonStates.CurrentState?.Name, "Precondition: initials are shown before Cy's photo arrives");
+                    commonStates.CurrentStateChanged += onStateChanged;
+                });
+
+                cy.Read();
+                Verify.IsTrue(photoShown.WaitOne(LoadTimeout), "Cy's photo is shown");
+                VerifyPhotoOfCy("Cy, after his own picture has arrived");
+
+                ann.Read();
+                VerifyPhotoOfCy("Cy, after Ann's picture has arrived last");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (commonStates != null)
+                    {
+                        commonStates.CurrentStateChanged -= onStateChanged;
+                    }
+                    Content = null;
+                });
+            }
+
+            // Only Cy's picture is wider than it is tall, so only that one is decoded to the height of the control.
+            void VerifyPhotoOfCy(string what)
+            {
+                RunOnUI(() =>
+                {
+                    var brush = Require<ImageBrush>(personPicture.TemplateSettings.ActualImageBrush, what + ": ActualImageBrush");
+                    var photo = Require<BitmapImage>(brush.ImageSource, what + ": the photo");
+                    Verify.AreEqual(96, photo.DecodePixelHeight, what + ": it is the wide picture");
+                    Verify.AreEqual(0, photo.DecodePixelWidth, what + ": it is not a tall one");
+                    Verify.AreEqual("Photo", CommonStates(personPicture).CurrentState?.Name, what + ": the photo is shown");
+                    Verify.AreEqual("Cy Doe", AutomationProperties.GetName(personPicture), what + ": the name for a screen reader");
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "When a PersonPicture's size is changed and restored within one layout pass, its SizeChanged reports no change and the control keeps its size and initials font size.")]
         public void CheckPersonPictureSizeRestoredWithinLayoutPassKeepsSize()
         {
@@ -841,6 +1009,100 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public IAsyncOperationWithProgress<uint, uint> WriteAsync(IBuffer buffer) => throw new NotSupportedException();
             public IAsyncOperation<bool> FlushAsync() => throw new NotSupportedException();
             public void Dispose() { }
+        }
+
+        // A contact picture that arrives in two steps, each one when the test says so: it is opened, and then it is read.
+        private sealed class HeldPicture : IRandomAccessStreamWithContentType
+        {
+            private readonly IBuffer m_png;
+            private HeldRead m_read;
+
+            public HeldPicture(uint width, uint height)
+            {
+                using (var stream = CreatePng(width, height).OpenReadAsync().AsTask().Result)
+                {
+                    uint size = (uint)stream.Size;
+                    m_png = stream.ReadAsync(new global::Windows.Storage.Streams.Buffer(size), size, InputStreamOptions.None).AsTask().Result;
+                }
+            }
+
+            public ControlledPictureReference Reference { get; } = new ControlledPictureReference();
+            public bool IsBeingRead => m_read != null;
+
+            // Ends the open, and waits until the control has dealt with it. If the control has called the open off, that is what it
+            // hears.
+            public void Open()
+            {
+                Reference.Complete(this);
+                Verify.IsTrue(Reference.CompletionHandled.WaitOne(LoadTimeout), "The control hears that the open has ended");
+                RunOnUI(() => { });
+            }
+
+            // Ends the read, if the control has started one, and waits until the control has dealt with the picture. The image takes it
+            // inside of Finish, so it is being decoded when the wait begins. The control hears of the end before the next frame.
+            public void Read()
+            {
+                RunOnUI(() => m_read?.Finish());
+                IdleSynchronizer.Wait();
+                RunOnUIThread.WaitForTick();
+            }
+
+            public string ContentType => "image/png";
+            public bool CanRead => true;
+            public bool CanWrite => false;
+            public ulong Position => 0;
+
+            public ulong Size
+            {
+                get
+                {
+                    return m_png.Length;
+                }
+                set
+                {
+                    throw new NotSupportedException();
+                }
+            }
+
+            public IAsyncOperationWithProgress<IBuffer, uint> ReadAsync(IBuffer buffer, uint count, InputStreamOptions options)
+            {
+                m_read = new HeldRead(m_png);
+                return m_read;
+            }
+
+            public IRandomAccessStream CloneStream() => throw new NotSupportedException();
+            public IInputStream GetInputStreamAt(ulong position) => throw new NotSupportedException();
+            public IOutputStream GetOutputStreamAt(ulong position) => throw new NotSupportedException();
+            public void Seek(ulong position) { }
+            public IAsyncOperationWithProgress<uint, uint> WriteAsync(IBuffer buffer) => throw new NotSupportedException();
+            public IAsyncOperation<bool> FlushAsync() => throw new NotSupportedException();
+            public void Dispose() { }
+        }
+
+        // A read that is pending until the test calls Finish. The reader's completion handler runs inside of that call.
+        private sealed class HeldRead : IAsyncOperationWithProgress<IBuffer, uint>
+        {
+            private readonly IBuffer m_result;
+
+            public HeldRead(IBuffer result)
+            {
+                m_result = result;
+            }
+
+            public void Finish()
+            {
+                Status = AsyncStatus.Completed;
+                Completed(this, Status);
+            }
+
+            public AsyncOperationWithProgressCompletedHandler<IBuffer, uint> Completed { get; set; }
+            public AsyncOperationProgressHandler<IBuffer, uint> Progress { get; set; }
+            public uint Id => 1;
+            public AsyncStatus Status { get; private set; } = AsyncStatus.Started;
+            public Exception ErrorCode => null;
+            public IBuffer GetResults() => m_result;
+            public void Cancel() { }
+            public void Close() { }
         }
 
         private static T Require<T>(object value, string what) where T : class

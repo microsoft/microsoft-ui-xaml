@@ -1893,6 +1893,229 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::VerifyDisplayMemberPathRefreshesRealizedContent()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ItemsControl^ itemsControl = nullptr;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        int selectionChanges = 0;
+        auto selectionChanged = CreateSafeEventRegistration(xaml_controls::ComboBox, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            auto source = ref new Platform::Collections::Vector<PersonObject^>();
+            source->Append(ref new PersonObject(L"Roger", L"Federer"));
+            source->Append(ref new PersonObject(L"LeBron", L"James"));
+
+            itemsControl = ref new xaml_controls::ItemsControl();
+            itemsControl->DisplayMemberPath = L"FirstName";
+            itemsControl->ItemsSource = source;
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->ItemsSource = source;
+            comboBox->SelectedIndex = 0;
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(itemsControl);
+            root->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyDisplay = [&](Platform::String^ first, Platform::String^ second)
+        {
+            auto firstContainer = safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(0));
+            auto secondContainer = safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(1));
+            auto faceplate = TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter");
+            auto firstText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(firstContainer);
+            auto secondText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(secondContainer);
+            auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(faceplate);
+            VERIFY_IS_NOT_NULL(firstText);
+            VERIFY_IS_NOT_NULL(secondText);
+            VERIFY_IS_NOT_NULL(selectedText);
+            VERIFY_ARE_EQUAL(first, firstText->Text);
+            VERIFY_ARE_EQUAL(second, secondText->Text);
+            VERIFY_ARE_EQUAL(first, selectedText->Text);
+            VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex);
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(0, selectionChanges);
+        };
+
+        RunOnUIThread([&]()
+        {
+            selectionChanged.Attach(comboBox, [&]() { ++selectionChanges; });
+            verifyDisplay(L"Roger", L"LeBron");
+            itemsControl->DisplayMemberPath = L"LastName";
+            comboBox->DisplayMemberPath = L"LastName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            verifyDisplay(L"Federer", L"James");
+            // A new template replaces the items host, but the containers stay.
+            itemsControl->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="ItemsControl"><ItemsPresenter/></ControlTemplate>)"));
+            itemsControl->DisplayMemberPath = L"FirstName";
+            comboBox->DisplayMemberPath = L"FirstName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::TextBlock^ text = nullptr;
+        auto firstItemText = [&]() { return TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(0))); };
+        RunOnUIThread([&]()
+        {
+            verifyDisplay(L"Roger", L"LeBron");
+            text = firstItemText();
+            itemsControl->DisplayMemberPath = L"FirstName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        // Setting the same path again doesn't create the content again.
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(text->Equals(firstItemText())); });
+    }
+
+    void ComboBoxIntegrationTests::VerifyDisplayMemberPathKeepsOtherItemContent()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ItemsControl^ templatedItems = nullptr;
+        xaml_controls::ItemsControl^ ownContainerItems = nullptr;
+        xaml_controls::ListBox^ listBox = nullptr;
+        xaml_controls::ContentControl^ ownContainer = nullptr;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml::DependencyObject^ listBoxItem = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto source = ref new Platform::Collections::Vector<PersonObject^>();
+            source->Append(ref new PersonObject(L"Roger", L"Federer"));
+            source->Append(ref new PersonObject(L"LeBron", L"James"));
+
+            templatedItems = ref new xaml_controls::ItemsControl();
+            templatedItems->ItemTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="Templated"/></DataTemplate>)"));
+            templatedItems->ItemsSource = source;
+
+            // The unload transition keeps a removed container alive while it is added again.
+            ownContainerItems = ref new xaml_controls::ItemsControl();
+            ownContainerItems->ItemContainerTransitions = ref new xaml_animation::TransitionCollection();
+            ownContainerItems->ItemContainerTransitions->Append(ref new xaml_animation::AddDeleteThemeTransition());
+            ownContainer = ref new xaml_controls::ContentControl();
+            ownContainer->Content = L"Own content";
+            ownContainerItems->Items->Append(ownContainer);
+            ownContainerItems->Items->Append(ref new PersonObject(L"Roger", L"Federer"));
+            ownContainerItems->DisplayMemberPath = L"FirstName";
+
+            listBox = ref new xaml_controls::ListBox();
+            listBox->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ItemsPanelTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><StackPanel/></ItemsPanelTemplate>)"));
+            listBox->DisplayMemberPath = L"FirstName";
+            listBox->ItemsSource = source;
+            listBox->SelectedIndex = 1;
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->ItemsSource = source;
+            comboBox->SelectedIndex = 0;
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(templatedItems);
+            root->Children->Append(ownContainerItems);
+            root->Children->Append(listBox);
+            root->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            listBoxItem = listBox->ContainerFromIndex(1);
+            VERIFY_IS_NOT_NULL(listBoxItem);
+            templatedItems->DisplayMemberPath = L"LastName";
+            ownContainerItems->DisplayMemberPath = L"LastName";
+            listBox->DisplayMemberPath = L"LastName";
+
+            // An app that switches to an ItemTemplate has to clear the path.
+            comboBox->DisplayMemberPath = L"";
+            comboBox->ItemTemplate = templatedItems->ItemTemplate;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto templatedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(templatedItems->ContainerFromIndex(0)));
+            VERIFY_IS_NOT_NULL(templatedText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Templated"), templatedText->Text);
+
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Own content"), dynamic_cast<Platform::String^>(ownContainer->Content));
+            VERIFY_IS_NULL(ownContainer->ContentTemplate);
+            auto generatedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(ownContainerItems->ContainerFromIndex(1)));
+            VERIFY_IS_NOT_NULL(generatedText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Federer"), generatedText->Text);
+
+            // The closed selection box doesn't fall back to the item's type name.
+            auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
+            VERIFY_IS_NOT_NULL(selectedText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Roger"), selectedText->Text);
+            comboBox->SelectedIndex = 1;
+
+            // The container is updated in place, so it keeps its state.
+            VERIFY_IS_TRUE(listBoxItem->Equals(listBox->ContainerFromIndex(1)));
+            VERIFY_IS_TRUE(safe_cast<xaml_controls::ListBoxItem^>(listBoxItem)->IsSelected);
+            auto listBoxText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(listBoxItem));
+            VERIFY_IS_NOT_NULL(listBoxText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"James"), listBoxText->Text);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The ItemTemplate is used from the next selection on.
+            auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
+            VERIFY_IS_NOT_NULL(selectedText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Templated"), selectedText->Text);
+        });
+    }
+
+    void ComboBoxIntegrationTests::VerifyDisplayMemberPathChangedBeforeFirstOpen()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto source = ref new Platform::Collections::Vector<PersonObject^>();
+            source->Append(ref new PersonObject(L"Roger", L"Federer"));
+            source->Append(ref new PersonObject(L"LeBron", L"James"));
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ItemsPanelTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><StackPanel/></ItemsPanelTemplate>)"));
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->ItemsSource = source;
+            // The container that is generated for the selection box is recycled for the first item in the drop-down.
+            comboBox->SelectedIndex = 1;
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { comboBox->DisplayMemberPath = L"LastName"; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto firstText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(comboBox->ContainerFromIndex(0)));
+            auto secondText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(comboBox->ContainerFromIndex(1)));
+            VERIFY_IS_NOT_NULL(firstText);
+            VERIFY_IS_NOT_NULL(secondText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Federer"), firstText->Text);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"James"), secondText->Text);
+            comboBox->IsDropDownOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
     void ComboBoxIntegrationTests::ValidateSelectedValuePathProperty()
     {
         TestCleanupWrapper cleanup;

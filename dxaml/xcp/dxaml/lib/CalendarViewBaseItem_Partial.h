@@ -15,9 +15,8 @@ namespace DirectUI
     {
     public:
         CalendarViewBaseItem()
-            : m_pParentCalendarView(nullptr)
 #if DBG
-            , m_eraForDebug(0)
+            : m_eraForDebug(0)
             , m_yearForDebug(0)
             , m_monthForDebug(0)
             , m_dayForDebug(0)
@@ -96,7 +95,7 @@ namespace DirectUI
     public:
         void SetParentCalendarView(_In_opt_ CalendarView* pCalendarView);
 
-        CalendarView* GetParentCalendarView();
+        ctl::ComPtr<CalendarView> GetParentCalendarView();
 
         _Check_return_ HRESULT SetIsToday(_In_ bool state);
         _Check_return_ HRESULT SetIsKeyboardFocused(_In_ bool state);
@@ -162,8 +161,6 @@ namespace DirectUI
         virtual xaml::Thickness GetStaticRoundedItemMargin() const { return { 9.0, 9.0, 9.0, 9.0 }; }
 
     private:
-        CalendarView* m_pParentCalendarView;
-
         ctl::EventPtr<FrameworkElementSizeChangedEventCallback> m_epSizeChangedHandler;
 
 #if DBG

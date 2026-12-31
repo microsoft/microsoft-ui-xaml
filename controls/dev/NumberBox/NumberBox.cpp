@@ -224,6 +224,8 @@ void NumberBox::OnApplyTemplate()
         }
     }
 
+    // A new template has a header presenter of its own.
+    m_headerPresenter.set(nullptr);
     UpdateHeaderPresenterState();
 
     m_textBox.set([this, controlProtected]() {

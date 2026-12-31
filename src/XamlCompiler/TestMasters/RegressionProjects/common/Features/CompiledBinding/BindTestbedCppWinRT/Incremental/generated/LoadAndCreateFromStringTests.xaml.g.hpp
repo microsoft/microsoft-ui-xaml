@@ -863,7 +863,7 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj9 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 96
-                    if (obj9)
+                    if (obj9 && hasDeferredValue_obj9_BorderBrush)
                     {
                         Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj9, obj9BorderBrushDeferredValue, std::nullopt);
                     }
@@ -932,7 +932,7 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj20 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 167
-                    if (obj20)
+                    if (obj20 && hasDeferredValue_obj20_ToolTip)
                     {
                         Set_Microsoft_UI_Xaml_Controls_ToolTipService_ToolTip(obj20, ::winrt::box_value(obj20ToolTipDeferredValue), std::nullopt);
                     }
@@ -943,7 +943,7 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj27 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 99
-                    if (obj27)
+                    if (obj27 && hasDeferredValue_obj27_BorderBrush)
                     {
                         Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj27, obj27BorderBrushDeferredValue, std::nullopt);
                     }
@@ -954,9 +954,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj28 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 117
-                    if (obj28)
+                    if (obj28 && hasDeferredValue_obj28_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, obj28TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, ::winrt::hstring(obj28TextDeferredValue));
                     }
                 }
                 break;
@@ -965,9 +965,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj29 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 118
-                    if (obj29)
+                    if (obj29 && hasDeferredValue_obj29_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, obj29TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, ::winrt::hstring(obj29TextDeferredValue));
                     }
                 }
                 break;
@@ -976,9 +976,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj30 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 103
-                    if (obj30)
+                    if (obj30 && hasDeferredValue_obj30_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj30, obj30TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj30, ::winrt::hstring(obj30TextDeferredValue));
                     }
                 }
                 break;
@@ -995,7 +995,7 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::StackPanel>();
                     obj32 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 105
-                    if (obj32)
+                    if (obj32 && hasDeferredValue_obj32_BorderBrush)
                     {
                         Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj32, obj32BorderBrushDeferredValue, std::nullopt);
                     }
@@ -1014,9 +1014,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj34 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 108
-                    if (obj34)
+                    if (obj34 && hasDeferredValue_obj34_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj34, obj34TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj34, ::winrt::hstring(obj34TextDeferredValue));
                     }
                 }
                 break;
@@ -1105,9 +1105,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj44 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 72
-                    if (obj44)
+                    if (obj44 && hasDeferredValue_obj44_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, obj44TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::hstring(obj44TextDeferredValue));
                     }
                 }
                 break;
@@ -1116,9 +1116,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj45 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 68
-                    if (obj45)
+                    if (obj45 && hasDeferredValue_obj45_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj45, obj45TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj45, ::winrt::hstring(obj45TextDeferredValue));
                     }
                 }
                 break;
@@ -1127,9 +1127,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj46 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 63
-                    if (obj46)
+                    if (obj46 && hasDeferredValue_obj46_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj46, obj46TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj46, ::winrt::hstring(obj46TextDeferredValue));
                     }
                 }
                 break;
@@ -1138,9 +1138,9 @@ namespace winrt::BindTestbed::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj47 = targetElement;
                     // LoadAndCreateFromStringTests.xaml line 59
-                    if (obj47)
+                    if (obj47 && hasDeferredValue_obj47_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj47, obj47TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj47, ::winrt::hstring(obj47TextDeferredValue));
                     }
                 }
                 break;
@@ -1185,7 +1185,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj9)
                         {
-                            obj9BorderBrushDeferredValue = obj9.BorderBrush();
+                            if (hasDeferredValue_obj9_BorderBrush)
+                            {
+                                obj9BorderBrushDeferredValue = obj9.BorderBrush();
+                            }
                             obj9 = nullptr;
                         }
                         DisconnectUnloadedObject(27);
@@ -1205,7 +1208,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj20)
                         {
-                            obj20ToolTipDeferredValue = ::winrt::Microsoft::UI::Xaml::Controls::ToolTipService::GetToolTip(obj20);
+                            if (hasDeferredValue_obj20_ToolTip)
+                            {
+                                obj20ToolTipDeferredValue = ::winrt::Microsoft::UI::Xaml::Controls::ToolTipService::GetToolTip(obj20);
+                            }
                             obj20 = nullptr;
                         }
                 }
@@ -1214,7 +1220,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj27)
                         {
-                            obj27BorderBrushDeferredValue = obj27.BorderBrush();
+                            if (hasDeferredValue_obj27_BorderBrush)
+                            {
+                                obj27BorderBrushDeferredValue = obj27.BorderBrush();
+                            }
                             obj27 = nullptr;
                         }
                         DisconnectUnloadedObject(30);
@@ -1225,7 +1234,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj28)
                         {
-                            obj28TextDeferredValue = obj28.Text();
+                            if (hasDeferredValue_obj28_Text)
+                            {
+                                obj28TextDeferredValue = obj28.Text();
+                            }
                             obj28 = nullptr;
                         }
                 }
@@ -1234,7 +1246,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj29)
                         {
-                            obj29TextDeferredValue = obj29.Text();
+                            if (hasDeferredValue_obj29_Text)
+                            {
+                                obj29TextDeferredValue = obj29.Text();
+                            }
                             obj29 = nullptr;
                         }
                 }
@@ -1243,7 +1258,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj30)
                         {
-                            obj30TextDeferredValue = obj30.Text();
+                            if (hasDeferredValue_obj30_Text)
+                            {
+                                obj30TextDeferredValue = obj30.Text();
+                            }
                             obj30 = nullptr;
                         }
                 }
@@ -1256,7 +1274,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj32)
                         {
-                            obj32BorderBrushDeferredValue = obj32.BorderBrush();
+                            if (hasDeferredValue_obj32_BorderBrush)
+                            {
+                                obj32BorderBrushDeferredValue = obj32.BorderBrush();
+                            }
                             obj32 = nullptr;
                         }
                         DisconnectUnloadedObject(33);
@@ -1276,7 +1297,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj34)
                         {
-                            obj34TextDeferredValue = obj34.Text();
+                            if (hasDeferredValue_obj34_Text)
+                            {
+                                obj34TextDeferredValue = obj34.Text();
+                            }
                             obj34 = nullptr;
                         }
                 }
@@ -1297,7 +1321,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj44)
                         {
-                            obj44TextDeferredValue = obj44.Text();
+                            if (hasDeferredValue_obj44_Text)
+                            {
+                                obj44TextDeferredValue = obj44.Text();
+                            }
                             obj44 = nullptr;
                         }
                 }
@@ -1306,7 +1333,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj45)
                         {
-                            obj45TextDeferredValue = obj45.Text();
+                            if (hasDeferredValue_obj45_Text)
+                            {
+                                obj45TextDeferredValue = obj45.Text();
+                            }
                             obj45 = nullptr;
                         }
                 }
@@ -1315,7 +1345,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj46)
                         {
-                            obj46TextDeferredValue = obj46.Text();
+                            if (hasDeferredValue_obj46_Text)
+                            {
+                                obj46TextDeferredValue = obj46.Text();
+                            }
                             obj46 = nullptr;
                         }
                 }
@@ -1324,7 +1357,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj47)
                         {
-                            obj47TextDeferredValue = obj47.Text();
+                            if (hasDeferredValue_obj47_Text)
+                            {
+                                obj47TextDeferredValue = obj47.Text();
+                            }
                             obj47 = nullptr;
                         }
                 }
@@ -1471,6 +1507,7 @@ namespace winrt::BindTestbed::implementation
         bool obj8LoadDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::StackPanel obj9 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Media::Brush obj9BorderBrushDeferredValue {nullptr};
+        bool hasDeferredValue_obj9_BorderBrush { false };
         bool obj9LoadDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj10 { nullptr };
         bool obj10LoadDeferredValue {};
@@ -1485,20 +1522,27 @@ namespace winrt::BindTestbed::implementation
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj20 { nullptr };
         bool obj20LoadDeferredValue {};
         ::winrt::Windows::Foundation::IInspectable obj20ToolTipDeferredValue {nullptr};
+        bool hasDeferredValue_obj20_ToolTip { false };
         ::winrt::Microsoft::UI::Xaml::Controls::StackPanel obj27 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Media::Brush obj27BorderBrushDeferredValue {nullptr};
+        bool hasDeferredValue_obj27_BorderBrush { false };
         bool obj27LoadDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj28 { nullptr };
         ::winrt::hstring obj28TextDeferredValue {};
+        bool hasDeferredValue_obj28_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj29 { nullptr };
         ::winrt::hstring obj29TextDeferredValue {};
+        bool hasDeferredValue_obj29_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj30 { nullptr };
         ::winrt::hstring obj30TextDeferredValue {};
+        bool hasDeferredValue_obj30_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::StackPanel obj32 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Media::Brush obj32BorderBrushDeferredValue {nullptr};
+        bool hasDeferredValue_obj32_BorderBrush { false };
         bool obj32LoadDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj34 { nullptr };
         ::winrt::hstring obj34TextDeferredValue {};
+        bool hasDeferredValue_obj34_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::Button obj36 { nullptr };
         bool obj36LoadDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::Button obj37 { nullptr };
@@ -1506,12 +1550,16 @@ namespace winrt::BindTestbed::implementation
         ::winrt::Microsoft::UI::Xaml::Controls::Button obj39 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj44 { nullptr };
         ::winrt::hstring obj44TextDeferredValue {};
+        bool hasDeferredValue_obj44_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj45 { nullptr };
         ::winrt::hstring obj45TextDeferredValue {};
+        bool hasDeferredValue_obj45_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj46 { nullptr };
         ::winrt::hstring obj46TextDeferredValue {};
+        bool hasDeferredValue_obj46_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj47 { nullptr };
         ::winrt::hstring obj47TextDeferredValue {};
+        bool hasDeferredValue_obj47_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj48 { nullptr };
         std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;
         std::list<int> UnloadedElementsToUpdate;
@@ -1616,13 +1664,11 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 96
+                obj9BorderBrushDeferredValue = result;
+                hasDeferredValue_obj9_BorderBrush = true;
                 if (obj9)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj9, result, std::nullopt);
-                }
-                else
-                {
-                    obj9BorderBrushDeferredValue = result;
+                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj9, obj9BorderBrushDeferredValue, std::nullopt);
                 }
                 // LoadAndCreateFromStringTests.xaml line 93
                 Set_Microsoft_UI_Xaml_Controls_Control_Background(obj38, result, std::nullopt);
@@ -1658,22 +1704,18 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 99
+                obj27BorderBrushDeferredValue = result;
+                hasDeferredValue_obj27_BorderBrush = true;
                 if (obj27)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj27, result, std::nullopt);
-                }
-                else
-                {
-                    obj27BorderBrushDeferredValue = result;
+                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj27, obj27BorderBrushDeferredValue, std::nullopt);
                 }
                 // LoadAndCreateFromStringTests.xaml line 105
+                obj32BorderBrushDeferredValue = result;
+                hasDeferredValue_obj32_BorderBrush = true;
                 if (obj32)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj32, result, std::nullopt);
-                }
-                else
-                {
-                    obj32BorderBrushDeferredValue = result;
+                    Set_Microsoft_UI_Xaml_Controls_StackPanel_BorderBrush(obj32, obj32BorderBrushDeferredValue, std::nullopt);
                 }
                 // LoadAndCreateFromStringTests.xaml line 94
                 Set_Microsoft_UI_Xaml_Controls_Control_Background(obj39, result, std::nullopt);
@@ -2081,67 +2123,53 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 154
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj18, obj);
                 // LoadAndCreateFromStringTests.xaml line 167
+                obj20ToolTipDeferredValue = ::winrt::box_value(obj);
+                hasDeferredValue_obj20_ToolTip = true;
                 if (obj20)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_ToolTipService_ToolTip(obj20, ::winrt::box_value(obj), std::nullopt);
-                }
-                else
-                {
-                    obj20ToolTipDeferredValue = ::winrt::box_value(obj);
+                    Set_Microsoft_UI_Xaml_Controls_ToolTipService_ToolTip(obj20, ::winrt::box_value(obj20ToolTipDeferredValue), std::nullopt);
                 }
                 // LoadAndCreateFromStringTests.xaml line 103
+                obj30TextDeferredValue = obj;
+                hasDeferredValue_obj30_Text = true;
                 if (obj30)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj30, obj);
-                }
-                else
-                {
-                    obj30TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj30, ::winrt::hstring(obj30TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 108
+                obj34TextDeferredValue = obj;
+                hasDeferredValue_obj34_Text = true;
                 if (obj34)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj34, obj);
-                }
-                else
-                {
-                    obj34TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj34, ::winrt::hstring(obj34TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 72
+                obj44TextDeferredValue = obj;
+                hasDeferredValue_obj44_Text = true;
                 if (obj44)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, obj);
-                }
-                else
-                {
-                    obj44TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj44, ::winrt::hstring(obj44TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 68
+                obj45TextDeferredValue = obj;
+                hasDeferredValue_obj45_Text = true;
                 if (obj45)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj45, obj);
-                }
-                else
-                {
-                    obj45TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj45, ::winrt::hstring(obj45TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 63
+                obj46TextDeferredValue = obj;
+                hasDeferredValue_obj46_Text = true;
                 if (obj46)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj46, obj);
-                }
-                else
-                {
-                    obj46TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj46, ::winrt::hstring(obj46TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 59
+                obj47TextDeferredValue = obj;
+                hasDeferredValue_obj47_Text = true;
                 if (obj47)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj47, obj);
-                }
-                else
-                {
-                    obj47TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj47, ::winrt::hstring(obj47TextDeferredValue));
                 }
                 // LoadAndCreateFromStringTests.xaml line 52
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj48, obj);
@@ -2280,25 +2308,21 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 118
+                obj29TextDeferredValue = obj;
+                hasDeferredValue_obj29_Text = true;
                 if (obj29)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, obj);
-                }
-                else
-                {
-                    obj29TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, ::winrt::hstring(obj29TextDeferredValue));
                 }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 117
+                obj28TextDeferredValue = obj;
+                hasDeferredValue_obj28_Text = true;
                 if (obj28)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, obj);
-                }
-                else
-                {
-                    obj28TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, ::winrt::hstring(obj28TextDeferredValue));
                 }
             }
         }
@@ -2371,25 +2395,21 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 118
+                obj29TextDeferredValue = L"Unloaded OneWay";
+                hasDeferredValue_obj29_Text = true;
                 if (obj29)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, L"Unloaded OneWay");
-                }
-                else
-                {
-                    obj29TextDeferredValue = L"Unloaded OneWay";
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj29, ::winrt::hstring(obj29TextDeferredValue));
                 }
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 117
+                obj28TextDeferredValue = L"Unloaded OneTime";
+                hasDeferredValue_obj28_Text = true;
                 if (obj28)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, L"Unloaded OneTime");
-                }
-                else
-                {
-                    obj28TextDeferredValue = L"Unloaded OneTime";
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj28, ::winrt::hstring(obj28TextDeferredValue));
                 }
             }
         }

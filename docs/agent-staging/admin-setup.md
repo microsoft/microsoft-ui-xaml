@@ -118,8 +118,12 @@ Promotion amendments (step 12): review fixes are pushed to the open promotion PR
 approvals when new commits are pushed" so GitHub drops approvals given before an amendment; the Promotion Monitor
 already ignores them (it counts only approvals submitted after the latest amendment), so this is defense in depth.
 Add a ruleset targeting `refs/heads/promote/*` with rules creation, update (restrict updates) and deletion, and
-bypass actors: the pipeline owners team and the pipeline identity (the identity creates the branch at the cut), so
-nobody else can push to a promotion branch.
+bypass actors: the pipeline owners team and the pipeline identity (the identity creates the branch at the cut and
+fast-forwards it when the Promotion Monitor refreshes a conflicting promotion with `main`), so nobody else can push to
+a promotion branch. Because the bypass also skips main's other pull-request rules, the Promotion Monitor merges only
+when every review thread is resolved and every check in `promotionRequiredChecks`
+(`.github/agent-staging/pipeline-owners.json`) is present and successful; keep that list in step with main's required
+checks.
 
 ## After setup
 

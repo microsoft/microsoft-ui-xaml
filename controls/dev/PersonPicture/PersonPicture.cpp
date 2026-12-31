@@ -28,23 +28,32 @@ void PersonPicture::LoadImageAsync(
     std::function<void(winrt::BitmapImage)> completedFunction)
 {
     com_ptr<PersonPicture> strongThis = get_strong();
+    const auto version = m_profilePictureVersion;
     auto operation = thumbStreamReference->OpenReadAsync();
 
     operation.Completed(
         winrt::AsyncOperationCompletedHandler<winrt::IRandomAccessStreamWithContentType>(
-            [strongThis, completedFunction](
+            [strongThis, version, completedFunction](
                 winrt::IAsyncOperation<winrt::IRandomAccessStreamWithContentType> operation,
                 winrt::AsyncStatus asyncStatus)
     {
         strongThis->DispatcherQueue().TryEnqueue(winrt::DispatcherQueueHandler(
-            [strongThis, asyncStatus, completedFunction, operation]()
+            [strongThis, version, asyncStatus, completedFunction, operation]()
         {
+            // The contact has changed in the meantime. This picture isn't wanted any more, and
+            // m_profilePictureReadAsync belongs to the next one.
+            if (version != strongThis->m_profilePictureVersion)
+            {
+                return;
+            }
+
+            strongThis->m_profilePictureReadAsync.set(nullptr);
+
             winrt::BitmapImage bitmap;
 
             // Handle the failure case here to ensure we are on the UI thread.
             if (asyncStatus != winrt::AsyncStatus::Completed)
             {
-                strongThis->m_profilePictureReadAsync.set(nullptr);
                 return;
             }
 
@@ -52,22 +61,19 @@ void PersonPicture::LoadImageAsync(
             {
                 bitmap.SetSourceAsync(operation.GetResults()).Completed(
                     winrt::AsyncActionCompletedHandler(
-                        [strongThis, completedFunction, bitmap](winrt::IAsyncAction, winrt::AsyncStatus asyncStatus)
+                        [strongThis, version, completedFunction, bitmap](winrt::IAsyncAction, winrt::AsyncStatus asyncStatus)
                 {
-                    if (asyncStatus != winrt::AsyncStatus::Completed)
+                    // The contact can also change while the picture is being read.
+                    if (asyncStatus != winrt::AsyncStatus::Completed || version != strongThis->m_profilePictureVersion)
                     {
-                        strongThis->m_profilePictureReadAsync.set(nullptr);
                         return;
                     }
 
                     completedFunction(bitmap);
-                    strongThis->m_profilePictureReadAsync.set(nullptr);
                 }));
             }
             catch (const winrt::hresult_error &e)
             {
-                strongThis->m_profilePictureReadAsync.set(nullptr);
-
                 // Ignore the exception if the image is invalid
                 if (e.to_abi() == E_INVALIDARG)
                 {
@@ -81,7 +87,14 @@ void PersonPicture::LoadImageAsync(
         }));
     }));
 
-    m_profilePictureReadAsync.set(operation);
+    if (version == m_profilePictureVersion)
+    {
+        m_profilePictureReadAsync.set(operation);
+    }
+    else
+    {
+        operation.Cancel();
+    }
 }
 
 winrt::AutomationPeer PersonPicture::OnCreateAutomationPeer()
@@ -501,6 +514,28 @@ winrt::hstring PersonPicture::GetLocalizedPluralBadgeItemStringResource(unsigned
 
 void PersonPicture::UpdateControlForContact(bool isNewContact)
 {
+    // It's possible for a second update to occur before the first finished loading
+    // a profile picture (regardless of second having a contact or a picture or not).
+    // Cancellation of any previously-activated tasks will mitigate race conditions.
+    // It can't stop a picture that is already open, but that one has the old version.
+    // It can run code of the app, so the contact is only read after it.
+    if (isNewContact)
+    {
+        // Clear any previous contact's photo before Cancel() can re-entrantly update Contact.
+        m_contactImageSource.set(nullptr);
+    }
+
+    const auto version = ++m_profilePictureVersion;
+    if (auto profilePictureReadAsync = m_profilePictureReadAsync.get())
+    {
+        m_profilePictureReadAsync.set(nullptr);
+        profilePictureReadAsync.Cancel();
+        if (m_profilePictureVersion != version)
+        {
+            return;
+        }
+    }
+
     winrt::Contact contact = Contact();
 
     if (!contact)
@@ -511,14 +546,6 @@ void PersonPicture::UpdateControlForContact(bool isNewContact)
         m_contactImageSource.set(nullptr);
         UpdateIfReady();
         return;
-    }
-
-    // It's possible for a second update to occur before the first finished loading
-    // a profile picture (regardless of second having a picture or not).
-    // Cancellation of any previously-activated tasks will mitigate race conditions.
-    if (auto profilePictureReadAsync = m_profilePictureReadAsync.get())
-    {
-        profilePictureReadAsync.Cancel();
     }
 
     m_contactDisplayNameInitials.set(InitialsGenerator::InitialsFromContactObject(contact));
