@@ -114,31 +114,36 @@ IFACEMETHODIMP TextBlockAutomationPeer::GetAutomationControlTypeCore(
 
 IFACEMETHODIMP TextBlockAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** ppReturnValue)
 {
-    HRESULT hr = S_OK;
     UINT count = 0;
     ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> spAPChildren;
     ctl::ComPtr<xaml::IUIElement> spOwner;
     ctl::ComPtr<wfc::IVector<xaml_docs::Inline*>> spInlines;
     ctl::ComPtr<IInline> spInline;
 
-    IFCPTR(ppReturnValue);
+    IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = NULL;
 
-    IFC(ctl::make<TrackerCollection<xaml_automation_peers::AutomationPeer*>>(&spAPChildren));
+    IFC_RETURN(ctl::make<TrackerCollection<xaml_automation_peers::AutomationPeer*>>(&spAPChildren));
 
-    IFC(get_Owner(&spOwner));
-    IFCPTR(spOwner.Get());
+    IFC_RETURN(get_Owner(&spOwner));
+    IFCPTR_RETURN(spOwner.Get());
+    TextBlock* pOwnerAsTextBlock = spOwner.Cast<TextBlock>();
 
-    IFC(spOwner.Cast<TextBlock>()->get_Inlines(&spInlines));
-    IFC(spInlines->get_Size(&count));
-    for(UINT i = 0; i < count; i++)
+    // Inlines that were never created can't hold anything with an automation peer (plain Text becomes a single Run),
+    // so don't create them just to enumerate the children. The text pattern creates them when it is first used
+    // (CTextAdapter's constructor calls CTextBlock::TextRangeAdapterAssociated).
+    if (static_cast<CTextBlock*>(pOwnerAsTextBlock->GetHandle())->GetInlineCollection())
     {
-        IFC(spInlines->GetAt(i, &spInline));
-        IFC(spInline.Cast<Inline>()->AppendAutomationPeerChildren(spAPChildren.Get(), -1, INT_MAX));
+        IFC_RETURN(pOwnerAsTextBlock->get_Inlines(&spInlines));
+        IFC_RETURN(spInlines->get_Size(&count));
+        for(UINT i = 0; i < count; i++)
+        {
+            IFC_RETURN(spInlines->GetAt(i, &spInline));
+            IFC_RETURN(spInline.Cast<Inline>()->AppendAutomationPeerChildren(spAPChildren.Get(), -1, INT_MAX));
+        }
     }
 
-    IFC(spAPChildren.CopyTo(ppReturnValue));
+    IFC_RETURN(spAPChildren.CopyTo(ppReturnValue));
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }

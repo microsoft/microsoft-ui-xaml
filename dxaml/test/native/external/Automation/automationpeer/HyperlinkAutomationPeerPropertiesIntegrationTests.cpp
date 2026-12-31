@@ -603,4 +603,128 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(otherRangeIsNull, L"No range for an element that is not a child of the text");
     }
 
+    // TextBlockAutomationPeer::GetChildrenCore doesn't create the inlines of a TextBlock that only has Text, so
+    // enumerating its children leaves no layout work behind. Inlines that exist (selection enabled, or set) are enumerated.
+    void HyperlinkAutomationPeerPropertiesIntegrationTests::VerifyTextBlockPeerChildrenLeaveTextOnlyTextBlocksUnchanged()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::TextBlock^ plain = nullptr;
+        xaml_controls::TextBlock^ highlighted = nullptr;
+        xaml_controls::TextBlock^ selectable = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    selectable = nullptr;
+                    highlighted = nullptr;
+                    plain = nullptr;
+                    root = nullptr;
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            plain = ref new xaml_controls::TextBlock();
+            plain->Text = L"plain text";
+            // Not selectable: reading TextHighlighters creates the text view, but not the inlines.
+            highlighted = ref new xaml_controls::TextBlock();
+            highlighted->Text = L"highlighted text";
+            auto highlighter = ref new xaml_docs::TextHighlighter();
+            xaml_docs::TextRange range = { 0, 11 };
+            highlighter->Ranges->Append(range);
+            highlighted->TextHighlighters->Append(highlighter);
+            // Enabling selection creates the inlines right away.
+            selectable = ref new xaml_controls::TextBlock();
+            selectable->Text = L"selectable text";
+            selectable->IsTextSelectionEnabled = true;
+            root->Children->Append(plain);
+            root->Children->Append(highlighted);
+            root->Children->Append(selectable);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Must be called on the UI thread. Enumerates the children of the TextBlock's peer between two synchronous layout
+        // updates and returns the number of layout passes the enumeration caused (creating the inlines invalidates the
+        // TextBlock's measure).
+        auto layoutPassesForChildren = [&root](xaml_controls::TextBlock^ textBlock, unsigned int* childCount)
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBlock);
+            root->UpdateLayout();
+            auto passes = std::make_shared<int>(0);
+            auto token = textBlock->LayoutUpdated += ref new wf::EventHandler<Platform::Object^>([passes](Platform::Object^, Platform::Object^) { ++*passes; });
+            auto children = peer->GetChildren();
+            *childCount = children ? children->Size : 0u;
+            root->UpdateLayout();
+            textBlock->LayoutUpdated -= token;
+            return *passes;
+        };
+
+        unsigned int plainChildren = 1, changedChildren = 1, highlightedChildren = 1, selectableChildren = 1;
+        int plainPasses = -1, changedPasses = -1, highlightedPasses = -1;
+        RunOnUIThread([&]()
+        {
+            plainPasses = layoutPassesForChildren(plain, &plainChildren);
+            plain->Text = L"changed text";
+            root->UpdateLayout();
+            changedPasses = layoutPassesForChildren(plain, &changedChildren);
+            highlightedPasses = layoutPassesForChildren(highlighted, &highlightedChildren);
+            layoutPassesForChildren(selectable, &selectableChildren);
+        });
+        LOG_OUTPUT(L"Children (layout passes): plain %u (%d), changed %u (%d), highlighted %u (%d), selectable %u",
+            plainChildren, plainPasses, changedChildren, changedPasses, highlightedChildren, highlightedPasses, selectableChildren);
+        VERIFY_ARE_EQUAL(0u, plainChildren);
+        VERIFY_ARE_EQUAL(0u, changedChildren);
+        VERIFY_ARE_EQUAL(0u, highlightedChildren);
+        VERIFY_ARE_EQUAL(0u, selectableChildren);
+        VERIFY_ARE_EQUAL(0, plainPasses, L"Enumerating the children of a Text-only TextBlock leaves no layout work");
+        VERIFY_ARE_EQUAL(0, changedPasses);
+        VERIFY_ARE_EQUAL(0, highlightedPasses);
+
+        // The text pattern still works after the children were enumerated: it creates the inlines it needs.
+        std::wstring rangeText;
+        bool hasRange = false;
+        RunOnUIThread([&]()
+        {
+            auto textProvider = dynamic_cast<xaml_automation::Provider::ITextProvider^>(
+                xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(highlighted)->GetPattern(xaml_automation_peers::PatternInterface::Text));
+            auto point = highlighted->TransformToVisual(nullptr)->TransformPoint(wf::Point(4, static_cast<float>(highlighted->ActualHeight / 2)));
+            auto textRange = textProvider ? textProvider->RangeFromPoint(point) : nullptr;
+            hasRange = textRange != nullptr;
+            if (textRange)
+            {
+                textRange->ExpandToEnclosingUnit(xaml_automation::Text::TextUnit::Document);
+                rangeText = ToStd(textRange->GetText(-1));
+            }
+        });
+        VERIFY_IS_TRUE(hasRange, L"RangeFromPoint returns a range after the children were enumerated");
+        VERIFY_IS_TRUE(rangeText.find(L"highlighted text") == 0, L"The range is in the TextBlock's text");
+
+        // Inlines first used after the enumeration are created from the current Text, and their hyperlinks are children.
+        unsigned int inlineCount = 0;
+        std::wstring runText;
+        unsigned int childrenWithLink = 0;
+        RunOnUIThread([&]()
+        {
+            inlineCount = plain->Inlines->Size;
+            auto run = inlineCount > 0 ? dynamic_cast<xaml_docs::Run^>(plain->Inlines->GetAt(0)) : nullptr;
+            runText = run ? ToStd(run->Text) : std::wstring();
+            plain->Inlines->Append(MakeLink(L"link"));
+            auto children = GetPeerChildren(plain);
+            childrenWithLink = children ? children->Size : 0u;
+        });
+        VERIFY_ARE_EQUAL(1u, inlineCount, L"The inlines are created from Text when first used");
+        VERIFY_ARE_EQUAL(std::wstring(L"changed text"), runText);
+        VERIFY_ARE_EQUAL(1u, childrenWithLink, L"A hyperlink added to the inlines is a child");
+    }
+
 } } } } } }
