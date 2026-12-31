@@ -91,7 +91,7 @@ double NumberBoxAutomationPeer::LargeChange()
 
 void NumberBoxAutomationPeer::SetValue(double value)
 {
-    GetImpl()->Value(value);
+    GetImpl()->SetValueFromUserInput(value);
 }
 
 void NumberBoxAutomationPeer::RaiseValueChangedEvent(double oldValue, double newValue)
