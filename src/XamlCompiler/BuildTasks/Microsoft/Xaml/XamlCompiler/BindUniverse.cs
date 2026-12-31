@@ -96,7 +96,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                 BoundElements.Add(element);
                             }
 
-                            if (element.CanBeInstantiatedLater)
+                            if (element.IsLoadDeferred)
                             {
                                 UnloadableBindingSourceElements.Add(element);
                             }
@@ -307,7 +307,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
-        internal IEnumerable<ConnectionIdElement> ElementsWithDisconnectCase => ElementsWithConnectCase.Where(ele => ele.CanBeInstantiatedLater);
+        internal IEnumerable<ConnectionIdElement> ElementsWithDisconnectCase => ElementsWithConnectCase.Where(ele => ele.IsLoadDeferred);
 
         internal IEnumerable<ConnectionIdElement> ElementsWithBoundLoadAssignments => BoundElements.Where(ele => ele.BindAssignments.OfType<BoundLoadAssignment>().Any());
 

@@ -79,7 +79,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                }
                else
                {
-      Output_ConnectionId_Case(element); 
+      Output_ConnectionId_Case(element, bindUniverse); 
                }
             this.Write("                }\r\n                break;\r\n");
  } 
@@ -158,6 +158,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       if (bindUniverse.NeedsBindingsTracking) { 
             this.Write("            ReleaseAllListeners();\r\n");
       } 
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("            " + keptBinding.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName() + " = false;\r\n"); }
       foreach (KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) { 
           foreach(PhaseAssignment phase in kvp.Value) { 
               if (phase.ConnectionIdElement.CanBeInstantiatedLater) { 
@@ -765,7 +766,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("\r\n");
             return this.GenerationEnvironment.ToString();
         }
- private void Output_ConnectionId_Case(ConnectionIdElement element)
+ private void Output_ConnectionId_Case(ConnectionIdElement element, BindUniverse bindUniverse)
  {
      if (element.BindUniverse.BoundElements.Contains(element)) { 
      Output_ApiInformationCall_Push(element.ApiInformation, Indent.ThreeTabs); 
@@ -784,15 +785,19 @@ this.Write(" = targetElement;\r\n");
          Output_NullCheckedEventAssignment(evt); 
          Output_ApiInformationCall_Pop(evt.ApiInformation, Indent.ThreeTabs); 
      }
-     if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
+     if (element.CanBeInstantiatedLater && (element.IsLoadDeferred || element.BindUniverse == bindUniverse) && (element.HasBindAssignments || element.HasBoundEventAssignments))
      {
          // In Connect() we update non-load assignments first, 
+         // Visual state content can connect before the initial update; its kept value is applied only after it.
+         bool replayAfterInitialize = !element.IsLoadDeferred;
+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("            if (IsInitialized())\r\n            {\r\n"); PushIndent(); }
          foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
          { 
              PushIndent(Indent.TwoTabs); 
              Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); 
              PopIndent(); 
          } 
+         if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); PopIndent(); }
      }
      foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { 
          PushIndent();
@@ -820,7 +825,7 @@ this.Write(");\r\n                }\r\n");
 
          } 
      } 
-     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+     if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                    this->UpdateUnloadableBindingSource(target, [this]()\r\n  " +
         "                  {\r\n");
 
@@ -930,6 +935,19 @@ this.Write("();\r\n");
 this.Write("                            if (IsInitialized())\r\n                            {\r\n" +
         "                                // Update Two Way binding\r\n");
 
+     if (ba.HasVisualStateKeptValue) { 
+this.Write("                                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write(";\r\n");
+             Write("                                " + ba.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName() + " = true;\r\n");
+
+     } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
          if (bindBackStep != null) { 
              var param = bindBackStep.Parameters[0]; 
@@ -1095,6 +1113,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 
 this.Write(".TargetValue = currentTargetValue;\r\n                }\r\n                // Update " +
         "Two Way binding\r\n");
+     if (ba.HasVisualStateKeptValue) { string keptValueName = ba.ObjectDeferredAssignmentCodeName.CppWinRTName(); Write("                " + keptValueName + " = " + ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName() + ";\r\n" + "                " + ba.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName() + " = true;\r\n"); }
 
      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
      if (bindBackStep != null) { 

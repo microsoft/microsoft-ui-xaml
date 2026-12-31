@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Xaml;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
@@ -54,14 +55,32 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 LineNumberInfo.StartLinePosition);
         }
 
-        public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() => string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
+        public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() =>
+            string.Format("{0}{1}DeferredValue{2}", ConnectionIdElement.ObjectCodeName, DeferredAssignmentMemberPart, DeferredAssignmentSuffix));
 
         // Tracks whether the bindings assigned the property, so that the deferred value field is only applied when the
         // element is realized (and only copied back when it is unloaded) if it holds a real value, as opposed to the
         // default of the member type, which can be invalid, or an inherited value. The name doesn't start with the
         // object code name so that it can't collide with the field of an event handler (the object code name followed
         // by the event name).
-        public virtual LanguageSpecificString ObjectDeferredAssignmentIsSetCodeName => new LanguageSpecificString(() => string.Format("hasDeferredValue_{0}_{1}", ConnectionIdElement.ObjectCodeName, MemberName));
+        public virtual LanguageSpecificString ObjectDeferredAssignmentIsSetCodeName => new LanguageSpecificString(() =>
+            string.Format("hasDeferredValue_{0}_{1}{2}", ConnectionIdElement.ObjectCodeName, DeferredAssignmentMemberPart, DeferredAssignmentSuffix));
+
+        // Bindings on one element can share a property name: an attached property and an instance property,
+        // two attached owners with the same short type name, or one property under several conditional XAML
+        // namespaces. Those get the binding's position on the element as well; other bindings keep the plain name.
+        private bool IsAttachableSharingName =>
+            IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName);
+
+        private bool SharesDeferredAssignmentName =>
+            IsAttachableSharingName ||
+            ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName && !other.IsAttachable);
+
+        private string DeferredAssignmentMemberPart =>
+            IsAttachableSharingName ? MemberDeclaringType.UnderlyingType.Name + MemberName : MemberName;
+
+        private string DeferredAssignmentSuffix =>
+            SharesDeferredAssignmentName ? "_" + ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment) : string.Empty;
 
         public string MemberName => bindMember.Member.Name;
 
@@ -85,6 +104,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public virtual bool HasSetValueHelper => true;
 
         public virtual bool HasDeferredValueProxy => true;
+
+        // Visual state content can be created (or recreated on control re-entry) after the bindings' updates,
+        // with no disconnect that saves the target value, so the bindings keep the value and whether one was
+        // produced (a null path leaves it unset), and TwoWay target edits refresh it.
+        public bool HasVisualStateKeptValue =>
+            HasDeferredValueProxy && ConnectionIdElement.CanBeInstantiatedLater && !ConnectionIdElement.IsLoadDeferred;
 
         public virtual int LineNumber => bindMember.StartLineNumber;
 

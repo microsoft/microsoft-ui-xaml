@@ -337,6 +337,763 @@ namespace UnitTests
             AssertCppWinRTDeferredNamedStrings("x:DeferLoadStrategy='Lazy'", "DeferLoadNamedStrings");
         }
 
+        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language, string siblings = "", bool xBindDiagnostics = false)
+        {
+            // Everything under VisualStateManager.VisualStateGroups is created on demand by the
+            // visual state manager, or never if the groups are not on a control's root element.
+            string xaml = @"
+<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'
+    x:Class='LibManagedDll.BindPathParserClass'>
+    <Grid>
+        <Grid>
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup>
+                    <VisualState>" + visualStateContent + @"</VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <TextBlock x:Name='label'/>" + siblings + @"
+        </Grid>
+    </Grid>
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "VisualStateBindings");
+            if (xBindDiagnostics)
+            {
+                // What EnableXBindDiagnostics (on by default in Debug builds) sets.
+                object projectInfo = context.ProjectInfo.Instance;
+                projectInfo.GetType().GetProperty("ShouldGenerateDisableXBind").SetValue(projectInfo, true);
+            }
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { xaml }, schema, language);
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        // The generated C# method with a matching name, with its whole body in the "body" group.
+        private static Match MethodBody(string code, string namePattern)
+        {
+            MethodDeclarationSyntax method = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<MethodDeclarationSyntax>().FirstOrDefault(m => Regex.IsMatch(m.Identifier.ValueText, namePattern));
+            return Regex.Match(method?.Body?.ToString() ?? "", @"^(?<body>[\s\S]+)$");
+        }
+
+        private const string StateTriggerBinding =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>";
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CSharp()
+        {
+            string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CSharp);
+
+            // The value is kept and applied whenever the visual state manager creates the trigger,
+            // which it does again each time the control re-enters the tree.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*this\.hasDeferredValue_\k<obj>_IsActive = true;\s*" +
+                @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
+            // Only the trigger's Connect case may apply the kept value without a fresh update, so look for
+            // the setter inside that case rather than anywhere (Update_ sets from the kept value too).
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"case (?<id>\d+): //[^\r\n]*\s*\{?\s*this\.obj\k<id> = [^;]*target[^;]*;" +
+                @"(?:(?!\bbreak;)[\s\S])*?" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.obj\k<id>, this\.obj\k<id>IsActiveDeferredValue\);"),
+                "The kept value is not applied when the trigger connects:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CppWinRT);
+
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*hasDeferredValue_\k<obj>_IsActive = true;\s*" +
+                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, (?:bool\()?\k<obj>IsActiveDeferredValue\)?\);\s*\}\s*\}"),
+                "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateStoryboardBinding_WaitsForAnimation_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Storyboard><Storyboard><DoubleAnimation Storyboard.TargetName='label' " +
+                "Storyboard.TargetProperty='Opacity' To='{x:Bind Double3dot0}'/></Storyboard></VisualState.Storyboard>",
+                CodeGenLanguage.CSharp);
+
+            // A state's storyboard is only created when the state is first applied.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_Media_Animation_DoubleAnimation_To\(this\.\k<obj>, [^;]*\);\s*\}"),
+                "The storyboard binding is not deferred until the animation exists:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_ControlTemplateInVisualStateSetter_OnlyUsesDeclaredFields_CSharp()
+        {
+            // Template content is created when the template is applied, not by the visual state manager.
+            string code = GenerateVisualStatePage(
+                "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                "<ControlTemplate TargetType='dll:LoadableTemplateControl'><TextBlock Text='{x:Bind Greeting}'/></ControlTemplate>" +
+                "</Setter.Value></Setter></VisualState.Setters>",
+                CodeGenLanguage.CSharp);
+
+            foreach (Match use in Regex.Matches(code, @"this\.(?<obj>obj\d+) = null;"))
+            {
+                string field = use.Groups["obj"].Value;
+                Assert.IsTrue(Regex.IsMatch(code, @"private [^;\r\n]+ " + field + ";"),
+                    "Generated code clears " + field + ", which is not declared:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedAndInstancePropertiesHaveDistinctKeptFields_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                "<ToolTip Placement='{x:Bind StringProperty, Converter={StaticResource conv}}' ToolTipService.Placement='{x:Bind StringProperty, Converter={StaticResource conv}}'/>" +
+                "</Setter.Value></Setter></VisualState.Setters>",
+                CodeGenLanguage.CSharp);
+
+            Assert.IsTrue(code.Contains("Set_Microsoft_UI_Xaml_Controls_ToolTip_Placement("),
+                "The instance Placement binding was not generated:" + Environment.NewLine + code);
+            Assert.IsTrue(code.Contains("Set_Microsoft_UI_Xaml_Controls_ToolTipService_Placement("),
+                "The attached Placement binding was not generated:" + Environment.NewLine + code);
+
+            // The two properties share an element and a short name, but have different declaring types.
+            foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                .DescendantNodes().OfType<ClassDeclarationSyntax>())
+            {
+                string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
+                    .SelectMany(field => field.Declaration.Variables)
+                    .Select(variable => variable.Identifier.ValueText)
+                    .Where(name => name.Contains("PlacementDeferredValue") && !name.EndsWith("Set", StringComparison.Ordinal))
+                    .ToArray();
+                Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
+                    "The instance and attached Placement bindings declare the same kept field in " +
+                    type.Identifier.ValueText + ", making the generated class uncompilable:" +
+                    Environment.NewLine + code);
+            }
+        }
+
+        // Review case: widgets:StateHints.Mode and themes:StateHints.Mode share the short type and property
+        // name, so the kept field and its flag must come from something unique to each binding.
+        private void AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                "widgets:StateHints.Mode='{x:Bind StringProperty}' themes:StateHints.Mode='{x:Bind StringProperty}'/>" +
+                "</Setter.Value></Setter></VisualState.Setters>",
+                language);
+
+            string[] kept = Regex.Matches(code, @"\bobj\d+\w*ModeDeferredValue\w*")
+                .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
+                .Distinct().ToArray();
+            string[] flags = Regex.Matches(code, @"\bhasDeferredValue_obj\d+_\w*Mode\w*\b")
+                .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
+            Assert.AreEqual(2, kept.Length,
+                language + " does not keep the two attached Mode values in two fields (" + string.Join(", ", kept) + "):" +
+                Environment.NewLine + code);
+            Assert.AreEqual(2, flags.Length,
+                language + " does not use two has-value flags (" + string.Join(", ", flags) + "):" + Environment.NewLine + code);
+            foreach (string name in kept.Concat(flags))
+            {
+                // One declaration per field; a second one would not compile.
+                Assert.AreEqual(1, Regex.Matches(code,
+                    @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|bool[ \t]+|[\w:<>^]+[ \t]+)" + name + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                    language + " declares " + name + " more than once:" + Environment.NewLine + code);
+            }
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText).ToArray();
+                    Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
+                        "Duplicate fields in " + type.Identifier.ValueText + ":" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CSharp()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_VisualBasic()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CppCX()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.Cpp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CppWinRT()
+        {
+            AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.CppWinRT);
+        }
+
+        // Review case: v3:IsActive and notv3:IsActive on one trigger are two bindings of the same property under
+        // different conditional XAML namespaces, so each needs its own kept field and has-value flag.
+        private void AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger " +
+                "xmlns:v3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract,3)' " +
+                "xmlns:notv3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,3)' " +
+                "v3:IsActive='{x:Bind BoolProperty}' notv3:IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                language);
+
+            string[] kept = Regex.Matches(code, @"\bobj\d+IsActiveDeferredValue\w*")
+                .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
+                .Distinct().ToArray();
+            string[] flags = Regex.Matches(code, @"\bhasDeferredValue_obj\d+_IsActive\w*\b")
+                .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
+            Assert.AreEqual(2, kept.Length,
+                language + " does not keep the two conditional IsActive values in two fields (" + string.Join(", ", kept) + "):" +
+                Environment.NewLine + code);
+            Assert.AreEqual(2, flags.Length,
+                language + " does not use two has-value flags (" + string.Join(", ", flags) + "):" + Environment.NewLine + code);
+            foreach (string name in kept.Concat(flags))
+            {
+                // One declaration per field; a second one would not compile.
+                Assert.AreEqual(1, Regex.Matches(code,
+                    @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|bool[ \t]+|[\w:<>^]+[ \t]+)" + name + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                    language + " declares " + name + " more than once:" + Environment.NewLine + code);
+            }
+            foreach (string name in kept)
+            {
+                Assert.IsTrue(Regex.IsMatch(code, @"Set_\w*StateTrigger_IsActive\([^\r\n;]*\b" + name + @"\b"),
+                    language + " never sets the trigger from " + name + ":" + Environment.NewLine + code);
+            }
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText).ToArray();
+                    Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
+                        "Duplicate fields in " + type.Identifier.ValueText + ":" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CSharp()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_VisualBasic()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CppCX()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.Cpp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CppWinRT()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.CppWinRT);
+        }
+
+        // Review case: a DataTemplate binds to a named state trigger of the page, so the template's bindings class
+        // also connects the trigger. Only the page's bindings class owns the trigger's bindings (their kept values
+        // and, with x:Bind diagnostics, their disable flags), so only it may apply the kept value on connect.
+        private void AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger x:Name='trigger' IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                language,
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                xBindDiagnostics: true);
+
+            // The replay reads the trigger's has-value flag in its guard; Update_ and Recycle only assign it.
+            string flagCheck = @"hasDeferredValue_obj\d+_IsActive(?:\)| Then)";
+            Assert.AreEqual(1, Regex.Matches(code, flagCheck).Count,
+                language + " applies the trigger's kept value outside the bindings class that owns it:" + Environment.NewLine + code);
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                // Each bindings class may only use the disable flags it declares.
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    var declared = new HashSet<string>(type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText));
+                    foreach (string used in type.DescendantNodes().OfType<IdentifierNameSyntax>()
+                        .Where(name => name.Ancestors().OfType<ClassDeclarationSyntax>().First() == type)
+                        .Select(name => name.Identifier.ValueText)
+                        .Where(name => Regex.IsMatch(name, @"^isobj\d+\w*Disabled$")).Distinct())
+                    {
+                        Assert.IsTrue(declared.Contains(used),
+                            type.Identifier.ValueText + " uses " + used + ", which it does not declare:" + Environment.NewLine + code);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CSharp()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_VisualBasic()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CppCX()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.Cpp);
+        }
+
+        // C++/WinRT emits the binding setters per bindings class, so a replay in the template's class would
+        // call a setter that only the page's class declares.
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CppWinRT()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.CppWinRT);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_IndexedAttachedNamesKeepEachOwnerSourceAndReplayPaired_Cpp()
+        {
+            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                    "Tag='{x:Bind NullObject}' widgets:StateHints.Mode='{x:Bind StringProperty}' " +
+                    "Opacity='{x:Bind Double3dot0}' themes:StateHints.Mode='{x:Bind StringField}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language);
+
+                var fields = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var binding in new[]
+                {
+                    new { Owner = "Widgets", Source = "StringProperty" },
+                    new { Owner = "Themes", Source = "StringField" },
+                })
+                {
+                    Match replay = Regex.Match(code,
+                        @"if\s*\([^\r\n]*\bhasDeferredValue_(?<obj>obj\d+)_StateHintsMode(?<index>_\d+)\s*\)\s*\{[^}]*" +
+                        @"Set_\w*" + binding.Owner + @"_StateHints_Mode\(\s*(?:this->)?\k<obj>\s*,\s*" +
+                        @"(?:this->)?(?<field>\k<obj>StateHintsModeDeferredValue\k<index>)(?:\s*,[^\r\n;]*)?\);");
+                    Assert.IsTrue(replay.Success,
+                        language + " did not replay the indexed field and its flag to " + binding.Owner +
+                        ".StateHints.Mode:" + Environment.NewLine + code);
+                    string field = replay.Groups["field"].Value;
+                    Assert.IsTrue(fields.Add(field),
+                        language + " shared an indexed field between attached owners:" + Environment.NewLine + code);
+
+                    // Unrelated bindings are interleaved, so the index must stay paired with the right source.
+                    string escapedField = Regex.Escape(field);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"\bvoid\s+Update_" + binding.Source + @"\([^)]*\)\s*\{(?:(?!\bvoid\b)[\s\S])*?" +
+                        @"(?:this->)?" + escapedField + @"\s*=\s*obj;\s*" +
+                        @"(?:this->)?" + Regex.Replace(field, @"^(obj\d+)(\w+)DeferredValue(_\d+)$", "hasDeferredValue_$1_$2$3") + @"\s*=\s*true;"),
+                        language + " did not keep " + binding.Source + " in " + field +
+                        " and set the matching flag:" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredBindings_CollidingAttachedNamesAgreeAcrossGeneratorPaths()
+        {
+            foreach (CodeGenLanguage language in new[]
+                { CodeGenLanguage.CSharp, CodeGenLanguage.VisualBasic, CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage("", language,
+                    "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
+                    "x:Name='deferred' x:Load='{x:Bind BoolProperty}' " +
+                    "widgets:StateHints.Mode='{x:Bind StringProperty}' " +
+                    "themes:StateHints.Mode='{x:Bind StringField}'/>");
+                string[] fields = Regex.Matches(code, @"\bobj\d+StateHintsModeDeferredValue_\d+\b")
+                    .Cast<Match>().Select(match => match.Value).Distinct(StringComparer.Ordinal).ToArray();
+                Assert.AreEqual(2, fields.Length,
+                    language + " must keep both attached values separately:" + Environment.NewLine + code);
+                Assert.IsTrue(code.Contains("UpdateUnloadedElement("),
+                    language + " did not generate the bound x:Load replay path:" + Environment.NewLine + code);
+
+                var savedFields = new List<string>();
+                foreach (string owner in new[] { "Widgets", "Themes" })
+                {
+                    // Disconnect uses template interpolation; Connect uses the explicit language
+                    // projection. Both must identify the same field for this particular owner.
+                    Match save = Regex.Match(code,
+                        @"(?m)^[ \t]*(?:(?:this|Me)\.|this->)?(?<field>obj\d+StateHintsModeDeferredValue_\d+)" +
+                        @"[ \t]*=[ \t]*[^\r\n;]*" + owner + @"(?:::|\.)StateHints(?:::|\.)GetMode\(");
+                    Assert.IsTrue(save.Success,
+                        language + " does not save " + owner + ".StateHints.Mode on unload:" + Environment.NewLine + code);
+                    string field = save.Groups["field"].Value;
+                    savedFields.Add(field);
+                    Assert.AreEqual(1, Regex.Matches(code,
+                        @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|[\w:<>^]+[ \t]+)" +
+                        Regex.Escape(field) + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                        language + " must declare the saved field exactly once: " + field + Environment.NewLine + code);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"Set_LibManagedDll_" + owner + @"_StateHints_Mode\([^\r\n;]*\b" + Regex.Escape(field) + @"\b"),
+                        language + " replays a different field for " + owner + ".StateHints.Mode:" + Environment.NewLine + code);
+                    Assert.IsTrue(Regex.IsMatch(code,
+                        @"(?m)^[ \t]*(?:(?:this|Me)\.|this->)?" + Regex.Escape(field) +
+                        @"[ \t]*=[ \t]*obj[ \t]*;?[ \t]*\r?$"),
+                        language + " updates a different field while unloaded: " + field + Environment.NewLine + code);
+                    Assert.IsFalse(code.Contains(field + "Set"),
+                        language + " added a visual-state validity flag to an x:Load binding:" + Environment.NewLine + code);
+                }
+                Assert.AreEqual(2, savedFields.Distinct(StringComparer.Ordinal).Count(),
+                    language + " aliases the two owners when saving target values:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_NamedStateTriggerAsBindingSource_KeepsBindingSourceUpdates_CSharp()
+        {
+            // A named visual state element used as a binding source, also from a template scope,
+            // keeps the plain update path; only x:Load sources queue updates for when they load.
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger x:Name='trigger' IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp,
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/>" +
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/></DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+            Assert.IsFalse(code.Contains("UnloadableBindingSourcesToUpdate"),
+                "Generated code queues updates for a visual state element:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_ConvertsOncePerUpdate_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Converter={StaticResource conv}}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+
+            // The kept value is what gets set, so the converter runs once per update.
+            Assert.AreEqual(1, Regex.Matches(code, @"\.Convert\(").Count,
+                "The converter is not called exactly once:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "The setter does not use the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_ConvertsOncePerUpdate_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Converter={StaticResource conv}}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CppWinRT);
+
+            Assert.AreEqual(1, Regex.Matches(code, @"\.Convert\(").Count,
+                "The converter is not called exactly once:" + Environment.NewLine + code);
+        }
+
+        private const string StateTriggerOnly =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>";
+
+        // Visual state content can be connected before the bindings' initial update (the visual state
+        // manager creates a control root's triggers while the page loads), so the kept value, which is
+        // still the default then, must only be applied once the bindings are initialized.
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CSharp()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CSharp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null && this\.hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CppWinRT);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \((?<obj>obj\d+) && hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, (?:bool\()?\k<obj>IsActiveDeferredValue\)?\);\s*\}\s*\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_VisualBasic()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.VisualBasic);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"Me\.(?<obj>obj\d+)IsActiveDeferredValue = [^\r\n]+\s*Me\.hasDeferredValue_\k<obj>_IsActive = True\s*If Me\.\k<obj> IsNot Nothing Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)"),
+                "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"If Me\.initialized Then\s*(If isobj\d+IsActiveDisabled = False Then\s*)?If Me\.(?<obj>obj\d+) IsNot Nothing AndAlso Me\.hasDeferredValue_\k<obj>_IsActive Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*(End If\s*)?End If"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CppCX()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.Cpp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"this->(?<obj>obj\d+)IsActiveDeferredValue = [^;\r\n]+;\s*this->hasDeferredValue_\k<obj>_IsActive = true;\s*if \(this->\k<obj> != nullptr\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);"),
+                "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this->IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*(if \(!isobj\d+IsActiveDisabled\)\s*\{\s*)?if \(this->(?<obj>obj\d+) != nullptr && this->hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*(\}\s*)?\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        // Review case: an AdaptiveTrigger on a control root connects while the page loads, before the
+        // bindings are initialized; writing the kept default (0) there would activate its state early.
+        [TestMethod]
+        public void CodeGenerator_AdaptiveTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth='{x:Bind Double3dot0}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null && this\.hasDeferredValue_\k<obj>_MinWindowWidth\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept MinWindowWidth before the bindings are initialized:" + Environment.NewLine + code);
+            // The initial update still sets the bound value on the trigger once it exists.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"this\.(?<obj>obj\d+)MinWindowWidthDeferredValue = [^;\r\n]+;\s*this\.hasDeferredValue_\k<obj>_MinWindowWidth = true;\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);"),
+                "The initial update does not set the bound MinWindowWidth:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Mode=TwoWay}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+
+            Match keptValue = Regex.Match(code, @"this\.(?<field>obj\d+IsActiveDeferredValue) = obj;");
+            Assert.IsTrue(keptValue.Success,
+                "The visual state binding has no kept value:" + Environment.NewLine + code);
+            Match reverseUpdate = MethodBody(code, @"^UpdateTwoWay_\d+_IsActive$");
+            Assert.IsTrue(reverseUpdate.Success && Regex.IsMatch(reverseUpdate.Groups["body"].Value, @"\.BoolProperty\s*="),
+                "The trigger has no TwoWay source update:" + Environment.NewLine + code);
+
+            // BoolProperty has no change notification. After a target-side edit, a recreated
+            // trigger must not receive the older value saved by the last source-side update.
+            Assert.IsTrue(Regex.IsMatch(reverseUpdate.Groups["body"].Value,
+                @"this\." + Regex.Escape(keptValue.Groups["field"].Value) + @"\s*="),
+                "The TwoWay target update does not refresh the kept value replayed when the trigger reconnects:" +
+                Environment.NewLine + code);
+        }
+
+        private const string TwoWayStateTrigger =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Mode=TwoWay}'/></VisualState.StateTriggers>";
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateAnimationBinding_UnresolvedPathDoesNotReplayDefault_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Storyboard><Storyboard><DoubleAnimation Storyboard.TargetName='label' " +
+                "Storyboard.TargetProperty='Opacity' SpeedRatio='{x:Bind SomeButton.Width, Mode=OneWay}'/>" +
+                "</Storyboard></VisualState.Storyboard>", CodeGenLanguage.CSharp);
+
+            var replays = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<InvocationExpressionSyntax>()
+                .Where(call => call.Expression is MemberAccessExpressionSyntax setter &&
+                    setter.Expression.ToString() == "XamlBindingSetters" &&
+                    setter.Name.Identifier.ValueText.EndsWith("_SpeedRatio", StringComparison.Ordinal) &&
+                    call.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault()?.Identifier.ValueText == "Connect")
+                .ToList();
+            Assert.AreEqual(1, replays.Count,
+                "Expected one SpeedRatio replay in Connect:" + Environment.NewLine + code);
+
+            InvocationExpressionSyntax replay = replays[0];
+            ExpressionSyntax initialized = SyntaxFactory.ParseExpression("this.initialized");
+            ExpressionSyntax targetExists = SyntaxFactory.BinaryExpression(
+                SyntaxKind.NotEqualsExpression, replay.ArgumentList.Arguments[0].Expression,
+                SyntaxFactory.LiteralExpression(SyntaxKind.NullLiteralExpression));
+
+            // SomeButton is null and there is no FallbackValue: Update completes without ever
+            // assigning the kept field. A later-created animation must retain SpeedRatio=1, not
+            // receive the field's default(double)=0, which Timeline::SetValue rejects.
+            Assert.IsTrue(replay.Ancestors().OfType<IfStatementSyntax>().Any(guard =>
+                !SyntaxFactory.AreEquivalent(guard.Condition, initialized) &&
+                !SyntaxFactory.AreEquivalent(guard.Condition, targetExists)),
+                "Connect must check that this binding produced a value; initialized and a non-null " +
+                "animation do not establish that SomeButton.Width resolved:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBinding_RecycledTemplateDoesNotReplayPreviousItem_CSharp()
+        {
+            string code = GenerateVisualStatePage("", CodeGenLanguage.CSharp,
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<UserControl><Grid><VisualStateManager.VisualStateGroups><VisualStateGroup><VisualState>" +
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind SomeButton.IsEnabled, Mode=OneWay}'/>" +
+                "</VisualState.StateTriggers></VisualState></VisualStateGroup></VisualStateManager.VisualStateGroups>" +
+                "</Grid></UserControl></DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+            var flags = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<VariableDeclaratorSyntax>()
+                .Where(variable => Regex.IsMatch(variable.Identifier.ValueText, @"^hasDeferredValue_obj\d+_IsActive$"))
+                .ToList();
+            Assert.AreEqual(1, flags.Count,
+                "Expected one per-binding replay-validity flag:" + Environment.NewLine + code);
+            string flag = flags[0].Identifier.ValueText;
+            ClassDeclarationSyntax bindings = flags[0].Ancestors().OfType<ClassDeclarationSyntax>().First();
+            var lifecycleMethods = bindings.Members.OfType<MethodDeclarationSyntax>()
+                .Where(method => method.Identifier.ValueText == "Recycle" ||
+                    method.Identifier.ValueText == "SetDataRoot")
+                .ToList();
+            Assert.AreEqual(2, lifecycleMethods.Count,
+                "Expected the DataTemplate's recycle and data-root replacement paths:" + Environment.NewLine + code);
+
+            // Item A produces true. Recycle, then bind item B whose SomeButton is null and has no
+            // fallback. If B's control re-entry recreates its trigger, A's true must not activate it;
+            // the new trigger should retain false, as main does when the unresolved path is skipped.
+            Assert.IsTrue(lifecycleMethods.SelectMany(method => method.DescendantNodes())
+                .OfType<AssignmentExpressionSyntax>().Any(assignment =>
+                    (assignment.Left is MemberAccessExpressionSyntax member &&
+                        member.Name.Identifier.ValueText == flag ||
+                     assignment.Left is IdentifierNameSyntax name && name.Identifier.ValueText == flag) &&
+                    assignment.Right.IsKind(SyntaxKind.FalseLiteralExpression)),
+                "Recycling or replacing the DataTemplate item must invalidate " + flag +
+                " before a new item's unresolved path can replay the previous item's value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_VisualBasic()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.VisualBasic);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"Private Sub UpdateTwoWay_(?<id>\d+)_IsActive\(\)\s*If Me\.initialized Then(?:(?!End Sub)[\s\S])*?" +
+                @"Me\.obj\k<id>IsActiveDeferredValue = [^\r\n]*IsActive[^\r\n]*\r?\n"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CppCX()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.Cpp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"// Update Two Way binding\s*" +
+                @"this->obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive[^;\r\n]*;"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.CppWinRT);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"// Update Two Way binding\s*" +
+                @"obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive\(\)[^;\r\n]*;"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateAttachedTwoWayBinding_KeepsTypedTargetValueAndReplayFlag_Cpp()
+        {
+            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<Border Canvas.Left='{x:Bind Double3dot0, Mode=TwoWay}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language);
+
+                Match keptField = Regex.Match(code,
+                    @"(?:\bdouble|::default::float64)\s+(?<field>(?<obj>obj\d+)LeftDeferredValue)\s*(?:\{\s*\})?\s*;");
+                Assert.IsTrue(keptField.Success,
+                    language + " did not declare a double kept field:" + Environment.NewLine + code);
+                string field = Regex.Escape(keptField.Groups["field"].Value);
+                string obj = Regex.Escape(keptField.Groups["obj"].Value);
+                string flag = "hasDeferredValue_" + obj + "_Left";
+
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"\bbool\s+" + flag + @"\s*(?:=\s*false|\{\s*false\s*\})\s*;"),
+                    language + " did not initialize the kept-value flag to false:" + Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"// Update Two Way binding\s*(?:this->)?" + field +
+                    @"\s*=\s*(?:::)?(?:\w+::)*Canvas::GetLeft\((?:this->)?" + obj + @"(?:\.get\(\))?\);\s*" +
+                    @"(?:this->)?" + flag + @"\s*=\s*true;"),
+                    language + " did not keep the typed attached-property getter value and mark it set:" +
+                    Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"if\s*\([^\r\n]*\b" + flag + @"\s*\)\s*\{[^}]*" +
+                    @"(?:Set_Microsoft_UI_Xaml_Controls_Canvas_Left|SetTwoWay_\d+_\w+)\(\s*(?:(?:this->)?" + obj + @"(?:\.get\(\))?|targetObj)" +
+                    @"\s*,\s*(?:this->)?" + field + @"\s*\);"),
+                    language + " did not guard the attached-property Connect replay with its kept-value flag:" +
+                    Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredVisualStateContentAndOrdinaryTemplate_PreserveMainCacheContract_AllLanguages()
+        {
+            foreach (CodeGenLanguage language in new[]
+                { CodeGenLanguage.CSharp, CodeGenLanguage.VisualBasic, CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<TextBox x:Name='deferredText' x:Load='False' Text='{x:Bind StringProperty, Mode=TwoWay}' " +
+                    "AutomationProperties.Name='{x:Bind StringProperty}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language,
+                    "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                    "<TextBlock Text='{x:Bind StringProperty}'/>" +
+                    "</DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+                Assert.IsFalse(Regex.IsMatch(code, @"(?m)^(?![ \t]*bool\b)[^\r\n]*\bhasDeferredValue_\w+\s*=\s*(?:false|False)\b"),
+                    language + " resets x:Load has-value flags (only visual state content does that on Recycle):" +
+                    Environment.NewLine + code);
+                Assert.IsTrue(code.Contains("Recycle("),
+                    language + " did not generate the ordinary template's recycle path:" + Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code, @"\bobj\d+NameDeferredValue\b"),
+                    language + " changed the non-colliding attached property's main kept-field name:" +
+                    Environment.NewLine + code);
+
+                // x:Load keeps main's (#13092) contract, even inside a visual state: store the value and its flag, then set it.
+                string mainUpdate =
+                    @"(?:this\.|this->|Me\.)?(?<obj>obj\d+)TextDeferredValue\s*=\s*obj;?\s*" +
+                    @"(?:this\.|this->|Me\.)?hasDeferredValue_\k<obj>_Text\s*=\s*(?:true|True);?";
+                Assert.IsTrue(Regex.IsMatch(code, mainUpdate),
+                    language + " changed the main x:Load cache update or kept-field name:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredTwoWayBinding_KeepsMainReverseUpdate_CSharp()
+        {
+            // x:Load elements save the target value when they unload; their TwoWay update is unchanged.
+            string code = GenerateVisualStatePage("", CodeGenLanguage.CSharp,
+                "<ToggleSwitch x:Name='toggle' x:Load='False' IsOn='{x:Bind BoolProperty, Mode=TwoWay}'/>");
+            Match reverseUpdate = MethodBody(code, @"^UpdateTwoWay_\d+_IsOn$");
+            Assert.IsTrue(reverseUpdate.Success && reverseUpdate.Groups["body"].Value.Contains(".BoolProperty = "),
+                "The toggle has no TwoWay source update:" + Environment.NewLine + code);
+            Assert.IsFalse(reverseUpdate.Groups["body"].Value.Contains("DeferredValue"),
+                "The x:Load TwoWay update changed:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code, @"this\.obj\d+IsOnDeferredValue = [^;\r\n]*\.IsOn;"),
+                "The x:Load disconnect no longer saves the target value:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.

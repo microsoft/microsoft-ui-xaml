@@ -299,7 +299,7 @@ namespace UnitTests
                 CodeGenLanguage.CppWinRT);
 
             AssertGenerated(code,
-                @"UnloadableBindingSourcesToUpdate\.push_back\(\[this\]\(\)\s*\{\s*" +
+                @"UpdateUnloadableBindingSource\(target,\s*\[this\]\(\)\s*\{\s*" +
                 @"[^;]*::winrt::get_self<[^>]+>\(GetDataRoot\(\)\)->helper\(\)");
             Assert.IsFalse(code.Contains("GetDataRoot().helper()"),
                 "Generated code reaches the named element through the projected page type:" + Environment.NewLine + code);

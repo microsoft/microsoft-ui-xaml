@@ -52,6 +52,7 @@ namespace LibManagedDll
         public string Value;
 
         public String StringProperty { get; set; }
+        public bool BoolProperty { get; set; }
         public String ReadOnlyStringProperty { get; }
         public String InitOnlyStringProperty { get; init; }
         public String PrivateSetStringProperty { get; private set; }
@@ -133,5 +134,30 @@ namespace LibManagedDll
                 RainbowAsString.Add(color.ToString(), color);
             }
         }
+    }
+}
+
+// Two attached-property owners with the same short type and property name in different namespaces.
+namespace LibManagedDll.Widgets
+{
+    public class StateHints : DependencyObject
+    {
+        private static readonly DependencyProperty _ModeProperty =
+            DependencyProperty.RegisterAttached("Mode", typeof(string), typeof(StateHints), new PropertyMetadata(null));
+        public static DependencyProperty ModeProperty { get { return _ModeProperty; } }
+        public static string GetMode(DependencyObject obj) { return (string)obj.GetValue(ModeProperty); }
+        public static void SetMode(DependencyObject obj, string value) { obj.SetValue(ModeProperty, value); }
+    }
+}
+
+namespace LibManagedDll.Themes
+{
+    public class StateHints : DependencyObject
+    {
+        private static readonly DependencyProperty _ModeProperty =
+            DependencyProperty.RegisterAttached("Mode", typeof(string), typeof(StateHints), new PropertyMetadata(null));
+        public static DependencyProperty ModeProperty { get { return _ModeProperty; } }
+        public static string GetMode(DependencyObject obj) { return (string)obj.GetValue(ModeProperty); }
+        public static void SetMode(DependencyObject obj, string value) { obj.SetValue(ModeProperty, value); }
     }
 }

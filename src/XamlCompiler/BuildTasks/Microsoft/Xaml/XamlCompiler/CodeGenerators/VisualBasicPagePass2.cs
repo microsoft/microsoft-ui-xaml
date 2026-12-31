@@ -1206,15 +1206,19 @@ this.Write("\r\n");
 
                      Output_ApiInformationCall_Pop(evt.ApiInformation, Indent.ThreeTabs); 
                  }
-                 if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
+                 if (element.CanBeInstantiatedLater && (element.IsLoadDeferred || element.BindUniverse == bindUniverse) && (element.HasBindAssignments || element.HasBoundEventAssignments))
                  {
                      // In Connect() we update non-load assignments first, 
+                     // Visual state content can connect before the initial update; its kept value is applied only after it.
+                     bool replayAfterInitialize = !element.IsLoadDeferred;
+                     if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                If Me.initialized Then\r\n"); PushIndent(); }
                      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
                      { 
                          PushIndent(Indent.TwoTabs); 
                          Output_Binding_SetValue_Non_Function_Call(ba, "Me." + ba.ObjectDeferredAssignmentCodeName.VBName(), false); 
                          PopIndent(); 
                      } 
+                     if (replayAfterInitialize) { PopIndent(); Write("                End If\r\n"); PopIndent(); }
                  }
                  foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { 
                      if (element.TwoWayBindAssignments.Any()) { 
@@ -1249,7 +1253,7 @@ this.Write(")\r\n                        End If\r\n");
 
                      } 
                  } 
-                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                        Me.UpdateUnloadableBindingSource(target, new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 
@@ -1593,6 +1597,7 @@ this.Write(".IDataTemplateComponent.Recycle\r\n");
 this.Write("                Me.bindingsTracking.ReleaseAllListeners()\r\n");
 
              }
+             foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("                Me." + keptBinding.ObjectDeferredAssignmentIsSetCodeName.VBName() + " = False\r\n"); }
  foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
  { 
      foreach(PhaseAssignment phase in kvp.Value) 
@@ -2716,6 +2721,19 @@ this.Write(" Then\r\n                            Return\r\n                     
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
 
 this.Write(".TargetValue = currentTargetValue\r\n                    End If\r\n");
+
+             } 
+         if (ba.HasVisualStateKeptValue) { 
+this.Write("                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write("\r\n");
+             Write("                    Me." + ba.ObjectDeferredAssignmentIsSetCodeName.VBName() + " = True\r\n");
 
          } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
