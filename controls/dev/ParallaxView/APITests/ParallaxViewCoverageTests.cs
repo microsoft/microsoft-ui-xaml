@@ -56,13 +56,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 new ArrangeCase("Center/Center, no shift", 0, 0, HorizontalAlignment.Center, VerticalAlignment.Center, 150, new Rect(25, 20, 150, 60), new Size(150, 60)),
                 new ArrangeCase("Right/Bottom, no shift", 0, 0, HorizontalAlignment.Right, VerticalAlignment.Bottom, 150, new Rect(50, 40, 150, 60), new Size(150, 60)),
-                new ArrangeCase("Stretch/Stretch smaller child, no shift", 0, 0, HorizontalAlignment.Stretch, VerticalAlignment.Stretch, 150, new Rect(25, 20, 150, 60), new Size(150, 60)),
+                new ArrangeCase("Stretch/Stretch smaller child, no shift, fills the ParallaxView", 0, 0, HorizontalAlignment.Stretch, VerticalAlignment.Stretch, 150, new Rect(0, 0, 200, 100), new Size(200, 100)),
                 new ArrangeCase("Stretch/Stretch, HorizontalShift=100 stretches the height by the width ratio", 100, 0, HorizontalAlignment.Stretch, VerticalAlignment.Stretch, 150, new Rect(0, 0, 300, 120), new Size(300, 120)),
                 new ArrangeCase("Center/Center, HorizontalShift=100", 100, 0, HorizontalAlignment.Center, VerticalAlignment.Center, 150, new Rect(-50, 20, 300, 60), new Size(150, 60)),
                 new ArrangeCase("Right/Top, HorizontalShift=-100", -100, 0, HorizontalAlignment.Right, VerticalAlignment.Top, 150, new Rect(-100, 0, 300, 60), new Size(150, 60)),
                 new ArrangeCase("Right/Bottom, VerticalShift=50", 0, 50, HorizontalAlignment.Right, VerticalAlignment.Bottom, 150, new Rect(50, -50, 150, 150), new Size(150, 60)),
                 new ArrangeCase("Stretch/Center, VerticalShift=-50 stretches the width by the height ratio", 0, -50, HorizontalAlignment.Stretch, VerticalAlignment.Center, 150, new Rect(0, -25, 375, 150), new Size(375, 60)),
-                new ArrangeCase("Stretch/Stretch zero-width child, HorizontalShift=100 keeps the height", 100, 0, HorizontalAlignment.Stretch, VerticalAlignment.Stretch, 0, new Rect(0, 20, 300, 60), new Size(300, 60)),
+                new ArrangeCase("Stretch/Stretch zero-width child, HorizontalShift=100 fills the height", 100, 0, HorizontalAlignment.Stretch, VerticalAlignment.Stretch, 0, new Rect(0, 0, 300, 100), new Size(300, 100)),
             };
 
             try
@@ -123,6 +123,115 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         VerifyRect(new Rect(0, 0, 200, 100), clipRect, arrangeCase.Name + ": ParallaxView clip matches its own arrange size");
                     }
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [Description("A Stretch child narrower than a vertically parallaxing ParallaxView fills its width, and keeps filling it without moving sideways when HorizontalShift goes back to 0.")]
+        public void VerifyStretchChildFillsWidthWithoutHorizontalShift()
+        {
+            ParallaxView parallaxView = null;
+            Border child = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    child = CreateStretchChild(100, 250);
+                    parallaxView = CreateParallaxView(600, 200, 0, 50, child);
+                });
+
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 600, 250), "HorizontalShift=0");
+
+                // HorizontalShift also scales the stretched height by the width ratio 720 / 100.
+                RunOnUIThread.Execute(() => parallaxView.HorizontalShift = 120);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 720, 1800), "HorizontalShift=120");
+
+                RunOnUIThread.Execute(() => parallaxView.HorizontalShift = 0);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 600, 250), "HorizontalShift back to 0");
+
+                // Changing Child alignment at runtime without resizing ParallaxView must re-arrange the child.
+                RunOnUIThread.Execute(() => child.HorizontalAlignment = HorizontalAlignment.Left);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 100, 250), "Runtime HorizontalAlignment=Left");
+
+                RunOnUIThread.Execute(() => child.HorizontalAlignment = HorizontalAlignment.Stretch);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 600, 250), "Runtime HorizontalAlignment back to Stretch");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [Description("A Stretch child shorter than a horizontally parallaxing ParallaxView fills its height.")]
+        public void VerifyStretchChildFillsHeightWithoutVerticalShift()
+        {
+            ParallaxView parallaxView = null;
+            Border child = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    child = CreateStretchChild(250, 100);
+                    parallaxView = CreateParallaxView(200, 600, 50, 0, child);
+                });
+
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 250, 600), "VerticalShift=0");
+
+                // Changing Child alignment at runtime without resizing ParallaxView must re-arrange the child.
+                RunOnUIThread.Execute(() => child.VerticalAlignment = VerticalAlignment.Top);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 250, 100), "Runtime VerticalAlignment=Top");
+
+                RunOnUIThread.Execute(() => child.VerticalAlignment = VerticalAlignment.Stretch);
+                VerifyArrange(parallaxView, child, new Rect(0, 0, 250, 600), "Runtime VerticalAlignment back to Stretch");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [Description("A child that is not stretched keeps its size, and a stretched child respects Width/Height and MaxWidth/MaxHeight limits.")]
+        public void VerifyAlignedOrSizeConstrainedChildIsNotStretched()
+        {
+            var cases = new (string Name, Action<Border> Setup, Rect ExpectedBounds)[]
+            {
+                ("Left/Top", child => { child.HorizontalAlignment = HorizontalAlignment.Left; child.VerticalAlignment = VerticalAlignment.Top; }, new Rect(0, 0, 100, 60)),
+                ("Center/Center", child => { child.HorizontalAlignment = HorizontalAlignment.Center; child.VerticalAlignment = VerticalAlignment.Center; }, new Rect(250, 70, 100, 60)),
+                ("Stretch with Width and Height", child => { child.Width = 150; child.Height = 80; }, new Rect(225, 60, 150, 80)),
+                ("Stretch with MaxWidth and MaxHeight", child => { child.MaxWidth = 120; child.MaxHeight = 70; }, new Rect(240, 65, 120, 70)),
+            };
+
+            try
+            {
+                foreach (var testCase in cases)
+                {
+                    ParallaxView parallaxView = null;
+                    Border child = null;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        child = CreateStretchChild(100, 60);
+                        testCase.Setup(child);
+                        parallaxView = CreateParallaxView(600, 200, 0, 0, child);
+                    });
+
+                    Rect bounds = Rect.Empty;
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Content = parallaxView;
+                        parallaxView.UpdateLayout();
+                        bounds = child.TransformToVisual(parallaxView).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+                    });
+                    VerifyRect(testCase.ExpectedBounds, bounds, testCase.Name + ": child bounds");
                 }
             }
             finally
@@ -1137,6 +1246,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public double InnerWidth { get; }
             public Rect ExpectedSlot { get; }
             public Size ExpectedActualSize { get; }
+        }
+
+        // Layout rounding is turned off so that the expected sizes hold at any display scale.
+        private static Border CreateStretchChild(double contentWidth, double contentHeight)
+        {
+            return new Border
+            {
+                UseLayoutRounding = false,
+                Child = new Rectangle { Width = contentWidth, Height = contentHeight, UseLayoutRounding = false },
+            };
+        }
+
+        private static ParallaxView CreateParallaxView(double width, double height, double horizontalShift, double verticalShift, UIElement child)
+        {
+            return new ParallaxView
+            {
+                Width = width,
+                Height = height,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                UseLayoutRounding = false,
+                HorizontalShift = horizontalShift,
+                VerticalShift = verticalShift,
+                Child = child,
+            };
+        }
+
+        private void VerifyArrange(ParallaxView parallaxView, FrameworkElement child, Rect expectedSlot, string step)
+        {
+            Rect slot = Rect.Empty;
+            Size actualSize = Size.Empty;
+            RunOnUIThread.Execute(() =>
+            {
+                if (!object.ReferenceEquals(Content, parallaxView))
+                {
+                    Content = parallaxView;
+                }
+                parallaxView.UpdateLayout();
+                slot = LayoutInformation.GetLayoutSlot(child);
+                actualSize = new Size(child.ActualWidth, child.ActualHeight);
+            });
+            VerifyRect(expectedSlot, slot, step + ": child layout slot");
+            VerifyClose(expectedSlot.Width, actualSize.Width, c_layoutTolerance, step + ": child ActualWidth");
+            VerifyClose(expectedSlot.Height, actualSize.Height, c_layoutTolerance, step + ": child ActualHeight");
         }
 
         private static StackPanel CreateRoot(params UIElement[] children)
