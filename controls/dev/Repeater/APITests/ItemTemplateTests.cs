@@ -763,6 +763,101 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             Verify.IsLessThan(Math.Abs(expected - actual), 1.0, string.Format("{0} Expected {1}, actual {2}.", message, expected, actual));
         }
 
+        // Scenario: set a DataTemplate as ItemTemplate before there are items, then add items.
+        // Expected: setting ItemTemplate and measuring without items never loads the template; once items exist,
+        //           each realized item loads the template exactly once.
+        // A failure means: ItemsRepeater builds (and throws away) an extra element when ItemTemplate is set, which
+        //                  costs a full template instantiation on the UI thread for every page that hosts a repeater.
+        [TestMethod]
+        public void ValidateDataTemplateNotLoadedUntilItemsAreRealized()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                int loadCount = 0;
+                var repeater = new ItemsRepeater() { VerticalAlignment = VerticalAlignment.Top };
+                repeater.ItemTemplate = new DataTemplate(() =>
+                {
+                    loadCount++;
+                    return new Border() { Height = 20, Width = 20 };
+                });
+                Verify.AreEqual(0, loadCount, "Setting ItemTemplate must not load the template.");
+
+                Content = repeater;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, loadCount, "Measuring without items must not load the template.");
+
+                const int numItems = 5;
+                repeater.ItemsSource = Enumerable.Range(0, numItems).ToList();
+                Content.UpdateLayout();
+
+                Verify.AreEqual(numItems, loadCount, "Each realized item loads the template once, with no discarded element.");
+                VerifyHeight(numItems * 20.0, repeater.ActualHeight, "All items are laid out.");
+                var elements = new HashSet<UIElement>();
+                for (int i = 0; i < numItems; i++)
+                {
+                    var element = repeater.TryGetElement(i);
+                    Verify.IsNotNull(element, string.Format("Element {0} should be realized.", i));
+                    Verify.IsTrue(elements.Add(element), string.Format("Element {0} should be distinct.", i));
+                }
+
+                // A replaced template that was never measured with items is never loaded.
+                int replacedLoadCount = 0;
+                int newLoadCount = 0;
+                repeater.ItemTemplate = new DataTemplate(() =>
+                {
+                    replacedLoadCount++;
+                    return new Border() { Height = 20, Width = 20 };
+                });
+                repeater.ItemTemplate = new DataTemplate(() =>
+                {
+                    newLoadCount++;
+                    return new Border() { Height = 30, Width = 20 };
+                });
+                Content.UpdateLayout();
+
+                Verify.AreEqual(0, replacedLoadCount, "A template replaced before layout is never loaded.");
+                Verify.AreEqual(numItems, newLoadCount, "The new template is loaded once per realized item.");
+                VerifyHeight(numItems * 30.0, repeater.ActualHeight, "Items use the new template.");
+            });
+        }
+
+        // Scenario: an empty DataTemplate is set while the repeater has no items, then items are added.
+        // Expected: the repeater still requests no space once items arrive; switching to a non-empty template lays
+        //           them out.
+        // A failure means: the deferred empty-template check is skipped when items arrive after the template, so
+        //                  every item would be realized as a zero-size placeholder.
+        [TestMethod]
+        public void ValidateNoSizeWhenEmptyDataTemplateSetBeforeItems()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var data = new ObservableCollection<int>();
+                var repeater = new ItemsRepeater()
+                {
+                    ItemTemplate = (DataTemplate)XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' />"),
+                    ItemsSource = data,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+                Verify.AreEqual(0.0, repeater.ActualHeight, "No items: no height.");
+
+                for (int i = 0; i < 10; i++)
+                {
+                    data.Add(i);
+                }
+                Content.UpdateLayout();
+
+                Verify.AreEqual(0.0, repeater.DesiredSize.Height, "Empty DataTemplate with items: no height requested.");
+                Verify.AreEqual(0.0, repeater.ActualHeight, "Empty DataTemplate with items: no height rendered.");
+                Verify.AreEqual(0, VisualTreeHelper.GetChildrenCount(repeater), "Empty DataTemplate: no elements realized.");
+
+                repeater.ItemTemplate = (DataTemplate)XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Height='20' Width='20'/></DataTemplate>");
+                Content.UpdateLayout();
+                VerifyHeight(200.0, repeater.ActualHeight, "After switching to a non-empty template, items are laid out.");
+            });
+        }
+
         [TestMethod]
         public void ValidateCorrectSizeWhenEmptyDataTemplateInSelector()
         {

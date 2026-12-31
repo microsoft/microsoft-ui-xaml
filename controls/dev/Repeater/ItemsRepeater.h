@@ -14,6 +14,7 @@
 #include "ViewportManager.h"
 
 class VirtualizationInfo;
+class ItemTemplateWrapper;
 
 class ItemsRepeater :
     public ReferenceTracker<ItemsRepeater, DeriveFromPanelHelper_base, winrt::ItemsRepeater, winrt::IItemsRepeater2>,
@@ -141,6 +142,7 @@ private:
     void InvalidateArrangeForLayout(winrt::Layout const& sender, winrt::IInspectable const& args);
     void InvalidateChildrenMeasure();
     void EnsureDefaultLayoutState();
+    winrt::com_ptr<ItemTemplateWrapper> EnsureItemTemplateEmptyCheck();
 
     winrt::VirtualizingLayoutContext GetLayoutContext();
     bool IsProcessingCollectionChange() const { return m_processingItemsSourceChange != nullptr; }
@@ -197,6 +199,8 @@ private:
     // See: https://github.com/microsoft/microsoft-ui-xaml/issues/776
     // Solution: Have flag that is only true when DataTemplate exists but it is empty.
     bool m_isItemTemplateEmpty{ false };
+    // True while the current ItemTemplate is a DataTemplate whose emptiness has not been checked yet.
+    bool m_isItemTemplateEmptyCheckPending{ false };
 
     // Tracks whether OnLayoutChanged has already been called or not so that
     // EnsureDefaultLayoutState does not trigger a second call after the control's creation.
