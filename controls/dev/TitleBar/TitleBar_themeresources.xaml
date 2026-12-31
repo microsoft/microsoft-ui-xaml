@@ -53,7 +53,7 @@
       <ResourceDictionary x:Key="HighContrast">
         <StaticResource x:Key="TitleBarForegroundBrush" ResourceKey="SystemControlForegroundBaseHighBrush" />
         <StaticResource x:Key="TitleBarDeactivatedForegroundBrush" ResourceKey="SystemControlDisabledBaseMediumLowBrush" />
-        <StaticResource x:Key="TitleBarSubtitleForegroundBrush" ResourceKey="SystemControlHighlightAltBaseHighBrush" />
+        <StaticResource x:Key="TitleBarSubtitleForegroundBrush" ResourceKey="SystemControlForegroundBaseHighBrush" />
         <StaticResource x:Key="TitleBarSubtitleDeactivatedForegroundBrush" ResourceKey="SystemControlDisabledBaseMediumLowBrush" />
         <StaticResource x:Key="TitleBarBackButtonBackground" ResourceKey="SystemControlBackgroundBaseLowBrush" />
         <StaticResource x:Key="TitleBarBackButtonBackgroundPointerOver" ResourceKey="SystemControlHighlightListLowBrush" />
