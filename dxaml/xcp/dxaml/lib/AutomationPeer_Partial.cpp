@@ -730,7 +730,11 @@ IFACEMETHODIMP DirectUI::AutomationPeer::put_EventsSource(_In_ xaml_automation_p
     CDependencyObject* pCurrentAutomationPeer = NULL;
     CDependencyObject* pEventsSourceAutomationPeer = NULL;
 
-    SetPtrValue(m_tpEventsSource, value);
+    // Item peers set the same events source again on every children enumeration; keep the tracked reference then.
+    if (m_tpEventsSource != value)
+    {
+        SetPtrValue(m_tpEventsSource, value);
+    }
     pCurrentAutomationPeer = this->GetHandle();
     if(m_tpEventsSource)
     {

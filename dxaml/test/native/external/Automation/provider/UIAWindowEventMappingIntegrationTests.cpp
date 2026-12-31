@@ -398,6 +398,131 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(sawNotification);
     }
 
+    void UIAWindowEventMappingIntegrationTests::VerifyNotificationEventsFollowReassignedEventsSource()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ proxy = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_automation_peers::AutomationPeer^ proxyPeer = nullptr;
+        xaml_automation_peers::AutomationPeer^ targetPeer = nullptr;
+        wrl::ComPtr<IUIAutomation> automation;
+        auto handler = RecordingUiaEventHandler::Create();
+
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                if (automation)
+                {
+                    automation->RemoveAllEventHandlers();
+                }
+                automation = nullptr;
+            });
+            RunOnUIThread([&]()
+            {
+                targetPeer = nullptr;
+                proxyPeer = nullptr;
+                proxy = nullptr;
+                target = nullptr;
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            proxy = ref new xaml_controls::Button();
+            proxy->Content = L"Proxy";
+            xaml_automation::AutomationProperties::SetAutomationId(proxy, L"ProxySource");
+            target = ref new xaml_controls::Button();
+            target->Content = L"Target";
+            xaml_automation::AutomationProperties::SetAutomationId(target, L"RealTarget");
+            panel->Children->Append(proxy);
+            panel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool subscribed = false;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            auto cacheRequest = CreateAutomationIdCacheRequest(automation.Get());
+            wrl::ComPtr<IUIAutomation3> automation3;
+            wrl::ComPtr<IUIAutomation5> automation5;
+            VERIFY_SUCCEEDED(automation.As(&automation3));
+            VERIFY_SUCCEEDED(automation.As(&automation5));
+            if (!automation3 || !automation5)
+            {
+                return;
+            }
+            // The TextEdit subscription is only used to tell when the provider knows about the subscriptions.
+            VERIFY_SUCCEEDED(automation3->AddTextEditTextChangedEventHandler(host.Get(), TreeScope_Subtree, TextEditChangeType_AutoCorrect, cacheRequest.Get(), handler.Get()));
+            VERIFY_SUCCEEDED(automation5->AddNotificationEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get()));
+            subscribed = true;
+        });
+        if (!subscribed)
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool listening = false;
+        const auto deadline = std::chrono::steady_clock::now() + c_listenerTimeout;
+        while (!listening && std::chrono::steady_clock::now() < deadline)
+        {
+            RunOnUIThread([&]() { listening = xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::TextEditTextChanged); });
+            if (!listening)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+        }
+        VERIFY_IS_TRUE(listening);
+
+        // Sets the events source of the proxy peer (twice, as item peers do on every children enumeration), raises a
+        // notification on the proxy peer and returns the AutomationId of the element UIA reports it for.
+        auto raiseWithEventsSource = [&](bool useTarget, const wchar_t* displayString)
+        {
+            bool getterMatches = false;
+            RunOnUIThread([&]()
+            {
+                proxyPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(proxy);
+                targetPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(target);
+                auto source = useTarget ? targetPeer : nullptr;
+                proxyPeer->EventsSource = source;
+                proxyPeer->EventsSource = source;
+                getterMatches = source ? AreSameObject(proxyPeer->EventsSource, source) : proxyPeer->EventsSource == nullptr;
+                proxyPeer->RaiseNotificationEvent(
+                    xaml_automation_peers::AutomationNotificationKind::ActionCompleted,
+                    xaml_automation_peers::AutomationNotificationProcessing::All,
+                    ref new Platform::String(displayString),
+                    L"EventsSourceActivity");
+            });
+            VERIFY_IS_TRUE(getterMatches);
+
+            std::wstring sender;
+            const bool received = handler->WaitFor([&](const std::vector<UiaEventRecord>& records)
+            {
+                for (const auto& record : records)
+                {
+                    if (record.kind == UiaEventKind::Notification && record.text == displayString)
+                    {
+                        sender = record.senderAutomationId;
+                        return true;
+                    }
+                }
+                return false;
+            }, c_eventTimeout);
+            VERIFY_IS_TRUE(received);
+            LOG_OUTPUT(L"Notification \"%s\" reported for \"%s\".", displayString, sender.c_str());
+            return sender;
+        };
+
+        VerifyTextEquals(L"RealTarget", raiseWithEventsSource(true, L"First"));
+        VerifyTextEquals(L"ProxySource", raiseWithEventsSource(false, L"Cleared"));
+        VerifyTextEquals(L"RealTarget", raiseWithEventsSource(true, L"Restored"));
+    }
+
     void UIAWindowEventMappingIntegrationTests::VerifyFocusChangedRaisedOnWindowForPageWithoutFocusableElement()
     {
         TestCleanupWrapper cleanup;

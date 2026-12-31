@@ -32,6 +32,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that TextEdit TextChanged and Notification events raised on a peer with an EventsSource are reported for the EventsSource element, and that the TextEdit TextChanged subscription is reported by ListenerExists.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyNotificationEventsFollowReassignedEventsSource)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting the same EventsSource twice keeps it (getter and the element notification events are reported for), that clearing it reports events for the raising element again, and that setting it again restores it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyFocusChangedRaisedOnWindowForPageWithoutFocusableElement)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that loading a Page without a focusable element raises a UIA focus-changed event on the XAML window when a focus listener exists.")
         END_TEST_METHOD()
