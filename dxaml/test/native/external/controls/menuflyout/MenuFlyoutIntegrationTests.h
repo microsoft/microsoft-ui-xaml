@@ -519,6 +519,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateOffsetsDefaultsDependencyPropertyAndXaml)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout HorizontalOffset and VerticalOffset defaults, DependencyProperty access, ClearValue, and XAML attributes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateOffsetsShiftShowAtAndLiveUpdate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout HorizontalOffset and VerticalOffset shift ShowAt(element) and ShowAt(element, point), support live updates while open, and guard non-finite values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateOffsetsRespectFlowDirectionAndClamping)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout HorizontalOffset and VerticalOffset respect RightToLeft FlowDirection and screen-edge clamping.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateOffsetsLiveUpdateClosesOpenSubMenu)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that updating MenuFlyout HorizontalOffset or VerticalOffset while a submenu is open closes the submenu and repositions the root MenuFlyout.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSplitMenuItemSubMenuItemStyleTypeCompatibility)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SubMenuItemStyle handles type compatibility correctly with different menu item types.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
