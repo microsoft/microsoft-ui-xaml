@@ -1725,7 +1725,14 @@ void RenderTargetBitmapTests::RasterizationScale()
     });
     wh->WaitForIdle();
 
+    // The alpha mask of the first ellipse is 50 * 0.1f wide, which is slightly more than 5. x87 keeps the excess and rounds
+    // the mask up to 6 pixels, with the last row and column empty. SSE rounds the product to exactly 5.0f, so the mask is
+    // 5 pixels. The masks look different when stretched, so 64-bit builds have their own masters.
+#if defined(_WIN64)
+    u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, L"64bit");
+#else
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
+#endif
 }
 
 //------------------------------------------------------------------------
