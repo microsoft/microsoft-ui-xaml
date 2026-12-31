@@ -94,6 +94,7 @@ using namespace DirectUI;
 #include "TextOptions.g.cpp"
 #include "ThemeResource.g.cpp"
 #include "Thickness.g.cpp"
+#include "ThumbButtonInfo.g.cpp"
 #include "TransitionRoot.g.cpp"
 #include "TriggerAction.g.cpp"
 #include "TriggerActionCollection.g.cpp"

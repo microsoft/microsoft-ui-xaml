@@ -554,6 +554,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Thickness
     { 140737488355331, 140737488355331 },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     { 255, 55 },
     // Microsoft.UI.Xaml.Controls.TimePickerSelectedValueChangedEventArgs

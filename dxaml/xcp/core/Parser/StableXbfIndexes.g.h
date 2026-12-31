@@ -1004,6 +1004,7 @@ namespace Parser
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        ThumbButtonInfo = 989,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3500,6 +3501,15 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ThumbButtonInfo_Command = 2492,
+        ThumbButtonInfo_CommandParameter = 2493,
+        ThumbButtonInfo_Description = 2494,
+        ThumbButtonInfo_DismissWhenClicked = 2495,
+        ThumbButtonInfo_ImageSource = 2496,
+        ThumbButtonInfo_IsBackgroundVisible = 2497,
+        ThumbButtonInfo_IsEnabled = 2498,
+        ThumbButtonInfo_IsInteractive = 2499,
+        ThumbButtonInfo_Visibility = 2500,
     };
 
     enum class StableEventIndex: UINT16
@@ -3846,9 +3856,10 @@ namespace Parser
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        ThumbButtonInfo_Click = 342,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
-    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::ThumbButtonInfo) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::ThumbButtonInfo_Visibility) + 1;
+    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::ThumbButtonInfo_Click) + 1;
 }

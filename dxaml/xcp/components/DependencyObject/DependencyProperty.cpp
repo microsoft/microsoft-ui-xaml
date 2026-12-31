@@ -1040,6 +1040,9 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->SetBool(TRUE);
         return S_OK;
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
+    case KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible:
+    case KnownPropertyIndex::ThumbButtonInfo_IsEnabled:
+    case KnownPropertyIndex::ThumbButtonInfo_IsInteractive:
         defaultValue->SetBool(TRUE);
         return S_OK;
     default:

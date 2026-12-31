@@ -967,6 +967,34 @@ namespace Microsoft.UI.Xaml
         String Message{ get; };
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass ThumbButtonInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        ThumbButtonInfo();
+        Microsoft.UI.Xaml.Visibility Visibility;
+        Boolean DismissWhenClicked;
+        Microsoft.UI.Xaml.Media.ImageSource ImageSource;
+        Boolean IsBackgroundVisible;
+        String Description;
+        Boolean IsEnabled;
+        Boolean IsInteractive;
+        Microsoft.UI.Xaml.Input.ICommand Command;
+        Object CommandParameter;
+        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.ThumbButtonInfo,Object> Click;
+        static Microsoft.UI.Xaml.DependencyProperty VisibilityProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty DismissWhenClickedProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty ImageSourceProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsBackgroundVisibleProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty DescriptionProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsEnabledProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsInteractiveProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty CommandProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty CommandParameterProperty{ get; };
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]

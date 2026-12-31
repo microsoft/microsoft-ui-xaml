@@ -1007,6 +1007,7 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::ThumbButtonInfo,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1281,6 +1282,7 @@ namespace Parser
         StableXbfTypeIndex::TextRangeAdapter,
         StableXbfTypeIndex::TextRangeProvider,
         StableXbfTypeIndex::Thickness,
+        StableXbfTypeIndex::ThumbButtonInfo,
         StableXbfTypeIndex::Timeline,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -4514,6 +4516,15 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::ThumbButtonInfo_Command,
+        KnownPropertyIndex::ThumbButtonInfo_CommandParameter,
+        KnownPropertyIndex::ThumbButtonInfo_Description,
+        KnownPropertyIndex::ThumbButtonInfo_DismissWhenClicked,
+        KnownPropertyIndex::ThumbButtonInfo_ImageSource,
+        KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible,
+        KnownPropertyIndex::ThumbButtonInfo_IsEnabled,
+        KnownPropertyIndex::ThumbButtonInfo_IsInteractive,
+        KnownPropertyIndex::ThumbButtonInfo_Visibility,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4886,6 +4897,15 @@ namespace Parser
         StableXbfPropertyIndex::Thickness_Left,
         StableXbfPropertyIndex::Thickness_Right,
         StableXbfPropertyIndex::Thickness_Top,
+        StableXbfPropertyIndex::ThumbButtonInfo_Command,
+        StableXbfPropertyIndex::ThumbButtonInfo_CommandParameter,
+        StableXbfPropertyIndex::ThumbButtonInfo_Description,
+        StableXbfPropertyIndex::ThumbButtonInfo_DismissWhenClicked,
+        StableXbfPropertyIndex::ThumbButtonInfo_ImageSource,
+        StableXbfPropertyIndex::ThumbButtonInfo_IsBackgroundVisible,
+        StableXbfPropertyIndex::ThumbButtonInfo_IsEnabled,
+        StableXbfPropertyIndex::ThumbButtonInfo_IsInteractive,
+        StableXbfPropertyIndex::ThumbButtonInfo_Visibility,
         StableXbfPropertyIndex::Timeline_AutoReverse,
         StableXbfPropertyIndex::Timeline_BeginTime,
         StableXbfPropertyIndex::Timeline_Duration,
@@ -6838,6 +6858,7 @@ namespace Parser
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
         KnownEventIndex::GroupDescription_PropertyChanged,
+        KnownEventIndex::ThumbButtonInfo_Click,
     };
 
     // Map known event indexes to stable event indexes
@@ -6870,6 +6891,7 @@ namespace Parser
         StableEventIndex::FrameworkElement_ActualThemeChanged,
         StableEventIndex::FrameworkElement_EffectiveViewportChanged,
         StableEventIndex::UnknownType_UnknownEvent,
+        StableEventIndex::ThumbButtonInfo_Click,
         StableEventIndex::UIElement_KeyUp,
         StableEventIndex::UIElement_KeyDown,
         StableEventIndex::UIElement_GotFocus,

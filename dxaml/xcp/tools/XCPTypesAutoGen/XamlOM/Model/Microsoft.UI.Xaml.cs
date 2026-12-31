@@ -3591,6 +3591,84 @@ namespace Microsoft.UI.Xaml
         }
     }
 
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "7c4f31b8-9e2a-4c6d-8b14-2f5a6d8e9c11")]
+    public sealed class ThumbButtonInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        public ThumbButtonInfo() { }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Visibility Visibility
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean DismissWhenClicked
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Media.ImageSource ImageSource
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsBackgroundVisible
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String Description
+        {
+            get;
+            set;
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsEnabled
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Boolean IsInteractive
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Input.ICommand Command
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Object CommandParameter
+        {
+            get;
+            set;
+        }
+
+        public event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.ThumbButtonInfo, Windows.Foundation.Object> Click;
+    }
+
     [CodeGen(partial: true)]
     [TypeTable(IsExcludedFromCore = true)]
     [Platform(typeof(PrivateApiContract), 1)]

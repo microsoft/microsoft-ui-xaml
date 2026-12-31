@@ -990,6 +990,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "TextRangeAdapter_Partial.h"
 #include "TextRangeProvider.g.h"
 #include "Thickness.g.h"
+#include "ThumbButtonInfo_Partial.h"
 #include "Timeline_Partial.h"
 #include "TimePickerSelectedValueChangedEventArgs.g.h"
 #include "TimePickerValueChangedEventArgs.g.h"
@@ -2837,6 +2838,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         &OnCoreCreateThickness, // Core constructor
         nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        &OnCoreCreateThumbButtonInfo, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::ThumbButtonInfo>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
@@ -9088,6 +9094,69 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Thickness.Top
     {
         reinterpret_cast<METHODPFN>(static_cast<std::uintptr_t>(static_cast<UINT16>(OFFSET(CThickness, m_thickness.top)))), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Command
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.CommandParameter
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Description
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.DismissWhenClicked
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.ImageSource
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsBackgroundVisible
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsEnabled
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsInteractive
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Visibility
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

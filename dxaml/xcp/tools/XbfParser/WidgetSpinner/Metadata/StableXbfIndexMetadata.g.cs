@@ -1007,6 +1007,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        ThumbButtonInfo = 989,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3505,15 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        ThumbButtonInfo_Command = 2492,
+        ThumbButtonInfo_CommandParameter = 2493,
+        ThumbButtonInfo_Description = 2494,
+        ThumbButtonInfo_DismissWhenClicked = 2495,
+        ThumbButtonInfo_ImageSource = 2496,
+        ThumbButtonInfo_IsBackgroundVisible = 2497,
+        ThumbButtonInfo_IsEnabled = 2498,
+        ThumbButtonInfo_IsInteractive = 2499,
+        ThumbButtonInfo_Visibility = 2500,
     }
 
     // Define the stable XBF event indices
@@ -3851,6 +3861,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        ThumbButtonInfo_Click = 342,
     }
 
     [Flags]
@@ -4068,6 +4079,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.TextRangeAdapter, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.Peers.TextRangeAdapter", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextRangeProvider, new XamlTypeInfo("MS.Internal.Automation.TextRangeProvider", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Thickness, new XamlTypeInfo("Microsoft.UI.Xaml.Thickness", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.ThumbButtonInfo, new XamlTypeInfo("Microsoft.UI.Xaml.ThumbButtonInfo", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Timeline, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Animation.Timeline", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TimeSpan, new XamlTypeInfo("Windows.Foundation.TimeSpan", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ToggleSwitchTemplateSettings, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Primitives.ToggleSwitchTemplateSettings", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
@@ -5132,6 +5144,15 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Thickness_Left, new XamlPropertyInfo("Microsoft.UI.Xaml.Thickness.Left", StableXbfTypeIndex.Double, StableXbfTypeIndex.Thickness, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Thickness_Right, new XamlPropertyInfo("Microsoft.UI.Xaml.Thickness.Right", StableXbfTypeIndex.Double, StableXbfTypeIndex.Thickness, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Thickness_Top, new XamlPropertyInfo("Microsoft.UI.Xaml.Thickness.Top", StableXbfTypeIndex.Double, StableXbfTypeIndex.Thickness, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_Command, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.Command", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_CommandParameter, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.CommandParameter", StableXbfTypeIndex.Object, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_Description, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.Description", StableXbfTypeIndex.String, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_DismissWhenClicked, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.DismissWhenClicked", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_ImageSource, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.ImageSource", StableXbfTypeIndex.ImageSource, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_IsBackgroundVisible, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.IsBackgroundVisible", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_IsEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.IsEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_IsInteractive, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.IsInteractive", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ThumbButtonInfo_Visibility, new XamlPropertyInfo("Microsoft.UI.Xaml.ThumbButtonInfo.Visibility", StableXbfTypeIndex.Visibility, StableXbfTypeIndex.ThumbButtonInfo, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Timeline_AutoReverse, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.Timeline.AutoReverse", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Timeline, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Timeline_BeginTime, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.Timeline.BeginTime", StableXbfTypeIndex.TimeSpan, StableXbfTypeIndex.Timeline, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.Timeline_Duration, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.Timeline.Duration", StableXbfTypeIndex.Duration, StableXbfTypeIndex.Timeline, XamlPropertyFlags.None) },

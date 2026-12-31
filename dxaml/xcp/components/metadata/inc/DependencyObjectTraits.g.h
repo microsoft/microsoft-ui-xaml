@@ -737,6 +737,12 @@ struct DependencyObjectTraits<CThickness>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::Thickness;
 };
+class CThumbButtonInfo;
+template<>
+struct DependencyObjectTraits<CThumbButtonInfo>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::ThumbButtonInfo;
+};
 class CTimeline;
 template<>
 struct DependencyObjectTraits<CTimeline>
