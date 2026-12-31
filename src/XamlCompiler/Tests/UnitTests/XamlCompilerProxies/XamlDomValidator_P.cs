@@ -16,6 +16,8 @@ namespace Win8Xaml.CompilerProxies
         static MethodInfo _isValidKeyIdentifierNameMethod;
         static MethodInfo _isValidIdentifierNameMethod;
         static PropertyInfo _isPass1Property;
+        static PropertyInfo _projectHasApplicationDefinitionProperty;
+        static PropertyInfo _isLibraryProperty;
         static PropertyInfo _errorsProperty;
         static PropertyInfo _warningsProperty;
         static PropertyInfo _targetPlatformMinVersionProperty;
@@ -32,9 +34,24 @@ namespace Win8Xaml.CompilerProxies
             _isValidIdentifierNameMethod = _xamlDomValidatorType.GetStaticMethod("IsValidIdentifierName", 1);
 
             _isPass1Property = _xamlDomValidatorType.GetProperty("IsPass1");
+            // Optional, so the tests also load a compiler built without them (the WMC1512 fix-revert run).
+            _projectHasApplicationDefinitionProperty = GetOptionalProperty("ProjectHasApplicationDefinition");
+            _isLibraryProperty = GetOptionalProperty("IsLibrary");
             _errorsProperty = _xamlDomValidatorType.GetProperty("Errors");
             _warningsProperty = _xamlDomValidatorType.GetProperty("Warnings");
             _targetPlatformMinVersionProperty = _xamlDomValidatorType.GetProperty("TargetPlatformMinVersion");
+        }
+
+        static PropertyInfo GetOptionalProperty(string name)
+        {
+            try
+            {
+                return _xamlDomValidatorType.GetProperty(name);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         public XamlDomValidator()
@@ -58,6 +75,18 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_isPass1Property.GetValue(_instance, null); }
             set { _isPass1Property.SetValue(_instance, value); }
+        }
+
+        public bool ProjectHasApplicationDefinition
+        {
+            get { return (bool)(_projectHasApplicationDefinitionProperty?.GetValue(_instance, null) ?? false); }
+            set { _projectHasApplicationDefinitionProperty?.SetValue(_instance, value); }
+        }
+
+        public bool IsLibrary
+        {
+            get { return (bool)(_isLibraryProperty?.GetValue(_instance, null) ?? false); }
+            set { _isLibraryProperty?.SetValue(_instance, value); }
         }
 
         public Version TargetPlatformMinVersion

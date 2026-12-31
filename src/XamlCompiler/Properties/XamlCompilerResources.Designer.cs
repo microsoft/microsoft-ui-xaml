@@ -610,6 +610,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The root element of this XAML file is an Application (x:Class &apos;{0}&apos;), but the project has no ApplicationDefinition item, so the XAML compiler doesn&apos;t generate the app&apos;s entry point or XAML type information and the app fails at startup. Make this file the project&apos;s ApplicationDefinition item instead of a Page item. In .NET projects only App.xaml in the project folder is the ApplicationDefinition by default; for a file elsewhere, add &lt;ApplicationDefinition Include=&quot;path\to\this.xaml&quot; /&gt; and &lt;Page Remove=&quot;path\to\this.xaml&quot; /&gt; to the project file.
+        /// </summary>
+        internal static string XamlCompiler_ApplicationNotApplicationDefinition {
+            get {
+                return ResourceManager.GetString("XamlCompiler_ApplicationNotApplicationDefinition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The value &apos;{0}&apos; is an invalid value for &apos;{1}&apos; on object &apos;{2}&apos;.
         /// </summary>
         internal static string XamlCompiler_BadName {

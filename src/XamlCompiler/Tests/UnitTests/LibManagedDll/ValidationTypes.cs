@@ -170,4 +170,29 @@ namespace LibManagedDll
 
     public class CustomMarkupExtension : MarkupExtension
     {}
+
+    public class CustomApplicationBase : Microsoft.UI.Xaml.Application
+    {}
+
+    public class ApplicationWithMetadataProvider : Microsoft.UI.Xaml.Application, IXamlMetadataProvider
+    {
+        public IXamlType GetXamlType(Type type) { return null; }
+        public IXamlType GetXamlType(string fullName) { return null; }
+        public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
+    }
+
+    // A code-only app class that derives from an Application XAML class and supplies the metadata provider itself.
+    public class DerivedApplicationWithMetadataProvider : CustomApplicationBase, IXamlMetadataProvider
+    {
+        public IXamlType GetXamlType(Type type) { return null; }
+        public IXamlType GetXamlType(string fullName) { return null; }
+        public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
+    }
+
+    // An Application XAML class whose only derived class doesn't supply a metadata provider.
+    public class ApplicationBaseWithoutDerivedProvider : Microsoft.UI.Xaml.Application
+    {}
+
+    public class DerivedApplicationWithoutMetadataProvider : ApplicationBaseWithoutDerivedProvider
+    {}
 }

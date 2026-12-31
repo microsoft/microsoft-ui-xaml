@@ -162,6 +162,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         WMC1508 = 1508,
         WMC1509 = 1509,
         WMC1510 = 1510,
+        WMC1512 = 1512,
         WMC1513 = 1513,
 
         // Xaml Compiler Internal error and other missplaced errors
@@ -1135,6 +1136,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             : base(ErrorCode.WMC1508, domObject)
         {
             Message = ResourceUtilities.FormatString(XamlCompilerResources.XamlCompiler_XClassDerivesFromXClass, derivedClass, baseClass);
+        }
+    }
+
+    internal class XamlApplicationNotApplicationDefinitionWarning : XamlCompileWarning
+    {
+        public XamlApplicationNotApplicationDefinitionWarning(XamlDomObject domObject, string className)
+            : base(ErrorCode.WMC1512, domObject)
+        {
+            Message = ResourceUtilities.FormatString(XamlCompilerResources.XamlCompiler_ApplicationNotApplicationDefinition, className);
         }
     }
 
