@@ -1078,6 +1078,11 @@ this.Write("\r\n");
 
                              }
                          }                                   
+                         else if (uentry.IsDecimal)          
+                         {                                   
+this.Write("                userType.CreateFromStringMethod = Function(x) DirectCast(Global.System.Decimal.Parse(x, Global.System.Globalization.NumberStyles.Float, Global.System.Globalization.CultureInfo.InvariantCulture), Object)\r\n");
+
+                         }                                   
                          if(uentry.IsMarkupExtension)    
                          {                               
 this.Write("                userType.SetIsMarkupExtension()\r\n");

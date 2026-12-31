@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation.
+ Licensed under the MIT License. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="Microsoft.Build.CentralPackageVersions" Version="2.0.1" />
+  <Import Project="$(CommonFilesPath)ClassLibraryPreamble.cs.props" />
+
+  <!-- A C# WinUI library: the normal test build runs the XAML compiler's C# generators on it and compiles
+       the generated XamlTypeInfo.g.cs; CodegenTests.Codegen_CSharpDecimalProvider runs the built provider. -->
+  <PropertyGroup>
+    <RootNamespace>DecimalLibCS</RootNamespace>
+    <AssemblyName>DecimalLibCS</AssemblyName>
+  </PropertyGroup>
+
+</Project>

@@ -856,6 +856,10 @@ End Namespace
                 userType.CreateFromStringMethod = AddressOf <#=uentry.CreateFromStringMethod.ResolvedName.VBName()#>
 <#+                             }#>
 <#+                         }                                   #>
+<#+                         else if (uentry.IsDecimal)          #>
+<#+                         {                                   #>
+                userType.CreateFromStringMethod = Function(x) DirectCast(Global.System.Decimal.Parse(x, Global.System.Globalization.NumberStyles.Float, Global.System.Globalization.CultureInfo.InvariantCulture), Object)
+<#+                         }                                   #>
 <#+                         if(uentry.IsMarkupExtension)    #>
 <#+                         {                               #>
                 userType.SetIsMarkupExtension()

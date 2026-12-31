@@ -866,6 +866,10 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 #pragma warning restore 0612, 0618
 <#+                             }#>
 <#+                         }#>
+<#+                         else if (uentry.IsDecimal)#>
+<#+                         {#>
+                userType.CreateFromStringMethod = x => (global::System.Object)global::System.Decimal.Parse(x, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture);
+<#+                         }#>
 <#+                         foreach(InternalXamlUserMemberInfo mem in uentry.Members)   #>
 <#+                         {                                                           #>
                 userType.AddMemberName("<#=mem.Name#>");

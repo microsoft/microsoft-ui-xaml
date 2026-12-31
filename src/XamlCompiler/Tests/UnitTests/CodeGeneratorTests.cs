@@ -149,6 +149,67 @@ namespace UnitTests
             StringAssert.Contains(scrollPresenter.Groups["body"].Value, "userType.SetIsReturnTypeStub();");
         }
 
+        // GH #10776: DecimalProp='10.5' is created at runtime through the generated XamlUserType for
+        // System.Decimal, so that type needs a CreateFromString that returns a System.Decimal.
+        private const string DecimalHolderXaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <dll:DecimalHolder DecimalProp='10.5' NullableDecimalProp='-1e2' />
+</Page>";
+
+        private string GenerateDecimalHolderTypeInfo(CodeGenLanguage language)
+        {
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(DecimalHolderXaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "DecimalCreateFromString");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                language);
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpDecimalCreateFromString()
+        {
+            string code = GenerateDecimalHolderTypeInfo(CodeGenLanguage.CSharp);
+            Match decimalCase = Regex.Match(code, @"case \d+:\s*//\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)break;");
+            Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
+            Match nullableCase = Regex.Match(code, @"case \d+:\s*//[^\r\n]*`1<[^\r\n]*Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)break;");
+            Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""));");
+
+            // The generated C# provider is compiled in the DecimalLibCS regression project and run by
+            // CodegenTests.Codegen_CSharpDecimalProvider; here only the generated branch is checked.
+            StringAssert.Contains(decimalCase.Groups["body"].Value,
+                "userType.CreateFromStringMethod = x => (global::System.Object)global::System.Decimal.Parse(x, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture);",
+                "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicDecimalCreateFromString()
+        {
+            string code = GenerateDecimalHolderTypeInfo(CodeGenLanguage.VisualBasic);
+            Match decimalCase = Regex.Match(code, @"Case \d+\s*'\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
+            Match nullableCase = Regex.Match(code, @"Case \d+\s*'[^\r\n]*`1<[^\r\n]*Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""))");
+
+            // The generated VB provider is compiled and checked in the DecimalLibVB regression project
+            // (CodegenTests.Codegen_VisualBasicDecimalProvider); here only the generated branch is checked.
+            StringAssert.Contains(decimalCase.Groups["body"].Value,
+                "userType.CreateFromStringMethod = Function(x) DirectCast(Global.System.Decimal.Parse(x, Global.System.Globalization.NumberStyles.Float, Global.System.Globalization.CultureInfo.InvariantCulture), Object)",
+                "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
+        }
+
         [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
