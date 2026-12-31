@@ -578,7 +578,8 @@ void RatingControl::ChangeRatingBy(double change, bool originatedFromMouse)
         }
         else
         {
-            ratingValue = InitialSetValue();
+            // Only an increase sets an unset rating. SetRatingTo(0) leaves it unset.
+            ratingValue = change > 0.0 ? InitialSetValue() : 0.0;
         }
 
         SetRatingTo(ratingValue, originatedFromMouse);
