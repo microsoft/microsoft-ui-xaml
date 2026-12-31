@@ -328,6 +328,96 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstHover)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip opens on the first mouse hover and that GetToolTip returns its text.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstKeyboardFocus)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip opens on the first keyboard focus.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstTouch)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip opens on the first touch.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipChangesAndClearsBeforeFirstInput)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates changing, clearing and replacing a text ToolTip before any input, and the DataContext it opens with.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipObjectIsAvailableToQueries)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the ToolTip object of a text ToolTip is available before any input and follows changes to the text.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipPreservesHelpText)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip doesn't change the owner's UI Automation HelpText.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipRespectsEarlierHandledPointer)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip doesn't open when a PointerEntered handler added before it marks the event handled.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipPrecedesLaterHandledPointer)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip opens when a PointerEntered handler added after it marks the event handled.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipClearsInsidePointerHandler)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates clearing a text ToolTip from a PointerEntered handler.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipCoexistsWithKeyboardAccelerator)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip, not the keyboard accelerator ToolTip, opens on an element with a keyboard accelerator.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipInControlTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates a text ToolTip set with a TemplateBinding inside a ControlTemplate.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipInPageWithDataContext)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates a text ToolTip declared in XAML under a DataContext: it opens on hover with that DataContext.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipInItemTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates a text ToolTip declared in an ItemTemplate: it opens on hover with the item as its DataContext.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipDoesNotKeepOwnerAlive)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip that never opened doesn't keep its owner alive.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipPreservesHandledDataContext)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip keeps its DataContext when the owner handles DataContextChanged.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipKeepsNullDataContextWhenPropagationHandled)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip set without a DataContext keeps a null DataContext when the owner handles DataContextChanged.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipKeepsDataContextWhenAncestorHandlesPropagation)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a text ToolTip keeps its DataContext when an ancestor handles DataContextChanged.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(XamlTextToolTipsAreCreatedOnFirstUse)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that text ToolTips declared in XAML on elements without a DataContext don't create ToolTip objects before they are needed, and still open.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         enum class InputMode
         {
@@ -339,6 +429,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
 
         static xaml_controls::Button^ SetupToolTipTest();
+        static xaml_controls::ToolTip^ FindOpenTextToolTip(xaml::UIElement^ owner);
+        static xaml_controls::ToolTip^ WaitForOpenTextToolTip(xaml::UIElement^ owner);
+        static void HoverTextToolTipOwner(xaml::FrameworkElement^ owner);
+        static void FocusTextToolTipWithKeyboard(xaml_controls::Button^ owner);
         xaml_controls::Button^ SetupOutOfWindowToolTipTest();
         xaml_controls::Button^ SetupScaledToolTipTest();
 

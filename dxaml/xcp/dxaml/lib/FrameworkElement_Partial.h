@@ -31,6 +31,7 @@ namespace DirectUI
             m_fIsDataContextBound(FALSE),
             m_isStyleSetFromItemsControl(FALSE),
             m_bHasOpenToolTip(FALSE),
+            m_hasDeferredToolTip(FALSE),
             m_bListenForUnloaded(FALSE),
             m_fIsAutomationPeerFactorySet(FALSE),
             m_pChainedGoToElementStateSourceControls(nullptr)
@@ -154,6 +155,19 @@ namespace DirectUI
 
         _Check_return_ HRESULT SetHasOpenToolTip(_In_ bool bHasOpenToolTip);
 
+        // Whether ToolTipService registered a text ToolTip for this element without creating its ToolTip object.
+        bool HasDeferredToolTip() const
+        {
+            return m_hasDeferredToolTip;
+        }
+
+        _Check_return_ HRESULT SetHasDeferredToolTip(_In_ bool hasDeferredToolTip)
+        {
+            IFC_RETURN(MarkHasState());
+            m_hasDeferredToolTip = hasDeferredToolTip;
+            return S_OK;
+        }
+
         XCP_FORCEINLINE void SetIsDataContextBound(_In_ BOOLEAN bIsDataContextBound)
         {
             VERIFYHR(MarkHasState());
@@ -266,6 +280,7 @@ namespace DirectUI
         BOOLEAN m_fIsDataContextBound : 1;
         BOOLEAN m_isStyleSetFromItemsControl : 1;
         BOOLEAN m_bHasOpenToolTip : 1;              // Whether an automatic ToolTip is currently opened with this Control as its owner.
+        BOOLEAN m_hasDeferredToolTip : 1;
         BOOLEAN m_bListenForUnloaded : 1;
         BOOLEAN m_fIsAutomationPeerFactorySet : 1;
 
