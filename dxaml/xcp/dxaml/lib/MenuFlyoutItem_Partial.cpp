@@ -201,24 +201,123 @@ MenuFlyoutItem::Invoke()
     // Execute command associated with the button
     IFC_RETURN(ExecuteCommand());
 
-    BOOLEAN shouldPreventDismissOnPointer;
+    BOOLEAN shouldPreventDismissOnPointer = FALSE;
     IFC_RETURN(get_PreventDismissOnPointer(&shouldPreventDismissOnPointer));
+
+    BOOLEAN staysOpenOnClick = FALSE;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (Feature_ExperimentalApi::IsEnabled())
+    {
+        IFC_RETURN(get_StaysOpenOnClick(&staysOpenOnClick));
+    }
+#endif
+
     if (!shouldPreventDismissOnPointer)
     {
-        // Close the MenuFlyout.
         IFC_RETURN(GetParentMenuFlyoutPresenter(&spParentMenuFlyoutPresenter));
         if (spParentMenuFlyoutPresenter)
         {
-            ctl::ComPtr<IMenu> owningMenu;
-
-            IFC_RETURN(spParentMenuFlyoutPresenter->get_OwningMenu(&owningMenu));
-            if (owningMenu)
+            if (staysOpenOnClick)
             {
-                // We need to make close all menu flyout sub items before we hide the parent menu flyout,
-                // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
-                // significant amount of time before closing the sub menu.
-                IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
-                IFC_RETURN(owningMenu->Close());
+                // Keep the current presenter and its ancestor menus open, but close any
+                // open child submenu (for example, a sibling MenuFlyoutSubItem that is still open).
+                ctl::ComPtr<IMenuPresenter> subPresenter;
+                IFC_RETURN(spParentMenuFlyoutPresenter->get_SubPresenter(&subPresenter));
+                if (subPresenter)
+                {
+                    // Preserve focus if it is already on this stay-open item (or a descendant such as
+                    // SplitMenuFlyoutItem's primary button) so closing the sibling submenu does not
+                    // move focus back to the sibling submenu owner.
+                    ctl::ComPtr<DependencyObject> focusedElement;
+                    IFC_RETURN(GetFocusedElement(&focusedElement));
+                    bool preserveFocus = false;
+                    xaml::FocusState previousFocusState = xaml::FocusState_Unfocused;
+                    if (focusedElement)
+                    {
+                        BOOLEAN isDescendant = FALSE;
+                        if (ctl::are_equal(focusedElement.Get(), this))
+                        {
+                            isDescendant = TRUE;
+                        }
+                        else
+                        {
+                            IFC_RETURN(IsAncestorOf(focusedElement.Get(), &isDescendant));
+                        }
+
+                        if (isDescendant)
+                        {
+                            preserveFocus = true;
+                            if (auto focusedUIElement = focusedElement.AsOrNull<xaml::IUIElement>())
+                            {
+                                IFC_RETURN(focusedUIElement.Cast<UIElement>()->get_FocusState(&previousFocusState));
+                            }
+                        }
+                    }
+
+                    // Collect open child submenu owners before closing so we can cancel any pending
+                    // hover-close timers (preventing duplicate collapse notifications later) and raise
+                    // ExpandCollapseState(Collapsed) once for each owner that actually closes.
+                    std::vector<ctl::ComPtr<ISubMenuOwner>> openSubMenuOwners;
+                    ctl::ComPtr<IMenuPresenter> currentSubPresenter = subPresenter;
+                    while (currentSubPresenter)
+                    {
+                        ctl::ComPtr<ISubMenuOwner> owner;
+                        IFC_RETURN(currentSubPresenter->get_Owner(&owner));
+                        if (owner)
+                        {
+                            BOOLEAN isSubMenuOpen = FALSE;
+                            IFC_RETURN(owner->get_IsSubMenuOpen(&isSubMenuOpen));
+                            if (isSubMenuOpen)
+                            {
+                                IFC_RETURN(owner->CancelCloseSubMenu());
+                                openSubMenuOwners.push_back(owner);
+                            }
+                        }
+
+                        ctl::ComPtr<IMenuPresenter> nextSubPresenter;
+                        IFC_RETURN(currentSubPresenter->get_SubPresenter(&nextSubPresenter));
+                        currentSubPresenter = nextSubPresenter;
+                    }
+
+                    IFC_RETURN(subPresenter->CloseSubMenu());
+
+                    for (auto it = openSubMenuOwners.rbegin(); it != openSubMenuOwners.rend(); ++it)
+                    {
+                        BOOLEAN isStillOpen = FALSE;
+                        IFC_RETURN((*it)->get_IsSubMenuOpen(&isStillOpen));
+                        if (!isStillOpen)
+                        {
+                            IFC_RETURN((*it)->RaiseAutomationPeerExpandCollapse(FALSE /* isOpen */));
+                        }
+                    }
+
+                    if (preserveFocus && IsInLiveTree())
+                    {
+                        BOOLEAN focusUpdated = FALSE;
+                        const auto restoreFocusState = previousFocusState != xaml::FocusState_Unfocused
+                            ? previousFocusState
+                            : xaml::FocusState_Programmatic;
+                        IFC_RETURN(DependencyObject::SetFocusedElement(
+                            focusedElement.Get(),
+                            restoreFocusState,
+                            FALSE /*animateIfBringIntoView*/,
+                            &focusUpdated));
+                    }
+                }
+            }
+            else
+            {
+                ctl::ComPtr<IMenu> owningMenu;
+
+                IFC_RETURN(spParentMenuFlyoutPresenter->get_OwningMenu(&owningMenu));
+                if (owningMenu)
+                {
+                    // We need to make close all menu flyout sub items before we hide the parent menu flyout,
+                    // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
+                    // significant amount of time before closing the sub menu.
+                    IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
+                    IFC_RETURN(owningMenu->Close());
+                }
             }
         }
     }

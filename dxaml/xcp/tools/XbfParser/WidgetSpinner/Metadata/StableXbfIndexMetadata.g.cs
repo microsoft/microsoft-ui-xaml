@@ -3504,6 +3504,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        MenuFlyoutItem_StaysOpenOnClick = 2492,
     }
 
     // Define the stable XBF event indices
@@ -6521,6 +6522,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.MenuFlyoutItem_Icon, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.Icon", StableXbfTypeIndex.IconElement, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.MenuFlyoutItem_KeyboardAcceleratorTextOverride, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.KeyboardAcceleratorTextOverride", StableXbfTypeIndex.String, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutItem_PreventDismissOnPointer, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.PreventDismissOnPointer", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyoutItem_StaysOpenOnClick, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.StaysOpenOnClick", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutItem_TemplateSettings, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.TemplateSettings", StableXbfTypeIndex.MenuFlyoutItemTemplateSettings, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutItem_Text, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutItem.Text", StableXbfTypeIndex.String, StableXbfTypeIndex.MenuFlyoutItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutPresenter_IsDefaultShadowEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter.IsDefaultShadowEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.MenuFlyoutPresenter, XamlPropertyFlags.None) },

@@ -1482,11 +1482,63 @@ SplitMenuFlyoutItem::OnPrimaryButtonClick(_In_ IInspectable* sender, _In_ xaml::
 
     IFC_RETURN(Invoke());
 
-    // There is an intermittent issue where the primary button remains in the
-    // "PointerOver" visual state after clicking it. This probably happens because
-    // on click the Flyout closes immediately, so the PointerExited event doesn't get
-    // raised. To workaround this, we explicitly reset the button states here.
-    IFC_RETURN(ResetButtonStates());
+    bool shouldResetButtonStates = true;
+    BOOLEAN staysOpenOnClick = FALSE;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (Feature_ExperimentalApi::IsEnabled())
+    {
+        IFC_RETURN(get_StaysOpenOnClick(&staysOpenOnClick));
+    }
+#endif
+
+    if (staysOpenOnClick && IsInLiveTree())
+    {
+        ctl::ComPtr<MenuFlyoutPresenter> parentPresenter;
+        IFC_RETURN(GetParentMenuFlyoutPresenter(&parentPresenter));
+        if (parentPresenter && parentPresenter->IsInLiveTree())
+        {
+            bool stayedOpen = true;
+
+            ctl::ComPtr<IMenu> owningMenu;
+            IFC_RETURN(parentPresenter->get_OwningMenu(&owningMenu));
+            if (owningMenu)
+            {
+                ctl::ComPtr<xaml_primitives::IFlyoutBase> owningFlyout = owningMenu.AsOrNull<xaml_primitives::IFlyoutBase>();
+                if (owningFlyout)
+                {
+                    BOOLEAN isFlyoutOpen = FALSE;
+                    IFC_RETURN(owningFlyout->get_IsOpen(&isFlyoutOpen));
+                    stayedOpen = !!isFlyoutOpen;
+                }
+            }
+
+            if (stayedOpen)
+            {
+                ctl::ComPtr<ISubMenuOwner> parentOwner;
+                IFC_RETURN(parentPresenter->get_Owner(&parentOwner));
+                if (parentOwner)
+                {
+                    BOOLEAN isParentSubMenuOpen = FALSE;
+                    IFC_RETURN(parentOwner->get_IsSubMenuOpen(&isParentSubMenuOpen));
+                    stayedOpen = !!isParentSubMenuOpen;
+                }
+            }
+
+            if (stayedOpen)
+            {
+                shouldResetButtonStates = false;
+            }
+        }
+    }
+
+    if (shouldResetButtonStates)
+    {
+        // There is an intermittent issue where the primary button remains in the
+        // "PointerOver" visual state after clicking it. This probably happens because
+        // on click the Flyout closes immediately, so the PointerExited event doesn't get
+        // raised. To workaround this, we explicitly reset the button states here.
+        IFC_RETURN(ResetButtonStates());
+    }
     return S_OK;
 }
 

@@ -524,6 +524,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateMenuFlyoutItemStaysOpenOnClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyoutItem.StaysOpenOnClick default false dismisses and true keeps MenuFlyout open across pointer, keyboard, and UIA invoke.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateToggleMenuFlyoutItemStaysOpenOnClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ToggleMenuFlyoutItem.StaysOpenOnClick toggles IsChecked without closing MenuFlyout and still closes on Escape or non-StaysOpenOnClick item.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSubMenuItemStaysOpenOnClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates StaysOpenOnClick inside a MenuFlyoutSubItem keeps both the submenu and parent MenuFlyout open.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateParentItemStaysOpenOnClickClosesSiblingSubMenu)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates invoking a parent MenuFlyoutItem with StaysOpenOnClick closes an open sibling submenu while keeping the parent MenuFlyout open.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSplitMenuFlyoutItemStaysOpenOnClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates SplitMenuFlyoutItem.StaysOpenOnClick keeps MenuFlyout open when its primary button is clicked.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSplitMenuFlyoutItemStaysOpenOnClickExplicitHideResetsButtonStates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates SplitMenuFlyoutItem with StaysOpenOnClick=true still resets primary button hover state when Click explicitly hides the MenuFlyout.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateParentItemStaysOpenOnClickPreservesFocusWhenClosingSiblingSubMenu)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates invoking a focused parent MenuFlyoutItem with StaysOpenOnClick=true closes an open sibling submenu while preserving focus on the stay-open item.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateParentItemStaysOpenOnClickRaisesSiblingSubMenuCollapseEvent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates invoking a parent MenuFlyoutItem with StaysOpenOnClick=true raises UIA ExpandCollapseState collapse notification for a UIA-expanded sibling submenu.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         enum class InputMethod
         {
