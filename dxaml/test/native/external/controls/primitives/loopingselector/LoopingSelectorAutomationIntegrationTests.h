@@ -44,6 +44,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that scrolling with the UIA client does not select an item in the LoopingSelector.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyArrowKeysSelectAfterScrollIntoViewOfCenteredItem)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that arrow keys still select after the UIA client scrolls the centered item into view.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyArrowKeysSelectAfterUIAReadAndSelect)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that arrow keys still select after the UIA client reads and selects an item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectImmediatelyAfterScrollIntoView)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that UIA Select works before the preceding ScrollIntoView has finished.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifySelectionAfterLooping)
             TEST_METHOD_PROPERTY(L"Classification", L"Integration")
             TEST_METHOD_PROPERTY(L"Description", L"Verify that selection is correct after looping through all the items")
@@ -60,6 +75,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         static xaml_primitives::LoopingSelector^ SetupLoopingSelectorAutomationTest(int itemCount);
         static xaml_primitives::LoopingSelectorItem^ GetLoopingSelectorItemWithContent(xaml_primitives::LoopingSelector^ loopingSelector, int content);
+        static void ScrollItemIntoViewWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content);
+        static void SelectItemWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content);
 
         static WCHAR s_automationName[];
         static WCHAR s_automationId[];
