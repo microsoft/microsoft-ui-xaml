@@ -7,15 +7,19 @@ using System;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Common;
 using Microsoft.UI.Xaml.Markup;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml.Media;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
+
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
@@ -1186,6 +1190,371 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Content = null;
                 });
                 IdleSynchronizer.Wait();
+            }
+        }
+
+        // Scenario: RadioButtons with a Button as Header and item 1 selected and focused; press Shift+Tab.
+        // Expected: focus moves to the Header button and item 1 stays selected.
+        // Failure means: RadioButtons::OnGettingFocus treats the move as a selection of a non-item and clears the selection.
+        [TestMethod]
+        public void VerifyShiftTabToHeaderKeepsSelection()
+        {
+            RadioButtons radioButtons = null;
+            Button header = null;
+            RunOnUIThread.Execute(() =>
+            {
+                header = new Button() { Content = "Header button" };
+                radioButtons = CreateRadioButtons("Small", "Medium", "Large");
+                radioButtons.Header = header;
+                radioButtons.SelectedIndex = 1;
+                Content = radioButtons;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            if (!FocusItemForKeyInput(radioButtons, 1))
+            {
+                return;
+            }
+
+            RealKeyboard.Press(radioButtons, VirtualKey.Tab, VirtualKey.Shift);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(ReferenceEquals(header, FocusManager.GetFocusedElement(radioButtons.XamlRoot)), "Shift+Tab moves focus to the Header button.");
+                VerifySelection(radioButtons, 1);
+            });
+        }
+
+        // Scenario: a Flyout containing only RadioButtons with item 1 selected; press Tab, and Shift+Tab, from item 1.
+        // Expected: focus cycles to another item inside the Flyout and item 1 stays selected.
+        // Failure means: RadioButtons::OnGettingFocus selects the item that Tab navigation lands on.
+        [TestMethod]
+        public void VerifyTabInFlyoutKeepsSelection()
+        {
+            RadioButtons radioButtons = null;
+            Flyout flyout = null;
+            var opened = new global::System.Threading.AutoResetEvent(false);
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = CreateRadioButtons("Small", "Medium", "Large");
+                radioButtons.SelectedIndex = 1;
+                flyout = new Flyout() { Content = radioButtons };
+                flyout.Opened += (s, e) => opened.Set();
+                var button = new Button() { Content = "Open" };
+                Content = button;
+                Content.UpdateLayout();
+                flyout.ShowAt(button);
+            });
+            Verify.IsTrue(opened.WaitOne(TimeSpan.FromSeconds(5)), "The Flyout opened.");
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                if (!FocusItemForKeyInput(radioButtons, 1))
+                {
+                    return;
+                }
+
+                RealKeyboard.Press(radioButtons, VirtualKey.Tab);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreNotEqual(1, FocusedIndex(radioButtons), "Tab moves focus to another item.");
+                    VerifySelection(radioButtons, 1);
+                    Verify.IsTrue(((Control)radioButtons.ContainerFromIndex(1)).Focus(FocusState.Keyboard));
+                });
+                IdleSynchronizer.Wait();
+
+                RealKeyboard.Press(radioButtons, VirtualKey.Tab, VirtualKey.Shift);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreNotEqual(1, FocusedIndex(radioButtons), "Shift+Tab moves focus to another item.");
+                    VerifySelection(radioButtons, 1);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => flyout.Hide());
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // Scenario: item 1 selected; Ctrl+Down focuses the unselected item 2, which is then removed.
+        // Expected: ItemsRepeater moves focus to the item that took its place and item 1 stays selected.
+        // Failure means: RadioButtons::OnGettingFocus selects the item that focus is repaired to.
+        [TestMethod]
+        public void VerifyRemovingFocusedUnselectedItemKeepsSelection()
+        {
+            RadioButtons radioButtons = null;
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = CreateRadioButtons("Small", "Medium", "Large", "Extra large");
+                radioButtons.SelectedIndex = 1;
+                Content = radioButtons;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            if (!FocusItemForKeyInput(radioButtons, 1))
+            {
+                return;
+            }
+
+            RealKeyboard.Press(radioButtons, VirtualKey.Down, VirtualKey.Control);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, FocusedIndex(radioButtons), "Ctrl+Down moves focus to item 2.");
+                VerifySelection(radioButtons, 1);
+                radioButtons.Items.RemoveAt(2);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, FocusedIndex(radioButtons), "Focus is repaired to the first item without changing selection to it.");
+                VerifySelection(radioButtons, 1);
+                Verify.AreEqual("Medium", radioButtons.SelectedItem);
+            });
+        }
+
+        // Scenario: three items, the last one disabled; move with Down and Up, then Right from item 1, which wraps to
+        //     item 0 through RadioButton's own arrow handling, then Ctrl+Down.
+        // Expected: selection follows focus for every arrow key, but not for Ctrl+Down.
+        // Failure means: RadioButtons::OnGettingFocus no longer recognizes a focus move as coming from an arrow key.
+        [TestMethod]
+        public void VerifyArrowKeysSelectUnlessControlIsDown()
+        {
+            RadioButtons radioButtons = null;
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = new RadioButtons();
+                radioButtons.Items.Add(new RadioButton() { Content = "A" });
+                radioButtons.Items.Add(new RadioButton() { Content = "B" });
+                radioButtons.Items.Add(new RadioButton() { Content = "C", IsEnabled = false });
+                radioButtons.SelectedIndex = 0;
+                Content = radioButtons;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            if (!FocusItemForKeyInput(radioButtons, 0))
+            {
+                return;
+            }
+
+            void PressAndVerify(VirtualKey key, VirtualKey modifier, int focusedIndex, int selectedIndex)
+            {
+                RealKeyboard.Press(radioButtons, key, modifier);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(focusedIndex, FocusedIndex(radioButtons), $"Focus after {modifier}+{key}.");
+                    VerifySelection(radioButtons, selectedIndex);
+                });
+            }
+
+            PressAndVerify(VirtualKey.Down, VirtualKey.None, 1, 1);
+            PressAndVerify(VirtualKey.Up, VirtualKey.None, 0, 0);
+            PressAndVerify(VirtualKey.Down, VirtualKey.None, 1, 1);
+            PressAndVerify(VirtualKey.Right, VirtualKey.None, 0, 0);
+            PressAndVerify(VirtualKey.Down, VirtualKey.Control, 1, 0);
+        }
+
+        private static RadioButtons CreateRadioButtons(params string[] items)
+        {
+            var radioButtons = new RadioButtons();
+            foreach (var item in items)
+            {
+                radioButtons.Items.Add(item);
+            }
+            return radioButtons;
+        }
+
+        private static int FocusedIndex(RadioButtons radioButtons)
+        {
+            var focused = FocusManager.GetFocusedElement(radioButtons.XamlRoot);
+            for (int i = 0; i < radioButtons.Items.Count; i++)
+            {
+                if (ReferenceEquals(focused, radioButtons.ContainerFromIndex(i)))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static void VerifySelection(RadioButtons radioButtons, int index)
+        {
+            Verify.AreEqual(index, radioButtons.SelectedIndex, "SelectedIndex");
+            Verify.IsTrue(((RadioButton)radioButtons.ContainerFromIndex(index)).IsChecked == true, "The selected item is checked.");
+        }
+
+        // Focuses the item and makes sure real key presses reach it; reports Skipped and returns false when they can't.
+        private bool FocusItemForKeyInput(RadioButtons radioButtons, int index)
+        {
+            var point = new global::Windows.Graphics.PointInt32();
+            RunOnUIThread.Execute(() =>
+            {
+                var item = radioButtons.ContainerFromIndex(index);
+                point = item.XamlRoot.CoordinateConverter.ConvertLocalToScreen(
+                    item.TransformToVisual(null).TransformPoint(new global::Windows.Foundation.Point(5, 5)));
+            });
+            if (!RealKeyboard.EnsureForeground(point))
+            {
+                Log.Result(TestResult.Skipped, "The test window cannot take the foreground, so keys would not reach it.");
+                return false;
+            }
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(((Control)radioButtons.ContainerFromIndex(index)).Focus(FocusState.Keyboard)));
+            IdleSynchronizer.Wait();
+
+            // This also makes the keyboard the last input device, which OnGettingFocus checks.
+            if (!RealKeyboard.TryPress(radioButtons, VirtualKey.Control, VirtualKey.None))
+            {
+                Log.Result(TestResult.Skipped, "Key presses do not reach the test window on this machine.");
+                return false;
+            }
+            return true;
+        }
+
+        // Real input through SendInput, so RadioButtons sees the arrow and Control key state.
+        private static class RealKeyboard
+        {
+            private const uint InputKeyboard = 1;
+            private const uint KeyEventExtendedKey = 0x1;
+            private const uint KeyEventKeyUp = 0x2;
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct KeyboardInput
+            {
+                public ushort Vk;
+                public ushort Scan;
+                public uint Flags;
+                public uint Time;
+                public IntPtr ExtraInfo;
+            }
+
+            // Only here to give the union the size of the native INPUT.
+            [StructLayout(LayoutKind.Sequential)]
+            private struct MouseInput
+            {
+                public int Dx;
+                public int Dy;
+                public uint MouseData;
+                public uint Flags;
+                public uint Time;
+                public IntPtr ExtraInfo;
+            }
+
+            [StructLayout(LayoutKind.Explicit)]
+            private struct InputUnion
+            {
+                [FieldOffset(0)] public MouseInput Mouse;
+                [FieldOffset(0)] public KeyboardInput Keyboard;
+            }
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct NativeInput
+            {
+                public uint Type;
+                public InputUnion Data;
+            }
+
+            [DllImport("user32.dll", SetLastError = true)]
+            private static extern uint SendInput(uint count, NativeInput[] inputs, int size);
+
+            [DllImport("user32.dll")]
+            private static extern IntPtr WindowFromPoint(global::Windows.Graphics.PointInt32 point);
+
+            [DllImport("user32.dll")]
+            private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+            [DllImport("user32.dll")]
+            private static extern IntPtr GetForegroundWindow();
+
+            [DllImport("user32.dll")]
+            private static extern bool SetForegroundWindow(IntPtr window);
+
+            [DllImport("user32.dll")]
+            private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+            internal static bool EnsureForeground(global::Windows.Graphics.PointInt32 point)
+            {
+                IntPtr window = GetAncestor(WindowFromPoint(point), 2 /* GA_ROOT */);
+                GetWindowThreadProcessId(window, out uint processId);
+                if (window == IntPtr.Zero || processId != (uint)global::System.Environment.ProcessId)
+                {
+                    return false;
+                }
+                if (GetForegroundWindow() != window)
+                {
+                    // A synthesized key press lets this process take the foreground.
+                    Send(Key(VirtualKey.Menu, false), Key(VirtualKey.Menu, true));
+                    SetForegroundWindow(window);
+                    IdleSynchronizer.Wait();
+                }
+                return GetForegroundWindow() == window;
+            }
+
+            internal static void Press(UIElement owner, VirtualKey key, VirtualKey modifier = VirtualKey.None)
+            {
+                Verify.IsTrue(TryPress(owner, key, modifier), $"{modifier}+{key} reached the RadioButtons.");
+            }
+
+            // Waits until owner sees the last key released, so the press has been fully processed.
+            internal static bool TryPress(UIElement owner, VirtualKey key, VirtualKey modifier)
+            {
+                var lastReleased = modifier == VirtualKey.None ? key : modifier;
+                bool released = false;
+                var handler = new KeyEventHandler((s, e) => released |= e.Key == lastReleased);
+                RunOnUIThread.Execute(() => owner.AddHandler(UIElement.KeyUpEvent, handler, true));
+                try
+                {
+                    if (modifier == VirtualKey.None)
+                    {
+                        Send(Key(key, false), Key(key, true));
+                    }
+                    else
+                    {
+                        Send(Key(modifier, false), Key(key, false), Key(key, true), Key(modifier, true));
+                    }
+
+                    var timeout = global::System.Diagnostics.Stopwatch.StartNew();
+                    bool seen = false;
+                    while (!seen && timeout.Elapsed < TimeSpan.FromSeconds(5))
+                    {
+                        IdleSynchronizer.Wait();
+                        RunOnUIThread.Execute(() => seen = released);
+                    }
+                    return seen;
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => owner.RemoveHandler(UIElement.KeyUpEvent, handler));
+                    IdleSynchronizer.Wait();
+                }
+            }
+
+            private static NativeInput Key(VirtualKey key, bool up)
+            {
+                bool extended = key == VirtualKey.Left || key == VirtualKey.Up || key == VirtualKey.Right || key == VirtualKey.Down;
+                return new NativeInput
+                {
+                    Type = InputKeyboard,
+                    Data = new InputUnion
+                    {
+                        Keyboard = new KeyboardInput
+                        {
+                            Vk = (ushort)key,
+                            Flags = (up ? KeyEventKeyUp : 0) | (extended ? KeyEventExtendedKey : 0),
+                        },
+                    },
+                };
+            }
+
+            private static void Send(params NativeInput[] inputs)
+            {
+                Verify.AreEqual((uint)inputs.Length, SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeInput>()), "SendInput injected all of the input.");
             }
         }
 
