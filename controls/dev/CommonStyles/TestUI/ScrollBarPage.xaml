@@ -9,6 +9,34 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <local:TestPage.Resources>
+        <!-- An app template whose orientation roots and another part are x:Load="False". Used by API tests. -->
+        <ControlTemplate x:Key="DeferredPartsScrollBarTemplate" TargetType="ScrollBar">
+            <Grid x:Name="Root">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver" />
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Target="AppDecoration.Opacity" Value="0.5" />
+                                <Setter Target="HorizontalThumb.Opacity" Value="0.25" />
+                                <Setter Target="VerticalThumb.Opacity" Value="0.25" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Grid x:Name="HorizontalRoot" x:Load="False">
+                    <Thumb x:Name="HorizontalThumb" />
+                </Grid>
+                <Grid x:Name="VerticalRoot" x:Load="False">
+                    <Thumb x:Name="VerticalThumb" />
+                </Grid>
+                <Border x:Name="AppDecoration" x:Load="False" />
+            </Grid>
+        </ControlTemplate>
+    </local:TestPage.Resources>
+
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="300"/>

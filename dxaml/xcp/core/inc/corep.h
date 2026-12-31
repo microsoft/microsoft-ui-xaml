@@ -759,6 +759,18 @@ public:
         _In_ const CDependencyObject *pNamescopeOwner,
         _In_ Jupiter::NameScoping::NameScopeType nameScopeType);
 
+    // Returns true when strName refers to a part of a control's template that visual states must not realize: an
+    // unrealized x:Load="False" part the control realizes itself, or a name inside one, while the control has
+    // CControl::SetSkipRealizingDeferredStateTargets on. Always false without DefaultStyleOptimizations.
+    bool ShouldSkipRealizingDeferredStateTarget(
+        _In_ const xstring_ptr_view& strName,
+        _In_opt_ const CDependencyObject *pNamescopeOwner,
+        _In_ Jupiter::NameScoping::NameScopeType nameScopeType);
+
+    bool ShouldSkipRealizingDeferredStateTarget(
+        _In_ const xstring_ptr_view& strName,
+        _In_ CDependencyObject *pReferenceObject);
+
     // Returns namescope and its type for a given reference object. The idea here is that when publically calling
     // FindName you always are passing in an object as a reference, and that the FindName call needs to be evaluated
     // within the context of that reference object. The trick is that a reference object could be a template namescope

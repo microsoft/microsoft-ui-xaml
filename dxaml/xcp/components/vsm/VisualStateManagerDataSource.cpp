@@ -269,7 +269,8 @@ _Check_return_ HRESULT VisualStateManagerDataSource::TryGetOrCreatePropertySette
             IFC_RETURN(hr);
         }
 
-        if (SUCCEEDED(hr))
+        // A null owner means the target is an unrealized deferred template part; skip it.
+        if (SUCCEEDED(hr) && targetPropertyOwner)
         {
             if (shouldRefSetter)
             {
@@ -299,14 +300,20 @@ int VisualStateManagerDataSource::DecrementPendingStoryboardCompletionCallbackCo
 _Check_return_ HRESULT VisualStateManagerDataSource::BeginTransitionToState(_In_ int groupIndex, _In_ int stateIndex)
 {
     m_pGroupCollection->GetGroupContext()[groupIndex].BeginTransitionToState(stateIndex);
-    IFC_RETURN(OnBeginTransitionToState(groupIndex, stateIndex));
+    if (!m_suppressStateChangeNotifications)
+    {
+        IFC_RETURN(OnBeginTransitionToState(groupIndex, stateIndex));
+    }
     return S_OK;
 }
 
 _Check_return_ HRESULT VisualStateManagerDataSource::CompleteTransitionToState(_In_ int groupIndex)
 {
     m_pGroupCollection->GetGroupContext()[groupIndex].CompleteTransitionToState();
-    IFC_RETURN(OnCompleteTransitionToState(groupIndex));
+    if (!m_suppressStateChangeNotifications)
+    {
+        IFC_RETURN(OnCompleteTransitionToState(groupIndex));
+    }
     return S_OK;
 }
 

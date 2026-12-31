@@ -34,5 +34,12 @@ namespace DirectUI
                 // true to use transitions when updating the visual state, false
                 // to snap directly to the new visual state.
                 _In_ bool bUseTransitions) override;
+
+        private:
+            bool IsCheckGlyphDeferred();
+            _Check_return_ HRESULT AdjustCheckGlyph();
+
+            // CheckGlyph was deferred when the template was applied and hasn't been adjusted yet.
+            bool m_isCheckGlyphAdjustmentPending = false;
     };
 }

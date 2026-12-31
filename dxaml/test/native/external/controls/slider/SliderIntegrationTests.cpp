@@ -292,6 +292,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml::FrameworkElement^ verticalSliderHorizontalThumb = nullptr;
         xaml::FrameworkElement^ verticalSliderVerticalThumb = nullptr;
 
+        // With DefaultStyleOptimizations, the thumb of the orientation a Slider doesn't use isn't created.
+        auto verifyIsNotTemplateFocusTarget = [](xaml::FrameworkElement^ element)
+        {
+            if (element)
+            {
+                VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(element));
+            }
+        };
+
         SetupEngagementTest(&horizontalSlider, &verticalSlider);
 
         RunOnUIThread([&]()
@@ -305,7 +314,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderFocusBorder));
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderHorizontalThumb));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderVerticalThumb));
+            verifyIsNotTemplateFocusTarget(horizontalSliderVerticalThumb);
         });
 
         MoveDownAndEngageSlider(horizontalSlider);
@@ -314,7 +323,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderFocusBorder));
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderHorizontalThumb));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderVerticalThumb));
+            verifyIsNotTemplateFocusTarget(horizontalSliderVerticalThumb);
         });
 
         DisengageSlider(horizontalSlider, InputDevice::Gamepad);
@@ -323,10 +332,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderFocusBorder));
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderHorizontalThumb));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(horizontalSliderVerticalThumb));
+            verifyIsNotTemplateFocusTarget(horizontalSliderVerticalThumb);
 
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderFocusBorder));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderHorizontalThumb));
+            verifyIsNotTemplateFocusTarget(verticalSliderHorizontalThumb);
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderVerticalThumb));
         });
 
@@ -335,7 +344,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderFocusBorder));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderHorizontalThumb));
+            verifyIsNotTemplateFocusTarget(verticalSliderHorizontalThumb);
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderVerticalThumb));
         });
 
@@ -344,7 +353,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderFocusBorder));
-            VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderHorizontalThumb));
+            verifyIsNotTemplateFocusTarget(verticalSliderHorizontalThumb);
             VERIFY_IS_FALSE(xaml_controls::Control::GetIsTemplateFocusTarget(verticalSliderVerticalThumb));
         });
     }
@@ -1540,19 +1549,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
+        // With DefaultStyleOptimizations, the vertical thumb of this horizontal Slider isn't created.
+        int thumbCount = 0;
         RunOnUIThread([&]()
         {
             horizontalThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
             verticalThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"VerticalThumb"));
-            defaultToolTips[0] = xaml_controls::ToolTipService::GetToolTip(horizontalThumb);
-            defaultToolTips[1] = xaml_controls::ToolTipService::GetToolTip(verticalThumb);
+            xaml_primitives::Thumb^ thumbs[2] = { horizontalThumb, verticalThumb };
+            thumbCount = verticalThumb ? 2 : 1;
+            for (int i = 0; i < thumbCount; ++i)
+            {
+                defaultToolTips[i] = xaml_controls::ToolTipService::GetToolTip(thumbs[i]);
+            }
 
-            // The template has been applied, so this rebuilds the default ToolTips of both thumbs around the converter.
+            // The template has been applied, so this rebuilds the default ToolTips of the thumbs around the converter.
             slider->ThumbToolTipValueConverter = converter;
-            convertedToolTips[0] = xaml_controls::ToolTipService::GetToolTip(horizontalThumb);
-            convertedToolTips[1] = xaml_controls::ToolTipService::GetToolTip(verticalThumb);
+            for (int i = 0; i < thumbCount; ++i)
+            {
+                convertedToolTips[i] = xaml_controls::ToolTipService::GetToolTip(thumbs[i]);
+            }
         });
-        for (int i = 0; i < 2; ++i)
+        VERIFY_IS_NOT_NULL(horizontalThumb);
+        for (int i = 0; i < thumbCount; ++i)
         {
             VERIFY_IS_NOT_NULL(defaultToolTips[i]);
             VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::ToolTip^>(convertedToolTips[i]));

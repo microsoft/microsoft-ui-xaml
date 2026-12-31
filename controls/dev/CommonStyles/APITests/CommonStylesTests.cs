@@ -11,7 +11,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using MUXControls.TestAppUtils;
 using PlatformConfiguration = Common.PlatformConfiguration;
 using OSVersion = Common.OSVersion;
@@ -943,6 +946,293 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "With DefaultStyleOptimizations, CheckGlyph isn't created until a visual state needs it, and then shows that state.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyCheckBoxCheckGlyphIsCreatedOnFirstUse()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+            CheckBox checkedBox = null;
+            CheckBox hoveredBox = null;
+            CheckBox disabledBox = null;
+            CheckBox indeterminateBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                checkedBox = new CheckBox { Content = "Checked" };
+                hoveredBox = new CheckBox { Content = "Hovered" };
+                disabledBox = new CheckBox { Content = "Disabled" };
+                indeterminateBox = new CheckBox { Content = "Indeterminate", IsThreeState = true };
+                var checkBoxes = new[] { checkedBox, hoveredBox, disabledBox, indeterminateBox };
+
+                var root = new StackPanel { FlowDirection = FlowDirection.RightToLeft };
+                foreach (var checkBox in checkBoxes)
+                {
+                    root.Children.Add(checkBox);
+                }
+                Content = root;
+                Content.UpdateLayout();
+
+                foreach (var checkBox in checkBoxes)
+                {
+                    Verify.AreEqual(!optimizedStyles, GetVisualChildByName(checkBox, "CheckGlyph") != null,
+                        $"{checkBox.Content}: CheckGlyph is created up front only without DefaultStyleOptimizations");
+                }
+
+                checkedBox.IsChecked = true;
+                VisualStateManager.GoToState(hoveredBox, "UncheckedPointerOver", false);
+                // IsEnabledChanged is raised asynchronously, so also go to its state now.
+                disabledBox.IsEnabled = false;
+                VisualStateManager.GoToState(disabledBox, "UncheckedDisabled", false);
+                indeterminateBox.IsChecked = null;
+                Content.UpdateLayout();
+
+                VerifyCheckGlyph(checkedBox, "CheckBoxCheckGlyphForegroundChecked");
+                VerifyCheckGlyph(hoveredBox, "CheckBoxCheckGlyphForegroundUncheckedPointerOver");
+                VerifyCheckGlyph(disabledBox, "CheckBoxCheckGlyphForegroundUncheckedDisabled");
+                VerifyCheckGlyph(indeterminateBox, "CheckBoxCheckGlyphForegroundIndeterminate");
+                Verify.AreEqual(new Thickness(0), GetVisualChildByName(indeterminateBox, "CheckGlyph").Margin, "Indeterminate CheckGlyph margin");
+            });
+
+            if (optimizedStyles)
+            {
+                // AnimatedIcon.State is a custom property, so visual state setters apply it on the next tick. The 2026
+                // template sets it on CheckGlyph itself.
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual("NormalOn", AnimatedIcon.GetState(GetVisualChildByName(checkedBox, "CheckGlyph")), "Checked: AnimatedIcon state");
+                    Verify.AreEqual("PointerOverOff", AnimatedIcon.GetState(GetVisualChildByName(hoveredBox, "CheckGlyph")), "Hovered: AnimatedIcon state");
+                    Verify.AreEqual("NormalOff", AnimatedIcon.GetState(GetVisualChildByName(disabledBox, "CheckGlyph")), "Disabled: AnimatedIcon state");
+                    Verify.AreEqual("NormalIndeterminate", AnimatedIcon.GetState(GetVisualChildByName(indeterminateBox, "CheckGlyph")), "Indeterminate: AnimatedIcon state");
+                });
+            }
+        }
+
+        private void VerifyCheckGlyph(CheckBox checkBox, string expectedForegroundKey)
+        {
+            var checkGlyph = GetVisualChildByName(checkBox, "CheckGlyph") as AnimatedIcon;
+            Verify.IsNotNull(checkGlyph, $"{checkBox.Content}: CheckGlyph exists");
+            if (checkGlyph == null)
+            {
+                return;
+            }
+            Verify.AreEqual(
+                ((SolidColorBrush)Application.Current.Resources[expectedForegroundKey]).Color,
+                ((SolidColorBrush)checkGlyph.Foreground).Color,
+                $"{checkBox.Content}: CheckGlyph foreground");
+            Verify.AreEqual(ElementHighContrastAdjustment.None, checkGlyph.HighContrastAdjustment, $"{checkBox.Content}: HighContrastAdjustment");
+            Verify.AreEqual(FlowDirection.RightToLeft, checkGlyph.FlowDirection, $"{checkBox.Content}: FlowDirection");
+        }
+        [TestMethod]
+        [TestProperty("Description", "With DefaultStyleOptimizations, a ScrollBar creates its other orientation's parts when Orientation first switches to it, in the current visual states.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyScrollBarCreatesOtherOrientationOnFirstUse()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var scrollBar = new ScrollBar
+                {
+                    Orientation = Orientation.Vertical,
+                    IndicatorMode = ScrollingIndicatorMode.MouseIndicator,
+                    Maximum = 100,
+                    ViewportSize = 10,
+                    LargeChange = 10,
+                    Width = 200,
+                    Height = 200,
+                    FlowDirection = FlowDirection.RightToLeft,
+                };
+                Content = new Grid { Children = { scrollBar } };
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(GetVisualChildByName(scrollBar, "VerticalRoot"), "VerticalRoot exists");
+                Verify.IsNotNull(GetVisualChildByName(scrollBar, "VerticalThumb"), "VerticalThumb exists");
+                foreach (var name in new[] { "HorizontalRoot", "HorizontalPanningRoot", "HorizontalThumb", "HorizontalLargeIncrease" })
+                {
+                    Verify.AreEqual(!optimizedStyles, GetVisualChildByName(scrollBar, name) != null,
+                        $"{name} is created up front only without DefaultStyleOptimizations");
+                }
+
+                scrollBar.Orientation = Orientation.Horizontal;
+                Content.UpdateLayout();
+
+                var horizontalRoot = GetVisualChildByName(scrollBar, "HorizontalRoot");
+                Verify.IsNotNull(horizontalRoot, "HorizontalRoot exists");
+                Verify.IsNotNull(GetVisualChildByName(scrollBar, "HorizontalPanningRoot"), "HorizontalPanningRoot exists");
+                Verify.AreEqual(Visibility.Visible, horizontalRoot.Visibility, "HorizontalRoot visibility");
+                Verify.AreEqual(FlowDirection.RightToLeft, horizontalRoot.FlowDirection, "HorizontalRoot FlowDirection");
+
+                // The same visual states set both orientations' parts, so the new parts match the vertical ones.
+                var horizontalThumb = (Thumb)GetVisualChildByName(scrollBar, "HorizontalThumb");
+                var verticalThumb = (Thumb)GetVisualChildByName(scrollBar, "VerticalThumb");
+                Verify.AreEqual(((SolidColorBrush)verticalThumb.Background).Color, ((SolidColorBrush)horizontalThumb.Background).Color, "Thumb background");
+                foreach (var part in new[] { "SmallIncrease", "LargeIncrease", "LargeDecrease", "SmallDecrease", "TrackRect" })
+                {
+                    Verify.AreEqual(GetVisualChildByName(scrollBar, "Vertical" + part).Opacity, GetVisualChildByName(scrollBar, "Horizontal" + part).Opacity, part + " opacity");
+                }
+
+                var largeIncrease = GetVisualChildByName(scrollBar, "HorizontalLargeIncrease");
+                ((IInvokeProvider)FrameworkElementAutomationPeer.CreatePeerForElement(largeIncrease)).Invoke();
+                Verify.AreEqual(10.0, scrollBar.Value, "HorizontalLargeIncrease scrolls by LargeChange");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "With DefaultStyleOptimizations, a Slider creates its other orientation's parts when Orientation first switches to it, in the current visual states.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifySliderCreatesOtherOrientationOnFirstUse()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var slider = new Slider
+                {
+                    Width = 200,
+                    Height = 200,
+                    Maximum = 100,
+                    Value = 40,
+                    TickFrequency = 10,
+                    TickPlacement = TickPlacement.Outside,
+                    FlowDirection = FlowDirection.RightToLeft,
+                };
+                Content = new Grid { Children = { slider } };
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(GetVisualChildByName(slider, "HorizontalThumb"), "HorizontalThumb exists");
+                foreach (var name in new[] { "VerticalTemplate", "VerticalThumb", "VerticalDecreaseRect", "LeftTickBar" })
+                {
+                    Verify.AreEqual(!optimizedStyles, GetVisualChildByName(slider, name) != null,
+                        $"{name} is created up front only without DefaultStyleOptimizations");
+                }
+
+                // Switching the orientation applies the Disabled state to both orientations' parts.
+                slider.IsEnabled = false;
+                slider.Orientation = Orientation.Vertical;
+                Content.UpdateLayout();
+
+                var verticalTemplate = GetVisualChildByName(slider, "VerticalTemplate");
+                Verify.IsNotNull(verticalTemplate, "VerticalTemplate exists");
+                Verify.AreEqual(Visibility.Visible, verticalTemplate.Visibility, "VerticalTemplate visibility");
+                Verify.AreEqual(Visibility.Collapsed, GetVisualChildByName(slider, "HorizontalTemplate").Visibility, "HorizontalTemplate visibility");
+                Verify.AreEqual(FlowDirection.RightToLeft, verticalTemplate.FlowDirection, "VerticalTemplate FlowDirection");
+
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderThumbBackgroundDisabled"]).Color,
+                    ((SolidColorBrush)((Thumb)GetVisualChildByName(slider, "VerticalThumb")).Background).Color, "Thumb background");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderTrackValueFillDisabled"]).Color,
+                    ((SolidColorBrush)((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).Fill).Color, "Decrease rect fill");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderTrackFillDisabled"]).Color,
+                    ((SolidColorBrush)((Rectangle)GetVisualChildByName(slider, "VerticalTrackRect")).Fill).Color, "Track fill");
+                foreach (var name in new[] { "LeftTickBar", "RightTickBar" })
+                {
+                    var tickBar = (TickBar)GetVisualChildByName(slider, name);
+                    Verify.AreEqual(Visibility.Visible, tickBar.Visibility, name + " visibility");
+                    Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderTickBarFillDisabled"]).Color,
+                        ((SolidColorBrush)tickBar.Fill).Color, name + " fill");
+                }
+
+                double decreaseRectHeight = ((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).ActualHeight;
+                slider.Value = 70;
+                Content.UpdateLayout();
+                Verify.IsGreaterThan(((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).ActualHeight, decreaseRectHeight, "VerticalDecreaseRect follows Value");
+            });
+        }
+
+        // Fetches the other orientation's root by name after the template is applied, which realizes it when deferred.
+        class SliderFetchingHorizontalTemplate : Slider
+        {
+            public FrameworkElement HorizontalTemplate { get; private set; }
+
+            protected override void OnApplyTemplate()
+            {
+                base.OnApplyTemplate();
+                HorizontalTemplate = GetTemplateChild("HorizontalTemplate") as FrameworkElement;
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A Slider orientation that app code realizes by name stays hidden until Orientation switches to it, then gets the current visual states.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifySliderOrientationRealizedByNameStaysHiddenUntilUsed()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var slider = new SliderFetchingHorizontalTemplate
+                {
+                    Width = 200,
+                    Height = 200,
+                    Maximum = 100,
+                    Value = 40,
+                    IsEnabled = false,
+                    Orientation = Orientation.Vertical,
+                };
+                Content = new Grid { Children = { slider } };
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(slider.HorizontalTemplate, "HorizontalTemplate is found by name");
+                Verify.AreEqual(Visibility.Collapsed, slider.HorizontalTemplate.Visibility, "HorizontalTemplate visibility while vertical");
+
+                // The Disabled state was applied before the lookup realized the horizontal parts.
+                slider.Orientation = Orientation.Horizontal;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(Visibility.Visible, slider.HorizontalTemplate.Visibility, "HorizontalTemplate visibility");
+                Verify.AreEqual(Visibility.Collapsed, GetVisualChildByName(slider, "VerticalTemplate").Visibility, "VerticalTemplate visibility");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderThumbBackgroundDisabled"]).Color,
+                    ((SolidColorBrush)((Thumb)GetVisualChildByName(slider, "HorizontalThumb")).Background).Color, "Thumb background");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderTrackValueFillDisabled"]).Color,
+                    ((SolidColorBrush)((Rectangle)GetVisualChildByName(slider, "HorizontalDecreaseRect")).Fill).Color, "Decrease rect fill");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "An app's ScrollBar template with x:Load parts keeps having them realized by its visual states.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyScrollBarCustomTemplateLoadFalsePartsAreRealizedByVisualStates()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Templates loaded with XamlReader don't defer x:Load parts, so the template comes from compiled XAML.
+                var scrollBar = new ScrollBar
+                {
+                    Template = (ControlTemplate)new MUXControlsTestApp.ScrollBarPage().Resources["DeferredPartsScrollBarTemplate"],
+                    Orientation = Orientation.Vertical,
+                    IndicatorMode = ScrollingIndicatorMode.MouseIndicator,
+                    Maximum = 100,
+                    ViewportSize = 10,
+                    Width = 200,
+                    Height = 200,
+                };
+                Content = new Grid { Children = { scrollBar } };
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(GetVisualChildByName(scrollBar, "VerticalThumb"), "VerticalThumb exists");
+                // Parts with the built-in template's orientation root names are loaded on demand, like the built-in ones.
+                Verify.AreEqual(!optimizedStyles, GetVisualChildByName(scrollBar, "HorizontalThumb") != null,
+                    "HorizontalThumb is created up front only without DefaultStyleOptimizations");
+                Verify.IsNull(GetVisualChildByName(scrollBar, "AppDecoration"), "AppDecoration isn't loaded before a state needs it");
+
+                // IsEnabledChanged is raised asynchronously, so also go to its state now.
+                scrollBar.IsEnabled = false;
+                VisualStateManager.GoToState(scrollBar, "Disabled", false);
+                Content.UpdateLayout();
+
+                var appDecoration = GetVisualChildByName(scrollBar, "AppDecoration");
+                Verify.IsNotNull(appDecoration, "The Disabled state loads AppDecoration");
+                Verify.AreEqual(0.5, appDecoration.Opacity, "AppDecoration opacity");
+                Verify.AreEqual(0.25, GetVisualChildByName(scrollBar, "VerticalThumb").Opacity, "VerticalThumb opacity");
+
+                scrollBar.Orientation = Orientation.Horizontal;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(0.25, GetVisualChildByName(scrollBar, "HorizontalThumb").Opacity, "HorizontalThumb opacity");
+            });
         }
 
         [TestMethod]

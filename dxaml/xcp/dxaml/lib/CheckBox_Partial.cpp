@@ -5,6 +5,8 @@
 #include "CheckBox.g.h"
 #include "CheckBoxAutomationPeer.g.h"
 #include "KeyboardNavigation.h"
+#include "DeferredElement.h"
+#include <OptionalChangeState.h>
 
 using namespace DirectUI;
 
@@ -73,9 +75,36 @@ Cleanup:
 
 IFACEMETHODIMP CheckBox::OnApplyTemplate()
 {
-    ctl::ComPtr<xaml::IDependencyObject> checkGlyph;
-
     IFC_RETURN(__super::OnApplyTemplate());
+
+    // With XamlOptionalChanges DefaultStyleOptimizations, the CheckBox template marks CheckGlyph x:Load="False" so
+    // an unchecked CheckBox doesn't create it. Don't realize it here; adjust it once a visual state realizes it.
+    m_isCheckGlyphAdjustmentPending = IsCheckGlyphDeferred();
+    if (!m_isCheckGlyphAdjustmentPending)
+    {
+        IFC_RETURN(AdjustCheckGlyph());
+    }
+
+    return S_OK;
+}
+
+bool CheckBox::IsCheckGlyphDeferred()
+{
+    if (!OptionalChangeState::AreOptimizedStylesEnabled())
+    {
+        return false;
+    }
+
+    CDeferredElement* deferredCheckGlyph = DXamlCore::GetCurrent()->GetHandle()->GetDeferredElementIfExists(
+        XSTRING_PTR_EPHEMERAL(L"CheckGlyph"),
+        GetHandle(),
+        Jupiter::NameScoping::NameScopeType::TemplateNameScope);
+    return deferredCheckGlyph && !deferredCheckGlyph->IsRealized();
+}
+
+_Check_return_ HRESULT CheckBox::AdjustCheckGlyph()
+{
+    ctl::ComPtr<xaml::IDependencyObject> checkGlyph;
 
     // If HighContrastAdjustment property hasn't been set for CheckGlyph set the initial value to None to avoid BackPlate drawing over CheckBox rectangle.
     // VSO: 10073971
@@ -263,6 +292,13 @@ CheckBox::ChangeVisualState(
     else
     {
         IFC(GoToState(bUseTransitions, L"Unfocused", &bSucceed));
+    }
+
+    if (m_isCheckGlyphAdjustmentPending && !IsCheckGlyphDeferred())
+    {
+        // A visual state just realized the deferred CheckGlyph.
+        m_isCheckGlyphAdjustmentPending = false;
+        IFC(AdjustCheckGlyph());
     }
 
 Cleanup:
