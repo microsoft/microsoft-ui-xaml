@@ -69,6 +69,12 @@ void RecyclePool::SetPoolInstance(winrt::DataTemplate const& dataTemplate, winrt
 
 winrt::DataTemplate RecyclePool::GetOriginTemplate(winrt::UIElement const& element)
 {
+    // An element that was never in a pool can be asked before anything else has registered the property.
+    if (!s_originTemplateProperty)
+    {
+        EnsureProperties();
+    }
+
     return auto_unbox(element.GetValue(s_originTemplateProperty));
 }
 

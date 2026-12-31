@@ -120,10 +120,17 @@ winrt::UIElement ItemTemplateWrapper::GetElement(winrt::ElementFactoryGetArgs co
 void ItemTemplateWrapper::RecycleElement(winrt::ElementFactoryRecycleArgs const& args)
 {
     auto element = args.Element();
-    auto dataTemplate = GetDataTemplate();
-    winrt::DataTemplate selectedTemplate = dataTemplate ?
-        dataTemplate :
-        RecyclePool::GetOriginTemplate(element);
+    // Return the element to the pool of the template that made it, which may no longer be the current template.
+    winrt::DataTemplate selectedTemplate = RecyclePool::GetOriginTemplate(element);
+    if (!selectedTemplate)
+    {
+        selectedTemplate = GetDataTemplate();
+    }
+    if (!selectedTemplate)
+    {
+        // A selector can't tell which pool an element that no template made belongs to.
+        return;
+    }
     auto recyclePool = RecyclePool::GetPoolInstance(selectedTemplate);
     if (!recyclePool)
     {

@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
+using WEX.Logging.Interop;
 using WEX.TestExecution.Markup;
 using WEX.TestExecution;
 
@@ -644,6 +645,143 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual("Explicit MenuItemTemplate wins", explicitContainer.Content);
                 Verify.AreEqual(label, explicitTemplateNav.MenuItemFromContainer(explicitContainer));
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the app's own menu items are not reused for templated MenuItemsSource data, and come back unchanged when the data is removed.")]
+        public void OwnMenuItemsAreNotReusedForTemplatedData()
+        {
+            foreach (var (markup, useSelector) in new[]
+            {
+                ("<NavigationViewItem Content='{Binding}'/>", false),
+                ("<TextBlock Text='{Binding}'/>", false),
+                ("<TextBlock Text='{Binding}'/>", true),
+            })
+            {
+                Log.Comment($"Template {markup}, selector {useSelector}.");
+                NavigationView nav = null;
+                NavigationViewItem[] own = null;
+                NavigationViewItem footer = null;
+                var data = new[] { "Fruit", "Bread", "Milk" };
+
+                RunOnUIThread.Execute(() =>
+                {
+                    nav = CreateNavigationView();
+                    own = new[] { Item("Inbox"), Item("Sent"), Item("Archive") };
+                    foreach (var item in own)
+                    {
+                        nav.MenuItems.Add(item);
+                    }
+                    footer = Item("Help");
+                    nav.FooterMenuItems.Add(footer);
+                    Show(nav);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    if (useSelector)
+                    {
+                        nav.MenuItemTemplateSelector = new MenuSelector { TextRoot = Template(markup) };
+                    }
+                    else
+                    {
+                        nav.MenuItemTemplate = Template(markup);
+                    }
+                    nav.MenuItemsSource = data;
+                    nav.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var text in data)
+                    {
+                        var container = nav.ContainerFromMenuItem(text) as NavigationViewItem;
+                        Verify.IsNotNull(container, $"{text} must have a container.");
+                        Verify.IsFalse(own.Contains(container), $"{text} must not use one of the app's own items.");
+                        Verify.AreEqual(text, container?.Content);
+                    }
+                    nav.MenuItemsSource = null;
+                    nav.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.Left })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        nav.PaneDisplayMode = mode;
+                        nav.UpdateLayout();
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var isTop = mode == NavigationViewPaneDisplayMode.Top;
+                        var menu = nav.FindVisualChildByName(isTop ? "TopNavMenuItemsHost" : "MenuItemsHost") as ItemsRepeater;
+                        var footerMenu = nav.FindVisualChildByName(isTop ? "TopFooterMenuItemsHost" : "FooterMenuItemsHost") as ItemsRepeater;
+                        for (int i = 0; i < own.Length; i++)
+                        {
+                            Verify.AreSame(own[i], menu.TryGetElement(i), $"{mode}: the app's own item at {i}.");
+                        }
+                        Verify.AreSame(footer, footerMenu.TryGetElement(0), $"{mode}: the app's own footer item.");
+                        Verify.AreEqual("Inbox,Sent,Archive,Help", string.Join(",", own.Append(footer).Select(item => item.Content)));
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies containers are reused by the MenuItemTemplate that made them, and not by a different template.")]
+        public void MenuItemContainersAreOnlyReusedByTheirOwnTemplate()
+        {
+            NavigationView nav = null;
+            var firstContainers = new NavigationViewItem[3];
+            var second = new[] { "Four", "Five", "Six" };
+            var third = new[] { "Seven", "Eight", "Nine" };
+            RunOnUIThread.Execute(() =>
+            {
+                var first = new[] { "One", "Two", "Three" };
+                nav = CreateNavigationView();
+                nav.MenuItemTemplate = Template("<NavigationViewItem Tag='first' Content='{Binding}'/>");
+                nav.MenuItemsSource = first;
+                Show(nav);
+                for (int i = 0; i < first.Length; i++)
+                {
+                    firstContainers[i] = nav.ContainerFromMenuItem(first[i]) as NavigationViewItem;
+                    Verify.IsNotNull(firstContainers[i]);
+                }
+
+                nav.MenuItemsSource = second;
+                nav.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var text in second)
+                {
+                    var container = nav.ContainerFromMenuItem(text) as NavigationViewItem;
+                    Verify.IsTrue(firstContainers.Contains(container), $"{text} reuses a container of the same template.");
+                    Verify.AreEqual(text, container?.Content);
+                }
+
+                nav.MenuItemTemplate = Template("<NavigationViewItem Tag='second' Content='{Binding}'/>");
+                nav.MenuItemsSource = third;
+                nav.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var text in third)
+                {
+                    var container = nav.ContainerFromMenuItem(text) as NavigationViewItem;
+                    Verify.AreEqual("second", container?.Tag, $"{text} uses the new template.");
+                    Verify.AreEqual(text, container?.Content);
+                }
             });
         }
     }
