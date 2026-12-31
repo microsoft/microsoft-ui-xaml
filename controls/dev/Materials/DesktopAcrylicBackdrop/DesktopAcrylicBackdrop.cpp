@@ -66,7 +66,8 @@ DesktopAcrylicBackdrop::ControllerEntry::ControllerEntry(ICompositionSupportsSys
 
 DesktopAcrylicBackdrop::ControllerEntry::~ControllerEntry()
 {
-    m_controller.RemoveSystemBackdropTarget(m_target);
-    m_controller.Close();
+    // The controller rejects these calls after the backdrop's UI thread exited.
+    CleanupIgnoringExitedThread([&] { m_controller.RemoveSystemBackdropTarget(m_target); });
+    CleanupIgnoringExitedThread([&] { m_controller.Close(); });
     m_controller = nullptr;
 }
