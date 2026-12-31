@@ -365,7 +365,7 @@ void ScrollViewerIRefreshInfoProviderAdapter::CleanupScrollViewer()
     auto&& sv = m_scrollViewer.get();
     if (m_boxedPointerPressedEventHandler)
     {
-        sv.RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_boxedPointerPressedEventHandler.get());
+        CleanupIgnoringExitedThread([&] { sv.RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_boxedPointerPressedEventHandler.get()); });
         m_boxedPointerPressedEventHandler.set(nullptr);
     }
     if (m_scrollViewer_DirectManipulationCompletedToken.value)

@@ -177,9 +177,12 @@ CommandBarFlyoutCommandBar::~CommandBarFlyoutCommandBar()
     {
         if (auto systemBackdrop = m_systemBackdrop.get())
         {
-            auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
-            systemBackdropOverrides.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-            systemBackdropOverrides.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            CleanupIgnoringExitedThread([&]
+            {
+                auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
+                systemBackdropOverrides.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+                systemBackdropOverrides.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            });
         }
     }
 }

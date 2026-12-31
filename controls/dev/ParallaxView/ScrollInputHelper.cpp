@@ -1320,7 +1320,7 @@ void ScrollInputHelper::UnhookSourceControlTemplateChanged()
     auto sourceElement = m_sourceElement.safe_get();
     if (sourceElement && m_sourceControlTemplateChangedToken.value != 0)
     {
-        sourceElement.UnregisterPropertyChangedCallback(winrt::Control::TemplateProperty(), m_sourceControlTemplateChangedToken.value);
+        CleanupIgnoringExitedThread([&] { sourceElement.UnregisterPropertyChangedCallback(winrt::Control::TemplateProperty(), m_sourceControlTemplateChangedToken.value); });
         m_sourceControlTemplateChangedToken.value = 0;
     }
 }
@@ -1400,22 +1400,22 @@ void ScrollInputHelper::UnhookScrollViewerPropertyChanged()
     {
         if (m_scrollViewerContentChangedToken.value != 0)
         {
-            scrollViewer.UnregisterPropertyChangedCallback(winrt::ContentControl::ContentProperty(), m_scrollViewerContentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollViewer.UnregisterPropertyChangedCallback(winrt::ContentControl::ContentProperty(), m_scrollViewerContentChangedToken.value); });
             m_scrollViewerContentChangedToken.value = 0;
         }
         if (m_scrollViewerHorizontalContentAlignmentChangedToken.value != 0)
         {
-            scrollViewer.UnregisterPropertyChangedCallback(winrt::Control::HorizontalContentAlignmentProperty(), m_scrollViewerHorizontalContentAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollViewer.UnregisterPropertyChangedCallback(winrt::Control::HorizontalContentAlignmentProperty(), m_scrollViewerHorizontalContentAlignmentChangedToken.value); });
             m_scrollViewerHorizontalContentAlignmentChangedToken.value = 0;
         }
         if (m_scrollViewerVerticalContentAlignmentChangedToken.value != 0)
         {
-            scrollViewer.UnregisterPropertyChangedCallback(winrt::Control::VerticalContentAlignmentProperty(), m_scrollViewerVerticalContentAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollViewer.UnregisterPropertyChangedCallback(winrt::Control::VerticalContentAlignmentProperty(), m_scrollViewerVerticalContentAlignmentChangedToken.value); });
             m_scrollViewerVerticalContentAlignmentChangedToken.value = 0;
         }
         if (m_scrollViewerZoomModeChangedToken.value != 0)
         {
-            scrollViewer.UnregisterPropertyChangedCallback(winrt::FxScrollViewer::ZoomModeProperty(), m_scrollViewerZoomModeChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollViewer.UnregisterPropertyChangedCallback(winrt::FxScrollViewer::ZoomModeProperty(), m_scrollViewerZoomModeChangedToken.value); });
             m_scrollViewerZoomModeChangedToken.value = 0;
         }
         if (m_sourceSizeChangedToken.value != 0)
@@ -1434,7 +1434,7 @@ void ScrollInputHelper::UnhookScrollPresenterPropertyChanged()
     {
         if (m_scrollPresenterContentChangedToken.value != 0)
         {
-            scrollPresenter.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ContentProperty(), m_scrollPresenterContentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { scrollPresenter.UnregisterPropertyChangedCallback(winrt::ScrollPresenter::ContentProperty(), m_scrollPresenterContentChangedToken.value); });
             m_scrollPresenterContentChangedToken.value = 0;
         }
         if (m_sourceSizeChangedToken.value != 0)
@@ -1488,12 +1488,12 @@ void ScrollInputHelper::UnhookScrollViewerContentPropertyChanged()
     {
         if (m_scrollViewerContentHorizontalAlignmentChangedToken.value != 0)
         {
-            sourceContent.UnregisterPropertyChangedCallback(winrt::FrameworkElement::HorizontalAlignmentProperty(), m_scrollViewerContentHorizontalAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { sourceContent.UnregisterPropertyChangedCallback(winrt::FrameworkElement::HorizontalAlignmentProperty(), m_scrollViewerContentHorizontalAlignmentChangedToken.value); });
             m_scrollViewerContentHorizontalAlignmentChangedToken.value = 0;
         }
         if (m_scrollViewerContentVerticalAlignmentChangedToken.value != 0)
         {
-            sourceContent.UnregisterPropertyChangedCallback(winrt::FrameworkElement::VerticalAlignmentProperty(), m_scrollViewerContentVerticalAlignmentChangedToken.value);
+            CleanupIgnoringExitedThread([&] { sourceContent.UnregisterPropertyChangedCallback(winrt::FrameworkElement::VerticalAlignmentProperty(), m_scrollViewerContentVerticalAlignmentChangedToken.value); });
             m_scrollViewerContentVerticalAlignmentChangedToken.value = 0;
         }
         if (m_sourceContentSizeChangedToken.value != 0)

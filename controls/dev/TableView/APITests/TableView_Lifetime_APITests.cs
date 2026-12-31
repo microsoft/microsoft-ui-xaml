@@ -653,6 +653,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Log.Comment("Releasing the TableView after XAML shutdown completed without crashing.");
         }
 
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies a loaded TableView is destroyed, not leaked, when the finalizer releases it after its UI thread exited.")]
+        public void VerifyTableViewReleasedAfterItsThreadExitedIsDestroyed()
+        {
+            var tracked = new ReleaseAfterThreadExitTests.TrackedObjects();
+            bool loaded = false;
+            var queue = ReleaseAfterThreadExitTests.RunOnUIThreadThatExits(dispatcherQueue => ShowTableViewUntilLoaded(dispatcherQueue, tracked, () => loaded = true));
+
+            Verify.IsTrue(loaded, "Precondition: the TableView should load.");
+            ReleaseAfterThreadExitTests.ReleaseAndVerifyDestroyed(queue, tracked, () => s_keepAlive = null);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowTableViewUntilLoaded(Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue, ReleaseAfterThreadExitTests.TrackedObjects tracked, Action onLoaded)
+        {
+            var tableView = CreateTableView(MakeManyItems(30), headers: new[] { "Name", "Role" });
+            var window = new Window() { Content = tableView };
+            s_keepAlive = tableView;
+            tracked.Add("TableView", tableView);
+
+            window.Closed += (sender, args) => dispatcherQueue.EnqueueEventLoopExit();
+            tableView.Loaded += (sender, args) => dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                onLoaded();
+                window.Close();
+            });
+            window.Activate();
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool ShowTableViewAndRunUntilExit(Microsoft.UI.Dispatching.DispatcherQueue dispatcher)
         {

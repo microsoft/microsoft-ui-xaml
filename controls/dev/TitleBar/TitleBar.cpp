@@ -40,12 +40,15 @@ TitleBar::~TitleBar()
         m_inputActivationChangedToken.value = 0;
     }
 
-    const auto appWindow = TryGetAppWindow();
-    if (appWindow)
+    CleanupIgnoringExitedThread([this]
     {
-        // Safely restore default if the window title still matches what we last applied
-        ResetTitle(Title());
-    }
+        const auto appWindow = TryGetAppWindow();
+        if (appWindow)
+        {
+            // Safely restore default if the window title still matches what we last applied
+            ResetTitle(Title());
+        }
+    });
 }
 
 winrt::AutomationPeer TitleBar::OnCreateAutomationPeer()
