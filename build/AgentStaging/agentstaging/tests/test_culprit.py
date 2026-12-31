@@ -4,7 +4,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from agentstaging.culprit import confirm, next_bisect, probe_plan  # noqa: E402
+from agentstaging.culprit import (DIFFERENT, FAIL, NOT_RUN, PASS, aggregate, classify_probe, confirm,  # noqa: E402
+                                  next_bisect, pre_existing, probe_plan)
 from agentstaging.models import StagingCommit  # noqa: E402
 
 
@@ -106,3 +107,35 @@ class ConfirmTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PerTestOutcomeTests(unittest.TestCase):
+    EXPECTED = [{"test": "A", "signature": "s1"}, {"test": "B", "signature": "s2"}, {"test": "C", "signature": "s3"}]
+
+    def test_same_signature_fails_another_is_a_different_failure_and_a_run_test_passes(self):
+        summary = {"legs": {"x64fre": {"failures": [{"test": "A", "signature": "s1"}, {"test": "B", "signature": "zz"}]}},
+                   "changeTestsRun": ["A", "B", "C"]}
+        self.assertEqual(classify_probe(self.EXPECTED, summary), {"A": FAIL, "B": DIFFERENT, "C": PASS})
+        self.assertEqual(classify_probe(self.EXPECTED, {"legs": {}, "changeTestsRun": ["A"]})["B"], NOT_RUN)
+
+    def test_pre_existing_tests_do_not_decide_a_commit(self):
+        lkg = {"A": FAIL, "B": PASS, "C": DIFFERENT}
+        self.assertEqual(pre_existing(lkg), {"A"})
+        self.assertEqual(aggregate({"A": FAIL, "B": PASS, "C": PASS}, {"A"}), PASS)
+        self.assertEqual(aggregate({"A": FAIL, "B": FAIL, "C": PASS}, {"A"}), FAIL)
+        self.assertEqual(aggregate({"A": PASS, "B": DIFFERENT, "C": PASS}), DIFFERENT)
+        self.assertIsNone(aggregate({"A": FAIL}, {"A"}))
+        self.assertIsNone(aggregate({"B": PASS, "C": NOT_RUN}))
+
+    def test_a_different_failure_inside_the_bracket_is_reported_not_blamed(self):
+        w = window(4)
+        outcome = confirm({"s1": DIFFERENT, "s2": FAIL}, w)
+        self.assertEqual(outcome["status"], "unconfirmed")
+        self.assertEqual(outcome["differentFailures"], [101])
+
+    def test_the_first_commit_is_not_confirmed_when_the_lkg_does_not_pass(self):
+        w = window(2)
+        self.assertEqual(confirm({"s0": FAIL}, w)["status"], "confirmed")
+        for lkg in (DIFFERENT, None):
+            outcome = confirm({"s0": FAIL}, w, lkg)
+            self.assertEqual((outcome["status"], outcome["lkgResult"]), ("unconfirmed", lkg or NOT_RUN))

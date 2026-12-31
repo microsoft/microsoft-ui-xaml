@@ -56,21 +56,31 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() =>
-        {
-            // Bindings on one element can share a property name: an attached property and an instance property,
-            // two attached owners with the same short type name, or one property under several conditional XAML
-            // namespaces. Those get the binding's position on the element as well; other bindings keep main's name.
-            int index = ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment);
-            if (IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName))
-            {
-                return string.Format("{0}{1}{2}DeferredValue_{3}", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName, index);
-            }
-            if (ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName && !other.IsAttachable))
-            {
-                return string.Format("{0}{1}DeferredValue_{2}", ConnectionIdElement.ObjectCodeName, MemberName, index);
-            }
-            return string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName);
-        });
+            string.Format("{0}{1}DeferredValue{2}", ConnectionIdElement.ObjectCodeName, DeferredAssignmentMemberPart, DeferredAssignmentSuffix));
+
+        // Tracks whether the bindings assigned the property, so that the deferred value field is only applied when the
+        // element is realized (and only copied back when it is unloaded) if it holds a real value, as opposed to the
+        // default of the member type, which can be invalid, or an inherited value. The name doesn't start with the
+        // object code name so that it can't collide with the field of an event handler (the object code name followed
+        // by the event name).
+        public virtual LanguageSpecificString ObjectDeferredAssignmentIsSetCodeName => new LanguageSpecificString(() =>
+            string.Format("hasDeferredValue_{0}_{1}{2}", ConnectionIdElement.ObjectCodeName, DeferredAssignmentMemberPart, DeferredAssignmentSuffix));
+
+        // Bindings on one element can share a property name: an attached property and an instance property,
+        // two attached owners with the same short type name, or one property under several conditional XAML
+        // namespaces. Those get the binding's position on the element as well; other bindings keep the plain name.
+        private bool IsAttachableSharingName =>
+            IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName);
+
+        private bool SharesDeferredAssignmentName =>
+            IsAttachableSharingName ||
+            ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName && !other.IsAttachable);
+
+        private string DeferredAssignmentMemberPart =>
+            IsAttachableSharingName ? MemberDeclaringType.UnderlyingType.Name + MemberName : MemberName;
+
+        private string DeferredAssignmentSuffix =>
+            SharesDeferredAssignmentName ? "_" + ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment) : string.Empty;
 
         public string MemberName => bindMember.Member.Name;
 

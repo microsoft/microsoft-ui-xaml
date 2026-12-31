@@ -456,7 +456,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             private <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
-<#+ if (bindAssignment.HasVisualStateKeptValue) { Write("            private bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set;\r\n"); } #>
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+            private global::System.Boolean <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>;
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -646,11 +649,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                if (this.initialized)\r\n                {\r\n"); PushIndent(); } #>
 <#+                     foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+                     { #>
-<#+ if (replayAfterInitialize) { Write("                if (this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set)\r\n                {\r\n"); PushIndent(); } #>
 <#+                         PushIndent(Indent.TwoTabs); #>
 <#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
 <#+                         PopIndent(); #>
-<#+ if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); } #>
 <#+                     } #>
 <#+                     if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); PopIndent(); } #>
 <#+                 }#>
@@ -910,7 +911,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
 <#+             }#>
-<#+ foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("                this." + keptBinding.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = false;\r\n"); } #>
+<#+ foreach (var keptBinding in bindUniverse.BoundElements.SelectMany(e => e.BindAssignments).Where(b => b.HasVisualStateKeptValue)) { Write("                this." + keptBinding.ObjectDeferredAssignmentIsSetCodeName.CSharpName() + " = false;\r\n"); } #>
 <#+ foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) #>
 <#+ { #>
 <#+     foreach(PhaseAssignment phase in kvp.Value) #>
@@ -990,7 +991,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         {
 <#+                         foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                         {#>
-                            this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                            if (this.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>)
+                            {
+                                this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                            }
 <#+                         }#>
                             this.<#=element.ObjectCodeName#> = null;
                         }
@@ -1585,7 +1589,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             } #>
 <#+             if (ba.HasVisualStateKeptValue) { #>
                     this.<#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
-<#+ Write("                    this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n"); #>
+<#+ Write("                    this." + ba.ObjectDeferredAssignmentIsSetCodeName.CSharpName() + " = true;\r\n"); #>
 <#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
@@ -1965,59 +1969,46 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+             }#>
                 }
-<#+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
-<#+ if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { string keptValueName = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName(); Write("                " + keptValueName + " = " + value + ";\r\n" + "                " + keptValueName + "Set = true;\r\n"); value = keptValueName; } #>
-<#+             if (element.IsWeakRef) { #>
-                {
-                    var targetObj = <#=objRef#>;
-                    if (targetObj != null)
-                    {
-                        this.<#=bindAssignment.SetTwoWayMethodName#>(targetObj, <#=value#>);
-                    }
-                }
-<#+             } else { #>
-<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
-                if (<#=objRef#> != null)
-                {
-<#+                     PushIndent();#>
-<#+                 }#>
-                this.<#=bindAssignment.SetTwoWayMethodName#>(<#=objRef#>, <#=value#>);
-<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
-<#+                     PopIndent();#>
-                }
-<#+                     if (includeDeferredSet && element.IsLoadDeferred) { #>
-                else
-                {
-                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-                }
-<#+                     }#>
-<#+                 }#>
-<#+             }#>
 <#+         } else { #>
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
+<#+             // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), #>
+<#+             // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. #>
+<#+             bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; #>
+<#+             string setterValue = value; #>
+<#+             if (storesDeferredValue) { #>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-<#+ Write("                this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n"); #>
-<#+                 value = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName();#>
+                this.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
+<#+                 setterValue = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName(); #>
+<#+             } #>
+<#+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+             bool usesTargetVariable = bindAssignment.NeedsTwoWayReentrancyGuard && element.IsWeakRef; #>
+<#+             string targetRef = usesTargetVariable ? "targetObj" : objRef; #>
+<#+             var guards = new List<string>(); #>
+<#+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(targetRef + " != null"); } #>
+<#+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CSharpName()); } #>
+<#+             if (usesTargetVariable) { #>
+                {
+<#+                 PushIndent();#>
+                var targetObj = <#=objRef#>;
 <#+             }#>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
-                if (<#=objRef#> != null)
+<#+             if (guards.Count > 0) { #>
+                if (<#=string.Join(" && ", guards)#>)
                 {
 <#+                 PushIndent();#>
 <#+             }#>
-<#+             if (bindAssignment.MemberType.IsNullable) { #>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>, <#=bindAssignment.TargetNullValueExpression#>);
+<#+             if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
+                this.<#=bindAssignment.SetTwoWayMethodName#>(<#=targetRef#>, <#=setterValue#>);
+<#+             } else if (bindAssignment.MemberType.IsNullable) { #>
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=setterValue#>, <#=bindAssignment.TargetNullValueExpression#>);
 <#+             } else {#>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>);
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=setterValue#>);
 <#+             }#>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+             if (guards.Count > 0) { #>
 <#+                 PopIndent();#>
                 }
-<#+                 if (includeDeferredSet && element.IsLoadDeferred) { #>
-                else
-                {
-                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+             }#>
+<#+             if (usesTargetVariable) { #>
+<#+                 PopIndent();#>
                 }
-<#+                 }#>
 <#+             }#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>

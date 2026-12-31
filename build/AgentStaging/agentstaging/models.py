@@ -58,6 +58,8 @@ class StagingCommit(Record):
     kind: str = "agent"         # agent | revert | sync | fix
     # Sync merges only: files whose merged content matches neither parent (conflict resolutions or combined edits).
     resolvedFiles: list = field(default_factory=list)
+    # Revert commits only: the shas named by "This reverts commit <sha>" lines in the commit message.
+    reverts: list = field(default_factory=list)
 
 
 @dataclass
@@ -91,6 +93,10 @@ class ValidationRun(Record):
     buildErrors: list = field(default_factory=list) # {"arch","file","line","message"}
     infraReason: str = ""
     selectorsRun: list = field(default_factory=list)
+    knownFailures: list = field(default_factory=list)   # change-test failures the LKG has (baseline.split)
+    changeTestsRun: list = field(default_factory=list)  # reported names of the change tests that ran
+    baselinePending: bool = False   # change tests failed that the LKG has no evidence for; its probe decides
+    incompleteJobs: list = field(default_factory=list)  # test jobs that did not finish (canceled, abandoned)
     startedAt: str = ""
     finishedAt: str = ""
     url: str = ""
@@ -108,6 +114,7 @@ class LkgRecord(Record):
     invalidatedReason: str = ""
     promotable: bool = True
     notPromotableReason: str = ""
+    knownFailures: list = field(default_factory=list)   # {test, arch, signature, evidence, since}: fail here too
 
 
 @dataclass
@@ -128,6 +135,9 @@ class PipelineState(Record):
     promotionPaused: bool = False
     promotionAttempts: int = 0
     promotionStaleNotifiedOn: str = ""  # IST date of the last "no promotion for N working days" alert
+    frozenBy: str = ""              # controller | baseline-hold | operator: only the LKG baseline lifts its own hold
+    operatorUnfrozenAt: str = ""    # last /staging unfreeze; an automatic verdict never refreezes over it
+    baselineLiftedRuns: list = field(default_factory=list)  # runs whose failure an LKG verdict no longer counts
 
 
 # Incident states. Transitions are enforced by incidents.py.

@@ -826,6 +826,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CalendarViewItemsCoverageIntegrationTests::VerifyDayItemCanBeChangedAfterItsCalendarIsGone()
+    {
+        TestCleanupWrapper cleanup;
+        const auto november15 = MakeEnUsGregorianDate(2000, 11, 15);
+        auto calendarView = LoadCalendarView([&]()
+        {
+            return CreatePinnedCalendarView(MakeEnUsGregorianDate(2000, 1, 1), MakeEnUsGregorianDate(2001, 12, 31), november15);
+        });
+
+        LOG_OUTPUT(L"Keep a day item, and let go of its calendar.");
+        xaml_controls::CalendarViewDayItem^ dayItem = nullptr;
+        Platform::WeakReference weakCalendar;
+        RunOnUIThread([&]()
+        {
+            dayItem = FindRealizedDayItem(calendarView, november15);
+            weakCalendar = Platform::WeakReference(calendarView);
+            calendarView = nullptr;
+        });
+        VERIFY_IS_NOT_NULL(dayItem);
+        TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+
+        bool calendarIsGone = false;
+        for (int attempt = 0; attempt < 20 && !calendarIsGone; ++attempt)
+        {
+            TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+            RunOnUIThread([&]() { calendarIsGone = weakCalendar.Resolve<xaml_controls::CalendarView>() == nullptr; });
+        }
+        VERIFY_IS_TRUE(calendarIsGone);
+
+        RunOnUIThread([&]()
+        {
+            if (dayItem)
+            {
+                dayItem->IsBlackout = true;
+                VERIFY_IS_TRUE(dayItem->IsBlackout);
+
+                LOG_OUTPUT(L"Without a calendar, the item has no place in a grid.");
+                auto dayPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(dayItem);
+                VERIFY_IS_NULL(dayPeer->GetPattern(xaml_automation_peers::PatternInterface::GridItem));
+                dayItem = nullptr;
+            }
+        });
+    }
+
     void CalendarViewItemsCoverageIntegrationTests::VerifyPendingPhaseWorkIsDiscardedOnXamlShutdown()
     {
         TestCleanupWrapper cleanup;

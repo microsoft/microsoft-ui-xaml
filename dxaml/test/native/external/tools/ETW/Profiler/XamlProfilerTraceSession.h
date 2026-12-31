@@ -267,8 +267,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_NOT_EQUAL(static_cast<TRACEHANDLE>(0), m_session, L"The session was started.");
             const StopStatus stopStatus = StopSession();
             const auto stopped = Properties();
-            LOG_OUTPUT(L"Disabling the XAML profiler provider returned %u; stopping the private session returned %u (events lost %u, log buffers lost %u, buffers written %u).",
-                stopStatus.disable, stopStatus.stop, stopped->EventsLost, stopped->LogBuffersLost, stopped->BuffersWritten);
+            LOG_OUTPUT(L"Disabling the XAML profiler provider returned %u; stopping the private session returned %u (events lost %u, log buffers lost %u, buffers written %u of %u KB).",
+                stopStatus.disable, stopStatus.stop, stopped->EventsLost, stopped->LogBuffersLost, stopped->BuffersWritten, stopped->BufferSize);
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), stopStatus.disable, L"EnableTraceEx2 (disable) returns after the provider's disable callback ran.");
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), stopStatus.stop, L"ControlTrace (stop)");
             VERIFY_ARE_EQUAL(0UL, stopped->EventsLost, L"The session lost no events.");
@@ -335,6 +335,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             properties->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
             properties->Wnode.ClientContext = 1; // QueryPerformanceCounter timestamps
             properties->Wnode.Guid = m_provider;
+            // By default the session gets a few small buffers. A burst of events fills them faster than ETW writes them to the
+            // file, and ETW then drops events. These buffers hold everything that a test logs, so that no event depends on how
+            // fast ETW writes.
+            properties->BufferSize = 64; // KB
+            properties->MinimumBuffers = 64;
+            properties->MaximumBuffers = 128;
             properties->LogFileMode = EVENT_TRACE_PRIVATE_LOGGER_MODE | EVENT_TRACE_PRIVATE_IN_PROC | EVENT_TRACE_FILE_MODE_SEQUENTIAL;
             properties->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
             properties->LogFileNameOffset = sizeof(EVENT_TRACE_PROPERTIES) + nameBytes;

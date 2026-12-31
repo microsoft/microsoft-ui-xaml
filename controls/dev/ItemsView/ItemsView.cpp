@@ -483,19 +483,7 @@ void ItemsView::HookItemsSourceViewEvents()
         {
             ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"ItemsView::OnSourceListChanged hooked.");
 
-            // Use a weak reference so an app-rooted ItemsSourceView does not deliver
-            // CollectionChanged into a detached ItemsView after GC marks it unreachable.
-            m_itemsSourceViewChangedRevoker = itemsSourceView.CollectionChanged(
-                winrt::auto_revoke,
-                [weakThis = winrt::make_weak(static_cast<winrt::ItemsView>(*this))](
-                    const winrt::IInspectable& sender,
-                    const winrt::NotifyCollectionChangedEventArgs& args)
-                {
-                    if (auto const strongThis = weakThis.get())
-                    {
-                        winrt::get_self<ItemsView>(strongThis)->OnSourceListChanged(sender, args);
-                    }
-                });
+            m_itemsSourceViewChangedRevoker = itemsSourceView.CollectionChanged(winrt::auto_revoke, { this, &ItemsView::OnSourceListChanged });
 
             // Make sure the default ItemTemplate is used when the ItemsSource is non-null and the ItemTemplate is null.
             EnsureItemTemplate();

@@ -389,7 +389,7 @@ namespace UnitTests
             // The value is kept and applied whenever the visual state manager creates the trigger,
             // which it does again each time the control re-enters the tree.
             Assert.IsTrue(Regex.IsMatch(code,
-                @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*this\.\k<obj>IsActiveDeferredValueSet = true;\s*" +
+                @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*this\.hasDeferredValue_\k<obj>_IsActive = true;\s*" +
                 @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
             // Only the trigger's Connect case may apply the kept value without a fresh update, so look for
@@ -407,7 +407,7 @@ namespace UnitTests
             string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CppWinRT);
 
             Assert.IsTrue(Regex.IsMatch(code,
-                @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*\k<obj>IsActiveDeferredValueSet = true;\s*" +
+                @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*hasDeferredValue_\k<obj>_IsActive = true;\s*" +
                 @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
         }
@@ -488,7 +488,7 @@ namespace UnitTests
             string[] kept = Regex.Matches(code, @"\bobj\d+\w*ModeDeferredValue\w*")
                 .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
                 .Distinct().ToArray();
-            string[] flags = Regex.Matches(code, @"\bobj\d+\w*ModeDeferredValue\w*Set\b")
+            string[] flags = Regex.Matches(code, @"\bhasDeferredValue_obj\d+_\w*Mode\w*\b")
                 .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
             Assert.AreEqual(2, kept.Length,
                 language + " does not keep the two attached Mode values in two fields (" + string.Join(", ", kept) + "):" +
@@ -554,7 +554,7 @@ namespace UnitTests
             string[] kept = Regex.Matches(code, @"\bobj\d+IsActiveDeferredValue\w*")
                 .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
                 .Distinct().ToArray();
-            string[] flags = Regex.Matches(code, @"\bobj\d+IsActiveDeferredValue\w*Set\b")
+            string[] flags = Regex.Matches(code, @"\bhasDeferredValue_obj\d+_IsActive\w*\b")
                 .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
             Assert.AreEqual(2, kept.Length,
                 language + " does not keep the two conditional IsActive values in two fields (" + string.Join(", ", kept) + "):" +
@@ -623,10 +623,8 @@ namespace UnitTests
                 "<TextBlock Tag='{x:Bind trigger.IsActive}'/></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
                 xBindDiagnostics: true);
 
-            string flagCheck = language == CodeGenLanguage.CSharp ? @"if \(this\.obj\d+IsActiveDeferredValueSet\)"
-                : language == CodeGenLanguage.VisualBasic ? @"If Me\.obj\d+IsActiveDeferredValueSet Then"
-                : language == CodeGenLanguage.Cpp ? @"if \(this->obj\d+IsActiveDeferredValueSet\)"
-                : @"if \(obj\d+IsActiveDeferredValueSet\)";
+            // The replay reads the trigger's has-value flag in its guard; Update_ and Recycle only assign it.
+            string flagCheck = @"hasDeferredValue_obj\d+_IsActive(?:\)| Then)";
             Assert.AreEqual(1, Regex.Matches(code, flagCheck).Count,
                 language + " applies the trigger's kept value outside the bindings class that owns it:" + Environment.NewLine + code);
 
@@ -697,9 +695,9 @@ namespace UnitTests
                 })
                 {
                     Match replay = Regex.Match(code,
-                        @"if\s*\(\s*(?:this->)?(?<field>(?<obj>obj\d+)StateHintsModeDeferredValue_\d+)Set\s*\)\s*\{[^}]*" +
+                        @"if\s*\([^\r\n]*\bhasDeferredValue_(?<obj>obj\d+)_StateHintsMode(?<index>_\d+)\s*\)\s*\{[^}]*" +
                         @"Set_\w*" + binding.Owner + @"_StateHints_Mode\(\s*(?:this->)?\k<obj>\s*,\s*" +
-                        @"(?:this->)?\k<field>(?:\s*,[^\r\n;]*)?\);");
+                        @"(?:this->)?(?<field>\k<obj>StateHintsModeDeferredValue\k<index>)(?:\s*,[^\r\n;]*)?\);");
                     Assert.IsTrue(replay.Success,
                         language + " did not replay the indexed field and its flag to " + binding.Owner +
                         ".StateHints.Mode:" + Environment.NewLine + code);
@@ -712,7 +710,7 @@ namespace UnitTests
                     Assert.IsTrue(Regex.IsMatch(code,
                         @"\bvoid\s+Update_" + binding.Source + @"\([^)]*\)\s*\{(?:(?!\bvoid\b)[\s\S])*?" +
                         @"(?:this->)?" + escapedField + @"\s*=\s*obj;\s*" +
-                        @"(?:this->)?" + escapedField + @"Set\s*=\s*true;"),
+                        @"(?:this->)?" + Regex.Replace(field, @"^(obj\d+)(\w+)DeferredValue(_\d+)$", "hasDeferredValue_$1_$2$3") + @"\s*=\s*true;"),
                         language + " did not keep " + binding.Source + " in " + field +
                         " and set the matching flag:" + Environment.NewLine + code);
                 }
@@ -821,8 +819,8 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CSharp);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(this\.initialized\)\s*\{\s*if \(this\.(?<obj>obj\d+)IsActiveDeferredValueSet\)\s*\{\s*//[^\r\n]*\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
-                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}\s*\}"),
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null && this\.hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -831,8 +829,8 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CppWinRT);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(IsInitialized\(\)\)\s*\{\s*if \((?<obj>obj\d+)IsActiveDeferredValueSet\)\s*\{\s*//[^\r\n]*\s*if \(\k<obj>\)\s*\{\s*" +
-                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}\s*\}"),
+                @"if \(IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \((?<obj>obj\d+) && hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -841,12 +839,12 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.VisualBasic);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"Me\.(?<obj>obj\d+)IsActiveDeferredValue = [^\r\n]+\s*Me\.\k<obj>IsActiveDeferredValueSet = True\s*If Me\.\k<obj> IsNot Nothing Then\s*" +
+                @"Me\.(?<obj>obj\d+)IsActiveDeferredValue = [^\r\n]+\s*Me\.hasDeferredValue_\k<obj>_IsActive = True\s*If Me\.\k<obj> IsNot Nothing Then\s*" +
                 @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)"),
                 "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"If Me\.initialized Then\s*If Me\.(?<obj>obj\d+)IsActiveDeferredValueSet Then\s*(If isobj\d+IsActiveDisabled = False Then\s*)?If Me\.\k<obj> IsNot Nothing Then\s*" +
-                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*(End If\s*)?End If\s*End If"),
+                @"If Me\.initialized Then\s*(If isobj\d+IsActiveDisabled = False Then\s*)?If Me\.(?<obj>obj\d+) IsNot Nothing AndAlso Me\.hasDeferredValue_\k<obj>_IsActive Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*(End If\s*)?End If"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -855,12 +853,12 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.Cpp);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"this->(?<obj>obj\d+)IsActiveDeferredValue = [^;\r\n]+;\s*this->\k<obj>IsActiveDeferredValueSet = true;\s*if \(this->\k<obj> != nullptr\)\s*\{\s*" +
+                @"this->(?<obj>obj\d+)IsActiveDeferredValue = [^;\r\n]+;\s*this->hasDeferredValue_\k<obj>_IsActive = true;\s*if \(this->\k<obj> != nullptr\)\s*\{\s*" +
                 @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);"),
                 "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(this->IsInitialized\(\)\)\s*\{\s*if \(this->(?<obj>obj\d+)IsActiveDeferredValueSet\)\s*\{\s*//[^\r\n]*\s*(if \(!isobj\d+IsActiveDisabled\)\s*\{\s*)?if \(this->\k<obj> != nullptr\)\s*\{\s*" +
-                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*(\}\s*)?\}\s*\}"),
+                @"if \(this->IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*(if \(!isobj\d+IsActiveDisabled\)\s*\{\s*)?if \(this->(?<obj>obj\d+) != nullptr && this->hasDeferredValue_\k<obj>_IsActive\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*(\}\s*)?\}"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -873,12 +871,12 @@ namespace UnitTests
                 "<VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth='{x:Bind Double3dot0}'/></VisualState.StateTriggers>",
                 CodeGenLanguage.CSharp);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(this\.initialized\)\s*\{\s*if \(this\.(?<obj>obj\d+)MinWindowWidthDeferredValueSet\)\s*\{\s*//[^\r\n]*\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
-                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);\s*\}\s*\}\s*\}"),
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null && this\.hasDeferredValue_\k<obj>_MinWindowWidth\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);\s*\}\s*\}"),
                 "Connect applies the kept MinWindowWidth before the bindings are initialized:" + Environment.NewLine + code);
             // The initial update still sets the bound value on the trigger once it exists.
             Assert.IsTrue(Regex.IsMatch(code,
-                @"this\.(?<obj>obj\d+)MinWindowWidthDeferredValue = [^;\r\n]+;\s*this\.\k<obj>MinWindowWidthDeferredValueSet = true;\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
+                @"this\.(?<obj>obj\d+)MinWindowWidthDeferredValue = [^;\r\n]+;\s*this\.hasDeferredValue_\k<obj>_MinWindowWidth = true;\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);"),
                 "The initial update does not set the bound MinWindowWidth:" + Environment.NewLine + code);
         }
@@ -954,7 +952,7 @@ namespace UnitTests
 
             var flags = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
                 .OfType<VariableDeclaratorSyntax>()
-                .Where(variable => variable.Identifier.ValueText.EndsWith("IsActiveDeferredValueSet", StringComparison.Ordinal))
+                .Where(variable => Regex.IsMatch(variable.Identifier.ValueText, @"^hasDeferredValue_obj\d+_IsActive$"))
                 .ToList();
             Assert.AreEqual(1, flags.Count,
                 "Expected one per-binding replay-validity flag:" + Environment.NewLine + code);
@@ -1027,18 +1025,19 @@ namespace UnitTests
                     language + " did not declare a double kept field:" + Environment.NewLine + code);
                 string field = Regex.Escape(keptField.Groups["field"].Value);
                 string obj = Regex.Escape(keptField.Groups["obj"].Value);
+                string flag = "hasDeferredValue_" + obj + "_Left";
 
                 Assert.IsTrue(Regex.IsMatch(code,
-                    @"\bbool\s+" + field + @"Set\s*(?:=\s*false|\{\s*false\s*\})\s*;"),
+                    @"\bbool\s+" + flag + @"\s*(?:=\s*false|\{\s*false\s*\})\s*;"),
                     language + " did not initialize the kept-value flag to false:" + Environment.NewLine + code);
                 Assert.IsTrue(Regex.IsMatch(code,
                     @"// Update Two Way binding\s*(?:this->)?" + field +
                     @"\s*=\s*(?:::)?(?:\w+::)*Canvas::GetLeft\((?:this->)?" + obj + @"(?:\.get\(\))?\);\s*" +
-                    @"(?:this->)?" + field + @"Set\s*=\s*true;"),
+                    @"(?:this->)?" + flag + @"\s*=\s*true;"),
                     language + " did not keep the typed attached-property getter value and mark it set:" +
                     Environment.NewLine + code);
                 Assert.IsTrue(Regex.IsMatch(code,
-                    @"if\s*\(\s*(?:this->)?" + field + @"Set\s*\)\s*\{[^}]*" +
+                    @"if\s*\([^\r\n]*\b" + flag + @"\s*\)\s*\{[^}]*" +
                     @"(?:Set_Microsoft_UI_Xaml_Controls_Canvas_Left|SetTwoWay_\d+_\w+)\(\s*(?:(?:this->)?" + obj + @"(?:\.get\(\))?|targetObj)" +
                     @"\s*,\s*(?:this->)?" + field + @"\s*\);"),
                     language + " did not guard the attached-property Connect replay with its kept-value flag:" +
@@ -1062,8 +1061,8 @@ namespace UnitTests
                     "<TextBlock Text='{x:Bind StringProperty}'/>" +
                     "</DataTemplate></ContentControl.ContentTemplate></ContentControl>");
 
-                Assert.IsFalse(code.Contains("DeferredValueSet"),
-                    language + " added visual-state replay flags to x:Load or an ordinary template:" +
+                Assert.IsFalse(Regex.IsMatch(code, @"hasDeferredValue_\w+\s*=\s*(?:false|False)\b"),
+                    language + " resets x:Load has-value flags (only visual state content does that on Recycle):" +
                     Environment.NewLine + code);
                 Assert.IsTrue(code.Contains("Recycle("),
                     language + " did not generate the ordinary template's recycle path:" + Environment.NewLine + code);
@@ -1071,12 +1070,10 @@ namespace UnitTests
                     language + " changed the non-colliding attached property's main kept-field name:" +
                     Environment.NewLine + code);
 
-                // x:Load keeps main's setter-first, save-only-when-absent update, even inside a visual state.
-                string mainUpdate = language == CodeGenLanguage.VisualBasic
-                    ? @"(?:Set_Microsoft_UI_Xaml_Controls_TextBox_Text|SetTwoWay_\d+_Text)\([^\r\n]*\)\s*Else\s*" +
-                        @"Me\.obj\d+TextDeferredValue\s*=\s*obj"
-                    : @"(?:Set_Microsoft_UI_Xaml_Controls_TextBox_Text|SetTwoWay_\d+_Text)\([^\r\n;]*\);\s*\}\s*else\s*\{\s*" +
-                        @"(?:this\.|this->)?obj\d+TextDeferredValue\s*=\s*obj;";
+                // x:Load keeps main's (#13092) contract, even inside a visual state: store the value and its flag, then set it.
+                string mainUpdate =
+                    @"(?:this\.|this->|Me\.)?(?<obj>obj\d+)TextDeferredValue\s*=\s*obj;?\s*" +
+                    @"(?:this\.|this->|Me\.)?hasDeferredValue_\k<obj>_Text\s*=\s*(?:true|True);?";
                 Assert.IsTrue(Regex.IsMatch(code, mainUpdate),
                     language + " changed the main x:Load cache update or kept-field name:" + Environment.NewLine + code);
             }

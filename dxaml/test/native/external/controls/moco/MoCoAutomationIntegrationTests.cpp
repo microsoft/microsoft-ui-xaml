@@ -148,7 +148,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_automation::AutomationProperties::SetName(list, ref new Platform::String(uiaInfo.m_Name));
             xaml_automation::AutomationProperties::SetAutomationId(list, ref new Platform::String(uiaInfo.m_AutomationID));
 
-            TestServices::WindowHelper->WindowContent = list;
+            // SetUpBasicEnvironment has already shown the list, inside a Grid. Don't make the list the window content as well: a
+            // garbage collection then releases the Grid, which takes the list out of layout and leaves it with a size of 0x0.
         });
 
         // Wait for all async activities to be done

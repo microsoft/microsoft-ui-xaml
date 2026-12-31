@@ -86,7 +86,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::GetColumnHeaderItemsIm
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     UINT nCount = 0;
@@ -132,7 +132,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::GetRowHeaderItemsImpl(
     IFC_RETURN(get_Owner(&spOwner));
 
     CalendarViewDayItem* item = spOwner.Cast<CalendarViewDayItem>();
-    CalendarView *pParent = item->GetParentCalendarView();
+    auto pParent = item->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     wf::DateTime itemDate;
@@ -156,7 +156,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::AddToSelectionImpl()
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     bool isSelected = false;
@@ -177,7 +177,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::RemoveFromSelectionImp
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     bool isSelected = false;
@@ -201,7 +201,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::get_IsSelectedImpl(_Ou
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
     bool isSelected = false;
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     IFC_RETURN(pParent->IsSelected(date, &isSelected));
@@ -220,7 +220,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::SelectImpl()
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     ctl::ComPtr<wfc::IVector<wf::DateTime>> spSelectedItems;
@@ -244,7 +244,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::get_ColumnImpl(_Out_ I
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     ctl::ComPtr<CalendarViewGeneratorHost> spHost;
@@ -292,7 +292,7 @@ _Check_return_ HRESULT CalendarViewDayItemAutomationPeer::get_RowImpl(_Out_ INT*
     wf::DateTime date;
     IFC_RETURN(spOwner.Cast<CalendarViewDayItem>()->GetDate(&date));
 
-    CalendarView *pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
+    auto pParent = spOwner.Cast<CalendarViewDayItem>()->GetParentCalendarView();
     IFCPTR_RETURN(pParent);
 
     ctl::ComPtr<CalendarViewGeneratorHost> spHost;

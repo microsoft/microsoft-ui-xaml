@@ -394,7 +394,15 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
             TestServices.WindowHelper.WaitForIdle();
 
-            PressHoldAndDragFromCenter(dragContainer, 20, 50, .1, 500);
+            // The drop is handled after the injected input ends, and WaitForIdle doesn't wait for that. Without this event, the test
+            // could end while the drag is still in progress.
+            using (var dragCompleted = new EventTester<ListView, DragItemsCompletedEventArgs>(lv, "DragItemsCompleted"))
+            {
+                // Touch starts a drag only if the finger moves after XAML has raised Holding, which takes almost 500 ms. Hold much
+                // longer than that, like the other tests that drag with touch.
+                PressHoldAndDragFromCenter(dragContainer, 20, 50, .1, 3000);
+                dragCompleted.Wait(TimeSpan.FromSeconds(10));
+            }
 
             TestServices.WindowHelper.WaitForIdle();
             // yay. we didn't crash.
@@ -403,7 +411,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
             UIExecutor.Execute(() =>
             {
                 int index = lv.IndexFromContainer(dragContainer);
-                Verify.AreNotSame(0, index);
+                Verify.AreNotEqual(0, index);
             });
         }
 
