@@ -132,3 +132,10 @@ class PerTestOutcomeTests(unittest.TestCase):
         outcome = confirm({"s1": DIFFERENT, "s2": FAIL}, w)
         self.assertEqual(outcome["status"], "unconfirmed")
         self.assertEqual(outcome["differentFailures"], [101])
+
+    def test_the_first_commit_is_not_confirmed_when_the_lkg_does_not_pass(self):
+        w = window(2)
+        self.assertEqual(confirm({"s0": FAIL}, w)["status"], "confirmed")
+        for lkg in (DIFFERENT, None):
+            outcome = confirm({"s0": FAIL}, w, lkg)
+            self.assertEqual((outcome["status"], outcome["lkgResult"]), ("unconfirmed", lkg or NOT_RUN))

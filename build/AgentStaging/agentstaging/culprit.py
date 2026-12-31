@@ -110,8 +110,10 @@ def next_bisect(window, results):
     return later[0] if later else None
 
 
-def confirm(results, window):
-    """Confirmed only when the culprit fails, its parent passes and every later commit up to head has a result."""
+def confirm(results, window, lkg_result=PASS):
+    """Confirmed only when the culprit fails, its parent passes and every later commit up to head has a result. The
+    LKG is the first commit's parent: `lkg_result` is its probe result without the pre-existing tests (PASS when it
+    was not probed); a different failure or a test it did not run leaves the first commit unconfirmed."""
     commits = _commits(window)
     evidence = [{"sha": c.sha, "pr": c.pr, "result": results[c.sha]} for c in commits if c.sha in results]
     results = _effective(commits, results)
@@ -124,7 +126,9 @@ def confirm(results, window):
         return outcome
     # A commit failing for another reason neither passes nor reproduces the run: a human looks at it.
     outcome["differentFailures"] = [c.pr for c in commits[good + 1:bad] if results.get(c.sha) == DIFFERENT]
-    parent_passes = bad == 0 or results.get(commits[bad - 1].sha) == PASS
+    parent_passes = (lkg_result == PASS) if bad == 0 else results.get(commits[bad - 1].sha) == PASS
+    if bad == 0 and lkg_result != PASS:
+        outcome["lkgResult"] = lkg_result or NOT_RUN
     if parent_passes and not unprobed_after(commits, results, bad) and commits[bad].kind == "sync":
         # A sync merge is not revertible: the revert keeps main's ancestry, so the next sync would not bring the
         # content back and a later merge could drop main changes. A human fixes it on main or staging.

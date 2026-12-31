@@ -52,7 +52,7 @@ with `main` are pushed to it.
   is dropped with them when everything it reverts was reverted in the window). A revert reverts only what it names
   explicitly: the commits in its `This reverts commit <sha>` lines, the `#A, #B` list of a pipeline revert
   (`Revert #A, #B (staging-break)`), or the original PR of a GitHub revert (`Revert "Title (#N)"`), never a PR its
-  title merely mentions. It is not bounded by `git merge-base`:
+  title merely mentions. Reverts apply newest first, so a revert that is itself reverted later in the window cancels out with its own revert and the original PR stays listed (and counts as ejected again if it was ejected). It is not bounded by `git merge-base`:
   after a sync and a true-merged promotion, `main` and staging have several merge bases and the older one would list
   already promoted PRs again.
 - **Title:** `[Agent batch] <date>: <areas by PR count> - <N PRs>` (for example `[Agent batch] 2026-12-30: XAML

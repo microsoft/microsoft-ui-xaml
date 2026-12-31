@@ -71,7 +71,7 @@ date with the branch ("Update branch").
 1. Intake freezes: only `staging-fix` and `revert` PRs can merge.
 2. The suspects are ranked and probed; the culprit's `PR-Owner` and the pipeline owners are notified in the staging
    Teams channel. The LKG is probed first: a failing test that fails the same way there is pre-existing (on main or
-   in the test environment) and blames no staging PR. A probe only reproduces a failure when the test fails with the
+   in the test environment) and blames no staging PR; when the LKG fails differently or does not run a test, the first PR in the window is not blamed either. A probe only reproduces a failure when the test fails with the
    same signature; a different failure is reported for a human, never blamed. A new failure while staging is already
    frozen gets its own incident and culprit search.
 3. Fix forward with a `staging-fix` PR before the next run, or the culprit (and PRs that depend on it) is reverted. In

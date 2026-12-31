@@ -103,6 +103,21 @@ class ShouldCutTests(unittest.TestCase):
         self.assertEqual([x.pr for x in promoted_commits(window, {12, 13})], [21, 22])
         self.assertEqual([x.pr for x in promoted_commits(window)], [13, 21, 22])
 
+    def test_a_reverted_revert_restores_its_target(self):
+        def c(pr, title, kind="agent"):
+            return StagingCommit(sha=f"s{pr}", pr=pr, title=title, kind=kind)
+
+        restored = [c(10, "Fix (#10)"), c(12, 'Revert "Fix (#10)" (#12)', "revert"),
+                    c(15, 'Revert "Revert "Fix (#10)" (#12)" (#15)', "revert")]
+        # #12 and #15 cancel out; #10's change is promoted and listed as #10.
+        self.assertEqual([x.pr for x in promoted_commits(restored)], [10])
+        self.assertEqual(reverted_in_window(restored), [12])
+        self.assertEqual(ejected_in_window(restored, {10}), [10])
+        # Reverting it a third time removes everything again.
+        again = restored + [c(18, 'Revert "Revert "Revert "Fix (#10)" (#12)" (#15)" (#18)', "revert")]
+        self.assertEqual(promoted_commits(again), [])
+        self.assertEqual(ejected_in_window(again, {10}), [])
+
     def test_a_revert_targets_only_what_it_names_not_every_mentioned_pr(self):
         def c(pr, title, kind="agent", sha=None, reverts=()):
             return StagingCommit(sha=f"s{pr}" if sha is None else sha, pr=pr, title=title, kind=kind,

@@ -701,6 +701,28 @@ class ValidationFlowTests(unittest.TestCase):
         value = self.store.get("incidents", incident_id).value
         self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
 
+    def test_a_reproduced_failure_counts_when_another_failing_test_did_not_run(self):
+        crash = {"test": "T::x", "arch": "x64fre", "signature": "crash"}
+        other = {"test": "T::y", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(840, [crash, other])
+        # T::x crashes the host again, so T::y never runs: still a reproduction.
+        self.assertEqual(self.probe_legs(incident_id, parent, [crash], ran=("T::x",))[0], 0)
+        self.assertEqual(self.store.get("probes", incident_id).value, {parent: "fail"})
+        # A pass still needs every failing test to have run.
+        code, _ = self.probe_legs(incident_id, self.lkg, (), ran=("T::x",))
+        self.assertEqual(code, 0)  # the LKG's outcomes are kept as evidence, never as a window result
+        code, _ = self.probe_legs(incident_id, parent, (), ran=("T::x",))
+        self.assertEqual(code, 1)
+
+    def test_a_pr_is_not_blamed_when_the_lkg_fails_differently(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(850, [failure])
+        self.probe_legs(incident_id, parent, [failure])
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [8501])
+        self.probe_legs(incident_id, self.lkg, [dict(failure, signature="timeout")])
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+
     def test_a_new_failure_while_frozen_gets_its_own_culprit_search(self):
         head = commit(self.repo, "src/a.cpp", "Change (#831)")
         self.finish(self.plan(head)[0], 830, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})

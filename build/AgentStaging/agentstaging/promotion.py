@@ -120,24 +120,23 @@ def ejected_in_window(commits, ejected):
     """Ejected PRs (`/eject`) still in a promotion window: present and not reverted by a later window commit
     (see `revert_targets` for how a revert names what it reverts)."""
     ejected = set(ejected or ())
-    present = []
     commits = [_as(StagingCommit, c) for c in commits]
-    for i, c in enumerate(commits):
-        if c.pr in ejected and c.kind != "revert" and not any(
-                r.kind == "revert" and _reverts(r, c) for r in commits[i + 1:]):
-            present.append(c.pr)
-    return sorted(set(present))
+    pairs = _reverted_pairs(commits)
+    return sorted({c.pr for i, c in enumerate(commits) if c.pr in ejected and c.kind != "revert" and i not in pairs})
 
 
 def _reverted_pairs(commits):
     """{index of a window commit reverted later in the window: index of its revert}. A revert names what it reverts
-    by sha in its message or explicitly in its title (`revert_targets`); a PR merely mentioned is not reverted."""
+    by sha in its message or explicitly in its title (`revert_targets`); a PR merely mentioned is not reverted.
+    Reverts are applied newest first, so a revert that is itself reverted later in the window no longer cancels its
+    target: #10, then #12 reverting #10, then #15 reverting #12 leaves #10's change in (#12 and #15 cancel out)."""
     pairs = {}
-    for j, r in enumerate(commits):
-        if r.kind != "revert":
+    for j in range(len(commits) - 1, -1, -1):
+        r = commits[j]
+        if r.kind != "revert" or j in pairs:
             continue
         for i, c in enumerate(commits[:j]):
-            if c.kind != "revert" and c.pr != r.pr and i not in pairs and _reverts(r, c):
+            if c.pr != r.pr and i not in pairs and _reverts(r, c):
                 pairs[i] = j
     return pairs
 

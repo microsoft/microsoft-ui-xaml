@@ -1513,7 +1513,9 @@ def cmd_probe_record(args):
         outcomes = culprit.classify_probe(expected, summary)
         known = culprit.pre_existing(outcomes if args.sha == lkg_sha else _probe_tests(store, args.incident).get(lkg_sha))
         missing = sorted(t for t, o in outcomes.items() if o == culprit.NOT_RUN and t not in known)
-        if args.sha != lkg_sha and missing:
+        # A reproduced failure counts even when another test did not run (e.g. the host crashed); only a pass or a
+        # different failure needs every failing test to have run.
+        if args.sha != lkg_sha and missing and culprit.aggregate(outcomes, known) != culprit.FAIL:
             # A pass only counts when every failing test ran in the host it failed in.
             print(f"##vso[task.logissue type=error]the probe of {args.sha} did not run {', '.join(missing)} in the "
                   "host that failed; nothing recorded")
@@ -1560,7 +1562,9 @@ def cmd_probe_record(args):
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
         outcome["next"] = next_sha
         if next_sha is None:
-            verdict = culprit.confirm(results, commits)
+            lkg_outcomes = _probe_tests(store, args.incident).get(base)
+            lkg_result = culprit.aggregate(lkg_outcomes, known) if lkg_outcomes is not None else culprit.PASS
+            verdict = culprit.confirm(results, commits, lkg_result)
             confirmed = verdict["status"] == "confirmed"
             state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
             reason = "confirmed by probe" if confirmed else verdict["status"]
