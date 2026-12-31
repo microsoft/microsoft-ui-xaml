@@ -34,6 +34,11 @@
 #include <WRLHelper.h>
 #include <XamlIslandRootScale.h>
 #include <FxCallbacks.h>
+#include "Button.h"
+#include "Popup.h"
+#include "TextBoxBase.h"
+#include "TextElement.h"
+#include "DOPointerCast.h"
 
 CContentRoot::CContentRoot(_In_ CContentRoot::Type type, _In_ XUINT32 backgroundColor, _In_opt_ CUIElement* rootElement, _In_ CCoreServices& coreServices)
     : m_coreServices(coreServices)
@@ -276,6 +281,8 @@ _Check_return_ HRESULT CContentRoot::Close()
 
     m_akExport.SetVisualTree(nullptr);
     m_akExport.SetFocusManager(nullptr);
+    m_defaultButtons.clear();
+    m_cancelButtons.clear();
 
     ContentRootCoordinator* coordinator = m_coreServices.GetContentRootCoordinator();
     coordinator->RemoveContentRoot(this);
@@ -354,6 +361,403 @@ void CContentRoot::RemoveFromLiveKeyboardAccelerators(_In_ CKeyboardAcceleratorC
             m_allLiveKeyboardAccelerators.erase(it);
         }
     }
+}
+
+namespace
+{
+    void RegisterButtonInList(
+        _Inout_ std::vector<xref::weakref_ptr<CButton>>& list,
+        _In_ CButton* button)
+    {
+        bool alreadyRegistered = false;
+        list.erase(
+            std::remove_if(list.begin(), list.end(), [&](const xref::weakref_ptr<CButton>& weakButton)
+            {
+                auto strongButton = weakButton.lock();
+                if (!strongButton)
+                {
+                    return true;
+                }
+                if (strongButton.get() == button)
+                {
+                    alreadyRegistered = true;
+                }
+                return false;
+            }),
+            list.end());
+
+        if (!alreadyRegistered)
+        {
+            list.push_back(xref::get_weakref(button));
+        }
+    }
+
+    void UnregisterButtonFromList(
+        _Inout_ std::vector<xref::weakref_ptr<CButton>>& list,
+        _In_ CButton* button)
+    {
+        list.erase(
+            std::remove_if(list.begin(), list.end(), [&](const xref::weakref_ptr<CButton>& weakButton)
+            {
+                auto strongButton = weakButton.lock();
+                return !strongButton || strongButton.get() == button;
+            }),
+            list.end());
+    }
+
+    std::vector<xref_ptr<CButton>> SnapshotLiveButtons(
+        _Inout_ std::vector<xref::weakref_ptr<CButton>>& list)
+    {
+        std::vector<xref_ptr<CButton>> liveButtons;
+        liveButtons.reserve(list.size());
+
+        list.erase(
+            std::remove_if(list.begin(), list.end(), [&](const xref::weakref_ptr<CButton>& weakButton)
+            {
+                auto strongButton = weakButton.lock();
+                if (!strongButton)
+                {
+                    return true;
+                }
+                liveButtons.push_back(std::move(strongButton));
+                return false;
+            }),
+            list.end());
+
+        return liveButtons;
+    }
+
+    bool IsElementInClosedOrUnloadingPopup(_In_ CUIElement* element)
+    {
+        if (CUIElement* popupSubTree = do_pointer_cast<CUIElement>(element->GetRootOfPopupSubTree()))
+        {
+            if (CPopup* popup = do_pointer_cast<CPopup>(popupSubTree->GetLogicalParentNoRef()))
+            {
+                if (!popup->IsOpen() || popup->IsUnloading())
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool IsButtonEligibleForDefaultOrCancel(_In_ CButton* button)
+    {
+        return button != nullptr
+            && button->IsActive()
+            && button->IsEnabled()
+            && button->IsVisible()
+            && button->AreAllAncestorsVisible()
+            && !IsElementInClosedOrUnloadingPopup(button);
+    }
+
+    bool IsControlHandlingEnter(_In_opt_ CDependencyObject* element)
+    {
+        if (element == nullptr)
+        {
+            return false;
+        }
+        if (element->OfTypeByIndex<KnownTypeIndex::AutoSuggestBox>())
+        {
+            return true;
+        }
+        return FxCallbacks::DependencyObject_IsCustomEnterConsumingControl(element);
+    }
+
+    bool DoesElementAcceptReturn(_In_opt_ CDependencyObject* element)
+    {
+        if (element == nullptr)
+        {
+            return false;
+        }
+
+        if (auto textBoxBase = do_pointer_cast<CTextBoxBase>(element))
+        {
+            if (textBoxBase->AcceptsReturn())
+            {
+                return true;
+            }
+        }
+
+        if (element->OfTypeByIndex<KnownTypeIndex::Hyperlink>()
+            || element->OfTypeByIndex<KnownTypeIndex::ComboBox>()
+            || element->OfTypeByIndex<KnownTypeIndex::ComboBoxItem>()
+            || element->OfTypeByIndex<KnownTypeIndex::ListViewBaseItem>())
+        {
+            return true;
+        }
+
+        // ButtonBase subclasses accept Return except CheckBox and RadioButton.
+        if (element->OfTypeByIndex<KnownTypeIndex::ButtonBase>()
+            && !element->OfTypeByIndex<KnownTypeIndex::CheckBox>()
+            && !element->OfTypeByIndex<KnownTypeIndex::RadioButton>())
+        {
+            return true;
+        }
+
+        for (CDependencyObject* current = element; current != nullptr; current = current->GetTemplatedParent())
+        {
+            if (IsControlHandlingEnter(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool IsInsideContentDialogOwningEnter(_In_opt_ CDependencyObject* element)
+    {
+        CDependencyObject* current = element;
+        if (auto textElement = do_pointer_cast<CTextElement>(current))
+        {
+            current = textElement->GetContainingFrameworkElement();
+        }
+        while (current != nullptr)
+        {
+            if (current->OfTypeByIndex<KnownTypeIndex::ContentDialog>())
+            {
+                CValue defaultButtonValue;
+                // ContentDialogButton::None == 0
+                if (SUCCEEDED(current->GetValueByIndex(KnownPropertyIndex::ContentDialog_DefaultButton, &defaultButtonValue))
+                    && defaultButtonValue.AsEnum() != 0)
+                {
+                    return true;
+                }
+            }
+            CDependencyObject* next = current->GetParentInternal(false /* publicParentOnly */);
+            if (next == nullptr)
+            {
+                if (auto uiElement = do_pointer_cast<CUIElement>(current))
+                {
+                    next = uiElement->GetLogicalParentNoRef();
+                }
+            }
+            current = next;
+        }
+        return false;
+    }
+
+    _Check_return_ HRESULT GetScopeForElement(
+        _In_opt_ CDependencyObject* element,
+        _Outptr_result_maybenull_ CPopup** scopePopup)
+    {
+        *scopePopup = nullptr;
+        CUIElement* scopeElement = do_pointer_cast<CUIElement>(element);
+        if (scopeElement == nullptr)
+        {
+            if (auto textElement = do_pointer_cast<CTextElement>(element))
+            {
+                scopeElement = textElement->GetContainingFrameworkElement();
+            }
+        }
+
+        if (auto popup = do_pointer_cast<CPopup>(scopeElement))
+        {
+            if (popup->IsOpen() && !popup->IsUnloading())
+            {
+                ReplaceInterface(*scopePopup, popup);
+                return S_OK;
+            }
+        }
+
+        if (scopeElement != nullptr)
+        {
+            IFC_RETURN(CPopupRoot::GetOpenPopupForElement(scopeElement, scopePopup));
+        }
+        return S_OK;
+    }
+}
+
+void CContentRoot::RegisterDefaultButton(_In_ CButton* button)
+{
+    RegisterButtonInList(m_defaultButtons, button);
+}
+
+void CContentRoot::UnregisterDefaultButton(_In_ CButton* button)
+{
+    UnregisterButtonFromList(m_defaultButtons, button);
+}
+
+void CContentRoot::RegisterCancelButton(_In_ CButton* button)
+{
+    RegisterButtonInList(m_cancelButtons, button);
+}
+
+void CContentRoot::UnregisterCancelButton(_In_ CButton* button)
+{
+    UnregisterButtonFromList(m_cancelButtons, button);
+}
+
+_Check_return_ HRESULT CContentRoot::UpdateDefaultButtonsIsDefaulted()
+{
+    if (m_updatingDefaultButtonsIsDefaulted)
+    {
+        m_defaultButtonsIsDefaultedDirty = true;
+        return S_OK;
+    }
+
+    if (m_defaultButtons.empty() || IsShuttingDown())
+    {
+        return S_OK;
+    }
+
+    m_updatingDefaultButtonsIsDefaulted = true;
+    auto resetGuard = wil::scope_exit([&]
+    {
+        m_updatingDefaultButtonsIsDefaulted = false;
+        m_defaultButtonsIsDefaultedDirty = false;
+    });
+
+    constexpr int MaxReconcilePasses = 8;
+    for (int pass = 0; pass < MaxReconcilePasses; ++pass)
+    {
+        m_defaultButtonsIsDefaultedDirty = false;
+
+        if (m_defaultButtons.empty() || IsShuttingDown())
+        {
+            return S_OK;
+        }
+
+        auto liveButtons = SnapshotLiveButtons(m_defaultButtons);
+        if (liveButtons.empty())
+        {
+            return S_OK;
+        }
+
+        CDependencyObject* focusedElement = m_focusManager.GetFocusedElementNoRef();
+        const bool canHaveDefaulted = (focusedElement != nullptr)
+            && !DoesElementAcceptReturn(focusedElement)
+            && !IsInsideContentDialogOwningEnter(focusedElement);
+
+        xref_ptr<CPopup> focusScope;
+        if (canHaveDefaulted)
+        {
+            IFC_RETURN(GetScopeForElement(focusedElement, focusScope.ReleaseAndGetAddressOf()));
+        }
+
+        CButton* activeDefaultButton = nullptr;
+        if (canHaveDefaulted)
+        {
+            for (const auto& button : liveButtons)
+            {
+                if (IsButtonEligibleForDefaultOrCancel(button.get()))
+                {
+                    xref_ptr<CPopup> buttonScope;
+                    IFC_RETURN(GetScopeForElement(button.get(), buttonScope.ReleaseAndGetAddressOf()));
+                    if (buttonScope.get() == focusScope.get())
+                    {
+                        activeDefaultButton = button.get();
+                        break;
+                    }
+                }
+            }
+        }
+
+        bool passInterrupted = false;
+        for (const auto& button : liveButtons)
+        {
+            const bool shouldBeDefaulted = (button.get() == activeDefaultButton);
+            IFC_RETURN(button->SetIsDefaulted(shouldBeDefaulted));
+            if (m_defaultButtonsIsDefaultedDirty)
+            {
+                passInterrupted = true;
+                break;
+            }
+        }
+
+        if (!passInterrupted && !m_defaultButtonsIsDefaultedDirty)
+        {
+            break;
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CContentRoot::GetActiveDefaultOrCancelScope(_Outptr_result_maybenull_ CPopup** scopePopup)
+{
+    *scopePopup = nullptr;
+    CDependencyObject* focusedElement = m_focusManager.GetFocusedElementNoRef();
+    if (focusedElement != nullptr)
+    {
+        IFC_RETURN(GetScopeForElement(focusedElement, scopePopup));
+    }
+    else if (CPopupRoot* popupRoot = m_visualTree.GetPopupRoot())
+    {
+        ReplaceInterface(*scopePopup, popupRoot->GetTopmostPopup(CPopupRoot::PopupFilter::All));
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT CContentRoot::TryInvokeDefaultOrCancelButton(
+    _In_ wsy::VirtualKey key,
+    _Out_ bool* handled)
+{
+    *handled = false;
+
+    if (IsShuttingDown())
+    {
+        return S_OK;
+    }
+
+    std::vector<xref::weakref_ptr<CButton>>* targetList = nullptr;
+    if (key == wsy::VirtualKey::VirtualKey_Enter)
+    {
+        targetList = &m_defaultButtons;
+    }
+    else if (key == wsy::VirtualKey::VirtualKey_Escape)
+    {
+        targetList = &m_cancelButtons;
+    }
+    else
+    {
+        return S_OK;
+    }
+
+    if (targetList->empty())
+    {
+        return S_OK;
+    }
+
+    CDependencyObject* focusedElement = m_focusManager.GetFocusedElementNoRef();
+    if (key == wsy::VirtualKey::VirtualKey_Enter && DoesElementAcceptReturn(focusedElement))
+    {
+        return S_OK;
+    }
+
+    auto liveButtons = SnapshotLiveButtons(*targetList);
+    if (liveButtons.empty())
+    {
+        return S_OK;
+    }
+
+    xref_ptr<CPopup> activeScope;
+    IFC_RETURN(GetActiveDefaultOrCancelScope(activeScope.ReleaseAndGetAddressOf()));
+
+    xref_ptr<CButton> targetButton;
+    for (const auto& button : liveButtons)
+    {
+        if (IsButtonEligibleForDefaultOrCancel(button.get()))
+        {
+            xref_ptr<CPopup> buttonScope;
+            IFC_RETURN(GetScopeForElement(button.get(), buttonScope.ReleaseAndGetAddressOf()));
+            if (buttonScope.get() == activeScope.get())
+            {
+                targetButton = button;
+                break;
+            }
+        }
+    }
+
+    if (targetButton)
+    {
+        *handled = true;
+        IFC_RETURN(FxCallbacks::Button_ProgrammaticClick(targetButton.get()));
+    }
+
+    return S_OK;
 }
 
 IInspectable* CContentRoot::GetOrCreateXamlRootNoRef()

@@ -194,6 +194,10 @@ _Check_return_ HRESULT CInputManager::ProcessWindowActivation(
     _In_ bool shiftPressed,
     _In_ bool fWndActive)
 {
+    if (!fWndActive)
+    {
+        m_keyboardInputProcessor.ClearPendingDefaultOrCancelKey();
+    }
     IFC_RETURN(m_activationManager.ProcessWindowActivation(shiftPressed, fWndActive));
     return S_OK;
 }
@@ -202,6 +206,10 @@ _Check_return_ HRESULT CInputManager::ProcessFocusInput(
     _In_ InputMessage *pMsg,
     _Out_ XINT32 *handled)
 {
+    if (pMsg->m_msgID == XCP_LOSTFOCUS)
+    {
+        m_keyboardInputProcessor.ClearPendingDefaultOrCancelKey();
+    }
     IFC_RETURN(m_activationManager.ProcessFocusInput(pMsg, handled));
     return S_OK;
 }
@@ -221,6 +229,15 @@ _Check_return_ HRESULT CInputManager::RegisterFrameworkInputView()
 _Check_return_ HRESULT CInputManager::NotifyFocusChanged(_In_opt_ CDependencyObject* pFocusedElement, _In_ bool bringIntoView, _In_ bool animateIfBringIntoView)
 {
     IFC_RETURN(m_inputPaneProcessor.NotifyFocusChanged(pFocusedElement, bringIntoView, animateIfBringIntoView));
+
+    if (auto contentRoot = GetContentRoot())
+    {
+        if (contentRoot->HasDefaultButtons())
+        {
+            IFC_RETURN(contentRoot->UpdateDefaultButtonsIsDefaulted());
+        }
+    }
+
     return S_OK;
 }
 

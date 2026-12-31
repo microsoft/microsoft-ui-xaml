@@ -318,7 +318,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto templateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(testButton, 0));
             auto groups = xaml::VisualStateManager::GetVisualStateGroups(templateRoot);
-            VERIFY_IS_TRUE(groups->Size == 1);
+            VERIFY_IS_TRUE(groups->Size == 2);
             buttonVisualStateGroup = groups->GetAt(0);
         });
 
@@ -698,5 +698,312 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_controls::Button::ContentProperty,
             nullptr);
     }
+
+#ifdef MUX_PRERELEASE
+    namespace
+    {
+        void WaitIdle() { TestServices::WindowHelper->WaitForIdle(); }
+        void PressAndWait(Platform::String^ seq) { TestServices::KeyboardHelper->PressKeySequence(seq); WaitIdle(); }
+        void PressEnter() { PressAndWait(L"$d$_enter#$u$_enter"); }
+        void PressEsc() { PressAndWait(L"$d$_esc#$u$_esc"); }
+        void FocusAndWait(xaml_controls::Control^ ctrl) { RunOnUIThread([&]() { ctrl->Focus(xaml::FocusState::Keyboard); }); WaitIdle(); }
+        void SetContent(xaml::UIElement^ root) { TestServices::WindowHelper->WindowContent = root; }
+        void VerifyDefaulted(xaml_controls::Button^ btn, bool expected) { RunOnUIThread([&]() { VERIFY_ARE_EQUAL(expected, btn->IsDefaulted); }); }
+        xaml_controls::Button^ MakeButton(Platform::String^ content, bool isDefault, bool isCancel, int& clicks)
+        {
+            auto btn = ref new xaml_controls::Button(); btn->Content = content;
+            if (isDefault) { btn->IsDefault = true; }
+            if (isCancel) { btn->IsCancel = true; }
+            btn->Click += ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { clicks++; });
+            return btn;
+        }
+        void AppendAll(xaml_controls::Panel^ panel, std::initializer_list<xaml::UIElement^> items) { for (auto item : items) { panel->Children->Append(item); } }
+    }
+
+    void ButtonIntegrationTests::CanInvokeDefaultButtonWithEnter()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ defaultButton = nullptr; xaml_controls::Button^ normalButton = nullptr;
+        int defaultClicks = 0, normalClicks = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            defaultButton = MakeButton(L"OK", false, false, defaultClicks); normalButton = MakeButton(L"Other", false, false, normalClicks);
+            VERIFY_IS_FALSE(defaultButton->IsDefault); VERIFY_IS_FALSE(defaultButton->IsCancel); VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+            defaultButton->IsDefault = true; AppendAll(panel, { textBox, defaultButton, normalButton }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(defaultButton, true); VerifyDefaulted(normalButton, false);
+        PressEnter(); VERIFY_ARE_EQUAL(1, defaultClicks); VERIFY_ARE_EQUAL(0, normalClicks);
+    }
+
+    void ButtonIntegrationTests::CanInvokeCancelButtonWithEscape()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ cancelButton = nullptr; int cancelClicks = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            cancelButton = MakeButton(L"Cancel", false, true, cancelClicks); AppendAll(panel, { textBox, cancelButton }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(cancelButton, false);
+        PressEsc(); VERIFY_ARE_EQUAL(1, cancelClicks);
+    }
+
+    void ButtonIntegrationTests::IsDefaultedTracksFocusAndAcceptsReturn()
+    {
+        xaml_controls::TextBox^ singleLineTextBox = nullptr; xaml_controls::TextBox^ multiLineTextBox = nullptr;
+        xaml_controls::CheckBox^ checkBox = nullptr; xaml_controls::Button^ otherButton = nullptr; xaml_controls::Button^ defaultButton = nullptr;
+        int defaultClicks = 0, otherClicks = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); singleLineTextBox = ref new xaml_controls::TextBox();
+            multiLineTextBox = ref new xaml_controls::TextBox(); multiLineTextBox->AcceptsReturn = true;
+            checkBox = ref new xaml_controls::CheckBox(); checkBox->Content = L"Option";
+            otherButton = MakeButton(L"Other", false, false, otherClicks); defaultButton = MakeButton(L"OK", true, false, defaultClicks);
+            AppendAll(panel, { singleLineTextBox, multiLineTextBox, checkBox, otherButton, defaultButton }); SetContent(panel);
+        });
+        WaitIdle();
+        FocusAndWait(singleLineTextBox); VerifyDefaulted(defaultButton, true);
+        FocusAndWait(multiLineTextBox); VerifyDefaulted(defaultButton, false); PressEnter(); VERIFY_ARE_EQUAL(0, defaultClicks);
+        RunOnUIThread([&]() { multiLineTextBox->AcceptsReturn = false; }); WaitIdle(); VerifyDefaulted(defaultButton, true);
+        FocusAndWait(checkBox); VerifyDefaulted(defaultButton, true);
+        FocusAndWait(otherButton); VerifyDefaulted(defaultButton, false); PressEnter(); VERIFY_ARE_EQUAL(0, defaultClicks); VERIFY_ARE_EQUAL(1, otherClicks);
+        FocusAndWait(singleLineTextBox);
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(defaultButton->IsDefaulted); defaultButton->IsDefault = false; VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+    }
+
+    void ButtonIntegrationTests::DisabledCollapsedDetachedButtonsAreNotInvoked()
+    {
+        xaml_controls::StackPanel^ rootPanel = nullptr; xaml_controls::StackPanel^ containerPanel = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ defaultButton = nullptr; xaml_controls::Button^ cancelButton = nullptr;
+        int defaultClicks = 0, cancelClicks = 0;
+        RunOnUIThread([&]() {
+            rootPanel = ref new xaml_controls::StackPanel(); containerPanel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            defaultButton = MakeButton(L"OK", true, false, defaultClicks); cancelButton = MakeButton(L"Cancel", false, true, cancelClicks);
+            AppendAll(containerPanel, { defaultButton, cancelButton }); AppendAll(rootPanel, { textBox, containerPanel }); SetContent(rootPanel);
+        });
+        WaitIdle(); FocusAndWait(textBox);
+        RunOnUIThread([&]() { defaultButton->IsEnabled = false; cancelButton->IsEnabled = false; VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(0, defaultClicks); VERIFY_ARE_EQUAL(0, cancelClicks);
+        RunOnUIThread([&]() { defaultButton->IsEnabled = true; cancelButton->IsEnabled = true; VERIFY_IS_TRUE(defaultButton->IsDefaulted); containerPanel->Visibility = xaml::Visibility::Collapsed; VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(0, defaultClicks); VERIFY_ARE_EQUAL(0, cancelClicks);
+        RunOnUIThread([&]() { containerPanel->Visibility = xaml::Visibility::Visible; VERIFY_IS_TRUE(defaultButton->IsDefaulted); containerPanel->Children->Clear(); VERIFY_IS_FALSE(defaultButton->IsDefaulted); });
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(0, defaultClicks); VERIFY_ARE_EQUAL(0, cancelClicks);
+    }
+
+    void ButtonIntegrationTests::MultipleDefaultAndCancelButtonsAreDeterministic()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ default1 = nullptr; xaml_controls::Button^ default2 = nullptr;
+        xaml_controls::Button^ cancel1 = nullptr; xaml_controls::Button^ cancel2 = nullptr;
+        int d1 = 0, d2 = 0, c1 = 0, c2 = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            default1 = MakeButton(L"D1", true, false, d1); default2 = MakeButton(L"D2", true, false, d2);
+            cancel1 = MakeButton(L"C1", false, true, c1); cancel2 = MakeButton(L"C2", false, true, c2);
+            AppendAll(panel, { textBox, default1, default2, cancel1, cancel2 }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(default1, true); VerifyDefaulted(default2, false);
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(1, d1); VERIFY_ARE_EQUAL(0, d2); VERIFY_ARE_EQUAL(1, c1); VERIFY_ARE_EQUAL(0, c2);
+        RunOnUIThread([&]() { default1->IsEnabled = false; cancel1->IsEnabled = false; VERIFY_IS_FALSE(default1->IsDefaulted); VERIFY_IS_TRUE(default2->IsDefaulted); });
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(1, d1); VERIFY_ARE_EQUAL(1, d2); VERIFY_ARE_EQUAL(1, c1); VERIFY_ARE_EQUAL(1, c2);
+    }
+
+    void ButtonIntegrationTests::NestedPopupScopeIsolatesAndRestoresDefaultAndCancel()
+    {
+        xaml_controls::TextBox^ mainBox = nullptr; xaml_controls::Button^ mainDef = nullptr; xaml_controls::Button^ mainCan = nullptr;
+        xaml_primitives::Popup^ popup = nullptr; xaml_controls::TextBox^ popBox = nullptr; xaml_controls::Button^ popDef = nullptr; xaml_controls::Button^ popCan = nullptr;
+        int md = 0, mc = 0, pd = 0, pc = 0;
+        RunOnUIThread([&]() {
+            auto root = ref new xaml_controls::StackPanel(); mainBox = ref new xaml_controls::TextBox();
+            mainDef = MakeButton(L"MainOK", true, false, md); mainCan = MakeButton(L"MainCancel", false, true, mc);
+            popup = ref new xaml_primitives::Popup(); popup->IsLightDismissEnabled = false;
+            auto popupPanel = ref new xaml_controls::StackPanel(); popBox = ref new xaml_controls::TextBox();
+            popDef = MakeButton(L"PopOK", true, false, pd); popCan = MakeButton(L"PopCancel", false, true, pc);
+            AppendAll(popupPanel, { popBox, popDef, popCan }); popup->Child = popupPanel;
+            AppendAll(root, { mainBox, mainDef, mainCan, popup }); SetContent(root);
+        });
+        WaitIdle(); FocusAndWait(mainBox); VerifyDefaulted(mainDef, true); VerifyDefaulted(popDef, false);
+        RunOnUIThread([&]() { popup->IsOpen = true; }); WaitIdle(); FocusAndWait(popBox);
+        VerifyDefaulted(mainDef, false); VerifyDefaulted(popDef, true);
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(0, md); VERIFY_ARE_EQUAL(0, mc); VERIFY_ARE_EQUAL(1, pd); VERIFY_ARE_EQUAL(1, pc);
+        RunOnUIThread([&]() { popup->IsOpen = false; }); WaitIdle(); FocusAndWait(mainBox);
+        VerifyDefaulted(mainDef, true); VerifyDefaulted(popDef, false);
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(1, md); VERIFY_ARE_EQUAL(1, mc); VERIFY_ARE_EQUAL(1, pd); VERIFY_ARE_EQUAL(1, pc);
+    }
+
+    void ButtonIntegrationTests::ModifierKeysDoNotInvokeDefaultButton()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ defaultButton = nullptr; int clicks = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            defaultButton = MakeButton(L"OK", true, false, clicks); AppendAll(panel, { textBox, defaultButton }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(textBox);
+        PressAndWait(L"$d$_ctrl#$d$_enter#$u$_enter#$u$_ctrl"); VERIFY_ARE_EQUAL(0, clicks);
+        PressEnter(); VERIFY_ARE_EQUAL(1, clicks);
+    }
+
+    void ButtonIntegrationTests::HyperlinkPriorityAndPopupScopeIsolation()
+    {
+        xaml_docs::Hyperlink^ mainLink = nullptr; xaml_docs::Hyperlink^ popupLink = nullptr;
+        xaml_controls::Button^ mainDef = nullptr; xaml_controls::Button^ mainCan = nullptr; xaml_controls::Button^ popCan = nullptr;
+        xaml_primitives::Popup^ popup = nullptr; int linkClicks = 0, md = 0, mc = 0, pc = 0;
+        RunOnUIThread([&]() {
+            auto root = ref new xaml_controls::StackPanel(); auto mainText = ref new xaml_controls::TextBlock();
+            mainLink = ref new xaml_docs::Hyperlink(); auto r1 = ref new xaml_docs::Run(); r1->Text = L"MainLink"; mainLink->Inlines->Append(r1);
+            mainLink->Click += ref new wf::TypedEventHandler<xaml_docs::Hyperlink^, xaml_docs::HyperlinkClickEventArgs^>([&](xaml_docs::Hyperlink^, xaml_docs::HyperlinkClickEventArgs^) { linkClicks++; });
+            mainText->Inlines->Append(mainLink); mainDef = MakeButton(L"MainOK", true, false, md); mainCan = MakeButton(L"MainCancel", false, true, mc);
+            popup = ref new xaml_primitives::Popup(); popup->IsLightDismissEnabled = false;
+            auto pp = ref new xaml_controls::StackPanel(); auto pt = ref new xaml_controls::TextBlock();
+            popupLink = ref new xaml_docs::Hyperlink(); auto r2 = ref new xaml_docs::Run(); r2->Text = L"PopLink"; popupLink->Inlines->Append(r2); pt->Inlines->Append(popupLink);
+            popCan = MakeButton(L"PopCancel", false, true, pc); AppendAll(pp, { pt, popCan }); popup->Child = pp;
+            AppendAll(root, { mainText, mainDef, mainCan, popup }); SetContent(root);
+        });
+        WaitIdle(); RunOnUIThread([&]() { mainLink->Focus(xaml::FocusState::Keyboard); }); WaitIdle();
+        VerifyDefaulted(mainDef, false); PressEnter(); VERIFY_ARE_EQUAL(1, linkClicks); VERIFY_ARE_EQUAL(0, md);
+        RunOnUIThread([&]() { popup->IsOpen = true; }); WaitIdle(); RunOnUIThread([&]() { popupLink->Focus(xaml::FocusState::Keyboard); }); WaitIdle();
+        PressEsc(); VERIFY_ARE_EQUAL(0, mc); VERIFY_ARE_EQUAL(1, pc); RunOnUIThread([&]() { popup->IsOpen = false; });
+    }
+
+    void ButtonIntegrationTests::LightDismissPopupAndFocusClearIsolation()
+    {
+        xaml_controls::StackPanel^ root = nullptr; xaml_controls::TextBox^ textBox = nullptr; xaml_controls::Button^ mainDef = nullptr;
+        xaml_primitives::Popup^ popup = nullptr; int md = 0;
+        RunOnUIThread([&]() {
+            root = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            mainDef = MakeButton(L"MainOK", true, false, md); mainDef->IsTabStop = false;
+            popup = ref new xaml_primitives::Popup(); popup->IsLightDismissEnabled = true;
+            auto b = ref new xaml_controls::Border(); b->Width = 100; b->Height = 50; popup->Child = b;
+            AppendAll(root, { textBox, mainDef, popup }); SetContent(root);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(mainDef, true);
+        RunOnUIThread([&]() { popup->IsOpen = true; }); WaitIdle(); VerifyDefaulted(mainDef, false); PressEnter(); VERIFY_ARE_EQUAL(0, md);
+        RunOnUIThread([&]() { popup->IsOpen = false; }); WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(mainDef, true);
+        RunOnUIThread([&]() { root->Children->RemoveAt(0); }); WaitIdle(); VerifyDefaulted(mainDef, false);
+    }
+
+    void ButtonIntegrationTests::ReentrancyAndLifecycleEdgeCases()
+    {
+        xaml_controls::StackPanel^ root = nullptr; xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ d1 = nullptr; xaml_controls::Button^ d2 = nullptr; xaml_controls::Button^ styled = nullptr; xaml_controls::Button^ mutCan = nullptr;
+        int c1 = 0, c2 = 0, cs = 0, cm = 0;
+        RunOnUIThread([&]() {
+            root = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            d1 = MakeButton(L"D1", true, false, c1); d2 = MakeButton(L"D2", true, false, c2);
+            d1->RegisterPropertyChangedCallback(xaml_controls::Button::IsDefaultedProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^) { if (d1->IsDefaulted) { d1->IsEnabled = false; } }));
+            auto style = ref new xaml::Style(xaml_controls::Button::typeid);
+            style->Setters->Append(ref new xaml::Setter(xaml_controls::Button::IsDefaultProperty, true));
+            style->Setters->Append(ref new xaml::Setter(xaml_controls::Button::IsCancelProperty, true));
+            styled = MakeButton(L"Styled", false, false, cs); styled->Style = style;
+            mutCan = MakeButton(L"MutCan", false, false, cm);
+            mutCan->RegisterPropertyChangedCallback(xaml_controls::Button::IsCancelProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^) { if (mutCan->IsCancel) { mutCan->IsCancel = false; } }));
+            AppendAll(root, { textBox, d1, d2, styled, mutCan }); SetContent(root);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(d1, false); VerifyDefaulted(d2, true);
+        RunOnUIThread([&]() { d2->IsDefault = false; root->Children->RemoveAt(3); styled->Style = nullptr; root->Children->Append(styled); mutCan->IsCancel = true; VERIFY_IS_FALSE(mutCan->IsCancel); });
+        WaitIdle(); PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(0, cs); VERIFY_ARE_EQUAL(0, cm);
+    }
+
+    void ButtonIntegrationTests::DefaultedVisualStateSurvivesPointerHover()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::TextBox^ multiBox = nullptr; xaml_controls::Button^ defaultButton = nullptr;
+        xaml_media::Brush^ normalBrush = nullptr; xaml_media::Brush^ defaultedBrush = nullptr;
+        double normalWidth = 0, normalHeight = 0; int clicks = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            multiBox = ref new xaml_controls::TextBox(); multiBox->AcceptsReturn = true;
+            defaultButton = MakeButton(L"OK", true, false, clicks); defaultButton->Margin = xaml::Thickness{ 20, 20, 20, 20 };
+            AppendAll(panel, { textBox, multiBox, defaultButton }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(multiBox);
+        RunOnUIThread([&]() {
+            VERIFY_IS_FALSE(defaultButton->IsDefaulted);
+            auto cp = safe_cast<xaml_controls::ContentPresenter^>(xaml_media::VisualTreeHelper::GetChild(defaultButton, 0));
+            normalBrush = cp->BorderBrush; normalWidth = defaultButton->ActualWidth; normalHeight = defaultButton->ActualHeight;
+        });
+        FocusAndWait(textBox);
+        RunOnUIThread([&]() {
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+            auto cp = safe_cast<xaml_controls::ContentPresenter^>(xaml_media::VisualTreeHelper::GetChild(defaultButton, 0));
+            defaultedBrush = cp->BorderBrush; VERIFY_IS_NOT_NULL(defaultedBrush); VERIFY_ARE_NOT_EQUAL(normalBrush, defaultedBrush);
+            VERIFY_ARE_EQUAL(normalWidth, defaultButton->ActualWidth); VERIFY_ARE_EQUAL(normalHeight, defaultButton->ActualHeight);
+        });
+        TestServices::InputHelper->MoveMouse(defaultButton); WaitIdle(); TestServices::InputHelper->MoveMouse(textBox); WaitIdle();
+        RunOnUIThread([&]() {
+            VERIFY_IS_TRUE(defaultButton->IsDefaulted);
+            auto cp = safe_cast<xaml_controls::ContentPresenter^>(xaml_media::VisualTreeHelper::GetChild(defaultButton, 0));
+            VERIFY_ARE_EQUAL(defaultedBrush, cp->BorderBrush); VERIFY_ARE_NOT_EQUAL(normalBrush, cp->BorderBrush);
+        });
+    }
+
+    void ButtonIntegrationTests::GlobalAcceleratorsSuppressDefaultAndCancel()
+    {
+        xaml_controls::CheckBox^ checkBox = nullptr; xaml_controls::Button^ defaultButton = nullptr; xaml_controls::Button^ cancelButton = nullptr;
+        int d = 0, c = 0, ea = 0, xa = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); checkBox = ref new xaml_controls::CheckBox(); checkBox->Content = L"Opt";
+            defaultButton = MakeButton(L"OK", true, false, d); cancelButton = MakeButton(L"Cancel", false, true, c);
+            auto host = ref new xaml_controls::Button(); host->Content = L"Accel";
+            auto a1 = ref new xaml_input::KeyboardAccelerator(); a1->Key = wsy::VirtualKey::Enter;
+            a1->Invoked += ref new wf::TypedEventHandler<xaml_input::KeyboardAccelerator^, xaml_input::KeyboardAcceleratorInvokedEventArgs^>([&](xaml_input::KeyboardAccelerator^, xaml_input::KeyboardAcceleratorInvokedEventArgs^ e) { ea++; e->Handled = true; });
+            auto a2 = ref new xaml_input::KeyboardAccelerator(); a2->Key = wsy::VirtualKey::Escape;
+            a2->Invoked += ref new wf::TypedEventHandler<xaml_input::KeyboardAccelerator^, xaml_input::KeyboardAcceleratorInvokedEventArgs^>([&](xaml_input::KeyboardAccelerator^, xaml_input::KeyboardAcceleratorInvokedEventArgs^ e) { xa++; e->Handled = true; });
+            host->KeyboardAccelerators->Append(a1); host->KeyboardAccelerators->Append(a2);
+            AppendAll(panel, { checkBox, defaultButton, cancelButton, host }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(checkBox); VerifyDefaulted(defaultButton, true);
+        PressEnter(); PressEsc(); VERIFY_ARE_EQUAL(1, ea); VERIFY_ARE_EQUAL(0, d); VERIFY_ARE_EQUAL(1, xa); VERIFY_ARE_EQUAL(0, c);
+    }
+
+    void ButtonIntegrationTests::ScopeChangeBetweenKeyDownAndKeyUpDoesNotInvoke()
+    {
+        xaml_controls::TextBox^ mainBox = nullptr; xaml_controls::TextBox^ popBox = nullptr;
+        xaml_controls::Button^ mainDef = nullptr; xaml_controls::Button^ popDef = nullptr; xaml_primitives::Popup^ popup = nullptr;
+        int mc = 0, pc = 0;
+        RunOnUIThread([&]() {
+            auto root = ref new xaml_controls::StackPanel(); mainBox = ref new xaml_controls::TextBox(); mainDef = MakeButton(L"MainOK", true, false, mc);
+            popup = ref new xaml_primitives::Popup(); popup->IsLightDismissEnabled = false;
+            auto pp = ref new xaml_controls::StackPanel(); popBox = ref new xaml_controls::TextBox(); popDef = MakeButton(L"PopOK", true, false, pc);
+            AppendAll(pp, { popBox, popDef }); popup->Child = pp; AppendAll(root, { mainBox, mainDef, popup }); SetContent(root);
+        });
+        WaitIdle(); FocusAndWait(mainBox);
+        PressAndWait(L"$d$_enter"); RunOnUIThread([&]() { popup->IsOpen = true; }); WaitIdle(); FocusAndWait(popBox); PressAndWait(L"$u$_enter");
+        VERIFY_ARE_EQUAL(0, mc); VERIFY_ARE_EQUAL(0, pc);
+        PressAndWait(L"$d$_enter"); RunOnUIThread([&]() { popup->IsOpen = false; }); WaitIdle(); FocusAndWait(mainBox); PressAndWait(L"$u$_enter");
+        VERIFY_ARE_EQUAL(0, mc); VERIFY_ARE_EQUAL(0, pc);
+    }
+
+    void ButtonIntegrationTests::EnterConsumingControlsSuppressIsDefaulted()
+    {
+        xaml_controls::TextBox^ textBox = nullptr; xaml_controls::AutoSuggestBox^ suggestBox = nullptr;
+        xaml_controls::ComboBox^ comboBox = nullptr; xaml_controls::ListView^ listView = nullptr;
+        xaml_controls::Control^ numberBox = nullptr; xaml_controls::Control^ splitButton = nullptr;
+        xaml_controls::Button^ defaultButton = nullptr; int clicks = 0, queries = 0;
+        RunOnUIThread([&]() {
+            auto panel = ref new xaml_controls::StackPanel(); textBox = ref new xaml_controls::TextBox();
+            suggestBox = ref new xaml_controls::AutoSuggestBox();
+            suggestBox->QuerySubmitted += ref new wf::TypedEventHandler<xaml_controls::AutoSuggestBox^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^>([&](xaml_controls::AutoSuggestBox^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^) { queries++; });
+            comboBox = ref new xaml_controls::ComboBox(); comboBox->Items->Append(L"Item1");
+            listView = ref new xaml_controls::ListView(); listView->Items->Append(L"Row1");
+            numberBox = safe_cast<xaml_controls::Control^>(xaml_markup::XamlReader::Load(L"<NumberBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'/>"));
+            splitButton = safe_cast<xaml_controls::Control^>(xaml_markup::XamlReader::Load(L"<SplitButton xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Content='Split'/>"));
+            defaultButton = MakeButton(L"OK", true, false, clicks);
+            AppendAll(panel, { textBox, suggestBox, comboBox, listView, numberBox, splitButton, defaultButton }); SetContent(panel);
+        });
+        WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(defaultButton, true);
+        FocusAndWait(suggestBox); VerifyDefaulted(defaultButton, false); PressEnter(); VERIFY_ARE_EQUAL(1, queries); VERIFY_ARE_EQUAL(0, clicks);
+        FocusAndWait(comboBox); VerifyDefaulted(defaultButton, false);
+        RunOnUIThread([&]() { safe_cast<xaml_controls::Control^>(listView->ContainerFromIndex(0))->Focus(xaml::FocusState::Keyboard); }); WaitIdle(); VerifyDefaulted(defaultButton, false);
+        FocusAndWait(numberBox); VerifyDefaulted(defaultButton, false); PressEnter(); VERIFY_ARE_EQUAL(0, clicks);
+        FocusAndWait(splitButton); VerifyDefaulted(defaultButton, false); PressEnter(); VERIFY_ARE_EQUAL(0, clicks);
+
+        xaml_controls::ContentDialog^ dialog = nullptr; xaml_controls::TextBox^ dlgBox = nullptr; xaml_controls::Button^ dlgDef = nullptr; int dlgClicks = 0;
+        RunOnUIThread([&]() {
+            dialog = ref new xaml_controls::ContentDialog(); dialog->XamlRoot = textBox->XamlRoot; dialog->PrimaryButtonText = L"DialogOK";
+            dialog->DefaultButton = xaml_controls::ContentDialogButton::Primary;
+            auto dp = ref new xaml_controls::StackPanel(); dlgBox = ref new xaml_controls::TextBox(); dlgDef = MakeButton(L"InnerOK", true, false, dlgClicks);
+            AppendAll(dp, { dlgBox, dlgDef }); dialog->Content = dp; dialog->ShowAsync();
+        });
+        WaitIdle(); FocusAndWait(dlgBox); VerifyDefaulted(dlgDef, false);
+        RunOnUIThread([&]() { dialog->Hide(); }); WaitIdle(); FocusAndWait(textBox); VerifyDefaulted(defaultButton, true);
+    }
+#endif // MUX_PRERELEASE
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Button

@@ -3504,6 +3504,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Button_IsCancel = 2492,
+        Button_IsDefault = 2493,
+        Button_IsDefaulted = 2494,
     }
 
     // Define the stable XBF event indices
@@ -6567,6 +6570,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.ToolTip_VerticalOffset, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ToolTip.VerticalOffset", StableXbfTypeIndex.Double, StableXbfTypeIndex.ToolTip, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.WindowChrome_CaptionVisibility, new XamlPropertyInfo("Microsoft.UI.Xaml.WindowChrome.CaptionVisibility", StableXbfTypeIndex.Visibility, StableXbfTypeIndex.WindowChrome, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Button_Flyout, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Button.Flyout", StableXbfTypeIndex.FlyoutBase, StableXbfTypeIndex.Button, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Button_IsCancel, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Button.IsCancel", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Button, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Button_IsDefault, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Button.IsDefault", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Button, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Button_IsDefaulted, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Button.IsDefaulted", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Button, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ComboBox_Description, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ComboBox.Description", StableXbfTypeIndex.Object, StableXbfTypeIndex.ComboBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ComboBox_ErrorTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ComboBox.ErrorTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.ComboBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ComboBox_HasValidationErrors, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ComboBox.HasValidationErrors", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ComboBox, XamlPropertyFlags.None) },
