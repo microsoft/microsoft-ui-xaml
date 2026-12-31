@@ -9,10 +9,19 @@
 #include <DependencyObject.h>
 #include <xcpwindow.h>
 #include <optional>
+#include <OptionalChangeState.h>
 
 #include <FocusSelection.h>
 #include "XamlTelemetry.h"
 #include "MetadataAPI.h"
+
+CEventManager::PendingLifecycleEvent::~PendingLifecycleEvent()
+{
+    if (isSenderPegged)
+    {
+        sender->UnpegManagedPeer(true /*isShutdownException*/);
+    }
+}
 
 //------------------------------------------------------------------------
 //
@@ -100,6 +109,12 @@ HRESULT
 CEventManager::ClearRequests()
 {
     HRESULT hr = S_OK;
+
+    while (!m_pendingLifecycleEvents.empty())
+    {
+        decltype(m_pendingLifecycleEvents) currentLifecycleEvents;
+        std::swap(currentLifecycleEvents, m_pendingLifecycleEvents);
+    }
 
     while (!m_loadedEventObjects.empty())
     {
@@ -212,9 +227,13 @@ CEventManager::EnableEvents(
     // Events are appended to the vector via push_back, so iterating
     // forward gives us the correct registration order.
 
+    const bool useLoaded2 = OptionalChangeState::AreControlsUsingLoaded2();
     for (auto& request : *pEventList)
     {
-        AddToLoadedEventListIfNeeded(pObject, request.m_hEvent);
+        if (!useLoaded2)
+        {
+            AddToLoadedEventListIfNeeded(pObject, request.m_hEvent);
+        }
         request.m_bActive = TRUE;
     }
 
@@ -264,7 +283,7 @@ CEventManager::DisableEvents(
         request.m_bFired = FALSE;
     }
 
-    if (removedLoadedEvent && !hasLoadedEvent)
+    if (!OptionalChangeState::AreControlsUsingLoaded2() && removedLoadedEvent && !hasLoadedEvent)
     {
         RemoveFromLoadedEventList(pObject);
     }
@@ -272,34 +291,45 @@ CEventManager::DisableEvents(
     return S_OK;
 }
 
-_Check_return_ HRESULT CEventManager::RaiseLoadedEventForObject(_In_ CDependencyObject* pLoadedEventObject, _In_ CEventArgs* loadedArgs)
+_Check_return_ HRESULT CEventManager::RaiseSynchronousLifecycleEvent(
+    _In_ CDependencyObject* sender,
+    _In_opt_ CEventArgs* loadedArgs,
+    _In_ EventHandle event)
 {
-    TraceRaiseLoadedEventBegin((UINT64)pLoadedEventObject);
-
-    TraceLoggingProviderWrite(
-        XamlTelemetry, "EventManager_RaiseLoadedEvent",
-        TraceLoggingBoolean(true, "IsStart"),
-        TraceLoggingUInt32(pLoadedEventObject->GetContext()->GetFrameNumber(), "FrameNumber"),
-        TraceLoggingUInt64(reinterpret_cast<uint64_t>(pLoadedEventObject), "ObjectPointer"),
-        TraceLoggingWideString(pLoadedEventObject->OfTypeByIndex<KnownTypeIndex::FrameworkElement>() ? static_cast<CFrameworkElement*>(pLoadedEventObject)->GetStrClassName().GetBuffer() : nullptr, "ClassName"),
-        TraceLoggingWideString(pLoadedEventObject->m_strName.GetBuffer(), "Name"),
-        TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
-
-    auto scopeGuard = wil::scope_exit([pLoadedEventObject]
+    const bool useLoaded2 = OptionalChangeState::AreControlsUsingLoaded2();
+    if (!useLoaded2)
     {
-        TraceRaiseLoadedEventEnd();
+        TraceRaiseLoadedEventBegin((UINT64)sender);
 
         TraceLoggingProviderWrite(
             XamlTelemetry, "EventManager_RaiseLoadedEvent",
-            TraceLoggingBoolean(false, "IsStart"),
-            TraceLoggingUInt64(reinterpret_cast<uint64_t>(pLoadedEventObject), "ObjectPointer"),
+            TraceLoggingBoolean(true, "IsStart"),
+            TraceLoggingUInt32(sender->GetContext()->GetFrameNumber(), "FrameNumber"),
+            TraceLoggingUInt64(reinterpret_cast<uint64_t>(sender), "ObjectPointer"),
+            TraceLoggingWideString(sender->OfTypeByIndex<KnownTypeIndex::FrameworkElement>() ? static_cast<CFrameworkElement*>(sender)->GetStrClassName().GetBuffer() : nullptr, "ClassName"),
+            TraceLoggingWideString(sender->m_strName.GetBuffer(), "Name"),
             TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+    }
+
+    auto scopeGuard = wil::scope_exit([sender, useLoaded2]
+    {
+        if (!useLoaded2)
+        {
+            TraceRaiseLoadedEventEnd();
+
+            TraceLoggingProviderWrite(
+                XamlTelemetry, "EventManager_RaiseLoadedEvent",
+                TraceLoggingBoolean(false, "IsStart"),
+                TraceLoggingUInt64(reinterpret_cast<uint64_t>(sender), "ObjectPointer"),
+                TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+        }
     });
 
-    auto handlers = pLoadedEventObject->GetEventHandlers();
+    auto handlers = sender->GetEventHandlers();
     if (!handlers.empty())
     {
-        bool bFired;
+        bool bFired = false;
+
         std::optional<bool> previousMessageReentrancyGuard;
         CXcpDispatcher* dispatcher = nullptr;
 
@@ -313,18 +343,18 @@ _Check_return_ HRESULT CEventManager::RaiseLoadedEventForObject(_In_ CDependency
 
         // WebView2.OnLoaded makes a call to EBWebView's put_isVisible,
         // which calls ShowWindow and can cause reentrancy. Here, we check
-        // if the loaded event object is a WV2, and if so, we exempt it from
+        // if the sender is a WV2, and if so, we exempt it from
         // reentrancy checks.
-        if (pLoadedEventObject->GetTypeIndex() == KnownTypeIndex::Panel)
+        if (sender->GetTypeIndex() == KnownTypeIndex::Panel)
         {
             ctl::ComPtr<DirectUI::DependencyObject> peer;
-            IFC_RETURN(DirectUI::DXamlServices::TryGetPeer(pLoadedEventObject, &peer));
+            IFC_RETURN(DirectUI::DXamlServices::TryGetPeer(sender, &peer));
             if (peer)
             {
                 ctl::ComPtr<IHwndComponentHost> host = peer.AsOrNull<IHwndComponentHost>();
                 if (host != nullptr)
                 {
-                    dispatcher = GetXcpDispatcher(pLoadedEventObject);
+                    dispatcher = GetXcpDispatcher(sender);
                     if (dispatcher)
                     {
                         previousMessageReentrancyGuard = dispatcher->GetMessageReentrancyGuard();
@@ -338,25 +368,39 @@ _Check_return_ HRESULT CEventManager::RaiseLoadedEventForObject(_In_ CDependency
         // mutate the event list on the DO itself. Pre-allocate 2 items in the match collection,
         // assuming we'll find an internal and a CLR handler.
         TempRequests matches;
-        FilterEligibleHandlers(handlers, KnownEventIndex::FrameworkElement_Loaded, false /*refire*/, &matches);
+        FilterEligibleHandlers(handlers, event, false /*refire*/, &matches);
 
         if (!matches.empty())
         {
+            xref_ptr<CEventArgs> ownedArgs;
+            if (useLoaded2)
+            {
+                if (!loadedArgs)
+                {
+                    ownedArgs = make_xref<CRoutedEventArgs>();
+                    loadedArgs = ownedArgs.get();
+                }
+
+                IFCEXPECT_RETURN(m_pfnScriptCallbackSync);
+            }
+
             IFC_RETURN(RaiseHelper(
                 matches,
-                pLoadedEventObject,         // pSender
+                sender,                     // pSender
                 loadedArgs,
                 m_pfnScriptCallbackSync,    // synchronous raise
-                bFired));
+                bFired,
+                nullptr,
+                IsUnloadedEvent(event) ? EVENT_SYNC_LOADED : 0));
         }
     }
 
     return S_OK;
 }
 
-CXcpDispatcher* CEventManager::GetXcpDispatcher(_In_ CDependencyObject* pLoadedEventObject)
+CXcpDispatcher* CEventManager::GetXcpDispatcher(_In_ CDependencyObject* sender)
 {
-    CCoreServices *pCore = pLoadedEventObject->GetContext();
+    CCoreServices *pCore = sender->GetContext();
     IXcpHostSite *pHostSite = pCore->GetHostSite();
     CXcpDispatcher* dispatcher = nullptr;
 
@@ -380,8 +424,17 @@ CXcpDispatcher* CEventManager::GetXcpDispatcher(_In_ CDependencyObject* pLoadedE
 //            Loaded listeners that have been registered up to this point.
 //
 //------------------------------------------------------------------------
+_Check_return_ HRESULT CEventManager::RequestRaiseLoadedEventOnNextTick()
+{
+    ASSERT(!OptionalChangeState::AreControlsUsingLoaded2());
+
+    m_fRaiseLoadedEventNeeded = TRUE;
+    return RequestAdditionalFrame();
+}
+
 _Check_return_ HRESULT CEventManager::RaiseLoadedEvent()
 {
+    ASSERT(!OptionalChangeState::AreControlsUsingLoaded2());
     TraceRaiseAllLoadedEventsBegin();
 
     auto scopeGuard = wil::scope_exit([]
@@ -416,7 +469,7 @@ _Check_return_ HRESULT CEventManager::RaiseLoadedEvent()
         // Raise the Loaded event on the current set of objects.
         for (auto& obj : currentLoadedEventObjects)
         {
-            IFC_RETURN(RaiseLoadedEventForObject(obj.get(), spLoadedArgs.get()));
+            IFC_RETURN(RaiseSynchronousLifecycleEvent(obj.get(), spLoadedArgs.get(), KnownEventIndex::FrameworkElement_Loaded));
         }
 
         // Current batch of loaded event DOs released here.
@@ -426,6 +479,78 @@ _Check_return_ HRESULT CEventManager::RaiseLoadedEvent()
     m_fRaiseLoadedEventNeeded = FALSE;
 
     TraceRaiseAllLoadedEventsEnd();
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CEventManager::QueueLifecycleEvent(
+    _In_ CDependencyObject* sender,
+    _In_ EventHandle event)
+{
+    ASSERT(IsLifecycleEvent(event));
+
+    if (!m_pCore || m_pCore->IsShuttingDown())
+    {
+        return S_OK;
+    }
+
+    auto pendingEvent = std::make_unique<PendingLifecycleEvent>();
+    pendingEvent->sender = sender;
+    pendingEvent->event = event;
+
+    if (sender->HasManagedPeer())
+    {
+        // Retention must not permanently make a stateless peer participate in the managed tree.
+        bool isPeerAvailable = false;
+        IFC_RETURN(sender->TryEnsureManagedPeer(
+            &isPeerAvailable,
+            false /*fPegNoRef*/,
+            true /*fPegRef*/,
+            true /*isShutdownException*/,
+            &pendingEvent->isSenderPegged));
+    }
+
+    if (!m_isRaisingLifecycleEvents && m_pendingLifecycleEvents.empty())
+    {
+        IFC_RETURN(RequestAdditionalFrame());
+    }
+    m_pendingLifecycleEvents.push(std::move(pendingEvent));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CEventManager::RaiseLifecycleEvents(_In_ bool unloadedOnly)
+{
+    ASSERT(!m_isRaisingLifecycleEvents);
+    m_isRaisingLifecycleEvents = true;
+    auto resetRaising = wil::scope_exit([&]
+    {
+        m_isRaisingLifecycleEvents = false;
+        if (!unloadedOnly && ShouldRaiseLifecycleEvents() && m_pCore && !m_pCore->IsShuttingDown())
+        {
+            VERIFYHR(RequestAdditionalFrame());
+        }
+    });
+
+    while (!m_pendingLifecycleEvents.empty())
+    {
+        if (!m_pCore || m_pCore->IsShuttingDown())
+        {
+            decltype(m_pendingLifecycleEvents) pendingEvents;
+            std::swap(pendingEvents, m_pendingLifecycleEvents);
+            break;
+        }
+
+        auto pendingEvent = std::move(m_pendingLifecycleEvents.front());
+        m_pendingLifecycleEvents.pop();
+
+        if (unloadedOnly && IsLoadedEvent(pendingEvent->event))
+        {
+            continue;
+        }
+
+        IFC_RETURN(RaiseSynchronousLifecycleEvent(pendingEvent->sender.get(), nullptr, pendingEvent->event));
+    }
 
     return S_OK;
 }
@@ -609,7 +734,8 @@ HRESULT CEventManager::RaiseHelper(const gsl::span<const REQUEST>& requests,
                                 CEventArgs *pArgs,
                                 EVENTPFN pfnScriptCallback,
                                 bool& bFired,
-                                _In_opt_ CDependencyObject *pSenderOverride)
+                                _In_opt_ CDependencyObject *pSenderOverride,
+                                _In_ XUINT32 additionalFlags)
 {
     bFired = FALSE;
 
@@ -642,6 +768,7 @@ HRESULT CEventManager::RaiseHelper(const gsl::span<const REQUEST>& requests,
         if (m_pfnScriptCallbackAsync)
         {
             XUINT32 flags = request.m_bHandledEventsToo ? EVENT_HANDLEDEVENTSTOO : 0;
+                    flags |= additionalFlags;
                     flags |= IsSyncInputEvent(request.m_hEvent) ? EVENT_SYNC_INPUT : 0;
                     flags |= (IsLoadedEvent(request.m_hEvent) || IsLoadingEvent(request.m_hEvent)) ? EVENT_SYNC_LOADED : 0;
 
@@ -707,15 +834,28 @@ void CEventManager::FilterEligibleHandlers(
     bool bRefire,
     _Inout_ TempRequests* pMatches)
 {
-    for (auto& handler : handlers)
+    if (OptionalChangeState::AreControlsUsingLoaded2() && IsLifecycleEvent(hEvent))
     {
-        if (handler.m_bActive && (hEvent == handler.m_hEvent))
+        for (const auto& handler : handlers)
         {
-            // Prevent double firing of events
-            if (!handler.m_bFired || bRefire)
+            if (hEvent == handler.m_hEvent)
             {
-                handler.m_bFired = TRUE;
                 pMatches->push_back(handler);
+            }
+        }
+    }
+    else
+    {
+        for (auto& handler : handlers)
+        {
+            if (handler.m_bActive && (hEvent == handler.m_hEvent))
+            {
+                // Prevent double firing of events
+                if (!handler.m_bFired || bRefire)
+                {
+                    handler.m_bFired = TRUE;
+                    pMatches->push_back(handler);
+                }
             }
         }
     }
@@ -1304,7 +1444,7 @@ CEventManager::AddEventListener(
     if (fSkipIsActiveCheck || fIgnoreIsActive || pDO->IsFiringEvents())
     {
         auto* pEventManager = pDO->GetContext()->GetEventManager();
-        if (pEventManager != nullptr)
+        if (pEventManager != nullptr && !OptionalChangeState::AreControlsUsingLoaded2())
         {
             pEventManager->AddToLoadedEventListIfNeeded(pDO, hEvent);
         }
@@ -1397,7 +1537,7 @@ CEventManager::RemoveEventListener(
         pEventList->erase(eraseIt);
     }
 
-    if (removedLoadedEvent && !hasLoadedEvent)
+    if (!OptionalChangeState::AreControlsUsingLoaded2() && removedLoadedEvent && !hasLoadedEvent)
     {
         auto* pEventManager = pDO->GetContext()->GetEventManager();
         if (pEventManager != nullptr)
@@ -1413,6 +1553,8 @@ void CEventManager::AddToLoadedEventListIfNeeded(
     _In_ CDependencyObject* pDO,
     _In_ EventHandle hEvent)
 {
+    ASSERT(!OptionalChangeState::AreControlsUsingLoaded2());
+
     // Loaded events are not fired on a per-element basis, rather on the entire tree at once.
     // Also, Loaded events should be fired in the order in which their handlers were added.
     // Each DO maintains its event handlers in the order added, but does not maintain
@@ -1434,6 +1576,7 @@ void CEventManager::AddToLoadedEventListIfNeeded(
 //------------------------------------------------------------------------
 void CEventManager::RemoveFromLoadedEventList(_In_ CDependencyObject* pElement)
 {
+    ASSERT(!OptionalChangeState::AreControlsUsingLoaded2());
     auto it = std::find(m_loadedEventObjects.begin(), m_loadedEventObjects.end(), pElement);
     if (it != m_loadedEventObjects.end())
     {

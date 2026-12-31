@@ -41,6 +41,7 @@
 #include <ImplicitAnimations.h>
 #include <DCompTreeHost.h>
 #include <FxCallbacks.h>
+#include <OptionalChangeState.h>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -78,7 +79,7 @@ _Check_return_ HRESULT
     // keep our own addref on the core
     pUIElement->ContextRelease();
 
-    if (pUIElement->IsActive())
+    if (!OptionalChangeState::AreControlsUsingLoaded2() && pUIElement->IsActive())
     {
         // Raise any loaded events that were just added to the 'live' tree.
         CEventManager *pEventManager;
