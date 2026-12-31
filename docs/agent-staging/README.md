@@ -29,8 +29,9 @@ plus two human area experts.
    resumes it.
 4. **Sync (03:00 IST)**: `main` is merged into staging (skipped while staging is frozen).
 5. **Promotion (weekdays 08:00 IST, only from a new LKG while staging is not frozen)**: a PR from LKG to `main` (true merge, not squash) runs the full `WinUI-GitHub-PR`
-   pipeline, the agent batch review and 2 human reviewers picked from `.github/area-owners.yml`. At most one
-   promotion PR is open at a time.
+   pipeline, the agent batch review and 2 human reviewers picked from `.github/area-owners.yml`. The authors of the
+   promoted PRs are requested as reviewers too and notified on their own PRs, but their approvals do not count toward
+   the 2. At most one promotion PR is open at a time.
 
 ## Hard requirement
 

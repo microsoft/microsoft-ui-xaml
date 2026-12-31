@@ -28,7 +28,8 @@ def _as_time(value):
 
 def qualifies(run: ValidationRun):
     """(ok, reasons). LKG needs a pass with the build green on every arch and BVT and change tests green on the
-    tested arches (arm64 is build-only)."""
+    tested arches (arm64 is build-only); change tests failing only as the LKG already does (known LKG failures)
+    still qualify."""
     run = _as_run(run)
     reasons = []
     if run.result != RESULT_PASS:
@@ -46,7 +47,7 @@ def qualifies(run: ValidationRun):
             continue
         if leg.get("bvt") != "pass":
             reasons.append(f"{arch}: bvt is {leg.get('bvt') or 'missing'}")
-        if leg.get("changeTests") not in CHANGE_TESTS_OK:
+        if leg.get("changeTests") not in CHANGE_TESTS_OK and not (run.knownFailures and not run.failures):
             reasons.append(f"{arch}: changeTests is {leg.get('changeTests') or 'missing'}")
     return not reasons, reasons
 

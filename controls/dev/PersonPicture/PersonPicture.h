@@ -126,6 +126,12 @@ private:
     tracker_ref<winrt::IAsyncOperation<winrt::IRandomAccessStreamWithContentType>> m_profilePictureReadAsync{ this };
 
     /// <summary>
+    /// Goes up with every change of the Contact property. A picture that began to load with
+    /// a lower one belongs to an earlier contact.
+    /// </summary>
+    uint32_t m_profilePictureVersion{ 0 };
+
+    /// <summary>
     /// The initials from the DisplayName property.
     /// </summary>
     tracker_ref<winrt::hstring> m_displayNameInitials{ this };

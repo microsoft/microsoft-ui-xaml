@@ -31,10 +31,11 @@ class _Http:
         self.timeout = timeout
         self.calls = []
 
-    def request(self, method, url, body=None, content_type="application/json", display_url=None):
-        """`display_url` replaces `url` in `calls` and errors when the URL itself is a secret."""
+    def request(self, method, url, body=None, content_type="application/json", display_url=None, read_only=False):
+        """`display_url` replaces `url` in `calls` and errors when the URL itself is a secret. `read_only` marks a POST
+        that only reads (GraphQL queries), which is sent in dry-run mode too."""
         shown = display_url or url
-        skip = self.dry_run and method in MUTATING
+        skip = self.dry_run and method in MUTATING and not read_only
         self.calls.append({"method": method, "url": shown, "body": body, "sent": not skip})
         if skip:
             return {"dryRun": True}
@@ -92,6 +93,34 @@ class GitHub:
 
     def get_commit(self, sha):
         return self.http.request("GET", f"{self.base}/commits/{quote(sha, safe='')}")
+
+    REVIEW_THREADS_QUERY = (
+        "query($owner: String!, $name: String!, $number: Int!, $cursor: String) {"
+        " repository(owner: $owner, name: $name) { pullRequest(number: $number) {"
+        " reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { isResolved } } } } }")
+
+    def unresolved_review_threads(self, number):
+        """Number of unresolved review threads on a PR (GraphQL, every page). Raises ClientError when GitHub returns
+        errors or no PR, so a caller can fail closed."""
+        owner, name = self.repo.split("/", 1)
+        unresolved, cursor = 0, None
+        while True:
+            result = self.http.request("POST", f"{self.api}/graphql", {
+                "query": self.REVIEW_THREADS_QUERY,
+                "variables": {"owner": owner, "name": name, "number": int(number), "cursor": cursor}},
+                read_only=True) or {}
+            if not isinstance(result, dict):
+                result = {"errors": [str(result)[:200]]}
+            pull = ((result.get("data") or {}).get("repository") or {}).get("pullRequest")
+            if result.get("errors") or not pull:
+                raise ClientError(0, f"review threads of #{number} unreadable", f"{self.api}/graphql",
+                                  json.dumps(result.get("errors")))
+            threads = pull.get("reviewThreads") or {}
+            unresolved += sum(1 for t in threads.get("nodes") or [] if not t.get("isResolved"))
+            page = threads.get("pageInfo") or {}
+            if not page.get("hasNextPage"):
+                return unresolved
+            cursor = page.get("endCursor")
 
     def list_pr_files(self, number):
         return self._paged(f"{self.base}/pulls/{number}/files")

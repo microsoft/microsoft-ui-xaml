@@ -159,7 +159,7 @@ class ExecutorTests(unittest.TestCase):
         from agentstaging import monitor
 
         pr = {"number": 55, "approvals": ["a", "b"], "requiredApprovals": 2, "mergeable": True, "headSha": "h1",
-              "mergeCommitSha": "m1", "expectedHeadSha": "h1", "openedAt": utc_iso(NOW),
+              "mergeCommitSha": "m1", "expectedHeadSha": "h1", "openedAt": utc_iso(NOW), "unresolvedThreads": 0,
               "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
         self.executor.run(monitor.monitor_step(pr, [], {"pr": 55}, NOW))
         self.assertIn(("create_comment", (55, "/azp run")), [c[:2] for c in self.github.calls])
