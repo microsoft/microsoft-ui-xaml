@@ -17,6 +17,8 @@
                   <VisualState.Setters>
                     <Setter Target="PART_Pane1ScrollViewer.(Grid.Column)" Value="2" />
                     <Setter Target="PART_Pane2ScrollViewer.(Grid.Column)" Value="0" />
+                    <!-- Pane2 comes first on screen, so Tab visits it first. -->
+                    <Setter Target="PART_Pane2ScrollViewer.TabIndex" Value="0" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ViewMode_TopBottom">
@@ -33,6 +35,7 @@
                     <Setter Target="PART_Pane1ScrollViewer.(Grid.Row)" Value="2" />
                     <Setter Target="PART_Pane2ScrollViewer.(Grid.Column)" Value="0" />
                     <Setter Target="PART_Pane2ScrollViewer.(Grid.Row)" Value="0" />
+                    <Setter Target="PART_Pane2ScrollViewer.TabIndex" Value="0" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ViewMode_OneOnly">
