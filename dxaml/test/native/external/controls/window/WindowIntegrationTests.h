@@ -523,6 +523,97 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Modal dialog and window ownership tests (experimental, prerelease only).
+        BEGIN_TEST_METHOD(WindowOwnerGetSetAndWin32Owner)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Owner get/set and Win32 GW_OWNER synchronization.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowOwnerValidationRejectsInvalidAndCircular)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Owner rejects self-ownership, circular ownership chains, and closed windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogDisablesOwnerAndReturnsDialogResultTrue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog disables owner while modal, blocks re-entrancy and Owner mutation, returns DialogResult=true, and re-enables owner on close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogReturnsFalseOnCloseWithoutDialogResult)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog coerces unset DialogResult to false when closed via Close() or WM_CLOSE.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogDialogResultResetWhenCloseCanceled)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates canceling Window.Closed during ShowDialog resets DialogResult to null and keeps the modal loop running.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogNestedDialogsPreserveOuterOwnerDisabled)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates nested modal dialogs (MainWindow -> DialogA -> DialogB) do not prematurely re-enable MainWindow when DialogB closes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogUnownedModalWorksAndRestoresThreadWindow)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialog with null Owner disables thread windows while modal and re-enables them on close.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowDialogResultAndShowDialogInvalidStates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates E_INVALID_OPERATION when setting DialogResult non-modally or calling ShowDialogAsync on visible/closed windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogOwnerCloseTearsDownOwnedDialog)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates closing Owner runs CloseImpl teardown on owned modal dialogs (explicit and transient) and completes ShowDialogAsync.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogHideEndsModalAndUnblocksOwner)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates AppWindow.Hide() on an open modal dialog ends modal state, re-enables Owner, and completes ShowDialogAsync.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogReleasesPointerCaptureForFirstClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialogAsync releases XAML pointer captures so the first click inside the dialog works when opened from a button click.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogCompletedHandlerCanCloseOwnerCleanly)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ShowDialogAsync completes after Shutdown so a raw Completed handler can close the owner cleanly without leaving stale window map entries.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogSharedOwnerStaysDisabledUntilLastDialogCloses)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates two modal dialogs sharing the same owner keep the owner disabled until the last modal dialog closes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogOwnedWindowVetoAbortsOwnerClose)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates owner Closed Handled=true preserves owned windows, owned veto detaches cleanly when owner commits, and interop GW_OWNER is unaffected.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogUnexpectedNativeDestroyUnregistersCleanly)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates unexpected native DestroyWindow (with no event handlers and inside Closed) finishes tearing down and unregistering cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogChildClosedCanCloseOwner)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates calling owner.Close() from an owned modal dialog's Closed handler closes both dialog and owner cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogOffThreadCancelAndVetoedCloseUnblocksOwner)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates calling IAsyncOperation.Cancel() off-thread closes the dialog and re-enables owner, including when Close is vetoed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowShowDialogCancelDuringActiveCloseCompletesAfterShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates calling IAsyncOperation.Cancel() from inside Window.Closed (while m_bIsClosing is true) defers Completed until after Shutdown().")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)
