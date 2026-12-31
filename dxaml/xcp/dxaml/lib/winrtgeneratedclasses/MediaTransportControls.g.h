@@ -22,7 +22,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_FastPlayFallbackBehaviour)(_Out_ ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour* pValue) override { return This()->get_FastPlayFallbackBehaviour(pValue); }
         IFACEMETHOD(put_FastPlayFallbackBehaviour)(ABI::Microsoft::UI::Xaml::Media::FastPlayFallbackBehaviour value) override { return This()->put_FastPlayFallbackBehaviour(value); }
         IFACEMETHOD(get_IsCompact)(_Out_ BOOLEAN* pValue) override { return This()->get_IsCompact(pValue); }

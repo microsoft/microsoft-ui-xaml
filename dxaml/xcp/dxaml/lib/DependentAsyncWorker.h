@@ -148,6 +148,10 @@ namespace DirectUI
 
             switch(status)
             {
+                case wf::AsyncStatus::Started:
+                case wf::AsyncStatus::Completed:
+                    break;
+
                 case wf::AsyncStatus::Canceled:
                     IFC(this->Cancel());
                     break;

@@ -81,6 +81,7 @@ private:
     bool IsWrapEnabled(){ return WrapMode() == winrt::PipsPagerWrapMode::Wrap; };
     /* Eventing */
     void RaiseSelectedIndexChanged();
+    void SelectPageAndAnnounce(const int index);
 
     /* Interaction event listeners */
     void OnPreviousButtonClicked(const IInspectable& sender, const winrt::RoutedEventArgs& args);

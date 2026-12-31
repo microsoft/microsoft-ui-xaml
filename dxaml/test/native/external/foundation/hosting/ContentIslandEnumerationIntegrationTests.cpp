@@ -44,6 +44,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ran->WaitForNoThrow(std::chrono::milliseconds(10000));
         }
 
+        // Waits (bounded) for the island to complete at least frameCount composition render ticks so elements
+        // (such as a newly opened popup child with an implicit hide animation) are committed as visible before close.
+        bool WaitForIslandRenderFrames(IslandHelper^ ih, int frameCount)
+        {
+            auto rendered = std::make_shared<Event>();
+            auto remaining = std::make_shared<int>(frameCount);
+            wf::EventRegistrationToken token = {};
+            RunOnIsland(ih, [&]()
+            {
+                auto handler = ref new wf::EventHandler<Platform::Object^>([rendered, remaining](Platform::Object^, Platform::Object^)
+                {
+                    if (--(*remaining) <= 0)
+                    {
+                        rendered->Set();
+                    }
+                });
+                token = xaml_media::CompositionTarget::Rendering::add(handler);
+            });
+            const bool signaled = rendered->WaitForNoThrow(std::chrono::milliseconds(5000));
+            RunOnIsland(ih, [&]()
+            {
+                if (token.Value != 0)
+                {
+                    xaml_media::CompositionTarget::Rendering::remove(token);
+                }
+            });
+            return signaled && WaitForIslandIdle(ih);
+        }
+
         template <typename T>
         bool Supports(Platform::Object^ object)
         {
@@ -487,9 +516,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(scene->windowedChild, hide);
         });
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->windowedPopup, true));
-        list = ReadIslandsUntilCount(ih, scene, 2u);
+        const float reopenedMinWidth = c_popupChildWidth + 80.0f;
+        const float reopenedMinHeight = c_popupChildHeight - 30.0f;
+        list = ReadIslandsUntilPopupSized(ih, scene, reopenedMinWidth, reopenedMinHeight);
         VERIFY_ARE_EQUAL(2u, list.count);
         VERIFY_IS_TRUE(list.secondIsWindowedPopupIsland);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondWidth, reopenedMinWidth);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondHeight, reopenedMinHeight);
+        // Ensure at least two composition render frames commit windowedChild as visible so DCompTreeHost tracks its
+        // effective visibility and plays the implicit hide animation when the popup closes.
+        VERIFY_IS_TRUE(WaitForIslandRenderFrames(ih, 2), L"Reopened popup should render before testing implicit hide.");
         RunOnIsland(ih, [&]()
         {
             auto islands = ih->GetAllContentIslands();

@@ -602,6 +602,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             auto rectLoadedEvent = std::make_shared<Event>();
             auto borderLoadedEvent = std::make_shared<Event>();
             auto rectDropCompletedEvent = std::make_shared<Event>();
+            auto dropDeferralCompletedEvent = std::make_shared<Event>();
 
             Canvas^ canvas = nullptr;
             Shapes::Rectangle^ rect = nullptr;
@@ -628,9 +629,6 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             bool asyncCompletedDragEnter = false;
             bool asyncCompletedDragOver = false;
-
-            DragOperationDeferral^ dragDeferral = nullptr;
-            DragOperationDeferral^ dropDeferral = nullptr;
 
             RunOnUIThread([&]()
             {
@@ -722,7 +720,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     });
                 }));
 
-                borderDragOverRegistration.Attach(border, ref new DragEventHandler([&borderDragOverCount, &asyncCompletedDragOver, &dragDeferral](Platform::Object^ sender, DragEventArgs^ args)
+                borderDragOverRegistration.Attach(border, ref new DragEventHandler([&borderDragOverCount, &asyncCompletedDragOver](Platform::Object^ sender, DragEventArgs^ args)
                 {
                     LOG_OUTPUT(L"Border DragOver event");
                     borderDragOverCount++;
@@ -734,7 +732,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     // This deferral does not really validate AcceptedOperation (it will be done on Drop)
                     // but validates the effect on deferrals on event sequencing
                     // Use the deferral. asyncCompleted will be set before the parent is called.
-                    dragDeferral = args->GetDeferral();
+                    // The callback must own the deferral: Complete can let the next drag event in while it is still running.
+                    auto dragDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
                     // DragOperationDeferral.g.h: internal class IID of the generated DragOperationDeferral class.
                     ProbeGeneratedClass(dragDeferral, L"{e447a787-543a-435d-9b6b-c2ea37275011}");
@@ -742,14 +741,13 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
                     concurrency::create_task(args->DataView->GetTextAsync()).then(
-                        [&asyncCompletedDragOver,&dragDeferral](Platform::String^ text)
+                        [&asyncCompletedDragOver, dragDeferral](Platform::String^ text)
                     {
                         RunOnUIThread([&]()
                         {
                             asyncCompletedDragOver = true;
                             LOG_OUTPUT(L"Completing deferral");
                             dragDeferral->Complete();
-                            dragDeferral = nullptr;
                             LOG_OUTPUT(L"Completed deferral");
                         });
                     });
@@ -774,26 +772,28 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     VERIFY_IS_TRUE(asyncCompletedDragOver);
                 }));
 
-                borderDropRegistration.Attach(border, ref new DragEventHandler([&dropDeferral](Platform::Object^ sender, DragEventArgs^ args)
+                borderDropRegistration.Attach(border, ref new DragEventHandler([dropDeferralCompletedEvent](Platform::Object^ sender, DragEventArgs^ args)
                 {
                     LOG_OUTPUT(L"Border Drop event");
 
                     // DragOver returned Copy, Drop returns Move asynchronously
                     // And this is what the source should get
-                    dropDeferral = args->GetDeferral();
+                    // The callback must own the deferral here too: DropCompleted can arrive while Complete is still running,
+                    // and a variable of the test could then be released by the test thread and the UI thread.
+                    auto dropDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
                     args->AcceptedOperation = DataPackageOperation::Move;
 
                     concurrency::create_task(args->DataView->GetTextAsync()).then(
-                        [&dropDeferral](Platform::String^ text)
+                        [dropDeferral, dropDeferralCompletedEvent](Platform::String^ text)
                     {
                         RunOnUIThread([&]()
                         {
                             // To validate deferral
                             LOG_OUTPUT(L"Completing deferral");
                             dropDeferral->Complete();
-                            dropDeferral = nullptr;
                             LOG_OUTPUT(L"Completed deferral");
+                            dropDeferralCompletedEvent->Set();
                         });
                     });
                 }));
@@ -808,6 +808,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             LOG_OUTPUT(L"Dragging Rectangle.");
             TestServices::InputHelper->DragFromCenter(rect, 150/*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
             rectDropCompletedEvent->WaitForDefault();
+            dropDeferralCompletedEvent->WaitForDefault();
         }
 
         void BasicDragDropTests::CanDefaultMouseDrag()
@@ -3738,6 +3739,25 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             TestServices::WindowHelper->WaitForIdle();
             listReadyEvent->WaitForDefault();
+
+            // Drop on the middle of an item that accepts drops and stay away from the edges of the list. Between two items
+            // the ListView handles the drag itself: within 100 pixels of an edge it starts to scroll, so the items move
+            // under the pointer, and it takes a drop there as a reorder.
+            const float edgeScrollDistance = 100.0f;
+            int dragDistance = 0;
+            RunOnUIThread([&]()
+            {
+                auto container = safe_cast<ListViewItem^>(listView->ContainerFromIndex(9));
+                auto dropTarget = safe_cast<FrameworkElement^>(container->ContentTemplateRoot);
+                VERIFY_IS_TRUE(dropTarget->AllowDrop);
+                const auto dropPoint = dropTarget->TransformToVisual(listView)->TransformPoint(::Windows::Foundation::Point(
+                    static_cast<float>(dropTarget->ActualWidth / 2.0), static_cast<float>(dropTarget->ActualHeight / 2.0)));
+                LOG_OUTPUT(L"Drop at y=%f of %f", dropPoint.Y, listView->ActualHeight);
+                VERIFY_IS_LESS_THAN(dropPoint.Y, static_cast<float>(listView->ActualHeight) - edgeScrollDistance);
+                dragDistance = static_cast<int>(dropPoint.Y - listView->ActualHeight / 2.0);
+                VERIFY_IS_GREATER_THAN(dragDistance, 0);
+            });
+
             // Do twice the loop to check that the ListView is in good shape after first D&D
             for (int testrun = 0; testrun < 2; testrun++)
             {
@@ -3745,7 +3765,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 TestServices::WindowHelper->WaitForIdle();
 
                 LOG_OUTPUT(L"Dragging ListViewItem.");
-                TestServices::InputHelper->PressHoldAndPanFromCenter(listView, 0 /*relX*/, 250 /*relY*/, DefaultSpeed /*velocityFactor*/, 1000 /*holdTime*/);
+                TestServices::InputHelper->PressHoldAndPanFromCenter(listView, 0 /*relX*/, dragDistance /*relY*/, DefaultSpeed /*velocityFactor*/, 1000 /*holdTime*/);
                 LOG_OUTPUT(L"Waiting\n");
 
                 // verify we dropped on the item
@@ -4250,6 +4270,16 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             mainPanelLoadedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
+
+            auto abovePopupOpenedEvent = std::make_shared<Event>();
+            auto belowPopupOpenedEvent = std::make_shared<Event>();
+            auto abovePopupLoadedEvent = std::make_shared<Event>();
+            auto belowPopupLoadedEvent = std::make_shared<Event>();
+            auto abovePopupOpenedRegistration = CreateSafeEventRegistration(Primitives::Popup, Opened);
+            auto belowPopupOpenedRegistration = CreateSafeEventRegistration(Primitives::Popup, Opened);
+            auto abovePopupLoadedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, Loaded);
+            auto belowPopupLoadedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, Loaded);
+
             RunOnUIThread([&]()
                 {
                     // We need to set the target and open the popups after we have completed a frame so that the popup is
@@ -4258,15 +4288,69 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
                     auto abovePopup = dynamic_cast<Primitives::Popup^>(mainPanel->FindName(L"AbovePopup"));
                     VERIFY_IS_NOT_NULL(abovePopup);
+                    abovePopupOpenedRegistration.Attach(abovePopup, ref new wf::EventHandler<Platform::Object^>([abovePopupOpenedEvent](Platform::Object^, Platform::Object^)
+                        {
+                            abovePopupOpenedEvent->Set();
+                        }));
+                    abovePopupLoadedRegistration.Attach(abovePopupDragSource, ref new RoutedEventHandler([abovePopupLoadedEvent](Platform::Object^, RoutedEventArgs^)
+                        {
+                            abovePopupLoadedEvent->Set();
+                        }));
                     abovePopup->PlacementTarget = mainStackPanel;
                     abovePopup->IsOpen = true;
 
                     auto belowPopup = dynamic_cast<Primitives::Popup^>(mainPanel->FindName(L"BelowPopup"));
                     VERIFY_IS_NOT_NULL(belowPopup);
+                    belowPopupOpenedRegistration.Attach(belowPopup, ref new wf::EventHandler<Platform::Object^>([belowPopupOpenedEvent](Platform::Object^, Platform::Object^)
+                        {
+                            belowPopupOpenedEvent->Set();
+                        }));
+                    belowPopupLoadedRegistration.Attach(belowPopupDragSource, ref new RoutedEventHandler([belowPopupLoadedEvent](Platform::Object^, RoutedEventArgs^)
+                        {
+                            belowPopupLoadedEvent->Set();
+                        }));
                     belowPopup->PlacementTarget = mainStackPanel;
                     belowPopup->IsOpen = true;
                 });
+            abovePopupOpenedEvent->WaitForDefault();
+            belowPopupOpenedEvent->WaitForDefault();
+            abovePopupLoadedEvent->WaitForDefault();
+            belowPopupLoadedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(2);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Windowed popups create separate top-level HWNDs whose hit-test registration can lag behind Opened/Loaded.
+            // Probe pointer delivery onto each popup drag source before starting the drag assertions.
+            auto waitForPopupInputReady = [](FrameworkElement^ element)
+                {
+                    auto pointerReadyEvent = std::make_shared<Event>();
+                    auto pointerEnteredRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerEnteredEvent);
+                    auto pointerMovedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerMovedEvent);
+                    RunOnUIThread([&]()
+                        {
+                            auto handler = ref new PointerEventHandler([pointerReadyEvent](Platform::Object^, PointerRoutedEventArgs^)
+                                {
+                                    pointerReadyEvent->Set();
+                                });
+                            pointerEnteredRegistration.Attach(element, handler);
+                            pointerMovedRegistration.Attach(element, handler);
+                        });
+
+                    auto center = GetCenterPoint(element);
+                    bool ready = false;
+                    for (int attempt = 0; attempt < 20 && !ready; ++attempt)
+                    {
+                        auto probe = center;
+                        probe.X += (attempt % 2 == 0) ? -1.0f : 1.0f;
+                        TestServices::InputHelper->MoveMouse(probe);
+                        ready = pointerReadyEvent->WaitForNoThrow(std::chrono::milliseconds(100));
+                    }
+                    VERIFY_IS_TRUE(ready, L"Windowed popup drag source should receive pointer input before starting drag.");
+                    TestServices::WindowHelper->WaitForIdle();
+                };
+            waitForPopupInputReady(abovePopupDragSource);
+            waitForPopupInputReady(belowPopupDragSource);
 
             LOG_OUTPUT(L"***** Test Drag Within a Popup *****");
             TestDragDropBetweenElements(abovePopupDragSource, abovePopupDropTarget);
@@ -4831,6 +4915,10 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
             VERIFY_IS_TRUE(gotStartedEvent);
             VERIFY_IS_TRUE(gotEnteredEvent);
+
+            // The drop arrives after the mouse up. Wait for it, or it can reach the handlers of the next drag onto this target.
+            LOG_OUTPUT(L"Waiting for Drop Event");
+            targetHelper.DropEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
         }
 

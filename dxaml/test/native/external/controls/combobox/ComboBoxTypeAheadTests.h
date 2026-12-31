@@ -341,6 +341,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Type 'a' to go to 'Aardvark' then a again to go to 'Arrow Crab'.")
         END_TEST_METHOD()
 
+        // Characters outside the basic plane:
+        BEGIN_TEST_METHOD(SearchWaitsForBothHalvesOfACharacter)
+            TEST_METHOD_PROPERTY(L"Description", L"Type a character that arrives in two halves. Its first half alone must not select another character.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HalfOfACharacterIsNotSearched)
+            TEST_METHOD_PROPERTY(L"Description", L"Type only one half of a character, or have the two halves interrupted. A half alone must not start a search.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(FirstHalfOfACharacterKeepsTheSearchText)
+            TEST_METHOD_PROPERTY(L"Description", L"Type 'a' and then a character whose first half arrives before the search text times out. The 'a' must stay in the search text.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SearchTextLimitDoesNotSplitACharacter)
+            TEST_METHOD_PROPERTY(L"Description", L"Type a character that arrives in two halves when the search text is almost full. Both halves are added, or neither.")
+        END_TEST_METHOD()
+
     private:
         // Test runners:
         void CanChangeSelectionRunner(TypeAheadRunnerParameters* runnerParams, int endingIndex);

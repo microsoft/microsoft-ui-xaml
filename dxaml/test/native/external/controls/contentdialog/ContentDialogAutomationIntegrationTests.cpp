@@ -21,6 +21,46 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ContentDialog {
 
+    namespace
+    {
+        // For UI Automation, the popup of an open dialog is a window. The dialog inside is a group with the same id.
+        void VerifyDialogWindowName(const wchar_t* automationId, const wchar_t* expectedName)
+        {
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto clientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+
+                wrl::ComPtr<IUIAutomation> automation;
+                clientManager->GetAutomation(&automation);
+                wrl::ComPtr<IUIAutomationElement> root;
+                clientManager->GetCurrentUIAutomationElement(&root);
+
+                Common::AutoVariant controlType;
+                controlType.SetInt(UIA_WindowControlTypeId);
+                wrl::ComPtr<IUIAutomationCondition> controlTypeCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, *(controlType.Storage()), &controlTypeCondition));
+
+                Common::AutoVariant id;
+                id.SetString(automationId);
+                wrl::ComPtr<IUIAutomationCondition> idCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, *(id.Storage()), &idCondition));
+
+                wrl::ComPtr<IUIAutomationCondition> condition;
+                LogThrow_IfFailed(automation->CreateAndCondition(controlTypeCondition.Get(), idCondition.Get(), &condition));
+
+                wrl::ComPtr<IUIAutomationElement> window;
+                LogThrow_IfFailed(root->FindFirst(TreeScope_Descendants, condition.Get(), &window));
+                VERIFY_IS_NOT_NULL(window.Get());
+                if (window)
+                {
+                    AutoBSTR name;
+                    LogThrow_IfFailed(window->get_CurrentName(name.ReleaseAndGetAddressOf()));
+                    AutoBSTR::VerifyAreEqual(expectedName, name);
+                }
+            });
+        }
+    }
+
     WCHAR ContentDialogAutomationIntegrationTests::s_contentDialogName[] = L"TestDialog";
 
     bool ContentDialogAutomationIntegrationTests::ClassSetup()
@@ -173,6 +213,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseContentDialog(contentDialog);
     }
 
+    // The dialog must have the title s_contentDialogName, and must not be in the page.
+    void ContentDialogAutomationIntegrationTests::VerifyPopupFollowsAutomationName(xaml_controls::ContentDialog^ contentDialog)
+    {
+        const wchar_t* automationId = L"RenameDialog";
+        auto setName = [&](const wchar_t* name)
+        {
+            xaml_automation::AutomationProperties::SetName(contentDialog, ref new Platform::String(name));
+        };
+
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetAutomationId(contentDialog, ref new Platform::String(automationId));
+        });
+
+        // An x:Bind in the markup of the dialog itself sets the name in the Loading event. For a dialog that isn't in the page,
+        // that is after ShowAsync has set up the popup.
+        auto loadingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Loading);
+        loadingRegistration.Attach(contentDialog, [&]()
+        {
+            setName(L"Rename report.docx");
+        });
+
+        LOG_OUTPUT(L"Open the dialog. Its window must have the name that the dialog got while it was loading.");
+        OpenContentDialog(contentDialog);
+        VerifyDialogWindowName(automationId, L"Rename report.docx");
+
+        LOG_OUTPUT(L"Change the name while the dialog is open.");
+        RunOnUIThread([&]()
+        {
+            setName(L"Rename budget.xlsx");
+        });
+        VerifyDialogWindowName(automationId, L"Rename budget.xlsx");
+
+        LOG_OUTPUT(L"Change the name while the dialog is closing, and cancel the closing.");
+        auto closingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closing);
+        closingRegistration.Attach(contentDialog, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^>(
+            [&](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^ args)
+        {
+            setName(L"Rename notes.txt");
+            args->Cancel = true;
+        }));
+        RunOnUIThread([&]()
+        {
+            contentDialog->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        closingRegistration.Detach();
+        VerifyDialogWindowName(automationId, L"Rename notes.txt");
+
+        LOG_OUTPUT(L"Clear the name. The dialog's title must name the window again.");
+        RunOnUIThread([&]()
+        {
+            contentDialog->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+        });
+        VerifyDialogWindowName(automationId, s_contentDialogName);
+
+        CloseContentDialog(contentDialog);
+    }
+
     //
     // Test Cases
     //
@@ -299,6 +398,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         CloseContentDialog(contentDialog);
+    }
+
+    void ContentDialogAutomationIntegrationTests::DoesPopupFollowDialogsAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        VerifyPopupFollowsAutomationName(SetupContentDialog());
+    }
+
+    void ContentDialogAutomationIntegrationTests::DoesPopupFollowAutomationNameOfDialogFromCode()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // A dialog from code gets its style, and with it its template, later than one from markup.
+        xaml_controls::ContentDialog^ contentDialog = nullptr;
+        RunOnUIThread([&]()
+        {
+            contentDialog = ref new xaml_controls::ContentDialog();
+            contentDialog->Title = ref new Platform::String(s_contentDialogName);
+            contentDialog->CloseButtonText = L"Close";
+            contentDialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+        });
+
+        VerifyPopupFollowsAutomationName(contentDialog);
     }
 
     void ContentDialogAutomationIntegrationTests::DoesAutomationNameUpdateWithInMarkupDialogs()

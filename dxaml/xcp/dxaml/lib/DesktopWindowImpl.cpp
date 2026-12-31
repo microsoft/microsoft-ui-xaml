@@ -10,7 +10,6 @@
 #include "WindowSizeChangedEventArgs.g.h"
 #include "WindowVisibilityChangedEventArgs.g.h"
 #include "WRLHelper.h"
-#include <windowsx.h>
 #include "JupiterControl.h"
 #include "WindowChrome_Partial.h"
 #include <namescope\inc\NameScopeRoot.h>
@@ -26,6 +25,11 @@
 #include "Microsoft.UI.Windowing.h"
 #include <FrameworkUdk/Theming.h>
 #include <Microsoft.UI.Interop.h>
+#include <windowsx.h>
+// Undefine windowsx.h window-state macros to prevent conflicts with Microsoft.UI.Windowing APIs.
+#undef IsMinimized
+#undef IsMaximized
+#undef IsRestored
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -134,6 +138,7 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(m_windowChrome->ApplyStyling());
     // Create the DesktopWindowXamlSource instance hosted by this WinUI Desktop DirectUI::Window
     IFCFAILFAST(ctl::make<DirectUI::DesktopWindowXamlSource>(&m_desktopWindowXamlSource));
+    m_desktopWindowXamlSource->SetIsHostedByWindow();
 
     ::ABI::Microsoft::UI::WindowId parentWindowId {};
     IFCFAILFAST(::ABI::Microsoft::UI::GetWindowIdFromWindow(m_hwnd.get(), &parentWindowId));

@@ -152,6 +152,9 @@ _Check_return_ HRESULT CTextElement::SetValue(_In_ const SetValueParams& args)
             }
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(CDependencyObject::SetValue(args));
@@ -166,6 +169,9 @@ _Check_return_ HRESULT CTextElement::SetValue(_In_ const SetValueParams& args)
             IFC_RETURN(m_pTextFormatting->ResolveLanguageListString(core));
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(MarkDirty(args.m_pDP));
@@ -323,6 +329,21 @@ _Check_return_ HRESULT CTextElement::EnterImpl(
     CDependencyObject *pParent = NULL;
     RENDERCHANGEDPFN pfnRenderChangedHandler = NULL;
     bool fPegged = false;
+
+    // An object stored in an attached property doesn't enter the tree by itself. Ask for the context notification, which also
+    // reaches such objects, so that their bindings find a source even if this element has no binding of its own.
+    if (const auto& values = GetValueTable(); params.fIsLive && !GetWantsInheritanceContextChanged() && values)
+    {
+        for (const auto& entry : *values)
+        {
+            if (entry.second.value.AsObject() &&
+                !DirectUI::MetadataAPI::GetDependencyPropertyByIndex(entry.first)->IsVisualTreeProperty())
+            {
+                SetWantsInheritanceContextChanged(true);
+                break;
+            }
+        }
+    }
 
     IFC(CDependencyObject::EnterImpl(pNamescopeOwner, params));
 
@@ -565,6 +586,9 @@ _Check_return_ HRESULT CTextElement::OnPropertyChanged(_In_ const PropertyChange
 
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;

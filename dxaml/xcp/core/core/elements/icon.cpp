@@ -423,6 +423,8 @@ _Check_return_ HRESULT CSymbolIcon::OnPropertyChanged(_In_ const PropertyChanged
             IFC_RETURN(UpdateChildTextBlockText());
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -650,7 +652,7 @@ WCHAR CSymbolIcon::ConvertSymbolValueToGlyph(const UINT32 symbolValue)
     case 0xE117: return static_cast<WCHAR>(0xE895); // Sync
     case 0xE1DF: return static_cast<WCHAR>(0xE8F7); // SyncFolder
     case 0xE1CB: return static_cast<WCHAR>(0xE8EC); // Tag
-    case 0xE1D2: return static_cast<WCHAR>(0xF5F0); // Target
+    case 0xE1D2: return static_cast<WCHAR>(0xE81D); // Target
     case 0xE1E8: return static_cast<WCHAR>(0xE907); // ThreeBars
     case 0xE1E3: return static_cast<WCHAR>(0xE7C9); // TouchPointer
     case 0xE12C: return static_cast<WCHAR>(0xE78A); // Trim
@@ -888,6 +890,8 @@ CFontIcon::OnPropertyChanged(_In_ const PropertyChangedParams& args)
                 IFC_RETURN(ApplyScaleTransformForFlowDirection());
                 break;
             }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1046,6 +1050,8 @@ CPathIcon::OnPropertyChanged(_In_ const PropertyChangedParams& args)
                 IFC_RETURN(UpdateLinkedChildProperty(KnownPropertyIndex::PathIcon_Data, KnownPropertyIndex::Path_Data, TRUE));
                 break;
             }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1142,6 +1148,8 @@ CBitmapIcon::SetValue(_In_ const SetValueParams& args)
                 IFC_RETURN(ReloadSourceImage());
                 break;
             }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1170,6 +1178,8 @@ CBitmapIcon::OnPropertyChanged(_In_ const PropertyChangedParams& args)
                 IFC_RETURN(ApplyForegroundColorToImage(args.m_pNewValue ? do_pointer_cast<CSolidColorBrush>(*args.m_pNewValue) : nullptr));
                 break;
             }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1555,7 +1565,7 @@ _Check_return_ HRESULT CIconSourceElement::SwapIconElements()
     {
         CREATEPARAMETERS cp(GetContext());
 
-        if (auto fontIconSource = do_pointer_cast<CFontIconSource>(m_iconSource.get()))
+        if (do_pointer_cast<CFontIconSource>(m_iconSource.get()))
         {
             IFC_RETURN(CFontIcon::Create(reinterpret_cast<CDependencyObject**>(m_iconElement.ReleaseAndGetAddressOf()), &cp));
             IFC_RETURN(m_iconElement->PegManagedPeer());
@@ -1568,14 +1578,14 @@ _Check_return_ HRESULT CIconSourceElement::SwapIconElements()
             IFC_RETURN(FxCallbacks::DXamlCore_SetBinding(m_iconSource.get(), wrl_wrappers::HStringReference(L"IsTextScaleFactorEnabled").Get(), m_iconElement.get(), KnownPropertyIndex::FontIcon_IsTextScaleFactorEnabled));
             IFC_RETURN(FxCallbacks::DXamlCore_SetBinding(m_iconSource.get(), wrl_wrappers::HStringReference(L"MirroredWhenRightToLeft").Get(), m_iconElement.get(), KnownPropertyIndex::FontIcon_MirroredWhenRightToLeft));
         }
-        else if (auto symbolIconSource = do_pointer_cast<CSymbolIconSource>(m_iconSource.get()))
+        else if (do_pointer_cast<CSymbolIconSource>(m_iconSource.get()))
         {
             IFC_RETURN(CSymbolIcon::Create(reinterpret_cast<CDependencyObject**>(m_iconElement.ReleaseAndGetAddressOf()), &cp));
             IFC_RETURN(m_iconElement->PegManagedPeer());
 
             IFC_RETURN(FxCallbacks::DXamlCore_SetBinding(m_iconSource.get(), wrl_wrappers::HStringReference(L"Symbol").Get(), m_iconElement.get(), KnownPropertyIndex::SymbolIcon_Symbol));
         }
-        else if (auto bitmapIconSource = do_pointer_cast<CBitmapIconSource>(m_iconSource.get()))
+        else if (do_pointer_cast<CBitmapIconSource>(m_iconSource.get()))
         {
             IFC_RETURN(CBitmapIcon::Create(reinterpret_cast<CDependencyObject**>(m_iconElement.ReleaseAndGetAddressOf()), &cp));
             IFC_RETURN(m_iconElement->PegManagedPeer());
@@ -1583,7 +1593,7 @@ _Check_return_ HRESULT CIconSourceElement::SwapIconElements()
             IFC_RETURN(FxCallbacks::DXamlCore_SetBinding(m_iconSource.get(), wrl_wrappers::HStringReference(L"UriSource").Get(), m_iconElement.get(), KnownPropertyIndex::BitmapIcon_UriSource));
             IFC_RETURN(FxCallbacks::DXamlCore_SetBinding(m_iconSource.get(), wrl_wrappers::HStringReference(L"ShowAsMonochrome").Get(), m_iconElement.get(), KnownPropertyIndex::BitmapIcon_ShowAsMonochrome));
         }
-        else if (auto pathIconSource = do_pointer_cast<CPathIconSource>(m_iconSource.get()))
+        else if (do_pointer_cast<CPathIconSource>(m_iconSource.get()))
         {
             IFC_RETURN(CPathIcon::Create(reinterpret_cast<CDependencyObject**>(m_iconElement.ReleaseAndGetAddressOf()), &cp));
             IFC_RETURN(m_iconElement->PegManagedPeer());
@@ -1621,6 +1631,8 @@ _Check_return_ HRESULT CIconSourceElement::OnPropertyChanged(_In_ const Property
             IFC_RETURN(SwapIconElements());
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;

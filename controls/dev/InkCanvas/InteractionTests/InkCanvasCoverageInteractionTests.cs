@@ -64,18 +64,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("1", first["dried"], "BeginDry should return the one stroke that was collected.");
                 Verify.AreEqual("none", first["error"], "BeginDry/EndDry should not fail.");
 
-                // A burst of quick strokes follows each other while earlier commits may still be waiting for a frame.
+                // A burst of quick strokes follows each other while earlier commits may still be waiting for a frame. If ink
+                // collection is delayed, one StrokesCollected can report several strokes, so EndDry runs once per batch.
                 for (int i = 0; i < 4; i++)
                 {
                     MouseDrag(canvas, -100, -30 + (i * 20), 100, -30 + (i * 20), 150);
                 }
-                var burst = WaitForKeyValues("StatusA", v => v["collected"] == "5" && v["endDry"] == "5", "all five strokes dried");
+                var burst = WaitForEveryBatchDried("StatusA", 5, "all five strokes dried");
                 Verify.AreEqual("5", burst["dried"], "Every stroke should be dried exactly once; BeginDry must not return earlier strokes again.");
                 Verify.AreEqual("none", burst["error"], "BeginDry/EndDry should not fail during the burst.");
 
                 // The canvas still dries after everything has settled.
                 MouseDrag(canvas, -100, 40, 100, 40, 600);
-                var last = WaitForKeyValues("StatusA", v => v["collected"] == "6" && v["endDry"] == "6", "the sixth stroke dried");
+                var last = WaitForEveryBatchDried("StatusA", 6, "the sixth stroke dried");
                 Verify.AreEqual("6", last["dried"], "A stroke after the burst should be dried as well.");
                 Verify.AreEqual("none", last["error"], "BeginDry/EndDry should not fail after the burst.");
                 VerifyNoPageError();
@@ -100,8 +101,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
                 MouseDrag(canvasA, -100, 0, 100, 0, 600);
 
-                var a = WaitForKeyValues("StatusA", v => v["collected"] == "3" && v["endDry"] == "3", "canvas A to dry three strokes");
-                var b = WaitForKeyValues("StatusB", v => v["collected"] == "2" && v["endDry"] == "2", "canvas B to dry two strokes");
+                var a = WaitForEveryBatchDried("StatusA", 3, "canvas A to dry three strokes");
+                var b = WaitForEveryBatchDried("StatusB", 2, "canvas B to dry two strokes");
                 Verify.AreEqual("3", a["dried"], "Canvas A should dry exactly its own three strokes.");
                 Verify.AreEqual("2", b["dried"], "Canvas B should dry exactly its own two strokes.");
                 Verify.AreEqual("none", a["error"], "Canvas A BeginDry/EndDry should not fail.");
@@ -110,7 +111,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // Releasing canvas A leaves B (and the shared scheduler) working.
                 Invoke("ReleaseCanvasAButton");
                 MouseDrag(canvasB, -100, 40, 100, 40, 600);
-                var bAfter = WaitForKeyValues("StatusB", v => v["collected"] == "3" && v["endDry"] == "3", "canvas B to dry after A was released");
+                var bAfter = WaitForEveryBatchDried("StatusB", 3, "canvas B to dry after A was released");
                 Verify.AreEqual("3", bAfter["dried"], "Canvas B should keep drying after canvas A was released.");
                 VerifyNoPageError();
             }
@@ -137,6 +138,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     var released = WaitForKeyValues("StatusA", v => v.ContainsKey("released"), "canvas A to report its release");
                     Verify.AreEqual("1", released["collected"], "The released canvas should have collected its stroke (" + timings[i] + ").");
                     Verify.AreEqual("1", released["dried"], "The released canvas should have dried its stroke (" + timings[i] + ").");
+                    Verify.AreEqual("none", released["error"], "BeginDry/EndDry should not fail on the released canvas (" + timings[i] + ").");
                 }
 
                 // A new canvas on the same thread (with new shared state, as the last one went away) still dries strokes.
@@ -323,6 +325,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
             return values;
+        }
+
+        // Waits until the canvas collected the given number of strokes and EndDry completed for every StrokesCollected batch.
+        private static Dictionary<string, string> WaitForEveryBatchDried(string automationId, int collected, string description)
+        {
+            string expected = collected.ToString(CultureInfo.InvariantCulture);
+            return WaitForKeyValues(automationId, v => v["collected"] == expected && v["endDry"] == v["batches"], description);
         }
 
         // The ink events reach the page asynchronously on its UI thread, so poll the published state with a bound.

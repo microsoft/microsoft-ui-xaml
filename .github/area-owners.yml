@@ -306,6 +306,15 @@ areas:
       - Samples/**
       - external/**
 
+  # Overlaps T3 (build/**) on purpose: CMake changes also need the CMake owner.
+  - id: T6
+    name: CMake Build
+    tier: Tier 3 - Test / Perf / Engineering
+    reviewers: [sundaramramaswamy]
+    paths:
+      - '**/CMakeLists.txt'
+      - build/cmake/**
+
   # ---------------------------------------------------------------- Tier 4
   - id: M1
     name: Documentation

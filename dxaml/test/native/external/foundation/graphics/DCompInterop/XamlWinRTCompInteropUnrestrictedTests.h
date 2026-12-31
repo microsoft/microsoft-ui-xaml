@@ -39,6 +39,11 @@ public:
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HandOffVisualRoundedCornerClipNotLeaked)
+        TEST_METHOD_PROPERTY(L"Description", L"Recreating the comp node of a rounded-corner element with a hand off visual doesn't leave stale clip visuals under the hand off visual.")
+        TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+    END_TEST_METHOD()
+
     // TODO: This can't be enabled now, since focing Close fails with a FailFast. Instead we should raise an exception
     //       containg the reason that calling IClosable::Close() is blocked for handoff visuals.
     //       Need to work with COMP to change this behavior, then enable this test.

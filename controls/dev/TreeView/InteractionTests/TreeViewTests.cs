@@ -1600,6 +1600,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 InputHelper.DragToTarget(dragUIObject, dropTarget);
 
+                WaitForDropResult();
                 Verify.AreEqual("Dropped: Test Item", ReadResult());
             }
         }
@@ -2261,7 +2262,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsNotNull(dragUIObject, "Verifying Root.0 is found");
                 UIObject dropUIObject = FindElement.ByName("Root.2");
                 Verify.IsNotNull(dropUIObject, "Verifying Root.2 is found");
-                InputHelper.DragToTarget(dragUIObject, dropUIObject);
+                // Root.1, which is on the way, is also dragged, so a drop onto it does nothing.
+                UIObject dropTarget = FindElement.ByName("AcceptedDropTarget");
+                InputHelper.DragDirectlyToTarget(dragUIObject, dropUIObject, canDrop: () => dropTarget.GetText() == "Root.2");
+                Wait.ForText(FindElement.ByName("Results"), text => text.Contains("NewParent"), "the DragItemsCompleted event");
                 Verify.AreEqual("DragItemsStarting:Root.0|Root.1\nDragItemsCompleted:Root.0|Root.1\nNewParent: Root.2", ReadResult());
             }
         }
@@ -2316,6 +2320,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // drag draggable into TestTreeView to test TestTreeView2's DragLeave event
                 InputHelper.DragToTarget(dragUIObject, dropUIObject);
 
+                Wait.ForText(FindElement.ByName("Results"), text => text.Contains("DragLeave"), "the DragLeave event");
                 Verify.AreEqual("DragEnter->DragOver->DragLeave", ReadResult());
             }
         }
@@ -3514,6 +3519,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             var button = new Button(FindElement.ByName(buttonName));
             button.InvokeAndWait();
             Wait.ForIdle();
+        }
+
+        // The Drop event comes after the finger is lifted, and the page then reads the dropped text asynchronously. Waiting for
+        // idle doesn't cover either of them, so wait until the page shows the text.
+        private void WaitForDropResult()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!ReadResult().StartsWith("Dropped: ") && clock.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                Wait.ForMilliseconds(50);
+            }
+            Log.Comment("Waited {0} ms for the drop.", clock.ElapsedMilliseconds);
         }
 
         private string ReadResult()

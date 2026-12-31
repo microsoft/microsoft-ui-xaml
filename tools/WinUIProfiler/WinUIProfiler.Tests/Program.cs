@@ -15,6 +15,12 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Cli;
 using XamlTimeline;
 
+if (args is ["--animation-tests"])
+{
+    AnimationTests.Run();
+    return;
+}
+
 if (args is ["--run-comparison-tests"])
 {
     RunComparisonTests.Run();
@@ -166,6 +172,7 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 }
 
 LatencyTests.Run();
+AnimationTests.Run();
 await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
 
