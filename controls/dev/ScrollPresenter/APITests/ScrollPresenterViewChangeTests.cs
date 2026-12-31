@@ -1454,6 +1454,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ScrollingSnapPointsMode.Ignore);
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Grows the content and jumps to its new bottom in the same UI thread tick, then verifies the new bottom is reached.")]
+        public void OffsetJumpInSameTickAsContentResizing()
+        {
+            // The jump goes through the automation peer, which hands it to the InteractionTracker right away. So it reaches the
+            // tracker before the tracker's MinPosition/MaxPosition expression animations, evaluated on the compositor thread,
+            // reflect the new extent. A ScrollTo call waits a few ticks first, which usually but not always hides this.
+            int[] childCounts = new int[] { 240, 180, 300 };
+
+            foreach (int childCount in childCounts)
+            {
+                ScrollPresenter scrollPresenter = null;
+                StackPanel stackPanel = null;
+                AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+                double expectedVerticalOffset = 0.0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    stackPanel = new StackPanel();
+                    for (int index = 0; index < 20; index++)
+                    {
+                        stackPanel.Children.Add(new Border() { Height = 40.0 });
+                    }
+
+                    scrollPresenter = new ScrollPresenter() { Content = stackPanel };
+
+                    SetupDefaultUI(scrollPresenter, null /*rectangleScrollPresenterContent*/, scrollPresenterLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Growing the content to {childCount} children and jumping to its bottom in the same tick");
+                    for (int index = 20; index < childCount; index++)
+                    {
+                        stackPanel.Children.Add(new Border() { Height = 40.0 });
+                    }
+
+                    scrollPresenter.UpdateLayout();
+                    expectedVerticalOffset = scrollPresenter.ScrollableHeight;
+                    Verify.AreEqual(childCount * 40.0 - c_defaultUIScrollPresenterHeight, expectedVerticalOffset);
+
+                    var scrollProvider = (Microsoft.UI.Xaml.Automation.Provider.IScrollProvider)
+                        Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(scrollPresenter);
+                    scrollProvider.SetScrollPercent(-1.0 /*horizontalPercent*/, 100.0 /*verticalPercent*/);
+                });
+
+                Log.Comment("Waiting for the jump to complete");
+                CompositionPropertySpy.SynchronouslyTickUIThread(10);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Final VerticalOffset={scrollPresenter.VerticalOffset}, ScrollableHeight={scrollPresenter.ScrollableHeight}");
+                    Verify.AreEqual(expectedVerticalOffset, scrollPresenter.VerticalOffset);
+                });
+            }
+        }
+
         private void ChangeOffsetsBeforeLoading(bool animate)
         {
             ScrollPresenter scrollPresenter = null;
