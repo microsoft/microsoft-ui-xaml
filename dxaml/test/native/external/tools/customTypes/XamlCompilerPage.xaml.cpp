@@ -21,4 +21,18 @@ using namespace Microsoft::UI::Xaml::Navigation;
 XamlCompilerPage::XamlCompilerPage()
 {
     foo = "Chester";
+    showDeferred = true;
+    deferredFontFamily = ref new Microsoft::UI::Xaml::Media::FontFamily(L"Consolas");
+    deferredFontSize = 20;
+    showInherited = true;
+}
+
+void XamlCompilerPage::UpdateBindings()
+{
+    Bindings->Update();
+}
+
+void XamlCompilerPage::UnloadDeferredTextBlock()
+{
+    UnloadObject(deferredTextBlock);
 }
