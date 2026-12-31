@@ -314,8 +314,16 @@ void RadioButtons::OnRepeaterElementIndexChanged(const winrt::ItemsRepeater&, co
     }
 }
 
-void RadioButtons::OnRepeaterCollectionChanged(const winrt::IInspectable&, const winrt::IInspectable&)
+void RadioButtons::OnRepeaterCollectionChanged(const winrt::IInspectable&, const winrt::NotifyCollectionChangedEventArgs& args)
 {
+    // A same-size replacement does not change the count, so SizeOfSet on the other containers is already correct.
+    // Skipping the sweep keeps a burst of replacements from walking every container on each notification.
+    if (args && args.Action() == winrt::NotifyCollectionChangedAction::Replace &&
+        args.OldItems().Size() == args.NewItems().Size())
+    {
+        return;
+    }
+
     if (auto const repeater = m_repeater.get())
     {
         if (auto const itemSourceView = repeater.ItemsSourceView())
