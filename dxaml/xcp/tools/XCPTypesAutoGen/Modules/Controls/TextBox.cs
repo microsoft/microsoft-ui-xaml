@@ -9,6 +9,7 @@ namespace Microsoft.UI.Xaml.Controls
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Platform("Feature_InputValidation", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "67027aca-57cd-4690-85b9-823162cd6eff")]
     [NativeName("CTextBox")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.ITextBoxPriv2))]
@@ -45,7 +46,7 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         [PropertyKind(PropertyKind.DependencyPropertyOnly)]
-        [DependencyPropertyModifier(Modifier.Private)]
+        [DependencyPropertyVersion("Feature_ExperimentalApi")]
         [NativeStorageType(ValueType.valueSigned)]
         [OffsetFieldName("m_iSelectionLength")]
         [RenderDirtyFlagClassName("CUIElement")]
@@ -57,7 +58,7 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         [PropertyKind(PropertyKind.DependencyPropertyOnly)]
-        [DependencyPropertyModifier(Modifier.Private)]
+        [DependencyPropertyVersion("Feature_ExperimentalApi")]
         [NativeStorageType(ValueType.valueSigned)]
         [OffsetFieldName("m_iSelectionStart")]
         [RenderDirtyFlagClassName("CUIElement")]
