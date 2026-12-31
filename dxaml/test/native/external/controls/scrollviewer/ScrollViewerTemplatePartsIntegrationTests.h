@@ -29,6 +29,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ValidateAutoScrollBarsInNonOverlayTemplate)
             TEST_METHOD_PROPERTY(L"Description", L"With Auto scroll bars in a template where the bars take layout space, a bar that shrinks the viewport below the content makes the other bar visible too (pixel scroll info, and vertical and horizontal logical scroll info); content that still fits keeps the other bar collapsed.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateIndicatorsHideAfterRetemplating)
+            TEST_METHOD_PROPERTY(L"Description", L"Scrolling programmatically shows the scrolling indicator of the default template, which hides again; after switching its template, while it is out of the tree, to a custom template with indicator states and back to the default template, scrolling still shows an indicator that hides again; with animations disabled, a newly applied default template keeps the indicator for its 0.5 s hide delay. Skipped when Windows 'Always show scrollbars' is on (UISettings.AutoHideScrollBars false).")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -1272,23 +1272,6 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
     ctl::ComPtr<xaml_input::IPointerEventHandler> spHorizontalScrollbarExitedHandler;
     ctl::ComPtr<xaml_input::IPointerEventHandler> spVerticalScrollbarEnteredHandler;
     ctl::ComPtr<xaml_input::IPointerEventHandler> spVerticalScrollbarExitedHandler;
-    ctl::ComPtr<IDependencyObject> spChild;
-    ctl::ComPtr<IFrameworkElement> spChildAsFE;
-    ctl::ComPtr<IVisualStateGroup> spGroup;
-    ctl::ComPtr<wfc::IVector<xaml::VisualState*>> spVisualStates;
-    ctl::ComPtr<wfc::IVector<xaml::VisualTransition*>> spVisualTransitions;
-    ctl::ComPtr<wfc::IVector<xaml::VisualStateGroup*>> spChildVisualStateGroups;
-    ctl::ComPtr<IVisualState> spState;
-    ctl::ComPtr<IVisualTransition> spTransition;
-    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spNoIndicatorStateStoryboardCompletedHandler;
-    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spTouchIndicatorStateStoryboardCompletedHandler;
-    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spMouseIndicatorStateStoryboardCompletedHandler;
-    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spMouseIndicatorFullStateStoryboardCompletedHandler;
-    ctl::ComPtr<IStoryboard> spNoIndicatorStateStoryboard;
-    ctl::ComPtr<IStoryboard> spTouchIndicatorStateStoryboard;
-    ctl::ComPtr<IStoryboard> spMouseIndicatorStateStoryboard;
-    ctl::ComPtr<IStoryboard> spMouseIndicatorFullStateStoryboard;
-    ctl::ComPtr<IStoryboard> spTransitionStoryboard;
     ctl::ComPtr<IFrameworkElement> spElementRoot;
     ctl::ComPtr<IScrollContentPresenter> spElementScrollContentPresenter;
     ctl::ComPtr<IScrollBar> spElementHorizontalScrollBar;
@@ -1296,14 +1279,6 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
     ctl::ComPtr<IUIElement> spElementHorizontalScrollBarAsUIElement;
     ctl::ComPtr<IUIElement> spElementVerticalScrollBarAsUIElement;
     ctl::ComPtr<IUIElement> spElementScrollBarSeparator;
-    INT childCount = 0;
-    UINT nGroupCount = 0;
-    UINT nStateCount = 0;
-    UINT nTransitionCount = 0;
-    EventRegistrationToken NoIndicatorStateStoryboardCompletedToken;
-    EventRegistrationToken TouchIndicatorStateStoryboardCompletedToken;
-    EventRegistrationToken MouseIndicatorStateStoryboardCompletedToken;
-    EventRegistrationToken MouseIndicatorFullStateStoryboardCompletedToken;
 
 #ifdef DM_DEBUG
     if (DMSVv_TraceDbg())
@@ -1320,6 +1295,7 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
     m_isDraggingThumb = FALSE;
 
     m_hasNoIndicatorStateStoryboardCompletedHandler = false;
+    m_areIndicatorStoryboardsInitialized = false;
 
     // Apply the template to base classes
     IFC(ScrollViewerGenerated::OnApplyTemplate());
@@ -1486,18 +1462,67 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
         }
     }
 
-    IFC(VisualTreeHelper::GetChildrenCountStatic(this, &childCount));
+    // hijack this flag to also tell the ContentPresenter that it is under semanticzoom control.
+    if (m_ignoreSemanticZoomNavigationInput)
+    {
+        IFC(RegisterAsSemanticZoomHost());
+    }
+
+    IFC(UpdateVisualState(FALSE));
+
+Cleanup:
+    RRETURN(hr);
+}
+
+// Hooks up the completion of the template's indicator storyboards and marks the storyboards used as timers as essential.
+// Enumerating the template's visual states creates all of its deferred visual state groups, so this waits until the
+// indicators are first shown instead of running for every template that is applied.
+_Check_return_ HRESULT ScrollViewer::EnsureIndicatorStoryboardsInitialized()
+{
+    if (m_areIndicatorStoryboardsInitialized)
+    {
+        return S_OK;
+    }
+    m_areIndicatorStoryboardsInitialized = true;
+
+    ctl::ComPtr<IDependencyObject> spChild;
+    ctl::ComPtr<IFrameworkElement> spChildAsFE;
+    ctl::ComPtr<IVisualStateGroup> spGroup;
+    ctl::ComPtr<wfc::IVector<xaml::VisualState*>> spVisualStates;
+    ctl::ComPtr<wfc::IVector<xaml::VisualTransition*>> spVisualTransitions;
+    ctl::ComPtr<wfc::IVector<xaml::VisualStateGroup*>> spChildVisualStateGroups;
+    ctl::ComPtr<IVisualState> spState;
+    ctl::ComPtr<IVisualTransition> spTransition;
+    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spNoIndicatorStateStoryboardCompletedHandler;
+    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spTouchIndicatorStateStoryboardCompletedHandler;
+    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spMouseIndicatorStateStoryboardCompletedHandler;
+    ctl::ComPtr<wf::IEventHandler<IInspectable*>> spMouseIndicatorFullStateStoryboardCompletedHandler;
+    ctl::ComPtr<IStoryboard> spNoIndicatorStateStoryboard;
+    ctl::ComPtr<IStoryboard> spTouchIndicatorStateStoryboard;
+    ctl::ComPtr<IStoryboard> spMouseIndicatorStateStoryboard;
+    ctl::ComPtr<IStoryboard> spMouseIndicatorFullStateStoryboard;
+    ctl::ComPtr<IStoryboard> spTransitionStoryboard;
+    INT childCount = 0;
+    UINT nGroupCount = 0;
+    UINT nStateCount = 0;
+    UINT nTransitionCount = 0;
+    EventRegistrationToken NoIndicatorStateStoryboardCompletedToken;
+    EventRegistrationToken TouchIndicatorStateStoryboardCompletedToken;
+    EventRegistrationToken MouseIndicatorStateStoryboardCompletedToken;
+    EventRegistrationToken MouseIndicatorFullStateStoryboardCompletedToken;
+
+    IFC_RETURN(VisualTreeHelper::GetChildrenCountStatic(this, &childCount));
     if (childCount > 0)
     {
-        IFC(VisualTreeHelper::GetChildStatic(this, 0, &spChild));
+        IFC_RETURN(VisualTreeHelper::GetChildStatic(this, 0, &spChild));
         spChildAsFE = spChild.AsOrNull<IFrameworkElement>();
         if (spChildAsFE)
         {
             ctl::ComPtr<VisualStateManagerFactory> spFactory;
 
-            IFC(ctl::make<VisualStateManagerFactory>(&spFactory));
+            IFC_RETURN(ctl::make<VisualStateManagerFactory>(&spFactory));
 
-            IFC(spFactory->GetVisualStateGroups(spChildAsFE.Get(), &spChildVisualStateGroups));
+            IFC_RETURN(spFactory->GetVisualStateGroups(spChildAsFE.Get(), &spChildVisualStateGroups));
 
             if (spChildVisualStateGroups)
             {
@@ -1507,23 +1532,23 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                 wrl_wrappers::HStringReference strMouseIndicatorStateName(STR_LEN_PAIR(L"MouseIndicator"));
                 wrl_wrappers::HStringReference strMouseIndicatorFullStateName(STR_LEN_PAIR(L"MouseIndicatorFull"));
 
-                IFC(spChildVisualStateGroups->get_Size(&nGroupCount));
+                IFC_RETURN(spChildVisualStateGroups->get_Size(&nGroupCount));
                 for (UINT i = 0; i < nGroupCount; ++i)
                 {
-                    IFC(spChildVisualStateGroups->GetAt(i, &spGroup));
-                    IFC(spGroup.Cast<VisualStateGroup>()->get_States(&spVisualStates));
+                    IFC_RETURN(spChildVisualStateGroups->GetAt(i, &spGroup));
+                    IFC_RETURN(spGroup.Cast<VisualStateGroup>()->get_States(&spVisualStates));
                     if (spVisualStates)
                     {
-                        IFC(spVisualStates->get_Size(&nStateCount));
+                        IFC_RETURN(spVisualStates->get_Size(&nStateCount));
                         for (UINT j = 0; j < nStateCount; ++j)
                         {
-                            IFC(spVisualStates->GetAt(j, &spState));
+                            IFC_RETURN(spVisualStates->GetAt(j, &spState));
 
-                            IFC(spState->get_Name(strStateName.ReleaseAndGetAddressOf()));
+                            IFC_RETURN(spState->get_Name(strStateName.ReleaseAndGetAddressOf()));
 
                             if (strStateName == strNoIndicatorStateName)
                             {
-                                IFC(spState->get_Storyboard(&spNoIndicatorStateStoryboard));
+                                IFC_RETURN(spState->get_Storyboard(&spNoIndicatorStateStoryboard));
                                 if (spNoIndicatorStateStoryboard)
                                 {
                                     spNoIndicatorStateStoryboardCompletedHandler.Attach(
@@ -1534,7 +1559,7 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                                         IInspectable,
                                         IInspectable >(this, &ScrollViewer::NoIndicatorStateStoryboardCompleted));
 
-                                    IFC(spNoIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
+                                    IFC_RETURN(spNoIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
                                         spNoIndicatorStateStoryboardCompletedHandler.Get(), &NoIndicatorStateStoryboardCompletedToken));
 
                                     m_hasNoIndicatorStateStoryboardCompletedHandler = true;
@@ -1542,7 +1567,7 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                             }
                             else if (strStateName == strTouchIndicatorStateName)
                             {
-                                IFC(spState->get_Storyboard(&spTouchIndicatorStateStoryboard));
+                                IFC_RETURN(spState->get_Storyboard(&spTouchIndicatorStateStoryboard));
                                 if (spTouchIndicatorStateStoryboard)
                                 {
                                     spTouchIndicatorStateStoryboardCompletedHandler.Attach(
@@ -1553,16 +1578,16 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                                         IInspectable,
                                         IInspectable >(this, &ScrollViewer::IndicatorStateStoryboardCompleted));
 
-                                    IFC(spTouchIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
+                                    IFC_RETURN(spTouchIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
                                         spTouchIndicatorStateStoryboardCompletedHandler.Get(), &TouchIndicatorStateStoryboardCompletedToken));
 
                                     // The PVL animation inside the storyboard is essential for the pan indicator display
-                                    IFC(spTouchIndicatorStateStoryboard.Cast<Storyboard>()->put_IsEssential(TRUE));
+                                    IFC_RETURN(spTouchIndicatorStateStoryboard.Cast<Storyboard>()->put_IsEssential(TRUE));
                                 }
                             }
                             else if (strStateName == strMouseIndicatorStateName)
                             {
-                                IFC(spState->get_Storyboard(&spMouseIndicatorStateStoryboard));
+                                IFC_RETURN(spState->get_Storyboard(&spMouseIndicatorStateStoryboard));
                                 if (spMouseIndicatorStateStoryboard)
                                 {
                                     spMouseIndicatorStateStoryboardCompletedHandler.Attach(
@@ -1573,13 +1598,13 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                                         IInspectable,
                                         IInspectable >(this, &ScrollViewer::IndicatorStateStoryboardCompleted));
 
-                                    IFC(spMouseIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
+                                    IFC_RETURN(spMouseIndicatorStateStoryboard.Cast<Storyboard>()->add_Completed(
                                         spMouseIndicatorStateStoryboardCompletedHandler.Get(), &MouseIndicatorStateStoryboardCompletedToken));
                                 }
                             }
                             else if (strStateName == strMouseIndicatorFullStateName)
                             {
-                                IFC(spState->get_Storyboard(&spMouseIndicatorFullStateStoryboard));
+                                IFC_RETURN(spState->get_Storyboard(&spMouseIndicatorFullStateStoryboard));
                                 if (spMouseIndicatorFullStateStoryboard)
                                 {
                                     spMouseIndicatorFullStateStoryboardCompletedHandler.Attach(
@@ -1590,7 +1615,7 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
                                         IInspectable,
                                         IInspectable >(this, &ScrollViewer::IndicatorStateStoryboardCompleted));
 
-                                    IFC(spMouseIndicatorFullStateStoryboard.Cast<Storyboard>()->add_Completed(
+                                    IFC_RETURN(spMouseIndicatorFullStateStoryboard.Cast<Storyboard>()->add_Completed(
                                         spMouseIndicatorFullStateStoryboardCompletedHandler.Get(), &MouseIndicatorFullStateStoryboardCompletedToken));
                                 }
                             }
@@ -1599,23 +1624,23 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
 
                     // The following transitions which used as timer are essential for the integrity of the control
                     // Even when the animations are disabled in the system, we will allow them to run
-                    IFC(spGroup.Cast<VisualStateGroup>()->get_Transitions(&spVisualTransitions));
+                    IFC_RETURN(spGroup.Cast<VisualStateGroup>()->get_Transitions(&spVisualTransitions));
                     if (spVisualTransitions)
                     {
-                        IFC(spVisualTransitions->get_Size(&nTransitionCount));
+                        IFC_RETURN(spVisualTransitions->get_Size(&nTransitionCount));
                         for (UINT j = 0; j < nTransitionCount; ++j)
                         {
-                            IFC(spVisualTransitions->GetAt(j, &spTransition));
-                            IFC(spTransition->get_To(strStateName.ReleaseAndGetAddressOf()));
+                            IFC_RETURN(spVisualTransitions->GetAt(j, &spTransition));
+                            IFC_RETURN(spTransition->get_To(strStateName.ReleaseAndGetAddressOf()));
                             if (strStateName == strNoIndicatorStateName)
                             {
-                                IFC(spTransition->get_From(strStateName.ReleaseAndGetAddressOf()));
+                                IFC_RETURN(spTransition->get_From(strStateName.ReleaseAndGetAddressOf()));
                                 if (strStateName == strTouchIndicatorStateName || strStateName == strMouseIndicatorStateName || strStateName == strMouseIndicatorFullStateName)
                                 {
-                                    IFC(spTransition->get_Storyboard(&spTransitionStoryboard));
+                                    IFC_RETURN(spTransition->get_Storyboard(&spTransitionStoryboard));
                                     if (spTransitionStoryboard)
                                     {
-                                        IFC(spTransitionStoryboard.Cast<Storyboard>()->put_IsEssential(TRUE));
+                                        IFC_RETURN(spTransitionStoryboard.Cast<Storyboard>()->put_IsEssential(TRUE));
                                     }
                                 }
                             }
@@ -1631,16 +1656,7 @@ IFACEMETHODIMP ScrollViewer::OnApplyTemplate() noexcept
         }
     }
 
-    // hijack this flag to also tell the ContentPresenter that it is under semanticzoom control.
-    if (m_ignoreSemanticZoomNavigationInput)
-    {
-        IFC(RegisterAsSemanticZoomHost());
-    }
-
-    IFC(UpdateVisualState(FALSE));
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Handler for when the NoIndicator state's storyboard completes animating.
@@ -14658,6 +14674,8 @@ _Check_return_ HRESULT ScrollViewer::ShowIndicators()
     if ((!m_blockIndicators || !IsConscious()) &&
         !AreBothScrollBarsCollapsed())
     {
+        IFC_RETURN(EnsureIndicatorStoryboardsInitialized());
+
         // Mouse indicators dominate if they are already showing or if we have set the flag to prefer them.
         if (m_preferMouseIndicators || m_showingMouseIndicators || !IsConscious())
         {
