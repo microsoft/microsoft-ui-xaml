@@ -7,6 +7,25 @@
 #include "RevealBrush.h"
 #include "MUXControlsFactory.h"
 
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    struct XamlControlsResourcesFactory : public winrt::factory_implementation::XamlControlsResourcesT<XamlControlsResourcesFactory, ::XamlControlsResources>
+    {
+        XamlControlsResourcesFactory() { EnsureProperties(); }
+        static void ClearProperties() { ::XamlControlsResources::ClearProperties(); }
+        static void EnsureProperties() { ::XamlControlsResources::EnsureProperties(); }
+
+        // Preserve the default activation ABI used by clients compiled before composable activation was introduced.
+        winrt::IInspectable ActivateInstance() const
+        {
+            return winrt::make<::XamlControlsResources>();
+        }
+    };
+    CppWinRTActivatableClass(XamlControlsResources)
+}
+
+#include "XamlControlsResources.g.cpp"
+
 static bool AreDefaultStyleOptimizationsEnabled()
 {
     try

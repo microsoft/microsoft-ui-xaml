@@ -6,13 +6,6 @@
 #include "common.h"
 #include "XamlControlsResources.h"
 
-namespace winrt::Microsoft::UI::Xaml::Controls
-{
-    CppWinRTActivatableClassWithDPFactory(XamlControlsResources)
-}
-
-#include "XamlControlsResources.g.cpp"
-
 GlobalDependencyProperty XamlControlsResourcesProperties::s_UseCompactResourcesProperty{ nullptr };
 
 XamlControlsResourcesProperties::XamlControlsResourcesProperties()
