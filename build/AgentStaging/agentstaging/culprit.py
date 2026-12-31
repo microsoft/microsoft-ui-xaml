@@ -35,6 +35,25 @@ def classify_probe(expected, summary):
     return out
 
 
+def classify_probe_by_arch(expected, summary):
+    """{"test@arch": outcome} like `classify_probe`, but each failure is matched on its own architecture's leg."""
+    summary = summary or {}
+    legs = summary.get("legs") or {}
+    ran = set(summary.get("changeTestsRun") or [])
+    out = {}
+    for f in expected or []:
+        test, arch, signature = f["test"], f.get("arch", ""), f.get("signature") or ""
+        leg = legs.get(arch)
+        failed = {x.get("signature") or "" for x in ((leg or {}).get("failures") or []) if x.get("test") == test}
+        if failed:
+            # Pre-existing needs the same failure: an empty signature proves nothing.
+            outcome = FAIL if (signature and signature in failed) else DIFFERENT
+        else:
+            outcome = PASS if leg is not None and test in ran else NOT_RUN
+        out[f"{test}@{arch}"] = outcome
+    return out
+
+
 def pre_existing(lkg_outcomes):
     """Failing tests that fail the same way at the LKG: not caused by any commit in the window."""
     return {t for t, o in (lkg_outcomes or {}).items() if o == FAIL}

@@ -116,6 +116,20 @@ Describe 'Write-LegResult merge' {
         (@($summary.changeTestsRun) -join ';') | Should Be 'WPF.N::Tests::A;M.Tests.B'
     }
 
+    It 'marks a canceled change-test job that recorded failures as incomplete and keeps HRESULTs in signatures' {
+        $results = Join-Path $TestDrive 'cancel-results'
+        New-Item -ItemType Directory -Force -Path $results | Out-Null
+        '<assemblies><assembly><collection><test name="T::a" result="Fail"><failure><message>Verify: AreEqual(0, -2147467259) at line 12</message></failure></test><test name="T::b" result="Fail"><failure><message>Verify: AreEqual(0, -2147024809) at line 40</message></failure></test></collection></assembly></assemblies>' |
+            Set-Content (Join-Path $results 'testResults.xml')
+        $leg = Join-Path $TestDrive 'cancel\leg.json'
+        & $writeLeg -Kind changeTests -Arch x64fre -JobStatus Canceled -JobName RunDev_x64fre -ResultsDir $results -OutFile $leg 6>$null
+        $json = Get-Content $leg -Raw | ConvertFrom-Json
+        $json.incomplete | Should Be "changeTests job 'RunDev_x64fre' ended 'Canceled'"
+        $json.infraReason | Should Be ''
+        # Two different HRESULTs are two different failures even though line numbers are normalized.
+        @($json.failures)[0].signature | Should Not Be @($json.failures)[1].signature
+    }
+
     It 'expects no tests on any architecture when another architecture or a check failed the Build stage' {
         $in = Join-Path $TestDrive 'stage-in'
         New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
@@ -149,6 +163,21 @@ Describe 'Write-LegResult merge' {
             Use-Env $timelineEnv { & $writeLeg -Kind merge -InputDir $in -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -CheckJobOutcomes 6>$null }
             (Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json).result | Should Be 'fail'
             (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be "job(s) ended without passing: 'RunDev_x64fre' (canceled)"
+        }
+
+        It 'records unfinished jobs of a failing run without adding an infra reason' {
+            $failIn = Join-Path $TestDrive 'jobs-fail-in'
+            New-Fragment $failIn 'x64fre' 'build' @{ build = 'pass' }
+            New-Fragment $failIn 'x64fre' 'bvt' @{ bvt = 'fail'; failures = @(@{ test = 'T::a'; arch = 'x64fre'; signature = 's' }) } 5
+            Mock Invoke-RestMethod { [pscustomobject]@{ records = @(
+                        [pscustomobject]@{ type = 'Job'; name = 'RunDev_x64fre 1'; result = 'failed' },
+                        [pscustomobject]@{ type = 'Job'; name = 'RunDev_x64fre 2'; result = 'canceled' }) } }
+            $out = Join-Path $TestDrive 'jobs-fail-out'
+            Use-Env $timelineEnv { & $writeLeg -Kind merge -InputDir $failIn -OutDir $out -Archs 'x64fre' -TestArchs 'x64fre' -CheckJobOutcomes 6>$null }
+            $summary = Get-Content (Join-Path $out 'summary.json') -Raw | ConvertFrom-Json
+            $summary.result | Should Be 'fail'
+            $summary.incompleteJobs | Should Be "job(s) ended without passing: 'RunDev_x64fre 2' (canceled)"
+            (Get-Content (Join-Path $out 'x64fre\leg.json') -Raw | ConvertFrom-Json).infraReason | Should Be ''
         }
 
         It 'passes when every job succeeded and fails closed when the timeline cannot be read' {

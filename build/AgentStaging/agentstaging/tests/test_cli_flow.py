@@ -701,6 +701,157 @@ class ValidationFlowTests(unittest.TestCase):
         value = self.store.get("incidents", incident_id).value
         self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
 
+    def lkg_record(self, known=()):
+        tag = "staging-lkg/20261201-0000"
+        self.store.create("lkg", tag, {"sha": self.lkg, "tag": tag, "runId": "1", "createdAt": "2026-12-01T00:00:00Z",
+                                       "knownFailures": list(known)})
+        return tag
+
+    def test_a_change_test_failing_as_at_the_lkg_neither_freezes_nor_blames(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        old = self.lkg_record([img])
+        head = commit(self.repo, "src/a.cpp", "Change (#861)")
+        code, _ = self.finish(self.plan(head)[0], 860, x64={"failures": [img]})
+        self.assertEqual(code, 0)
+        state = self.state()
+        self.assertEqual((state.frozen, state.consecutiveFailures, state.lkgSha), (False, 0, head))
+        self.assertEqual(self.store.list("incidents"), [])
+        new = [s.value for k, s in self.store.list("lkg") if k != old][0]
+        self.assertEqual([k["test"] for k in new["knownFailures"]], ["T::img"])
+
+    def test_a_pre_existing_change_test_failure_is_resolved_and_unfrozen_by_the_lkg_probe(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        tag = self.lkg_record()
+        head = commit(self.repo, "src/a.cpp", "Change (#871)")
+        self.finish(self.plan(head)[0], 870, x64={"failures": [img]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.assertEqual((self.state().frozen, self.store.get("runs", "870").value["baselinePending"]), (True, True))
+        self.assertEqual(self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))[0], 0)
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "resolved")
+        state = self.state()
+        self.assertEqual((state.frozen, state.consecutiveFailures), (False, 0))
+        self.assertEqual([k["test"] for k in self.store.get("lkg", tag).value["knownFailures"]], ["T::img"])
+
+    def test_a_change_test_the_lkg_passes_is_a_regression(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.lkg_record()
+        owners = dict(cli.config.load_owners())
+        owners["failurePolicy"] = dict(owners.get("failurePolicy") or {}, holdWhileBaselinePending=False)
+        head = commit(self.repo, "src/a.cpp", "Change (#881)")
+        with mock.patch.object(cli.config, "load_owners", return_value=owners):
+            self.finish(self.plan(head)[0], 880, x64={"failures": [failure]})
+        incident_id = self.store.list("incidents")[0][0]
+        self.assertFalse(self.state().frozen)
+        self.probe_legs(incident_id, self.lkg, ran=("T::x",))
+        self.assertTrue(self.state().frozen)
+        self.assertNotEqual(self.store.get("incidents", incident_id).value["state"], "resolved")
+
+    def test_a_regression_verdict_freezes_once_and_not_after_an_operator_unfreeze(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.lkg_record()
+        owners = dict(cli.config.load_owners())
+        owners["failurePolicy"] = dict(owners.get("failurePolicy") or {}, holdWhileBaselinePending=False)
+        head = commit(self.repo, "src/a.cpp", "Change (#891)")
+        with mock.patch.object(cli.config, "load_owners", return_value=owners):
+            self.finish(self.plan(head)[0], 890, x64={"failures": [failure]})
+            incident_id = self.store.list("incidents")[0][0]
+            self.probe_legs(incident_id, self.lkg, ran=("T::x",))
+            self.assertTrue(self.state().frozen)
+            self.store.update("state", "pipeline", lambda v: dict(v, frozen=False))  # /staging unfreeze
+            self.probe_legs(incident_id, self.lkg, ran=("T::x",))
+        self.assertFalse(self.state().frozen)
+
+    def test_an_open_infra_incident_does_not_keep_a_pre_existing_failure_frozen(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        self.lkg_record()
+        head = commit(self.repo, "src/a.cpp", "Change (#901)")
+        self.finish(self.plan(head)[0], 900, x64={"infra": "agent lost"})
+        head = commit(self.repo, "src/b.cpp", "Change (#902)")
+        self.finish(self.plan(head)[0], 901, x64={"failures": [img]})
+        pending = next(k for k, v in self.store.list("incidents") if v.value["runId"] == "901")
+        self.probe_legs(pending, self.lkg, [img], ran=("T::img",))
+        self.assertFalse(self.state().frozen)
+
+    def test_the_lkg_must_reproduce_each_architecture(self):
+        x64 = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        arm = dict(x64, arch="arm64fre")
+        tag = self.lkg_record()
+        head = commit(self.repo, "src/a.cpp", "Change (#911)")
+        self.finish(self.plan(head)[0], 910, x64={"failures": [x64]}, arm64={"failures": [arm]})
+        incident_id = self.store.list("incidents")[0][0]
+        summary = Path(self.tmp.name) / "lkg-arch.json"
+        summary.write_text(json.dumps({"legs": {"x64fre": {"failures": [x64]}, "arm64fre": {"failures": []}},
+                                       "changeTestsRun": ["T::img"]}))
+        self.cli("probe-record", "--incident", incident_id, "--sha", self.lkg, "--result", "fail",
+                 "--tests-run", str(summary))
+        self.assertNotEqual(self.store.get("incidents", incident_id).value["state"], "resolved")
+        self.assertTrue(self.state().frozen)
+        self.assertEqual([(k["test"], k["arch"]) for k in self.store.get("lkg", tag).value["knownFailures"]],
+                         [("T::img", "x64fre")])
+
+    def held_failure(self, run_id, failure, path):
+        head = commit(self.repo, path, f"Change (#{run_id}1)")
+        self.finish(self.plan(head)[0], run_id, x64={"failures": [failure]})
+        return next(k for k, v in self.store.list("incidents") if v.value["runId"] == str(run_id))
+
+    def test_a_second_different_change_test_failure_while_frozen_gets_its_own_search(self):
+        self.lkg_record()
+        self.held_failure(920, {"test": "T::a", "arch": "x64fre", "signature": "a"}, "src/a.cpp")
+        second = self.held_failure(921, {"test": "T::b", "arch": "x64fre", "signature": "b"}, "src/b.cpp")
+        queued = [c[1][2]["incidentId"] for c in self.ado.calls if c[0] == "queue_build"]
+        self.assertIn(second, queued)
+
+    def test_a_decided_regression_gets_the_revert_proposal_on_the_next_failure(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.lkg_record()
+        incident_id = self.held_failure(930, failure, "src/a.cpp")
+        self.probe_legs(incident_id, self.lkg, ran=("T::x",))
+        self.assertEqual(self.store.get("incidents", incident_id).value["baselineDecided"], "regression")
+        head = commit(self.repo, "src/b.cpp", "Change (#9312)")
+        self.finish(self.plan(head)[0], 931, x64={"failures": [failure]})
+        run = self.store.get("runs", "931").value
+        self.assertFalse(run["baselinePending"])
+        # The revert step ran: the incident waits for /approve-revert.
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "revert-pending")
+
+    def test_a_retry_finishes_a_verdict_whose_write_failed(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        self.lkg_record()
+        incident_id = self.held_failure(940, img, "src/a.cpp")
+        from agentstaging import incidents
+        real = incidents.transition
+        calls = {"n": 0}
+
+        def flaky(*args, **kwargs):
+            if args[2] == "resolved" and calls["n"] == 0:
+                calls["n"] += 1
+                raise RuntimeError("store unavailable")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(incidents, "transition", side_effect=flaky):
+            with self.assertRaises(RuntimeError):
+                self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+            self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "resolved")
+        state = self.state()
+        self.assertEqual((state.frozen, state.consecutiveFailures), (False, 0))
+
+    def test_an_operator_freeze_or_unfreeze_wins_over_the_automatic_verdict(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        self.lkg_record()
+        incident_id = self.held_failure(950, img, "src/a.cpp")
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=True, frozenBy="operator"))  # /staging freeze
+        self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+        self.assertTrue(self.state().frozen)
+
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=False, frozenBy=""))
+        regression = self.held_failure(951, failure, "src/b.cpp")
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=False, frozenBy="",
+                                                             operatorUnfrozenAt="2099-01-01T00:00:00Z"))
+        self.probe_legs(regression, self.lkg, ran=("T::x",))
+        self.assertFalse(self.state().frozen)
+
     def test_a_reproduced_failure_counts_when_another_failing_test_did_not_run(self):
         crash = {"test": "T::x", "arch": "x64fre", "signature": "crash"}
         other = {"test": "T::y", "arch": "x64fre", "signature": "assert"}
