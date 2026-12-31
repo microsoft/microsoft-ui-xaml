@@ -4043,7 +4043,9 @@ namespace Microsoft.UI.Xaml.Controls
     [TypeFlags(IsCreateableFromXAML = false)]
     [NativeName("CColumnDefinitionCollection")]
     [Guids(ClassGuid = "4a83c97d-4e54-456d-a921-82b57d317445")]
-    public sealed class ColumnDefinitionCollection
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class ColumnDefinitionCollection
      : Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<ColumnDefinition>
     {
         [NativeStorageType(ValueType.valueObject)]
@@ -4053,7 +4055,8 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
-        internal ColumnDefinitionCollection() { }
+        [Version(2)]
+        public ColumnDefinitionCollection() { }
     }
 
     [CodeGen(partial: true)]
