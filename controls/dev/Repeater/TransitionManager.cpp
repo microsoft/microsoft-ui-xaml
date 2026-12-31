@@ -30,7 +30,15 @@ void TransitionManager::OnTransitionProviderChanged(const winrt::ItemCollectionT
 
     if (newTransitionProvider)
     {
-        m_transitionCompleted = newTransitionProvider.TransitionCompleted({ this, &TransitionManager::OnTransitionProviderTransitionCompleted });
+        // The provider can be shared and outlive the ItemsRepeater, which owns this TransitionManager.
+        m_transitionCompleted = newTransitionProvider.TransitionCompleted(
+            [this, weakOwner = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*m_owner))](auto const& sender, auto const& args)
+            {
+                if (auto const owner = weakOwner.get())
+                {
+                    OnTransitionProviderTransitionCompleted(sender, args);
+                }
+            });
     }
 }
 

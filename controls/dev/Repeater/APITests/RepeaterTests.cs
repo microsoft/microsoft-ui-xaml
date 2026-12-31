@@ -773,8 +773,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Verifies that an ItemsRepeater using a DataTemplate can be garbage
         // collected after elements are recycled to the RecyclePool and the
         // repeater is removed from the tree. The recycling step is critical —
-        // it creates the RecyclePool on the DataTemplate and populates it,
-        // which forms the reference cycle that must be breakable by the tracker.
+        // it creates the RecyclePool on the DataTemplate and populates it.
+        // The pool only holds weak references to the recycled elements and to
+        // the repeater that owns them, so it must not keep the repeater alive.
         [TestMethod]
         public void VerifyRepeaterWithRecycledElementsDoesNotLeak()
         {
@@ -809,16 +810,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                // Remove from tree. The RecyclePool now holds recycled elements
-                // that reference the DataTemplate and the repeater (as owner).
+                // Remove from tree. The RecyclePool now has entries for the recycled
+                // elements, with the repeater as their owner (both held weakly).
                 Content = null;
             });
 
             IdleSynchronizer.Wait();
 
-            // Force GC — the tracker_ref on ItemTemplateWrapper's DataTemplate
-            // makes the reference visible to the XAML reference tracker, which
-            // detects the RecyclePool cycle and breaks it during collection.
+            // Force GC. The repeater is only reachable from the RecyclePool
+            // through weak references, so it is collected once the managed
+            // references are gone.
             for (int i = 0; i < 5 && repeaterWeakRef.IsAlive; i++)
             {
                 GC.Collect();

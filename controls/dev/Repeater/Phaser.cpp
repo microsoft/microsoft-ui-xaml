@@ -178,9 +178,13 @@ void Phaser::RegisterForCallback()
         m_registeredForCallback = true;
         BuildTreeScheduler::RegisterWork(
             m_pendingElements[m_pendingElements.size() - 1].VirtInfo()->Phase(), // Use the phase of the last one in the sorted list
-            [this]()
+            [this, weakOwner = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*m_owner))]()
         {
-            DoPhasedWorkCallback();
+            // The ItemsRepeater, which owns this Phaser, may have been released since the work was registered.
+            if (auto const owner = weakOwner.get())
+            {
+                DoPhasedWorkCallback();
+            }
         });
     }
 }

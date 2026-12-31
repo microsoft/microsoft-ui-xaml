@@ -73,6 +73,16 @@ winrt::UIElement RecyclePool::TryGetElementCore(
     if (iterator != m_elements.end())
     {
         auto& elements = iterator->second;
+
+        // Drop, in one pass, the entries whose element or owner was released while the element was in
+        // the pool. Otherwise their expired owner would make them look ownerless to the search below.
+        elements.erase(
+            std::remove_if(
+                elements.begin(),
+                elements.end(),
+                [](const ElementInfo& elemInfo) { return !elemInfo.Element() || elemInfo.IsChildOfReleasedOwner(); }),
+            elements.end());
+
         if (elements.size() > 0)
         {
             ElementInfo elementInfo{ this /* refManager */, nullptr, nullptr };
@@ -96,6 +106,8 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 elements.pop_back();
             }
 
+            auto element = elementInfo.Element();
+
             auto ownerAsPanel = EnsureOwnerIsPanelOrNull(winrtOwner);
             if (elementInfo.Owner() && elementInfo.Owner() != ownerAsPanel)
             {
@@ -104,7 +116,7 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 if (panel)
                 {
                     unsigned int childIndex = 0;
-                    bool found = panel.Children().IndexOf(elementInfo.Element(), childIndex);
+                    bool found = panel.Children().IndexOf(element, childIndex);
                     if (!found)
                     {
                         throw winrt::hresult_error(E_FAIL, L"ItemsRepeater's child not found in its Children collection.");
@@ -114,7 +126,7 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 }
             }
 
-            return elementInfo.Element();
+            return element;
         }
     }
 
