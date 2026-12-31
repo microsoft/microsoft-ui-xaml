@@ -42,6 +42,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
+            SetFieldModifier(namedObject);
+        }
+
+        private void SetFieldModifier(XamlDomObject namedObject)
+        {
             XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
             if (fieldModifierMember != null)
             {
@@ -77,13 +82,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             XamlDomMember nameMember = DomHelper.GetAliasedMemberNode(namedObject, XamlLanguage.Name);
             FieldName = DomHelper.GetStringValueOfProperty(nameMember);
 
-            XamlDomMember fieldModifierMember = namedObject.GetMemberNode(XamlLanguage.FieldModifier);
-
-            if (fieldModifierMember != null)
-            {
-                string modifier = DomHelper.GetStringValueOfProperty(fieldModifierMember);
-                _fieldModifier = new LanguageSpecificString(() => modifier);
-            }
+            SetFieldModifier(namedObject);
         }
 
         public LanguageSpecificString FieldModifier
@@ -164,15 +163,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             merged.FieldName = a.FieldName;
             merged.FieldModifier = a.FieldModifier;
 
-            // Cannot merge the linenumber information (irreconcilably different)
-            // Merged FieldDefinitions are NOT used for code gen, just for reconciling the field types.
-            if (a.FieldType == null || b.FieldType == null)
-            {
-                merged.FieldType = new TypeForCodeGen(a.DirectUIXamlLanguage.Object);
-            }
-            DirectUIXamlType baseXamlType = (DirectUIXamlType)FindCommonBaseClass(a._xamlType, b._xamlType);
+            // Pass 2 connects each view to the field declared in pass 1. If a local
+            // type is unresolved, only Object is known to accept both views.
+            XamlType baseXamlType = a.FieldType == null || b.FieldType == null
+                ? a.DirectUIXamlLanguage.Object
+                : FindCommonBaseClass(a._xamlType, b._xamlType);
 
-            merged.InitFromType(baseXamlType);
+            merged.InitFromType((DirectUIXamlType)baseXamlType);
 
             return merged;
         }
