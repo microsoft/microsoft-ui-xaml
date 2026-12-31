@@ -2555,6 +2555,7 @@ enum class KnownPropertyIndex: UINT16
     RichEditBox_HorizontalTextAlignment,
     RichEditBox_InputScope,
     RichEditBox_IsColorFontEnabled,
+    RichEditBox_IsCtrlTabEnabled,
     RichEditBox_IsReadOnly,
     RichEditBox_IsSpellCheckEnabled,
     RichEditBox_IsTelemetryCollectionEnabled,

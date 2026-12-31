@@ -419,6 +419,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IRadioButton IRadioButton;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRelativePanel IRelativePanel;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichEditBox IRichEditBox;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi IRichEditBoxFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement IRichEditBoxFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxSelectionChangingEventArgs IRichEditBoxSelectionChangingEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxTextChangingEventArgs IRichEditBoxTextChangingEventArgs;
