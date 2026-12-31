@@ -1223,6 +1223,129 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SelectorCoverageIntegrationTests::VerifyIsSynchronizedWithCurrentItemFalseKeepsSelection()
+    {
+        TestCleanupWrapper cleanup;
+
+        const std::wstring words = L"<x:String>Small</x:String><x:String>Medium</x:String><x:String>Large</x:String>";
+        for (const wchar_t* type : { L"ComboBox", L"ListView", L"GridView", L"FlipView" })
+        {
+            for (const bool boundByIndex : { false, true })
+            {
+                const wchar_t* boundProperty = boundByIndex ? L"SelectedIndex" : L"SelectedItem";
+                LOG_OUTPUT(L"%s with a TwoWay bound %s.", type, boundProperty);
+                const std::wstring body =
+                    L"<Grid.Resources><Style x:Key='unsynchronized' TargetType='" + std::wstring(type) + L"'>"
+                    L"<Setter Property='IsSynchronizedWithCurrentItem' Value='False'/></Style></Grid.Resources>"
+                    L"<TextBlock x:Name='data'/>"
+                    L"<" + type + L" x:Name='list' Width='200' Height='200' " + boundProperty +
+                    L"='{Binding Tag, ElementName=data, Mode=TwoWay}'>" + words + L"</" + type + L">";
+                auto scene = LoadList<xaml_primitives::Selector>(body, [boundByIndex](xaml::FrameworkElement^ root)
+                {
+                    auto data = safe_cast<xaml::FrameworkElement^>(root->FindName(L"data"));
+                    if (boundByIndex)
+                    {
+                        data->Tag = 1;
+                    }
+                    else
+                    {
+                        data->Tag = Str(L"Medium");
+                    }
+                }, false /*expectViewer*/);
+                if (!scene.list)
+                {
+                    return;
+                }
+                auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+                auto log = TrackSelection(selectionRegistration, scene.list);
+
+                RunOnUIThread([&]()
+                {
+                    auto data = safe_cast<xaml::FrameworkElement^>(scene.root->FindName(L"data"));
+                    const auto verifyKept = [&]()
+                    {
+                        VERIFY_ARE_EQUAL(1, scene.list->SelectedIndex);
+                        VerifyText(L"Medium", ItemText(scene.list->SelectedItem));
+                        if (boundByIndex)
+                        {
+                            VERIFY_ARE_EQUAL(1, safe_cast<int>(data->Tag));
+                        }
+                        else
+                        {
+                            VerifyText(L"Medium", ItemText(data->Tag));
+                        }
+                        VERIFY_ARE_EQUAL(0, log->count);
+                    };
+                    verifyKept();
+
+                    LOG_OUTPUT(L"A Style sets False.");
+                    scene.list->Style = safe_cast<xaml::Style^>(scene.root->Resources->Lookup(Str(L"unsynchronized")));
+                    VERIFY_IS_TRUE(scene.list->IsSynchronizedWithCurrentItem != nullptr);
+                    verifyKept();
+
+                    LOG_OUTPUT(L"Back to null, then False in code.");
+                    scene.list->IsSynchronizedWithCurrentItem = nullptr;
+                    VERIFY_IS_TRUE(scene.list->IsSynchronizedWithCurrentItem == nullptr);
+                    verifyKept();
+                    scene.list->IsSynchronizedWithCurrentItem = false;
+                    verifyKept();
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"A multiple-selection ListView keeps every selected item.");
+        {
+            auto scene = LoadList<xaml_controls::ListView>(
+                L"<ListView x:Name='list' SelectionMode='Multiple' Width='200' Height='200'>" + words + L"</ListView>");
+            if (!scene.list)
+            {
+                return;
+            }
+            RunOnUIThread([&]()
+            {
+                scene.list->SelectedItems->Append(scene.list->Items->GetAt(0));
+                scene.list->SelectedItems->Append(scene.list->Items->GetAt(2));
+                scene.list->IsSynchronizedWithCurrentItem = false;
+                VERIFY_ARE_EQUAL(2u, scene.list->SelectedItems->Size);
+                scene.list->IsSynchronizedWithCurrentItem = nullptr;
+                VERIFY_ARE_EQUAL(2u, scene.list->SelectedItems->Size);
+            });
+        }
+
+        LOG_OUTPUT(L"A list synchronized with a collection view still stops following it.");
+        {
+            xaml_data::ICollectionView^ view = nullptr;
+            auto scene = LoadList<xaml_controls::ListView>(L"<ListView x:Name='list' Width='200' Height='200'/>",
+                [&view](xaml::FrameworkElement^ root)
+                {
+                    auto source = ref new xaml_data::CollectionViewSource();
+                    source->Source = Strings({ L"a", L"b", L"c" });
+                    view = source->View;
+                    safe_cast<xaml_controls::ListView^>(root->FindName(L"list"))->ItemsSource = view;
+                });
+            if (!scene.list || !view)
+            {
+                return;
+            }
+            RunOnUIThread([&]()
+            {
+                view->MoveCurrentToPosition(1);
+                VERIFY_ARE_EQUAL(1, scene.list->SelectedIndex);
+
+                scene.list->IsSynchronizedWithCurrentItem = false;
+                VERIFY_ARE_EQUAL(-1, scene.list->SelectedIndex);
+                VERIFY_ARE_EQUAL(1, view->CurrentPosition);
+                view->MoveCurrentToPosition(2);
+                VERIFY_ARE_EQUAL(-1, scene.list->SelectedIndex);
+                scene.list->SelectedIndex = 0;
+                VERIFY_ARE_EQUAL(2, view->CurrentPosition);
+
+                scene.list->IsSynchronizedWithCurrentItem = nullptr;
+                VERIFY_ARE_EQUAL(2, scene.list->SelectedIndex);
+            });
+        }
+    }
+
     void SelectorCoverageIntegrationTests::VerifySwitchToSingleModeTrimsMultipleSelection()
     {
         TestCleanupWrapper cleanup;

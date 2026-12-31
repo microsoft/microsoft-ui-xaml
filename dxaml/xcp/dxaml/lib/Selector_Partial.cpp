@@ -707,7 +707,7 @@ Cleanup:
     return hr;
 }
 
-_Check_return_ HRESULT Selector::UpdateCVSynchronizationState()
+_Check_return_ HRESULT Selector::UpdateCVSynchronizationState(bool keepSelectionIfNeverSynchronized)
 {
     HRESULT hr = S_OK;
     const bool fOldSync = m_fSynchronizeCurrentItem;
@@ -718,7 +718,7 @@ _Check_return_ HRESULT Selector::UpdateCVSynchronizationState()
     if (fOldSync == m_fSynchronizeCurrentItem)
     {
         // make sure that the SelectedItem is not synchronized
-        if (!m_fSynchronizeCurrentItem)
+        if (!m_fSynchronizeCurrentItem && !keepSelectionIfNeverSynchronized)
         {
             IFC(put_SelectedItem(nullptr));
         }
@@ -764,7 +764,9 @@ _Check_return_ HRESULT Selector::OnIsSynchronizedWithCurrentItemChanged(
         }
     }
 
-    IFC(UpdateCVSynchronizationState());
+    // Changing the property only affects the selection when it starts or stops the synchronization.
+    // A selection that never followed a current item belongs to the app and is kept.
+    IFC(UpdateCVSynchronizationState(true /*keepSelectionIfNeverSynchronized*/));
 
 Cleanup:
 
