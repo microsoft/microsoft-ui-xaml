@@ -23,14 +23,16 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     protected:
         _Check_return_ HRESULT OnApplyTemplateImpl() override;
 
-    private:
+    protected:
         ~PickerFlyoutPresenter() {}
 
-        _Check_return_ HRESULT InitializeImpl();
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         Private::TrackerPtr<xaml_controls::ITextBlock> _tpTitlePresenter;
         wrl_wrappers::HString _title;
     };
 
-    ActivatableClass(PickerFlyoutPresenter);
+    ActivatableClassWithFactory(PickerFlyoutPresenter, PickerFlyoutPresenterFactory);
 }}}} XAML_ABI_NAMESPACE_END
