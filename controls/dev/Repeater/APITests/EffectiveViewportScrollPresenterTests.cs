@@ -914,8 +914,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
                 // Extent must stay bounded by the pre-scroll height rather than spiking via the 60-measure shortcut.
                 Verify.IsLessThanOrEqual(maxExtentDuringTopScroll, preScrollExtent + 0.5, $"Extent must not spike above pre-scroll height {preScrollExtent} (observed {maxExtentDuringTopScroll}).");
-                // Counted between two LayoutUpdated events. The item at the edge is cleared at every second change of direction of the layout
-                // origin, and the repeater stops after 14 changes. Without the fix the item is cleared about 20 times.
+                // Counted between two LayoutUpdated events. The item at the edge is cleared at every second non-progressing
+                // direction change of the layout origin, and the repeater stops after 14 changes. Without the fix the item is cleared about 20 times.
                 Verify.IsLessThanOrEqual(maxSameItemClearsInLayoutPass, 10, $"Same item must not oscillate prepare/clear in one layout pass (observed {maxSameItemClearsInLayoutPass} clears).");
                 // The totals depend on how many frames and queued passes hit the offsets where an item flips, so they are only logged.
                 Log.Comment($"Prepared {preparedCountDuringTopScroll} and cleared {clearingCountDuringTopScroll} items during scroll-to-top.");
@@ -1023,7 +1023,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         // Scenario: a repeater that is the direct child of a ScrollPresenter, first without a cache. Its layout origin alternates between -27 and 0 from
-        //           one measure to the next. Then with a cache: the twelfth change of direction is a jump to a place that the last measure did not
+        //           one measure to the next. Then with a cache: the thirteenth change of direction is a jump to a place that the last measure did not
         //           touch, so the repeater measures there without its cache, and in that measure the origin comes back a little.
         // Expected: the repeater stops measuring, and the last measure covers the visible window.
         // A failure means: every measure asks for another one, and the app ends with a layout cycle error. Or the repeater stops too early, and items
@@ -1034,8 +1034,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         {
             // Stops alternating after 20 measures, so that a cycle fails this test instead of ending the test process.
             double GetAlternatingOrigin(int measure) => measure % 2 == 1 && measure < 20 ? -27.0 : 0.0;
-            // Alternates for twelve measures, jumps in the next one and comes back a little in measure 15.
-            double GetJumpingOrigin(int measure) => measure > 14 ? 980.0 : measure > 12 ? 1000.0 : measure % 2 == 1 ? 10.0 : -10.0;
+            // Alternates for thirteen measures, jumps in the next one (tripping the cycle check and resetting the cache),
+            // and comes back a little in measure 15 so IsVisibleWindowRealized must check the post-reset measured window.
+            double GetJumpingOrigin(int measure) => measure > 14 ? -980.0 : measure > 13 ? -1000.0 : measure % 2 == 1 ? 10.0 : -10.0;
 
             foreach (var (horizontal, cacheLength) in new[] { (false, 0.0), (true, 0.0), (false, 2.0), (true, 2.0) })
             {
@@ -1065,8 +1066,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content.UpdateLayout();
 
                     string variant = $"horizontal={horizontal}, cacheLength={cacheLength}, {measures} measures";
-                    // The first move of the origin needs another measure. With a cache, its last move is in measure 15.
-                    int minimum = cacheLength == 0.0 ? 2 : 15;
+                    // The first move of the origin needs another measure. With a cache, the post-reset move in measure 15 needs measure 16.
+                    int minimum = cacheLength == 0.0 ? 2 : 16;
                     Verify.IsGreaterThanOrEqual(measures, minimum, $"The repeater must not stop before measure {minimum} ({variant}).");
                     Verify.IsLessThan(measures, 20, $"An alternating origin must be stopped ({variant}).");
 
@@ -1102,6 +1103,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             // -65, 60, -55, 50 and so on until -5: the direction changes twelve times.
             Func<int, double> getSettlingOrigin = measure => (measure % 2 == 1 ? -1.0 : 1.0) * (70.0 - 5.0 * measure);
 
+            // -150, 140, -130, 120, ..., -10, 0: strictly shrinking finite sequence with fifteen direction changes.
+            var shrinkingToZero = new[] { -150.0, 140.0, -130.0, 120.0, -110.0, 100.0, -90.0, 80.0, -70.0, 60.0, -50.0, 40.0, -30.0, 20.0, -10.0, 0.0 };
+
             // The origin for the number of the measure and the top of the realization rectangle, and where it ends.
             var moves = new (string Name, Func<int, double, double> GetOrigin, double? End)[]
             {
@@ -1110,6 +1114,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 (farAway, (measure, windowTop) => measure % 2 == 1 ? -1000000.0 : 0.0, null),
                 ("depends on the first realized item", (measure, windowTop) => windowTop >= -10.0 ? -40.0 : 0.0, null),
                 ("twelve changes of direction", (measure, windowTop) => getSettlingOrigin(Math.Min(measure, 13)), -5.0),
+                ("fifteen shrinking changes of direction", (measure, windowTop) => shrinkingToZero[Math.Min(measure - 1, shrinkingToZero.Length - 1)], 0.0),
+                ("shrinking then oscillating without an end", (measure, windowTop) => measure <= 15 ? shrinkingToZero[measure - 1] : (windowTop >= -10.0 ? -40.0 : 0.0), null),
                 ("ten steps in one direction", (measure, windowTop) => Math.Max(measure * -40.0, -400.0), -400.0),
             };
 

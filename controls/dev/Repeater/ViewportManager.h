@@ -85,6 +85,7 @@ private:
     bool InvalidateMeasureUnlessCycling();
     void OnLayoutSettled();
     void CountOriginDirectionChange(float originMoveX, float originMoveY);
+    bool IsOriginCycling() const;
     bool IsVisibleWindowRealized() const;
     void UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements);
     winrt::Rect GetLayoutVisibleWindowDiscardAnchor() const;
@@ -137,10 +138,17 @@ private:
     // in the parent chain can scroll in the shift direction.
     winrt::Point m_unshiftableShift{};
 
-    // How often the layout origin has changed its direction in the current layout pass at the current viewport,
-    // and its last move on each axis. Too many changes are a layout cycle, see InvalidateMeasureUnlessCycling.
-    int m_originDirectionChangeCount{};
-    winrt::Point m_lastOriginMove{};
+    // Layout origin tracking within the current layout pass at a stationary viewport to distinguish
+    // non-shrinking layout cycles from finite converging progress, see InvalidateMeasureUnlessCycling.
+    int m_nonProgressingDirectionChangeCount{};
+    int m_stationaryMeasureCount{};
+    int m_cycleCorrectionStartCount{ -1 };
+    winrt::Point m_currentOriginRun{};
+    winrt::Point m_previousOriginRunMagnitude{};
+    bool m_currentOriginRunCountedX{};
+    bool m_currentOriginRunCountedY{};
+    bool m_hasOriginMovedInPass{};
+    bool m_hasOriginReversedInPass{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 

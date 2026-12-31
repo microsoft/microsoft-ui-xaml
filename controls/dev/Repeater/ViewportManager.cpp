@@ -14,9 +14,18 @@
 // properties.
 constexpr double CacheBufferPerSideInflationPixelDelta = 40.0;
 
-// How often the layout origin can change its direction in one layout pass before that counts as a layout cycle. Lists with thousands of items
-// can need about ten changes until their estimated origin settles, so a lower limit would stop them too early and leave their viewport empty.
-constexpr int MaximumOriginDirectionChangeCount = 12;
+// How often the layout origin can reverse without strictly shrinking in one stationary layout pass
+// before that counts as a layout cycle. Lists with thousands of items can need about ten direction
+// changes before their estimated origin settles, so a lower limit would stop them too early.
+constexpr int MaximumNonProgressingOriginDirectionChangeCount = 12;
+
+// Additional non-progressing changes allowed while visible items remain unrealized after cycle detection.
+constexpr int MaximumCycleCorrectionNonProgressingChanges = 4;
+
+// Upper bound on stationary measures after the first origin reversal in one pass, keeping slowly
+// shrinking oscillations well below XAML's 250-round layout cycle limit without capping monotone moves.
+constexpr int MaximumStationaryMeasureCount = 45;
+constexpr int MaximumStationaryMeasureHardLimit = 52;
 
 ViewportManager::ViewportManager(ItemsRepeater* owner) :
     m_owner(owner),
@@ -149,11 +158,26 @@ winrt::Rect ViewportManager::GetLayoutRealizationWindow() const
         realizationWindow.Height += static_cast<float>(m_verticalCacheBufferPerSide) * 2.0f;
     }
 
-    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount &&
-        SharedHelpers::DoRectsIntersect(m_lastLayoutRealizationWindow, realizationWindow))
+    if (IsOriginCycling())
     {
-        // In a layout cycle, also keep the items of the last measure pass, because the layout origin can move back there.
-        realizationWindow = winrt::RectHelper::Union(m_lastLayoutRealizationWindow, realizationWindow);
+        if (SharedHelpers::DoRectsIntersect(m_lastLayoutRealizationWindow, realizationWindow))
+        {
+            // In a layout cycle, also keep the items of the last measure pass, because the layout origin can move back there.
+            realizationWindow = winrt::RectHelper::Union(m_lastLayoutRealizationWindow, realizationWindow);
+        }
+
+        if (m_currentOriginRun.X != 0.0f || m_currentOriginRun.Y != 0.0f)
+        {
+            // Also include the visible window from the start of the current origin run so an opposite jump back
+            // across the cycle does not leave a gap at the viewport edge.
+            auto runStartWindow = GetLayoutVisibleWindow();
+            runStartWindow.X -= m_currentOriginRun.X;
+            runStartWindow.Y -= m_currentOriginRun.Y;
+            if (SharedHelpers::DoRectsIntersect(runStartWindow, realizationWindow))
+            {
+                realizationWindow = winrt::RectHelper::Union(runStartWindow, realizationWindow);
+            }
+        }
     }
 
     return realizationWindow;
@@ -258,6 +282,7 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
         ResetExpectedViewportShift();
         ResetPendingViewportShift();
         ResetUnshiftableShift();
+        ResetOriginDirectionChanges();
         m_layoutUpdatedRevoker.revoke();
     }
     else
@@ -270,8 +295,8 @@ void ViewportManager::SetLayoutExtent(const winrt::Rect& layoutExtent)
         CountOriginDirectionChange(layoutExtent.X - m_layoutExtent.X, layoutExtent.Y - m_layoutExtent.Y);
 
         // We tolerate viewport imprecisions up to 1 pixel to avoid invaliding layout too much.
-        // OnLayoutUpdated also has to end the count of direction changes.
-        if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f || m_originDirectionChangeCount > 0)
+        // OnLayoutUpdated also has to reset origin-tracking state once the layout pass settles.
+        if (std::abs(m_expectedViewportShift.X) > 1.f || std::abs(m_expectedViewportShift.Y) > 1.f || m_hasOriginMovedInPass)
         {
             // There are cases where we might be expecting a shift but not get it. We will
             // be waiting for the effective viewport event but if the scroller is not able
@@ -438,6 +463,7 @@ void ViewportManager::OnLayoutChanged(bool isVirtualizing)
     }
 
     ResetUnshiftableShift();
+    ResetOriginDirectionChanges();
     ResetCacheBuffer();
 }
 
@@ -495,6 +521,11 @@ void ViewportManager::OnOwnerMeasuring()
     // Bug 17411076: EffectiveViewport: registering for effective viewport in arrange should invalidate viewport
     EnsureScroller();
 
+    if (m_hasOriginReversedInPass)
+    {
+        m_stationaryMeasureCount++;
+    }
+
     winrt::Rect currentLayoutRealizationWindow = GetLayoutRealizationWindow();
 
     if ((m_horizontalCacheBufferPerSide != 0.0 || m_verticalCacheBufferPerSide != 0.0) &&
@@ -503,14 +534,15 @@ void ViewportManager::OnOwnerMeasuring()
          !SharedHelpers::DoRectsIntersect(m_lastLayoutRealizationWindow, currentLayoutRealizationWindow)))
     {
         // Two consecutive measure passes use disconnected realization windows.
-        // Reset the potential cache buffer so that it regrows from scratch.
+        // Reset the potential cache buffer so that it regrows from scratch, and refresh the
+        // measured window before updating m_lastLayoutRealizationWindow so a cycling union
+        // does not re-include the discarded pre-reset cache buffer.
         ResetLayoutRealizationWindowCacheBuffer();
+        currentLayoutRealizationWindow = GetLayoutRealizationWindow();
     }
 
     SetLastLayoutRealizationWindow(currentLayoutRealizationWindow);
-
-    // When the cache buffer was just reset, the layout can get a smaller window than the one stored above.
-    m_measuredRealizationWindow = GetLayoutRealizationWindow();
+    m_measuredRealizationWindow = currentLayoutRealizationWindow;
 
     if (m_skipScrollAnchorRegistrationsDuringNextMeasurePass)
     {
@@ -1247,21 +1279,30 @@ void ViewportManager::TryInvalidateMeasure()
 }
 
 // Requests another measure pass because the scroller did not follow the layout origin. That would not always end: the origin is an estimate that
-// depends on the realized items, and which items are realized depends on the origin. So when the origin has changed its direction too often, this
-// requests a pass only if visible items are missing, and after one more change none at all.
+// depends on the realized items, and which items are realized depends on the origin. So once the origin stops making shrinking progress
+// (or hits the stationary measure budget), this requests corrective passes only while visible items are missing and no further non-progressing
+// change occurs, stopping otherwise.
 // Returns False when the layout is in such a cycle and gets no other measure pass.
 bool ViewportManager::InvalidateMeasureUnlessCycling()
 {
-    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount)
+    if (IsOriginCycling())
     {
         // The scroller will not follow anymore, so use the window that is really visible.
         ResetUnshiftableShift();
 
-        if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount + 1 || IsVisibleWindowRealized())
+        if (IsVisibleWindowRealized() ||
+            (m_cycleCorrectionStartCount >= 0 &&
+                m_nonProgressingDirectionChangeCount >= m_cycleCorrectionStartCount + MaximumCycleCorrectionNonProgressingChanges) ||
+            m_stationaryMeasureCount > MaximumStationaryMeasureHardLimit)
         {
             ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR, METH_NAME, this, GetLayoutId().data(), L"Not invalidating measure due to layout cycle.");
 
             return false;
+        }
+
+        if (m_cycleCorrectionStartCount < 0)
+        {
+            m_cycleCorrectionStartCount = m_nonProgressingDirectionChangeCount;
         }
     }
 
@@ -1272,7 +1313,7 @@ bool ViewportManager::InvalidateMeasureUnlessCycling()
 // Called at the end of a layout pass, when there is nothing left to measure.
 void ViewportManager::OnLayoutSettled()
 {
-    if (m_originDirectionChangeCount > MaximumOriginDirectionChangeCount)
+    if (IsOriginCycling())
     {
         // Drop the queued measure pass. It would only start the same cycle again. The cache buffer continues to grow with the next layout pass.
         m_cacheBuildActionOutstanding = false;
@@ -1286,26 +1327,87 @@ void ViewportManager::OnLayoutSettled()
 
 void ViewportManager::CountOriginDirectionChange(float originMoveX, float originMoveY)
 {
-    if (originMoveX * m_lastOriginMove.X < 0.0f || originMoveY * m_lastOriginMove.Y < 0.0f)
+    if (originMoveX == 0.0f && originMoveY == 0.0f)
     {
-        m_originDirectionChangeCount++;
+        return;
     }
 
-    if (originMoveX != 0.0f)
+    m_hasOriginMovedInPass = true;
+
+    auto updateAxis = [](
+        float move,
+        float& currentRun,
+        float& previousRunMagnitude,
+        bool& currentRunCountedAsNonProgressing,
+        bool& reversed,
+        bool& nonProgressing)
     {
-        m_lastOriginMove.X = originMoveX;
+        if (move == 0.0f)
+        {
+            return;
+        }
+
+        if (move * currentRun < 0.0f)
+        {
+            reversed = true;
+            previousRunMagnitude = std::abs(currentRun);
+            currentRun = move;
+            currentRunCountedAsNonProgressing = false;
+
+            if (std::abs(currentRun) >= previousRunMagnitude - 1.0f)
+            {
+                nonProgressing = true;
+                currentRunCountedAsNonProgressing = true;
+            }
+        }
+        else
+        {
+            currentRun += move;
+
+            if (previousRunMagnitude > 0.0f &&
+                !currentRunCountedAsNonProgressing &&
+                std::abs(currentRun) >= previousRunMagnitude - 1.0f)
+            {
+                nonProgressing = true;
+                currentRunCountedAsNonProgressing = true;
+            }
+        }
+    };
+
+    bool reversed = false;
+    bool nonProgressing = false;
+    updateAxis(originMoveX, m_currentOriginRun.X, m_previousOriginRunMagnitude.X, m_currentOriginRunCountedX, reversed, nonProgressing);
+    updateAxis(originMoveY, m_currentOriginRun.Y, m_previousOriginRunMagnitude.Y, m_currentOriginRunCountedY, reversed, nonProgressing);
+
+    if (reversed && !m_hasOriginReversedInPass)
+    {
+        m_hasOriginReversedInPass = true;
+        m_stationaryMeasureCount = 1;
     }
 
-    if (originMoveY != 0.0f)
+    if (nonProgressing)
     {
-        m_lastOriginMove.Y = originMoveY;
+        m_nonProgressingDirectionChangeCount++;
     }
+}
+
+bool ViewportManager::IsOriginCycling() const
+{
+    return m_nonProgressingDirectionChangeCount > MaximumNonProgressingOriginDirectionChangeCount ||
+        m_stationaryMeasureCount > MaximumStationaryMeasureCount;
 }
 
 void ViewportManager::ResetOriginDirectionChanges()
 {
-    m_lastOriginMove = {};
-    m_originDirectionChangeCount = 0;
+    m_currentOriginRun = {};
+    m_previousOriginRunMagnitude = {};
+    m_currentOriginRunCountedX = false;
+    m_currentOriginRunCountedY = false;
+    m_nonProgressingDirectionChangeCount = 0;
+    m_stationaryMeasureCount = 0;
+    m_cycleCorrectionStartCount = -1;
+    m_hasOriginMovedInPass = false;
+    m_hasOriginReversedInPass = false;
 }
 
 // Returns True when the last measure pass covered the visible window, up to 1 pixel.
@@ -1362,7 +1464,11 @@ void ViewportManager::TraceFieldsDbg()
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
         GetLayoutId().data(), L"m_lastLayoutRealizationWindow:", m_lastLayoutRealizationWindow.X, m_lastLayoutRealizationWindow.Y, m_lastLayoutRealizationWindow.Width, m_lastLayoutRealizationWindow.Height);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
-        GetLayoutId().data(), L"m_layoutExtent:", m_layoutExtent.X, m_layoutExtent.Y, m_layoutExtent.Width, m_layoutExtent.Height);    
+        GetLayoutId().data(), L"m_layoutExtent:", m_layoutExtent.X, m_layoutExtent.Y, m_layoutExtent.Width, m_layoutExtent.Height);
+    ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_INT, METH_NAME, this,
+        GetLayoutId().data(), L"m_nonProgressingDirectionChangeCount:", m_nonProgressingDirectionChangeCount);
+    ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_INT, METH_NAME, this,
+        GetLayoutId().data(), L"m_stationaryMeasureCount:", m_stationaryMeasureCount);
 }
 
 void ViewportManager::TraceScrollerDbg()
