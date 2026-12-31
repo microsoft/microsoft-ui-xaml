@@ -1166,4 +1166,129 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void DatePickerIntegrationTests::ValidateFieldOrderInlineAndDynamicUpdates()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"en-US";
+        auto datePicker = SetupDatePickerTest();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(xaml_controls::DatePicker::FieldOrderProperty);
+            VERIFY_ARE_EQUAL(xaml_controls::DatePickerFieldOrder::Default, datePicker->FieldOrder);
+
+            auto templateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(datePicker, 0));
+            VERIFY_IS_NOT_NULL(templateRoot);
+
+            auto dayTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"DayTextBlock"));
+            auto monthTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"MonthTextBlock"));
+            auto yearTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"YearTextBlock"));
+            VERIFY_IS_NOT_NULL(dayTextBlock);
+            VERIFY_IS_NOT_NULL(monthTextBlock);
+            VERIFY_IS_NOT_NULL(yearTextBlock);
+
+            // Default en-US locale order: Month (0), Day (2), Year (4)
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(monthTextBlock));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(dayTextBlock));
+            VERIFY_ARE_EQUAL(4, xaml_controls::Grid::GetColumn(yearTextBlock));
+
+            auto verifyOrder = [&](xaml_controls::DatePickerFieldOrder order, int expectedDayCol, int expectedMonthCol, int expectedYearCol)
+            {
+                datePicker->FieldOrder = order;
+                VERIFY_ARE_EQUAL(order, datePicker->FieldOrder);
+                VERIFY_ARE_EQUAL(expectedDayCol, xaml_controls::Grid::GetColumn(dayTextBlock));
+                VERIFY_ARE_EQUAL(expectedMonthCol, xaml_controls::Grid::GetColumn(monthTextBlock));
+                VERIFY_ARE_EQUAL(expectedYearCol, xaml_controls::Grid::GetColumn(yearTextBlock));
+            };
+
+            verifyOrder(xaml_controls::DatePickerFieldOrder::DayMonthYear, 0, 2, 4);
+            verifyOrder(xaml_controls::DatePickerFieldOrder::YearMonthDay, 4, 2, 0);
+            verifyOrder(xaml_controls::DatePickerFieldOrder::YearDayMonth, 2, 4, 0);
+            verifyOrder(xaml_controls::DatePickerFieldOrder::MonthYearDay, 4, 0, 2);
+            verifyOrder(xaml_controls::DatePickerFieldOrder::DayYearMonth, 0, 4, 2);
+            verifyOrder(xaml_controls::DatePickerFieldOrder::MonthDayYear, 2, 0, 4);
+
+            // ClearValue reverts to Default (en-US Month-Day-Year)
+            datePicker->ClearValue(xaml_controls::DatePicker::FieldOrderProperty);
+            VERIFY_ARE_EQUAL(xaml_controls::DatePickerFieldOrder::Default, datePicker->FieldOrder);
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(monthTextBlock));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(dayTextBlock));
+            VERIFY_ARE_EQUAL(4, xaml_controls::Grid::GetColumn(yearTextBlock));
+
+            // XAML markup parsing
+            auto parsedPicker = safe_cast<xaml_controls::DatePicker^>(xaml_markup::XamlReader::Load(
+                L"<DatePicker xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' FieldOrder='YearMonthDay' />"));
+            VERIFY_IS_NOT_NULL(parsedPicker);
+            VERIFY_ARE_EQUAL(xaml_controls::DatePickerFieldOrder::YearMonthDay, parsedPicker->FieldOrder);
+        });
+    }
+
+    void DatePickerIntegrationTests::ValidateFieldOrderWithVisibilityToggles()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"en-US";
+        auto datePicker = SetupDatePickerTest();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto templateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(datePicker, 0));
+            VERIFY_IS_NOT_NULL(templateRoot);
+
+            auto dayTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"DayTextBlock"));
+            auto monthTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"MonthTextBlock"));
+            auto yearTextBlock = dynamic_cast<xaml_controls::TextBlock^>(templateRoot->FindName(L"YearTextBlock"));
+            auto firstSpacer = dynamic_cast<xaml::UIElement^>(templateRoot->FindName(L"FirstPickerSpacing"));
+            auto secondSpacer = dynamic_cast<xaml::UIElement^>(templateRoot->FindName(L"SecondPickerSpacing"));
+            VERIFY_IS_NOT_NULL(dayTextBlock);
+            VERIFY_IS_NOT_NULL(monthTextBlock);
+            VERIFY_IS_NOT_NULL(yearTextBlock);
+            VERIFY_IS_NOT_NULL(firstSpacer);
+            VERIFY_IS_NOT_NULL(secondSpacer);
+
+            datePicker->FieldOrder = xaml_controls::DatePickerFieldOrder::YearMonthDay;
+            datePicker->MonthVisible = false;
+
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, yearTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, monthTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, dayTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(yearTextBlock));
+            VERIFY_IS_TRUE(xaml_controls::Grid::GetColumn(yearTextBlock) < xaml_controls::Grid::GetColumn(dayTextBlock));
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, firstSpacer->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, secondSpacer->Visibility);
+
+            // Switch order while Year is hidden
+            datePicker->MonthVisible = true;
+            datePicker->YearVisible = false;
+            datePicker->FieldOrder = xaml_controls::DatePickerFieldOrder::DayMonthYear;
+
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, dayTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, monthTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, yearTextBlock->Visibility);
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(dayTextBlock));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(monthTextBlock));
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, firstSpacer->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, secondSpacer->Visibility);
+
+            // Restore YearVisible
+            datePicker->YearVisible = true;
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(dayTextBlock));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(monthTextBlock));
+            VERIFY_ARE_EQUAL(4, xaml_controls::Grid::GetColumn(yearTextBlock));
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, firstSpacer->Visibility);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, secondSpacer->Visibility);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::DatePicker

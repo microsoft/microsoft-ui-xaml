@@ -32,6 +32,12 @@ HRESULT DirectUI::DatePickerGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IDatePicker*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -83,6 +89,15 @@ IFACEMETHODIMP DirectUI::DatePickerGenerated::put_DayVisible(BOOLEAN value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DatePicker_DayVisible, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::DatePickerGenerated::get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::DatePicker_FieldOrder, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::DatePickerGenerated::put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::DatePicker_FieldOrder, value));
 }
 IFACEMETHODIMP DirectUI::DatePickerGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -409,6 +424,12 @@ HRESULT DirectUI::DatePickerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IDatePickerStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_HeaderPlacement)))
     {
@@ -514,6 +535,10 @@ IFACEMETHODIMP DirectUI::DatePickerFactory::get_SelectedDateProperty(_Out_ ABI::
 IFACEMETHODIMP DirectUI::DatePickerFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DatePicker_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::DatePickerFactory::get_FieldOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::DatePicker_FieldOrder, ppValue));
 }
 
 // Attached properties.

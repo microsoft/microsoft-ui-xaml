@@ -1007,6 +1007,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        DatePickerFieldOrder = 989,
+        TimePickerFieldOrder = 990,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3506,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        DatePicker_FieldOrder = 2492,
+        TimePicker_FieldOrder = 2493,
     }
 
     // Define the stable XBF event indices
@@ -4633,6 +4637,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.ControlHeaderPlacement, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.ControlHeaderPlacement", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CoreCursorType, new XamlTypeInfo("Windows.UI.Core.CoreCursorType", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.DataPackageOperation, new XamlTypeInfo("Windows.ApplicationModel.DataTransfer.DataPackageOperation", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.DatePickerFieldOrder, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.DatePickerFieldOrder", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.DayOfWeek, new XamlTypeInfo("Windows.Globalization.DayOfWeek", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.DecodePixelType, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Imaging.DecodePixelType", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.DisabledFormattingAccelerators, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.DisabledFormattingAccelerators", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
@@ -4744,6 +4749,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.TextTrimming, new XamlTypeInfo("Microsoft.UI.Xaml.TextTrimming", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextWrapping, new XamlTypeInfo("Microsoft.UI.Xaml.TextWrapping", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TickPlacement, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Primitives.TickPlacement", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.TimePickerFieldOrder, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.TimePickerFieldOrder", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ToggleState, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.ToggleState", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TypeKind, new XamlTypeInfo("Windows.UI.Xaml.Interop.TypeKind", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.UnderlineStyle, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.UnderlineStyle", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
@@ -6054,6 +6060,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.DatePicker_Date, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.Date", StableXbfTypeIndex.DateTime, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.DatePicker_DayFormat, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.DayFormat", StableXbfTypeIndex.String, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.DatePicker_DayVisible, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.DayVisible", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.DatePicker_FieldOrder, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.FieldOrder", StableXbfTypeIndex.DatePickerFieldOrder, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.DatePicker_Header, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.Header", StableXbfTypeIndex.Object, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.DatePicker_HeaderPlacement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.HeaderPlacement", StableXbfTypeIndex.ControlHeaderPlacement, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.DatePicker_HeaderTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.DatePicker.HeaderTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.DatePicker, XamlPropertyFlags.None) },
@@ -6322,6 +6329,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Thumb_IsDragging, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.Thumb.IsDragging", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Thumb, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TickBar_Fill, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.TickBar.Fill", StableXbfTypeIndex.Brush, StableXbfTypeIndex.TickBar, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TimePicker_ClockIdentifier, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TimePicker.ClockIdentifier", StableXbfTypeIndex.String, StableXbfTypeIndex.TimePicker, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TimePicker_FieldOrder, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TimePicker.FieldOrder", StableXbfTypeIndex.TimePickerFieldOrder, StableXbfTypeIndex.TimePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TimePicker_Header, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TimePicker.Header", StableXbfTypeIndex.Object, StableXbfTypeIndex.TimePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TimePicker_HeaderPlacement, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TimePicker.HeaderPlacement", StableXbfTypeIndex.ControlHeaderPlacement, StableXbfTypeIndex.TimePicker, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TimePicker_HeaderTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TimePicker.HeaderTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.TimePicker, XamlPropertyFlags.None) },

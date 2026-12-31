@@ -5878,6 +5878,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateDataPackageOperation, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.Controls.DatePickerFieldOrder
+    {
+        &OnCoreCreateDatePickerFieldOrder, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Windows.Globalization.DayOfWeek
     {
         &OnCoreCreateDayOfWeek, // Core constructor
@@ -6431,6 +6436,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     // Microsoft.UI.Xaml.Controls.Primitives.TickPlacement
     {
         &OnCoreCreateTickPlacement, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.TimePickerFieldOrder
+    {
+        &OnCoreCreateTimePickerFieldOrder, // Core constructor
         nullptr, // Framework constructor
     },
     // Microsoft.UI.Xaml.Automation.ToggleState
@@ -15546,6 +15556,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.DatePicker.FieldOrder
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.DatePicker.Header
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -17416,6 +17433,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Controls.TimePicker.ClockIdentifier
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TimePicker.FieldOrder
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

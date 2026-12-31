@@ -297,6 +297,11 @@ _Check_return_ HRESULT CDataPackageOperation::Create(_Outptr_ CDependencyObject*
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satDataPackageOperation), satDataPackageOperation, KnownTypeIndex::DataPackageOperation, /* IsFlagsEnumeration */ false);
 }
 
+_Check_return_ HRESULT CDatePickerFieldOrder::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satDatePickerFieldOrder), satDatePickerFieldOrder, KnownTypeIndex::DatePickerFieldOrder, /* IsFlagsEnumeration */ false);
+}
+
 _Check_return_ HRESULT CDayOfWeek::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satDayOfWeek), satDayOfWeek, KnownTypeIndex::DayOfWeek, /* IsFlagsEnumeration */ false);
@@ -850,6 +855,11 @@ _Check_return_ HRESULT CTextWrapping::Create(_Outptr_ CDependencyObject** ppObje
 _Check_return_ HRESULT CTickPlacement::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
 {
     return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satTickPlacement), satTickPlacement, KnownTypeIndex::TickPlacement, /* IsFlagsEnumeration */ false);
+}
+
+_Check_return_ HRESULT CTimePickerFieldOrder::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)
+{
+    return CreateEnumerateHelper(ppObject, pCreate, ARRAY_SIZE(satTimePickerFieldOrder), satTimePickerFieldOrder, KnownTypeIndex::TimePickerFieldOrder, /* IsFlagsEnumeration */ false);
 }
 
 _Check_return_ HRESULT CToggleState::Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate)

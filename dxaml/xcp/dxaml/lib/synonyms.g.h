@@ -318,6 +318,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector IDataTemplateSelector;
     typedef ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelectorOverrides IDataTemplateSelectorOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IDatePicker IDatePicker;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi IDatePickerFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_HeaderPlacement IDatePickerFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::IDatePickerSelectedValueChangedEventArgs IDatePickerSelectedValueChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IDatePickerValueChangedEventArgs IDatePickerValueChangedEventArgs;
@@ -461,6 +462,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextControlCuttingToClipboardEventArgs ITextControlCuttingToClipboardEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextControlPasteEventArgs ITextControlPasteEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePicker ITimePicker;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi ITimePickerFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_HeaderPlacement ITimePickerFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerSelectedValueChangedEventArgs ITimePickerSelectedValueChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITimePickerValueChangedEventArgs ITimePickerValueChangedEventArgs;

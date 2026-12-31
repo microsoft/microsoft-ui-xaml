@@ -123,6 +123,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that the DatePicker's Automation Name is empty when no date is selected")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateFieldOrderInlineAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies DatePicker.FieldOrder defaults, XAML parsing, and dynamic inline column reordering.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateFieldOrderWithVisibilityToggles)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies DatePicker.FieldOrder interacts cleanly with DayVisible, MonthVisible, and YearVisible.")
+        END_TEST_METHOD()
+
     private:
         static Microsoft::UI::Xaml::Controls::DatePicker^ SetupDatePickerTest();
 

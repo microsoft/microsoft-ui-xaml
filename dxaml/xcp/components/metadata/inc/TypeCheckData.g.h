@@ -1770,6 +1770,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.ApplicationModel.DataTransfer.DataPackageOperation
     { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.DatePickerFieldOrder
+    { 0, 0 },
     // Windows.Globalization.DayOfWeek
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Imaging.DecodePixelType
@@ -1991,6 +1993,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.TextWrapping
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.Primitives.TickPlacement
+    { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.TimePickerFieldOrder
     { 0, 0 },
     // Microsoft.UI.Xaml.Automation.ToggleState
     { 0, 0 },
