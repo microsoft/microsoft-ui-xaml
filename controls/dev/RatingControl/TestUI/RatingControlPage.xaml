@@ -25,7 +25,9 @@
                 <muxcontrols:RatingControl x:Name="MyRatingReadOnlyWithPlaceholder" IsReadOnly="true" Caption="ReadOnly with Placeholder" AutomationProperties.Name="MyRatingReadOnlyWithPlaceholder"/>
                 <muxcontrols:RatingControl x:Name="MyRatingIsClearEnabled" IsClearEnabled="false" Caption="Unclearable" ValueChanged="MyRatingIsClearEnabled_ValueChanged" AutomationProperties.Name="MyRatingIsClearEnabled"/>
                 <TextBlock Text="Test Not Started [2]" x:Name="MyRatingIsClearEnabledText" AutomationProperties.Name="MyRatingIsClearEnabledText"/>
-                <muxcontrols:RatingControl x:Name="MyRatingInitialSetValue" InitialSetValue="3" Caption="InitialSetValue: 3"/>
+                <muxcontrols:RatingControl x:Name="MyRatingInitialSetValue" InitialSetValue="3" Caption="InitialSetValue: 3" AutomationProperties.AutomationId="MyRatingInitialSetValue"/>
+                <muxcontrols:RatingControl x:Name="MyRatingInitialSetValueZero" InitialSetValue="0" Caption="InitialSetValue: 0" AutomationProperties.AutomationId="MyRatingInitialSetValueZero"/>
+                <muxcontrols:RatingControl x:Name="MyRatingInitialSetValueNegative" InitialSetValue="-1" Caption="InitialSetValue: -1" AutomationProperties.AutomationId="MyRatingInitialSetValueNegative"/>
                 <muxcontrols:RatingControl x:Name="SpecText" Caption="Your rating"/>
                 <muxcontrols:RatingControl x:Name="SpecNumbers" Caption="(3856)"/>
 

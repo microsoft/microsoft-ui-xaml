@@ -731,7 +731,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Right and Up set an unset rating to InitialSetValue, or to 1 when InitialSetValue is 0 or negative; gamepad engagement does the same.")]
+        public void VerifyNonPositiveInitialSetValueStartsUnsetRating()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            {
+                VerifyArrowKeysSetUnsetRating("MyRatingInitialSetValue", 3.0);
+                VerifyArrowKeysSetUnsetRating("MyRatingInitialSetValueZero", 1.0);
+                VerifyArrowKeysSetUnsetRating("MyRatingInitialSetValueNegative", 1.0);
+
+                Log.Comment("Verify gamepad engagement also sets 1, and cancel restores the unset rating");
+                UIObject rating = FindElement.ById("MyRatingInitialSetValueNegative");
+                var rangeValue = new RangeValueImplementation(rating);
+                rating.SetFocus();
+                Wait.ForIdle();
+                GamepadHelper.PressButton(rating, GamepadButton.A);
+                Wait.ForIdle();
+                Verify.AreEqual(1.0, rangeValue.Value, "Gamepad engagement with InitialSetValue -1 sets 1");
+                GamepadHelper.PressButton(rating, GamepadButton.B);
+                Wait.ForIdle();
+                Verify.AreEqual(0.0, rangeValue.Value, "Gamepad cancel restores the unset rating");
+            }
+        }
+
         // Test Helpers:
+        void VerifyArrowKeysSetUnsetRating(string automationId, double expected)
+        {
+            UIObject rating = FindElement.ById(automationId);
+            Verify.IsNotNull(rating, automationId);
+            InputHelper.ScrollToElement(rating);
+            var rangeValue = new RangeValueImplementation(rating);
+
+            foreach (Key key in new[] { Key.Right, Key.Up })
+            {
+                Verify.AreEqual(0.0, rangeValue.Value, automationId + " is unset before " + key);
+                KeyboardHelper.PressKey(rating, key);
+                Wait.ForIdle();
+                Verify.AreEqual(expected, rangeValue.Value, key + " on unset " + automationId);
+
+                KeyboardHelper.PressKey(rating, Key.Home);
+                Wait.ForIdle();
+            }
+
+            Verify.AreEqual(0.0, rangeValue.Value, "Home clears " + automationId);
+        }
+
         void WaitForCheckbox(string checkboxName)
         {
             Log.Comment("Waiting until " + checkboxName + " to be checked by test app.");
