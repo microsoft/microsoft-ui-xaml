@@ -578,6 +578,25 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->Set(xaml_primitives::PlacementMode_Top, typeIndex);
         return S_OK;
 
+    case KnownPropertyIndex::ToolTipService_InitialShowDelay:
+        // Nominal WPF-parity DP default; when unset (BaseValueSourceDefault), ToolTipService
+        // preserves WinUI 3's input-mode-dependent SPI_GETMOUSEHOVERTIME timing. Callers can
+        // use ClearValue to restore native system timing.
+        defaultValue->SetSigned(1000);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_ShowDuration:
+        defaultValue->SetSigned(INT_MAX);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_BetweenShowDelay:
+        defaultValue->SetSigned(200);
+        return S_OK;
+
+    case KnownPropertyIndex::ToolTipService_IsEnabled:
+        defaultValue->SetBool(TRUE);
+        return S_OK;
+
     case KnownPropertyIndex::FlyoutBase_ShowMode:
         defaultValue->Set(xaml_primitives::FlyoutShowMode_Standard, typeIndex);
         return S_OK;
