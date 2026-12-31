@@ -19,10 +19,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         _Check_return_ HRESULT get_TypeImpl(_Out_ wxaml_interop::TypeName* type);
 
-    private:
+    protected:
         ~DatePickerFlyoutItem() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
     };
 
     ActivatableClassWithFactory(DatePickerFlyoutItem, DatePickerFlyoutItemFactory);

@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -196,6 +197,9 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
     runtimeclass DatePickerFlyoutItem
         : Microsoft.UI.Xaml.DependencyObject
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -205,6 +209,15 @@ namespace Microsoft.UI.Xaml.Controls
         String SecondaryText;
         static Microsoft.UI.Xaml.DependencyProperty PrimaryTextProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SecondaryTextProperty{ get; };
+    
+    #ifdef MUX_PRERELEASE
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutItemFactoryFeature_ExperimentalApi")]
+        {
+            [method_name("CreateInstance")] DatePickerFlyoutItem();
+        }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
