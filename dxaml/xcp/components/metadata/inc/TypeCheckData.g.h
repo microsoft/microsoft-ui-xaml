@@ -214,6 +214,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 255, 35 },
     // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateChangedEventArgs
     { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs
+    { 0, 0 },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.CalendarViewSelectedDatesChangedEventArgs

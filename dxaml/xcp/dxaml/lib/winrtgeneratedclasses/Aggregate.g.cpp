@@ -364,6 +364,7 @@ using namespace DirectUI;
 #include "Button.g.cpp"
 #include "CalendarDatePicker.g.cpp"
 #include "CalendarDatePickerDateChangedEventArgs.g.cpp"
+#include "CalendarDatePickerDateValidationErrorEventArgs.g.cpp"
 #include "CalendarView.g.cpp"
 #include "CalendarViewDayItem.g.cpp"
 #include "CalendarViewDayItemChangingEventArgs.g.cpp"

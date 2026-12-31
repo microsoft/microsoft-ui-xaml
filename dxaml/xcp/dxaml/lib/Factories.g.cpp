@@ -671,6 +671,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_GravityConnectedAnimationConfiguration();
     _Check_return_ IActivationFactory* CreateActivationFactory_AppBarToggleButtonTemplateSettings();
     _Check_return_ IActivationFactory* CreateActivationFactory_MediaTransportControlsThumbnailRequestedEventArgs();
+    _Check_return_ IActivationFactory* CreateActivationFactory_CalendarDatePickerDateValidationErrorEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_MenuFlyoutPresenterTemplateSettings();
     _Check_return_ IActivationFactory* CreateActivationFactory_DesktopWindowXamlSourceTakeFocusRequestedEventArgs();
 }
@@ -1332,6 +1333,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.Animation.GravityConnectedAnimationConfiguration"), &DirectUI::CreateActivationFactory_GravityConnectedAnimationConfiguration)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.AppBarToggleButtonTemplateSettings"), &DirectUI::CreateActivationFactory_AppBarToggleButtonTemplateSettings)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.MediaTransportControlsThumbnailRequestedEventArgs"), &DirectUI::CreateActivationFactory_MediaTransportControlsThumbnailRequestedEventArgs)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs"), &DirectUI::CreateActivationFactory_CalendarDatePickerDateValidationErrorEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.MenuFlyoutPresenterTemplateSettings"), &DirectUI::CreateActivationFactory_MenuFlyoutPresenterTemplateSettings)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSourceTakeFocusRequestedEventArgs"), &DirectUI::CreateActivationFactory_DesktopWindowXamlSourceTakeFocusRequestedEventArgs)
 ACTIVATION_FACTORY_MAP_END()
