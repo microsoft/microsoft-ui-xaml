@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <vector>
 #include "Window.g.h"
 #include "ContentManager.h"
 #include <WindowImpl.h>
@@ -13,10 +14,88 @@
 #include "CWindowChrome.h"
 #include "BaseWindow.h"
 #include "WindowPlacement.h"
+#include "DXamlAsyncBase.h"
 
 
 namespace DirectUI
 {
+    class DesktopWindowImpl;
+
+    extern __declspec(selectany) const WCHAR WindowShowDialogAsyncOperationName[] =
+        L"Windows.Foundation.IAsyncOperation`1<Windows.Foundation.IReference`1<Boolean>> Microsoft.UI.Xaml.Window.ShowDialogAsync";
+
+    class WindowShowDialogAsyncOperation :
+        public DXamlAsyncBaseImpl<
+            wf::IAsyncOperationCompletedHandler<wf::IReference<bool>*>,
+            wf::IAsyncOperation<wf::IReference<bool>*>,
+            Microsoft::WRL::AsyncCausalityOptions<WindowShowDialogAsyncOperationName>>
+    {
+        InspectableClass(wf::IAsyncOperation<wf::IReference<bool>*>::z_get_rc_name_impl(), BaseTrust);
+
+    public:
+        WindowShowDialogAsyncOperation() = default;
+
+        IFACEMETHOD(put_Completed)(_In_ wf::IAsyncOperationCompletedHandler<wf::IReference<bool>*>* pCompletedHandler) override
+        {
+            return __super::PutOnComplete(pCompletedHandler);
+        }
+
+        IFACEMETHOD(get_Completed)(_Outptr_result_maybenull_ wf::IAsyncOperationCompletedHandler<wf::IReference<bool>*>** ppCompletedHandler) override
+        {
+            return __super::GetOnComplete(ppCompletedHandler);
+        }
+
+        IFACEMETHOD(Cancel)() override;
+
+        _Check_return_ HRESULT StartOperation(_In_ xaml::IWindow* pWindow, _In_opt_ msy::IDispatcherQueue* pDispatcherQueue)
+        {
+            {
+                auto guard = m_stateLock.lock_exclusive();
+                m_spWindow = pWindow;
+                m_spDispatcherQueue = pDispatcherQueue;
+            }
+            return DXamlAsyncBaseImpl::StartOperation();
+        }
+
+        _Check_return_ HRESULT SetResult(_In_opt_ wf::IReference<bool>* pResult)
+        {
+            m_spResult = pResult;
+            return S_OK;
+        }
+
+        IFACEMETHOD(GetResults)(_Outptr_result_maybenull_ wf::IReference<bool>** ppResult) override
+        {
+            IFCPTR_RETURN(ppResult);
+            *ppResult = nullptr;
+            IFC_RETURN(CheckValidStateForResultsCall());
+            return m_spResult.CopyTo(ppResult);
+        }
+
+        void Complete(_In_opt_ wf::IReference<bool>* pResult)
+        {
+            m_spResult = pResult;
+            ReleaseWindow();
+            CoreFireCompletionImpl();
+        }
+
+        void ReleaseWindow()
+        {
+            ctl::ComPtr<xaml::IWindow> spWindowToRelease;
+            ctl::ComPtr<msy::IDispatcherQueue> spQueueToRelease;
+            {
+                auto guard = m_stateLock.lock_exclusive();
+                spWindowToRelease = std::move(m_spWindow);
+                spQueueToRelease = std::move(m_spDispatcherQueue);
+            }
+        }
+
+    private:
+        wil::srwlock m_stateLock;
+        ctl::ComPtr<wf::IReference<bool>> m_spResult;
+        ctl::ComPtr<xaml::IWindow> m_spWindow;
+        ctl::ComPtr<msy::IDispatcherQueue> m_spDispatcherQueue;
+    };
+
     class DesktopWindowImpl : public WindowImpl, public BaseWindow<DesktopWindowImpl>
     {
 
@@ -69,6 +148,13 @@ namespace DirectUI
         _Check_return_ HRESULT put_MaxWidthImpl(_In_ DOUBLE value) override;
         _Check_return_ HRESULT get_MaxHeightImpl(_Out_ DOUBLE* pValue) override;
         _Check_return_ HRESULT put_MaxHeightImpl(_In_ DOUBLE value) override;
+
+        // Experimental modal dialog and window ownership APIs.
+        _Check_return_ HRESULT get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue) override;
+        _Check_return_ HRESULT put_OwnerImpl(_In_opt_ xaml::IWindow* pValue) override;
+        _Check_return_ HRESULT get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue) override;
+        _Check_return_ HRESULT put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue) override;
+        _Check_return_ HRESULT ShowDialogAsyncImpl(_Outptr_ wf::IAsyncOperation<wf::IReference<bool>*>** ppReturnValue) override;
 
         _Check_return_ HRESULT get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** systemBackdrop) override;
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* systemBackdrop) override;
@@ -135,6 +221,7 @@ namespace DirectUI
         void OnCreate() noexcept override final;
         HWND GetPositioningBridgeWindowHandle() const {return m_positioningBridgeWindowHandle;}
         void MakeWindowRTL();
+        void HandleShowDialogCancelled(_In_ WindowShowDialogAsyncOperation* pAsyncOp);
 
     private:
         _Check_return_ HRESULT ApplyInitialWindowPlacement();
@@ -204,7 +291,7 @@ namespace DirectUI
         
         void ResizeWindowToDesktopWindowXamlSourceWindowDimensions(WPARAM wParam, LPARAM lParam);
         void RepositionWindowToDesktopWindowXamlSourceWindowDimensions(WPARAM wParam, LPARAM lParam);
-        void Shutdown();
+        void Shutdown(bool destroyHwnd = true);
         static _Check_return_ Window* GetMUXWindowFromHwnd(_In_ DXamlCore *dxamlCore, _In_ const HWND& hwnd);
         _Check_return_ HRESULT CheckIsWindowClosed();
         _Check_return_ HRESULT OnDesktopWindowXamlSourceTakeFocusRequested(_In_ xaml::Hosting::IDesktopWindowXamlSource* desktopWindowXamlSource, _In_ xaml::Hosting::IDesktopWindowXamlSourceTakeFocusRequestedEventArgs* args);
@@ -218,6 +305,20 @@ namespace DirectUI
         _Check_return_ HRESULT TryGetOverlappedPresenter(_Outptr_result_maybenull_ ixp::IOverlappedPresenter3** ppPresenter);
         _Check_return_ HRESULT ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint constraint = SizeConstraint::All);
         _Check_return_ HRESULT ClearOwnedConstraintsOnPresenterIfOverlapped();
+
+        // Modal dialog helpers.
+        bool IsClosing() const { return m_bIsClosing; }
+        bool IsOwnedByExperimentalOwner(HWND ownerHwnd);
+        void DetachFromClosingOwner(HWND closingOwnerHwnd);
+        void CleanupModalState(
+            bool restoreActivation,
+            bool completeAsyncOp,
+            _Outptr_opt_result_maybenull_ WindowShowDialogAsyncOperation** ppPendingAsyncOp = nullptr);
+        void CompletePendingShowDialogAsyncOp(
+            _In_opt_ WindowShowDialogAsyncOperation* pAsyncOp,
+            const std::optional<bool>& dialogResult);
+        void CloseOrDetachOwnedWindows();
+        void ReleaseAllXamlPointerCaptures();
 
         // ------------------------------------
         //     Desktop-specific State
@@ -348,6 +449,18 @@ namespace DirectUI
         // ------------------------------------
         //          Private Data
         // ------------------------------------
+        ctl::WeakRefPtr m_weakOwnerWindow;
+        std::optional<bool> m_dialogResult;
+        bool m_isShowingAsDialog = false;
+        HWND m_dialogPreviousActiveHwnd = nullptr;
+        HWND m_transientModalOwnerHwnd = nullptr;
+        std::vector<HWND> m_disabledThreadWindows;
+        ctl::ComPtr<ixp::IOverlappedPresenter> m_modalPresenter;
+        boolean m_previousPresenterIsModal = FALSE;
+        bool m_appliedPresenterIsModal = false;
+        wrl::ComPtr<WindowShowDialogAsyncOperation> m_showDialogAsyncOperation;
+        static ULONG s_uniqueShowDialogAsyncId;
+
         ctl::ComPtr<xaml::IAtlasRequestCallback> m_atlasRequestCallback;
         ctl::ComPtr<DirectUI::WindowChrome> m_windowChrome;
         ctl::ComPtr<DirectUI::DesktopWindowXamlSource> m_desktopWindowXamlSource;
