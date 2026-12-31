@@ -580,11 +580,15 @@ RadioButtons::~RadioButtons()
 {
     if (m_layoutChangedToken)
     {
-        if (auto const layout = GetLayout(true /* useSafeGet */))
+        // Reading the repeater's Layout calls into core XAML, which rejects it after the UI thread exited.
+        CleanupIgnoringExitedThread([&]
         {
-            layout->LayoutChanged(m_layoutChangedToken);
-            m_layoutChangedToken = { 0 };
-        }
+            if (auto const layout = GetLayout(true /* useSafeGet */))
+            {
+                layout->LayoutChanged(m_layoutChangedToken);
+                m_layoutChangedToken = { 0 };
+            }
+        });
     }
 }
 
