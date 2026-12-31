@@ -31,7 +31,7 @@
     <Page Include="$(MSBuildThisFileDirectory)DropDownButton_perf2026.xaml">
       <Type>StylePerf2026</Type>
     </Page>
-    <Page Include="$(MSBuildThisFileDirectory)DropDownButton_themeresources.xaml">
+    <Page Include="$(MSBuildThisFileDirectory)DropDownButton_themeresources_perf2026.xaml">
       <Type>ThemeResourcesPerf2026</Type>
     </Page>
   </ItemGroup>
