@@ -1437,6 +1437,10 @@ The writer also records which UI-thread tick each event belongs to
   usually has one tick, and sometimes a few short ticks that drew nothing and
   then the one that drew. A tick drew if the thread's next tick has a higher
   number. For the thread's latest tick, this is not known yet.
+- WinAppSDK 1.8 and earlier don't write `CoreServices_Frame`. There a tick
+  starts at `Frame/Start` and ends at `Frame/Stop`, and the writer counts the
+  number itself, from 1 at the thread's first tick in the recording. The
+  `Frame` event before the stop says whether the tick drew.
 - Events between a tick's start and its stop belong to that tick. Events
   between ticks belong to the thread's next tick, the one that renders them.
   So do a thread's events before its first tick. A stop without a start ends

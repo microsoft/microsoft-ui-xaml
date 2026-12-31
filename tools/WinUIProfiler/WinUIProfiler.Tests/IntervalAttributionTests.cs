@@ -54,6 +54,7 @@ internal static class IntervalAttributionTests
             LookBehind(directory);
             RegionRows(path);
             CrossedTick(directory);
+            OlderRuntime(directory);
             Invalid(path);
             CpuLimits(directory, path, tick, region);
             CpuNotes(directory);
@@ -339,6 +340,61 @@ internal static class IntervalAttributionTests
         ExpectInvalid(() => IntervalAttribution.Analyze(lost, region), "crosses a tick whose start wasn't recorded or was trimmed");
         var tick = SessionFile.ReadFrames(lost).Single(item => item.FrameNumber == 1).FrameId;
         ExpectInvalid(() => IntervalAttribution.Analyze(lost, AttributionScope.Tick, tick), "no recorded start or end");
+    }
+
+    // A runtime before Windows App SDK 2.0, which doesn't write CoreServices_Frame. The recording starts inside the first
+    // tick. The second draws nothing, so the third keeps its number, and the fourth's stop is lost.
+    private static void OlderRuntime(string directory)
+    {
+        var path = Path.Combine(directory, "older-runtime.sqlite");
+        using (var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace)))
+        {
+            long sequence = 0;
+            // The first event is time zero.
+            void Store(double ms, string name, int opcode = 0, params EventField[] fields) =>
+                writer.Process(++sequence, new(Q(100 + ms), ms, ProcessId, UiThread, XamlProvider.Xaml, false, name, opcode, fields));
+            void Drew(double ms, bool drew) => Store(ms, "Frame", 0, new EventField("Value", drew));
+            Store(0, "FrameNavigating");
+            Drew(8, true);
+            Store(10, "Frame/Stop", 2);
+            Store(30, "Frame/Start", 1);
+            Store(31, "Layout/Start", 1);
+            Store(35, "Layout/Stop", 2);
+            Drew(38, false);
+            Store(40, "Frame/Stop", 2);
+            Store(45, "FrameNavigating");
+            Store(50, "Frame/Start", 1);
+            Drew(58, true);
+            Store(60, "Frame/Stop", 2);
+            Store(70, "Frame/Start", 1);
+            Drew(78, true);
+            Store(90, "Frame/Start", 1);
+            Drew(98, true);
+            Store(100, "Frame/Stop", 2);
+            writer.Close("End of trace", 0, 0);
+            Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
+        }
+
+        var ticks = SessionFile.ReadFrames(path);
+        var text = string.Join("; ", ticks.Select(tick => string.Create(CultureInfo.InvariantCulture,
+            $"{tick.FrameNumber}: {tick.StartMilliseconds}-{tick.EndMilliseconds} {tick.Drawn}")));
+        Check(text == "1: -10 True; 2: 30-40 False; 2: 50-60 True; 3: 70- True; 4: 90-100 ",
+            $"Frame/Start and Frame/Stop must give the ticks, and Frame which of them drew: {text}");
+
+        var rows = SessionFile.ReadInterestingRows(path);
+        var regions = rows.Where(row => row.Type == InterestingRowType.Region).OrderBy(row => row.StartSeq).ToArray();
+        Check(regions is [{ StopMilliseconds: 40 }, { StartMilliseconds: 45, StopMilliseconds: 60 }] &&
+            rows.Where(row => row.Type == InterestingRowType.Frame).All(row => row.FrameNumber == 2),
+            $"Regions must end with these ticks, listed with their frame numbers: {string.Join("; ", rows)}");
+        ExpectInvalid(() => IntervalAttribution.Analyze(path, AttributionScope.Region, regions[0].RegionId!.Value),
+            "crosses a tick whose start wasn't recorded or was trimmed");
+        ExpectInvalid(() => IntervalAttribution.Analyze(path, AttributionScope.Tick, ticks[3].FrameId), "no recorded start or end");
+        var region = IntervalAttribution.Analyze(path, AttributionScope.Region, regions[1].RegionId!.Value);
+        var second = IntervalAttribution.Analyze(path, AttributionScope.Tick, ticks[1].FrameId);
+        Check(region.ElapsedMilliseconds == 15 && second.ElapsedMilliseconds == 10 &&
+            Phases(second) == "Microsoft-Windows-XAML Layout Work 1x 4/4 ",
+            $"These ticks and regions must be attributed like others: {region.ElapsedMilliseconds} ms, " +
+            $"{second.ElapsedMilliseconds} ms; {Phases(second)}");
     }
 
     private static void Invalid(string path)

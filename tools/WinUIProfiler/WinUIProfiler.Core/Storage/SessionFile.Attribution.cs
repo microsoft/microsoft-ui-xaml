@@ -34,7 +34,8 @@ public static partial class SessionFile
     private const string NoClock = "The recording has no clock for measuring elapsed time.";
 
     // A tick's boundaries, by its Ticks.TickId. Throws when the tick isn't there or its start or end event isn't stored:
-    // Frames keeps a tick's StartQpc after trimming deletes its start event, so the events themselves are checked.
+    // Frames keeps a tick's StartQpc after trimming deletes its start event, so the events themselves are checked. Of two
+    // events with the same time, the later one is CoreServices_Frame, which the core writes after Frame/Start or Frame/Stop.
     internal static AttributionInterval ReadTickInterval(string path, long id)
     {
         using var connection = Open(path);
@@ -42,10 +43,10 @@ public static partial class SessionFile
         var what = string.Create(CultureInfo.InvariantCulture, $"Tick {id}");
         using var command = Command(connection, transaction, """
             SELECT f.ThreadId, f.StartQpc, f.EndQpc, s.QpcFrequency, s.StartQpc,
-                (SELECT MIN(e.Seq) FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId
-                    WHERE e.ThreadId = f.ThreadId AND e.Qpc = f.StartQpc AND t.Name = 'CoreServices_Frame'),
                 (SELECT MAX(e.Seq) FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId
-                    WHERE e.ThreadId = f.ThreadId AND e.Qpc = f.EndQpc AND t.Name = 'CoreServices_Frame')
+                    WHERE e.ThreadId = f.ThreadId AND e.Qpc = f.StartQpc AND t.Name IN ('CoreServices_Frame', 'Frame/Start')),
+                (SELECT MAX(e.Seq) FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId
+                    WHERE e.ThreadId = f.ThreadId AND e.Qpc = f.EndQpc AND t.Name IN ('CoreServices_Frame', 'Frame/Stop'))
             FROM Frames f CROSS JOIN SessionInfo s
             WHERE f.FrameId = $id AND EXISTS (SELECT 1 FROM FrameEvents r WHERE r.FrameId = f.FrameId)
             """, ("$id", id));
@@ -97,12 +98,14 @@ public static partial class SessionFile
             WITH Ticks AS MATERIALIZED (
                 SELECT t.TypeId,
                     (SELECT f.key FROM json_each('["' || replace(t.FieldNames, ',', '","') || '"]') f WHERE f.value = 'IsStart') AS IsStartAt
-                FROM EventTypes t WHERE t.Provider = 'Xaml' AND t.Name = 'CoreServices_Frame')
+                FROM EventTypes t WHERE t.Provider = 'Xaml' AND (t.Name = 'CoreServices_Frame'
+                    OR (t.Name = 'Frame/Stop' AND NOT EXISTS (
+                        SELECT 1 FROM EventTypes c WHERE c.Provider = 'Xaml' AND c.Name = 'CoreServices_Frame'))))
             SELECT s.QpcFrequency, s.StartQpc, s.CompleteFromSeq IS NULL OR $start > s.CompleteFromSeq, a.Qpc, b.Qpc, b.ThreadId,
-                (SELECT json_extract(b.Payload, '$[' || y.IsStartAt || ']') = 0 FROM Ticks y WHERE y.TypeId = b.TypeId),
+                (SELECT COALESCE(json_extract(b.Payload, '$[' || y.IsStartAt || ']'), 0) = 0 FROM Ticks y WHERE y.TypeId = b.TypeId),
                 (SELECT COUNT(*) FROM Events e JOIN Ticks y ON y.TypeId = e.TypeId
                     WHERE e.Seq > $start AND e.Seq < $stop AND e.ThreadId = $thread
-                        AND json_extract(e.Payload, '$[' || y.IsStartAt || ']') = 0)
+                        AND COALESCE(json_extract(e.Payload, '$[' || y.IsStartAt || ']'), 0) = 0)
             FROM SessionInfo s LEFT JOIN Events a ON a.Seq = $start LEFT JOIN Events b ON b.Seq = $stop
             """, ("$start", region.StartSeq), ("$stop", region.StopSeq), ("$thread", region.ThreadId));
         using var reader = command.ExecuteReader();

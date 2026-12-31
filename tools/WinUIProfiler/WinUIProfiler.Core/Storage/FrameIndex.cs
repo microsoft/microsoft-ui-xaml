@@ -19,13 +19,22 @@ namespace WinUIProfiler.Engine.Storage;
 //   and its start is unknown.
 // Threads that never tick (the render and image-decode threads) are not attributed; only their first
 // MaxHeldBeforeFirstTick events are held.
+//
+// Runtimes before Windows App SDK 2.0 don't write CoreServices_Frame. Their ticks start and stop at the manifest events
+// Frame/Start and Frame/Stop, and are numbered here the way the core counts: from 1 at the thread's first tick in the
+// recording, one higher after each tick that drew, which the Frame event before the stop says. Newer runtimes write
+// CoreServices_Frame right after each Frame/Start and Frame/Stop, so the event that follows the first of them on its
+// thread tells which kind of runtime it is.
 internal sealed class FrameIndex : IDisposable
 {
     // A UI thread ticks within moments of starting, far sooner than this.
     private const int MaxHeldBeforeFirstTick = 100_000;
+    private const string Other = "Other";
 
-    // For CoreServices_Frame, where it keeps its frame number and whether it starts or stops a tick; -1 for other events.
-    private sealed record EventShape(int FrameNumberField, int IsStartField, string Bucket);
+    private enum TickEvent { None, Core, Start, Drew, Stop }
+
+    // For CoreServices_Frame (Core), where it keeps its frame number and whether it starts or stops a tick.
+    private sealed record EventShape(TickEvent TickEvent, int FrameNumberField, int IsStartField, string Bucket);
 
     private sealed class Tick(long id)
     {
@@ -41,6 +50,11 @@ internal sealed class FrameIndex : IDisposable
         public Tick? Current { get; set; }
         public long Number { get; set; }
         public List<(long Sequence, string Bucket)> Held { get; } = [];
+        // Without CoreServices_Frame: the number of the thread's next tick, and whether the tick in progress drew nothing.
+        public long NextNumber { get; set; } = 1;
+        public bool DrewNothing { get; set; }
+        // A Frame/Start or Frame/Stop whose next event hasn't told the kind of runtime yet.
+        public (long Sequence, long Qpc, bool Starts)? Undecided { get; set; }
     }
 
     private readonly SqliteConnection connection;
@@ -50,6 +64,8 @@ internal sealed class FrameIndex : IDisposable
     private readonly Dictionary<long, EventShape> shapes = [];
     private readonly Dictionary<int, ThreadState> threads = [];
     private long tickCount;
+    // Whether the runtime writes CoreServices_Frame; null until the recording tells.
+    private bool? hasCoreFrames;
 
     internal FrameIndex(SqliteConnection connection)
     {
@@ -77,25 +93,88 @@ internal sealed class FrameIndex : IDisposable
             threads[threadId] = thread = new();
         }
 
-        if (shape.IsStartField < 0)
+        if (shape.TickEvent == TickEvent.Core)
         {
-            if (thread.InTick)
-            {
-                Attribute(sequence, threadId, thread, shape.Bucket);
-            }
-            else if (thread.Ticked || thread.Held.Count < MaxHeldBeforeFirstTick)
-            {
-                thread.Held.Add((sequence, shape.Bucket));
-            }
+            hasCoreFrames = true;
+        }
 
+        if (thread.Undecided is { } undecided)
+        {
+            hasCoreFrames ??= false;
+            thread.Undecided = null;
+            AddManifestBoundary(undecided.Sequence, undecided.Qpc, threadId, thread, undecided.Starts);
+        }
+
+        switch (shape.TickEvent)
+        {
+            case TickEvent.Core:
+                AddBoundary(sequence, profilerEvent.TimestampQpc, threadId, thread,
+                    profilerEvent.Fields[shape.IsStartField].Value is true, Number(profilerEvent.Fields[shape.FrameNumberField].Value));
+                break;
+            case TickEvent.Start or TickEvent.Stop when hasCoreFrames is null:
+                thread.Undecided = (sequence, profilerEvent.TimestampQpc, shape.TickEvent == TickEvent.Start);
+                break;
+            case TickEvent.Start or TickEvent.Stop:
+                AddManifestBoundary(sequence, profilerEvent.TimestampQpc, threadId, thread, shape.TickEvent == TickEvent.Start);
+                break;
+            case TickEvent.Drew:
+                thread.DrewNothing = profilerEvent.Fields is [{ Value: false }];
+                AddEvent(sequence, threadId, thread, shape.Bucket);
+                break;
+            default:
+                AddEvent(sequence, threadId, thread, shape.Bucket);
+                break;
+        }
+    }
+
+    // An event that isn't a tick's start or stop: it joins the tick in progress, or waits for the thread's next one.
+    private void AddEvent(long sequence, int threadId, ThreadState thread, string bucket)
+    {
+        if (thread.InTick)
+        {
+            Attribute(sequence, threadId, thread, bucket);
+        }
+        else if (thread.Ticked || thread.Held.Count < MaxHeldBeforeFirstTick)
+        {
+            thread.Held.Add((sequence, bucket));
+        }
+    }
+
+    // Frame/Start or Frame/Stop: the tick's start or stop, unless CoreServices_Frame gives it.
+    private void AddManifestBoundary(long sequence, long qpc, int threadId, ThreadState thread, bool starts)
+    {
+        if (hasCoreFrames is true)
+        {
+            AddEvent(sequence, threadId, thread, Other);
             return;
         }
 
-        var starts = profilerEvent.Fields[shape.IsStartField].Value is true;
+        if (starts && thread.InTick)
+        {
+            // The stop of the tick in progress was lost.
+            CountTick();
+        }
+
+        AddBoundary(sequence, qpc, threadId, thread, starts, thread.NextNumber);
+        if (!starts)
+        {
+            CountTick();
+        }
+
+        // A tick whose Frame event is missing counts as drawn.
+        void CountTick()
+        {
+            thread.NextNumber += thread.DrewNothing ? 0 : 1;
+            thread.DrewNothing = false;
+        }
+    }
+
+    private void AddBoundary(long sequence, long qpc, int threadId, ThreadState thread, bool starts, long number)
+    {
         if (starts || !thread.InTick)
         {
-            thread.Number = Number(profilerEvent.Fields[shape.FrameNumberField].Value);
-            thread.Current = InsertTick(threadId, thread.Number, starts ? profilerEvent.TimestampQpc : null);
+            thread.Number = number;
+            thread.Current = InsertTick(threadId, number, starts ? qpc : null);
             foreach (var (heldSequence, bucket) in thread.Held)
             {
                 Attribute(heldSequence, threadId, thread, bucket);
@@ -104,13 +183,13 @@ internal sealed class FrameIndex : IDisposable
             thread.Held.Clear();
         }
 
-        var tick = Attribute(sequence, threadId, thread, shape.Bucket);
+        var tick = Attribute(sequence, threadId, thread, Other);
         thread.Ticked = true;
         thread.InTick = starts;
         if (!starts)
         {
             endTick.Parameters["$id"].Value = tick.Id;
-            endTick.Parameters["$qpc"].Value = profilerEvent.TimestampQpc;
+            endTick.Parameters["$qpc"].Value = qpc;
             endTick.ExecuteNonQuery();
             thread.Current = null;
         }
@@ -132,6 +211,10 @@ internal sealed class FrameIndex : IDisposable
             }
 
             thread.Held.RemoveAll(held => held.Sequence < cutoff);
+            if (thread.Undecided?.Sequence < cutoff)
+            {
+                thread.Undecided = null;
+            }
         }
     }
 
@@ -147,7 +230,7 @@ internal sealed class FrameIndex : IDisposable
         _ when eventName.StartsWith("CompPeer", StringComparison.Ordinal) || eventName.StartsWith("CompNode", StringComparison.Ordinal) ||
             eventName.StartsWith("WucVisual", StringComparison.Ordinal) || eventName.StartsWith("DCompSurface", StringComparison.Ordinal)
             => "Composition",
-        _ => "Other"
+        _ => Other
     };
 
     // FrameNumber is written as a UInt32.
@@ -165,10 +248,17 @@ internal sealed class FrameIndex : IDisposable
             // A marker provider's fields and event names mean what its app makes them mean, so its events only join
             // the tick they are in, as other work.
             var marker = profilerEvent.Provider == XamlProvider.Marker;
-            var names = marker ? [] : profilerEvent.Fields.Select(field => field.Name).ToArray();
-            var isFrame = profilerEvent.Name == "CoreServices_Frame";
-            shape = new(isFrame ? Array.IndexOf(names, "FrameNumber") : -1, isFrame ? Array.IndexOf(names, "IsStart") : -1,
-                marker ? "Other" : BucketOf(profilerEvent.Name));
+            var names = profilerEvent.Fields.Select(field => field.Name).ToArray();
+            var tickEvent = profilerEvent.Provider != XamlProvider.Xaml ? TickEvent.None : profilerEvent.Name switch
+            {
+                "CoreServices_Frame" when names.Contains("IsStart") => TickEvent.Core,
+                "Frame/Start" => TickEvent.Start,
+                "Frame" => TickEvent.Drew,
+                "Frame/Stop" => TickEvent.Stop,
+                _ => TickEvent.None,
+            };
+            shape = new(tickEvent, Array.IndexOf(names, "FrameNumber"), Array.IndexOf(names, "IsStart"),
+                marker ? Other : BucketOf(profilerEvent.Name));
             shapes[typeId] = shape;
         }
 

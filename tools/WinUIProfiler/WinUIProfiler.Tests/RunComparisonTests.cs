@@ -51,6 +51,11 @@ internal static class RunComparisonTests
             Check(ticks.Warnings.Any(warning => warning.Contains("between-run variation is unknown")) &&
                 ticks.MedianChangeMilliseconds == -5,
                 "One recording per side still shows an observed difference, not fabricated between-run confidence.");
+            var older = WriteRecording(directory, "older-runtime", 2, [10, 20], [1, 3], coreFrames: false);
+            foreach (var scope in new[] { ComparisonScope.Region, ComparisonScope.Tick })
+                Check(RunComparison.Compare([Select(before1, scope)], [Select(older, scope)]) is
+                    { MedianChangeMilliseconds: 0, MedianChangeRecordedEvents: 1 },
+                    $"A {scope} of a runtime without CoreServices_Frame must compare like others; it has one more event, Frame.");
 
             var single = Invoke(["compare-runs", before1.Path, after1.Path, "--before-region", Ids(before1.Regions),
                 "--after-region", Ids(after1.Regions), "--json"], 0);
@@ -201,7 +206,7 @@ internal static class RunComparisonTests
         new(recording.Path, scope, scope == ComparisonScope.Region ? recording.Regions : recording.Ticks);
 
     private static Recording WriteRecording(string directory, string name, int prefixTicks, int[] durations, int[] work,
-        int? lost = 0, long? dropped = 0)
+        int? lost = 0, long? dropped = 0, bool coreFrames = true)
     {
         var path = Path.Combine(directory, name + ".sqlite");
         var regions = new List<long>();
@@ -210,10 +215,20 @@ internal static class RunComparisonTests
         long sequence = 0;
         void Store(long time, string eventName, EventField[]? fields = null, int thread = 7, XamlProvider provider = XamlProvider.Xaml) =>
             writer.Process(++sequence, new(time, time, 42, thread, provider, true, eventName, 0, fields ?? []));
+        void Frame(long time, int number, bool starts)
+        {
+            if (coreFrames)
+            {
+                Store(time, "CoreServices_Frame", [new("FrameNumber", (uint)number), new("IsStart", starts)]);
+                return;
+            }
+            if (!starts) Store(time, "Frame", [new("Value", true)]);
+            Store(time, starts ? "Frame/Start" : "Frame/Stop");
+        }
         for (var index = 0; index < prefixTicks; index++)
         {
-            Store(index * 2 + 1, "CoreServices_Frame", [new("FrameNumber", (uint)index), new("IsStart", true)]);
-            Store(index * 2 + 2, "CoreServices_Frame", [new("FrameNumber", (uint)index), new("IsStart", false)]);
+            Frame(index * 2 + 1, index, starts: true);
+            Frame(index * 2 + 2, index, starts: false);
         }
         for (var index = 0; index < durations.Length; index++)
         {
@@ -223,13 +238,13 @@ internal static class RunComparisonTests
             Store(start, "FrameNavigating");
             Store(start + 1, "OtherThread", thread: 70);
             Store(start + 1, "KernelObservation", provider: XamlProvider.KernelImage);
-            Store(start + 2, "CoreServices_Frame", [new("FrameNumber", (uint)(prefixTicks + index)), new("IsStart", true)]);
+            Frame(start + 2, prefixTicks + index, starts: true);
             ticks.Add(prefixTicks + index + 1);
             for (var item = 0; item < work[index]; item++)
                 Store(start + 3, "ElementEnteredTree", [new("ElementId", (long)(1000 * prefixTicks + item + 1))]);
             Store(start + 3, "CompNodeTest");
             Store(start + durations[index] - 1, "FrameNavigated");
-            Store(start + durations[index], "CoreServices_Frame", [new("FrameNumber", (uint)(prefixTicks + index)), new("IsStart", false)]);
+            Frame(start + durations[index], prefixTicks + index, starts: false);
         }
         Store(1000, "OutsideAfter");
         writer.Close("Test", lost, dropped);

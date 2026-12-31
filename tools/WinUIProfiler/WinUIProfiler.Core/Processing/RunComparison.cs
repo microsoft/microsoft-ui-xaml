@@ -156,10 +156,17 @@ public static class RunComparison
         var stop = false;
         // Frames can retain StartQpc after trimming removes its event. Check the actual indexed endpoints,
         // not CompleteFromQpc: delayed kernel events can make that timestamp earlier than the retained tick.
-        SessionFile.ReadFrameEvents(path, tick.FrameId, null, "CoreServices_Frame", 0, -1, (item, _, _) =>
+        // They are CoreServices_Frame, or Frame/Start and Frame/Stop from runtimes without it.
+        SessionFile.ReadFrameEvents(path, tick.FrameId, null, "Frame", 0, -1, (item, _, _) =>
         {
-            if (item.Provider != XamlProvider.Xaml || item.Name != "CoreServices_Frame") return;
-            var isStart = item.Fields.FirstOrDefault(field => field.Name == "IsStart").Value;
+            if (item.Provider != XamlProvider.Xaml) return;
+            var isStart = item.Name switch
+            {
+                "CoreServices_Frame" => item.Fields.FirstOrDefault(field => field.Name == "IsStart").Value as bool?,
+                "Frame/Start" => true,
+                "Frame/Stop" => false,
+                _ => null
+            };
             start |= isStart is true && item.RelativeMilliseconds == tick.StartMilliseconds;
             stop |= isStart is false && item.RelativeMilliseconds == tick.EndMilliseconds;
         }, token);

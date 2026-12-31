@@ -341,6 +341,9 @@ internal static class SessionSchema
             FROM EventTypes t
             WHERE (t.Provider = 'Xaml' AND t.Name IN ('CoreServices_Frame', 'Layout/Start', 'Layout/Stop', 'CreateGraphicsDevice/Start',
                     'CreateGraphicsDevice/Stop', 'FrameNavigating', 'FrameNavigated', 'PerfXamlEvent'))
+                -- Runtimes that don't write CoreServices_Frame start and stop a tick with these (see FrameIndex).
+                OR (t.Provider = 'Xaml' AND t.Name IN ('Frame/Start', 'Frame/Stop') AND NOT EXISTS (
+                    SELECT 1 FROM EventTypes c WHERE c.Provider = 'Xaml' AND c.Name = 'CoreServices_Frame'))
                 OR t.Provider = 'Win32k'),
         -- Those events, with the fields the rules use. A Win32k focus event's second value is the thread that got focus.
         Ev AS MATERIALIZED (
@@ -355,10 +358,12 @@ internal static class SessionSchema
         -- Starts and stops of ticks, UpdateLayout passes and graphics device creations.
         Marks AS MATERIALIZED (
             SELECT Seq, ThreadId, Ms, FrameNumber,
-                CASE WHEN Name = 'CoreServices_Frame' THEN 'Frame' WHEN Name GLOB 'Layout/*' THEN 'UpdateLayout' ELSE 'CreateGraphicsDevice' END AS Type,
+                CASE WHEN Name IN ('CoreServices_Frame', 'Frame/Start', 'Frame/Stop') THEN 'Frame' WHEN Name GLOB 'Layout/*' THEN 'UpdateLayout'
+                    ELSE 'CreateGraphicsDevice' END AS Type,
                 CASE WHEN Name = 'CoreServices_Frame' THEN COALESCE(IsStart, 0) = 1 ELSE Name GLOB '*/Start' END AS Starts
             FROM Ev
-            WHERE Provider = 'Xaml' AND Name IN ('CoreServices_Frame', 'Layout/Start', 'Layout/Stop', 'CreateGraphicsDevice/Start', 'CreateGraphicsDevice/Stop')),
+            WHERE Provider = 'Xaml' AND Name IN ('CoreServices_Frame', 'Frame/Start', 'Frame/Stop', 'Layout/Start', 'Layout/Stop',
+                'CreateGraphicsDevice/Start', 'CreateGraphicsDevice/Stop')),
         -- A stop ends the first start after the previous stop of its kind on its thread. Later starts before the stop are
         -- ignored (one is already open), and so is a stop without a start.
         MarkGroups AS (
@@ -447,7 +452,9 @@ internal static class SessionSchema
             FROM Regions r WHERE r.CloseSeq IS NOT NULL
             UNION ALL
             -- A tick is interesting when a region was open at its start, or a region opened during it (unless at a held focus).
-            SELECT 'Frame', 'Frame', s.ThreadId, s.StartSeq, s.StopSeq, s.StartMs, s.StopMs, s.FrameNumber, NULL
+            -- Frame/Start has no frame number; the tick has it.
+            SELECT 'Frame', 'Frame', s.ThreadId, s.StartSeq, s.StopSeq, s.StartMs, s.StopMs, COALESCE(s.FrameNumber,
+                (SELECT f.FrameNumber FROM FrameEvents e JOIN Frames f ON f.FrameId = e.FrameId WHERE e.Seq = s.StartSeq)), NULL
             FROM Spans s WHERE s.Type = 'Frame' AND EXISTS (
                 SELECT 1 FROM Regions r WHERE r.ThreadId = s.ThreadId AND r.CloseSeq = s.StopSeq
                     AND (r.OpenSeq < s.StartSeq OR r.HeldSeq IS NULL))

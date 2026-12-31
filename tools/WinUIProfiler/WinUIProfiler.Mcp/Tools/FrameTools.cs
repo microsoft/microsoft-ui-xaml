@@ -19,7 +19,8 @@ namespace WinUIProfiler.Mcp.Tools;
 internal static class FrameTools
 {
     internal const string NoTicks = "No UI thread ticked while the session was recorded. Ticks come from " +
-        "Microsoft-Windows-XAML's CoreServices_Frame events, which a UI thread writes when each tick starts and ends.";
+        "Microsoft-Windows-XAML's CoreServices_Frame events (Frame/Start and Frame/Stop before Windows App SDK 2.0), " +
+        "which a UI thread writes when each tick starts and ends.";
 
     internal const string NoRegions = "The session has no regions of interest or interesting rows: it recorded no " +
         "navigation, PerfXamlEvent operation (such as a flyout or a dialog opening), window focus change or graphics " +
