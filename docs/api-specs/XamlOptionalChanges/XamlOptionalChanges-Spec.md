@@ -251,6 +251,7 @@ descriptions evolve.
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
 | `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
+| `ReuseContainersOnItemsSourceChange` | 65460597 | `ListView` and `GridView` reuse their item containers when `ItemsSource` is replaced. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -363,6 +364,35 @@ own `Grid`.
 
 `IconNoGridOptimization` makes the same change for `FontIcon` and `BitmapIcon`
 only. It does not affect `SymbolIcon`.
+
+### ReuseContainersOnItemsSourceChange
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.ReuseContainersOnItemsSourceChange);
+```
+
+By default, setting a new `ItemsSource` on a `ListView` or `GridView` discards
+every item container, and the new items get new containers. With this change
+enabled, the containers of the old items are recycled and kept, and the new
+items reuse them, as they do after a `Reset` of the same collection. This saves
+creating a container and its template for each realized item.
+
+The change applies when the items panel is `ItemsStackPanel` or
+`ItemsWrapGrid`, the new `ItemsSource` is not null, no popup or flyout is open,
+and neither the old nor the new items are grouped. Otherwise the containers are
+discarded as before. The container that has focus is not reused, so focus moves
+as it did before. The list still scrolls to the top and clears its selection.
+
+Apps can observe these differences for a reused container: it stays in the
+tree, so it doesn't raise `Unloaded` and `Loaded` and doesn't run the
+transitions of a container that enters the tree; `GetContainerForItemOverride`
+is not called for it; `ChoosingItemContainer` suggests it in
+`args.ItemContainer` instead of null; and code that kept a reference to it sees
+it show a new item. Containers that the new items don't need stay in the
+list's recycle queue.
 
 ## XamlOptionalChanges class
 

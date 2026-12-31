@@ -56,6 +56,7 @@ ModernCollectionBasePanel::ModernCollectionBasePanel()
     , m_inCollectionChange(false)
     , m_layoutInProgress(false)
     , m_refreshPendingLayout(true)
+    , m_keepRecycledContainersOnRefresh(false)
 {
     #ifdef DBG
     m_debugIsInTemporaryInvalidState = FALSE;

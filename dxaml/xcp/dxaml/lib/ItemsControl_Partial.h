@@ -353,6 +353,10 @@ namespace DirectUI
         _Check_return_ HRESULT ClearContainers(
             _In_ BOOLEAN bHostIsReplaced);
 
+        _Check_return_ HRESULT CanReuseContainersForNewItemsSource(
+            _In_opt_ IInspectable* pNewValue,
+            _Out_ bool* pCanReuse);
+
         _Check_return_ HRESULT AddContainers();
 
         _Check_return_ HRESULT AddContainerForPosition(
@@ -598,5 +602,8 @@ namespace DirectUI
 
         // Are we in grouping mode?
         BOOLEAN m_isGrouping;
+
+        // Set while OnItemsSourceChanged clears the containers of the old items when the new items can reuse them.
+        bool m_keepRecycledContainersForNewItemsSource = false;
     };
 }

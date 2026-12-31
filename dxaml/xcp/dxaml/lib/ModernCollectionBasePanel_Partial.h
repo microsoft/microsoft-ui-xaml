@@ -218,6 +218,11 @@ namespace DirectUI
         // Recycle all headers and containers, then empty all caches and queues and invalidate Measure.
         _Check_return_ HRESULT RefreshImpl();
 
+        // Like Refresh, but the recycled containers stay in the recycle queue and in the tree, so the next items reuse
+        // them as they would after a Reset. The container that holds focus is not kept. ItemsControl uses this when
+        // ItemsSource is replaced (XamlChangeId::ReuseContainersOnItemsSourceChange).
+        _Check_return_ HRESULT RefreshKeepingRecycledContainers();
+
         // responds to a collection change on the itemssource before others look at it
         _Check_return_ HRESULT NotifyOfItemsChangingImpl(
             _In_ wfc::IVectorChangedEventArgs* e);
@@ -1287,6 +1292,16 @@ namespace DirectUI
         // layout is in progress
         bool m_layoutInProgress : 1;
         bool m_refreshPendingLayout : 1;
+        // see RefreshKeepingRecycledContainers
+        bool m_keepRecycledContainersOnRefresh : 1;
+        // Counts refreshes, so a refresh can tell whether another one ran inside it.
+        UINT32 m_refreshGeneration = 0;
+
+        // Removes every child that is not waiting in the recycle queue (see RefreshKeepingRecycledContainers).
+        _Check_return_ HRESULT RemoveChildrenNotInRecycleQueue(_In_ wfc::IVector<xaml::UIElement*>* pChildren);
+
+        // Gets the child that is or contains the focused element, if any.
+        _Check_return_ HRESULT GetChildContainingFocus(_Out_ ctl::ComPtr<xaml::IUIElement>* pspChild);
 
     // Interactions
     public:
