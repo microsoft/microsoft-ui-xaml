@@ -17,6 +17,8 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
         static Microsoft::UI::Xaml::DependencyProperty^ m_CustomAttachedIntProperty;
         static Microsoft::UI::Xaml::DependencyProperty^ m_CustomAttachedBrushProperty;
         static Microsoft::UI::Xaml::DependencyProperty^ m_CustomAttachedBrushCollectionProperty;
+        static Microsoft::UI::Xaml::DependencyProperty^ m_CustomAttachedGuidProperty;
+        static Microsoft::UI::Xaml::DependencyProperty^ m_CustomAttachedNullableGuidProperty;
 
     public:
         static property Microsoft::UI::Xaml::DependencyProperty^ CustomAttachedProperty
@@ -73,6 +75,34 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
         static Microsoft::UI::Xaml::Media::BrushCollection^ GetCustomAttachedBrushCollection(Microsoft::UI::Xaml::Controls::Control^ target)
         {
             return safe_cast<Microsoft::UI::Xaml::Media::BrushCollection^>(target->GetValue(CustomAttachedBrushCollectionProperty));
+        }
+
+        static property Microsoft::UI::Xaml::DependencyProperty^ CustomAttachedGuidProperty
+        {
+            Microsoft::UI::Xaml::DependencyProperty^ get() { return m_CustomAttachedGuidProperty; }
+        }
+
+        static void SetCustomAttachedGuid(Microsoft::UI::Xaml::Controls::Control^ target, Platform::Guid value)
+        {
+            target->SetValue(CustomAttachedGuidProperty, value);
+        }
+        static Platform::Guid GetCustomAttachedGuid(Microsoft::UI::Xaml::Controls::Control^ target)
+        {
+            return safe_cast<Platform::Guid>(target->GetValue(CustomAttachedGuidProperty));
+        }
+
+        static property Microsoft::UI::Xaml::DependencyProperty^ CustomAttachedNullableGuidProperty
+        {
+            Microsoft::UI::Xaml::DependencyProperty^ get() { return m_CustomAttachedNullableGuidProperty; }
+        }
+
+        static void SetCustomAttachedNullableGuid(Microsoft::UI::Xaml::Controls::Control^ target, Platform::IBox<Platform::Guid>^ value)
+        {
+            target->SetValue(CustomAttachedNullableGuidProperty, value);
+        }
+        static Platform::IBox<Platform::Guid>^ GetCustomAttachedNullableGuid(Microsoft::UI::Xaml::Controls::Control^ target)
+        {
+            return safe_cast<Platform::IBox<Platform::Guid>^>(target->GetValue(CustomAttachedNullableGuidProperty));
         }
     };
 } } } }

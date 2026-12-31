@@ -13,6 +13,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)TreeViewCoverageTestPage.xaml.cs">
       <DependentUpon>TreeViewCoverageTestPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)TreeViewExternalDropTestPage.xaml.cs">
+      <DependentUpon>TreeViewExternalDropTestPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)TreeViewItemsSourceTestPage.xaml.cs">
       <DependentUpon>TreeViewItemsSourceTestPage.xaml</DependentUpon>
     </Compile>
@@ -38,6 +41,10 @@
   </ItemGroup>
   <ItemGroup>
     <Page Include="$(MSBuildThisFileDirectory)TreeViewCoverageTestPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)TreeViewExternalDropTestPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
