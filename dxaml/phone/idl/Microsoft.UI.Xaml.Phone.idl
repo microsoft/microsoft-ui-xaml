@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -490,9 +491,21 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
     runtimeclass LoopingSelectorItem
         : Microsoft.UI.Xaml.Controls.ContentControl
     {
+    
+    #ifdef MUX_PRERELEASE
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorItemFactoryFeature_ExperimentalApi")]
+        {
+            [method_name("CreateInstance")] LoopingSelectorItem();
+        }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

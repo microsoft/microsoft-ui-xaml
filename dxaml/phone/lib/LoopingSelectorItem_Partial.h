@@ -65,10 +65,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         _Check_return_ HRESULT OnPointerExitedImpl(_In_ xaml_input::IPointerRoutedEventArgs* e) override;
         _Check_return_ HRESULT OnPointerCaptureLostImpl(_In_ xaml_input::IPointerRoutedEventArgs* e) override;
 
-    private:
+    protected:
         ~LoopingSelectorItem() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         _Check_return_ HRESULT GoToState(_In_ State newState, _In_ BOOLEAN useTransitions);
 
@@ -87,5 +89,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         // keep track with an internal boolean.
         BOOLEAN _hasPeerBeenCreated;
     };
+
+    ActivatableClassWithFactory(LoopingSelectorItem, LoopingSelectorItemFactory);
 
 } } } } } XAML_ABI_NAMESPACE_END
