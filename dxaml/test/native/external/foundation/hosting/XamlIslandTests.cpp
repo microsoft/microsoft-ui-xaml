@@ -6320,6 +6320,51 @@ void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()
     VERIFY_ARE_EQUAL(startResult, HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
 }
 
+void XamlIslandTests::DeviceLostDuringDesktopAppStartup()
+{
+    bool frameRan = false;
+    bool exited = false;
+
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^) {
+                auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+                VERIFY_IS_NOT_NULL(hooks.Get());
+
+                // Rendering shows that the frame got past recovering the lost device. Without content, it's only raised
+                // with this hook.
+                hooks->SetCanTickWithNoContent(true);
+                auto renderingToken = CompositionTarget::Rendering::add(
+                    ref new ::Windows::Foundation::EventHandler<Platform::Object^>(
+                        [&](Platform::Object^, Platform::Object^) { frameRan = true; }));
+
+                LOG_OUTPUT(L"Lose the device and run a frame while Xaml doesn't have an Application yet.");
+                VERIFY_SUCCEEDED(hooks->SimulateDeviceLost());
+                const ULONGLONG start = ::GetTickCount64();
+                while (!frameRan && ::GetTickCount64() - start < 10000)
+                {
+                    ::MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
+                    DrainMessageQueue();
+                }
+
+                CompositionTarget::Rendering::remove(renderingToken);
+                hooks->SetCanTickWithNoContent(false);
+
+                LOG_OUTPUT(L"The app should still start and exit normally.");
+                ref new Application();
+                Application::Current->Exit();
+            }));
+
+        exited = true;
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_TRUE(frameRan);
+    VERIFY_IS_TRUE(exited);
+}
+
 void XamlIslandTests::EffectiveViewportChangedInWindowedPopup()
 {
     XamlIslandTestHelper testHelper(this);

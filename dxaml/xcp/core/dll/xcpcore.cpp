@@ -8958,7 +8958,12 @@ _Check_return_ HRESULT CCoreServices::CleanupDeviceRelatedResources(_In_ bool cl
     // Cleanup all the dictionaries on core.
     if (m_pDeploymentTree != nullptr)
     {
-        m_pDeploymentTree->GetApplicationObjectForResourceLookup()->CleanupDeviceRelatedResourcesRecursive(cleanupDComp);
+        // This is null early in startup, when a frame can already find the device lost.
+        CApplication* application = m_pDeploymentTree->GetApplicationObjectForResourceLookup();
+        if (application != nullptr)
+        {
+            application->CleanupDeviceRelatedResourcesRecursive(cleanupDComp);
+        }
     }
     if (m_pThemeResources != nullptr)
     {
