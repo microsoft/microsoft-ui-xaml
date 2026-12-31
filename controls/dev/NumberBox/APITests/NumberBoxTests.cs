@@ -4,7 +4,9 @@
 using Common;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using MUXControlsTestApp;
@@ -86,6 +88,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual(TextAlignment.Right, textBox.TextAlignment, "The TextAlignment should have been updated to Right.");
             });
+        }
+
+        [TestMethod]
+        [Description("Verifies that a new template shows the header, and also a header that is set later.")]
+        public void VerifyNewTemplateShowsHeader()
+        {
+            var numberBox = SetupNumberBox();
+
+            Verify.AreEqual("Amount", GetHeaderAfter(numberBox, n => n.Header = "Amount"), "The default template should show the header.");
+            Verify.AreEqual("Amount", GetHeaderAfter(numberBox, n => n.Template = LoadTemplate(hasHeaderPresenter: true)), "The new template should show the header.");
+            Verify.AreEqual("Price", GetHeaderAfter(numberBox, n => n.Header = "Price"), "The new template should show a header that is set later.");
+            Verify.AreEqual("", GetHeaderAfter(numberBox, n => n.Header = null), "The new template should hide the header when it's taken away.");
+        }
+
+        [TestMethod]
+        [Description("Verifies that a header that is an element moves to the new template, also after a template that has no place for it.")]
+        public void VerifyNewTemplateShowsHeaderElement()
+        {
+            var numberBox = SetupNumberBox();
+
+            Verify.AreEqual("Amount", GetHeaderAfter(numberBox, n => n.Header = new TextBlock { Text = "Amount" }), "The default template should show the header.");
+            Verify.AreEqual("Amount", GetHeaderAfter(numberBox, n => n.Template = LoadTemplate(hasHeaderPresenter: true)), "The new template should show the header.");
+            Verify.AreEqual("", GetHeaderAfter(numberBox, n => n.Template = LoadTemplate(hasHeaderPresenter: false)), "This template has no place for the header.");
+            Verify.AreEqual("Amount", GetHeaderAfter(numberBox, n => n.Template = LoadTemplate(hasHeaderPresenter: true)), "The header should be back with the next template.");
         }
 
         [TestMethod]
@@ -217,6 +243,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(value, FrameworkElementAutomationPeer.CreatePeerForElement(textBox).GetName());
             }
+        }
+
+        // Makes the change and returns the text of the header that the NumberBox shows after it, or "" if it shows none.
+        private static string GetHeaderAfter(NumberBox numberBox, Action<NumberBox> change)
+        {
+            string header = "";
+
+            RunOnUIThread.Execute(() => change(numberBox));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var presenter = TestUtilities.FindDescendents<ContentPresenter>(numberBox)
+                    .FirstOrDefault(e => e.Name == "HeaderContentPresenter" && e.Visibility == Visibility.Visible);
+                var textBlock = presenter == null ? null : TestUtilities.FindDescendents<TextBlock>(presenter).FirstOrDefault();
+                if (textBlock != null && textBlock.ActualHeight > 0)
+                {
+                    header = textBlock.Text;
+                }
+            });
+
+            return header;
+        }
+
+        // Its header presenter is hidden at first, like the one of the default template.
+        private static ControlTemplate LoadTemplate(bool hasHeaderPresenter)
+        {
+            return (ControlTemplate)XamlReader.Load(
+                @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                   xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                   xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                   TargetType='controls:NumberBox'>
+                    <StackPanel>" +
+                      (hasHeaderPresenter ? "<ContentPresenter x:Name='HeaderContentPresenter' Content='{TemplateBinding Header}' Visibility='Collapsed'/>" : "") +
+                      @"<TextBox x:Name='InputBox'/>
+                    </StackPanel>
+                  </ControlTemplate>");
         }
 
         private NumberBox SetupNumberBox()

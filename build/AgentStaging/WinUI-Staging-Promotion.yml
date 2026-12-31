@@ -2,7 +2,8 @@
 # Licensed under the MIT License.
 
 # WinUI-Staging-Promotion (WI-49): daily 08:00 IST (02:30 UTC) cut of promote/<ts> from the newest promotable LKG and a
-# promotion PR to main. Skipped while the previous promotion PR is open (decided by the command).
+# promotion PR to main. Skipped while the previous promotion PR is open (decided by the command). The cut pushes
+# promote/<ts> (the LKG with main merged in) with the Gatekeeper token, so it needs full history.
 
 trigger: none
 pr: none
@@ -39,5 +40,15 @@ jobs:
       scripts:
       - displayName: 'agentstaging promotion-cut'
         script: |
-          python -m agentstaging --store "$(AgentStagingStore)" promotion-cut
-          exit $LASTEXITCODE
+          # promote/<ts> is pushed with GATEKEEPER_TOKEN (the Gatekeeper App, else the GitHub service connection's
+          # credential), as revert-execute does: the identity that created it before.
+          $publicUrl = 'https://github.com/microsoft/microsoft-ui-xaml.git'
+          git remote set-url origin "https://x-access-token:$($env:GATEKEEPER_TOKEN)@github.com/microsoft/microsoft-ui-xaml.git"
+          try {
+            python -m agentstaging --store "$(AgentStagingStore)" promotion-cut
+            $code = $LASTEXITCODE
+          }
+          finally {
+            git remote set-url origin $publicUrl
+          }
+          exit $code

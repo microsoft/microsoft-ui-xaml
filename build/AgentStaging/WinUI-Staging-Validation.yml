@@ -263,7 +263,8 @@ extends:
             value: 'x64fre'
         steps:
         - checkout: self
-          fetchDepth: 1
+          # Full history: validation-finish merges the green head into main (git merge-tree) to tell a sync-only LKG.
+          fetchDepth: 0
           submodules: false
           persistCredentials: true
 

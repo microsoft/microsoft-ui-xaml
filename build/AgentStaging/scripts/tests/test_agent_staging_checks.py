@@ -84,6 +84,13 @@ class PipelineOwnersTests(unittest.TestCase):
         o["failurePolicy"]["createAdoTaskOnFailure"] = "no"
         self.assertTrue(any("createAdoTaskOnFailure" in e for e in checks.validate_pipeline_owners(o)))
 
+    def test_promotion_required_checks_must_be_distinct_non_empty_names(self):
+        self.assertIn("license/cla", OWNERS["promotionRequiredChecks"])
+        for bad in (None, [], ["license/cla", ""], ["a", "a"], "license/cla"):
+            o = copy.deepcopy(OWNERS)
+            o["promotionRequiredChecks"] = bad
+            self.assertTrue(any("promotionRequiredChecks" in e for e in checks.validate_pipeline_owners(o)), bad)
+
 
 class BvtManifestTests(unittest.TestCase):
     def test_checked_in_manifest_is_valid(self):
