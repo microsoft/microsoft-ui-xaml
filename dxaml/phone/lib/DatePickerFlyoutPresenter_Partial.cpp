@@ -1247,7 +1247,7 @@ DatePickerFlyoutPresenter::GetYearFormatter(
 
         _tpPrimaryYearFormatter.Clear();
 
-        IFC(CreateNewFormatter(_yearFormat.Get(), strCalendarIdentifier, &spFormatter));
+        IFC(CreateNewFormatterOrDefault(_yearFormat.Get(), wrl_wrappers::HStringReference(L"year.full").Get(), strCalendarIdentifier, &spFormatter));
         IFC(SetPtrValue(_tpPrimaryYearFormatter, spFormatter.Get()));
 
         IFC(_strYearCalendarIdentifier.Set(strCalendarIdentifier));
@@ -1280,7 +1280,7 @@ DatePickerFlyoutPresenter::GetMonthFormatter(
 
         _tpPrimaryMonthFormatter.Clear();
 
-        IFC(CreateNewFormatter(_monthFormat.Get(), strCalendarIdentifier, &spFormatter));
+        IFC(CreateNewFormatterOrDefault(_monthFormat.Get(), wrl_wrappers::HStringReference(L"{month.full}").Get(), strCalendarIdentifier, &spFormatter));
         IFC(SetPtrValue(_tpPrimaryMonthFormatter, spFormatter.Get()));
 
         IFC(_strMonthCalendarIdentifier.Set(strCalendarIdentifier));
@@ -1313,7 +1313,7 @@ DatePickerFlyoutPresenter::GetDayFormatter(
 
         _tpPrimaryDayFormatter.Clear();
 
-        IFC(CreateNewFormatter(_dayFormat.Get(), strCalendarIdentifier, &spFormatter));
+        IFC(CreateNewFormatterOrDefault(_dayFormat.Get(), wrl_wrappers::HStringReference(L"day").Get(), strCalendarIdentifier, &spFormatter));
         IFC(SetPtrValue(_tpPrimaryDayFormatter, spFormatter.Get()));
         IFC(_strDayCalendarIdentifier.Set(strCalendarIdentifier));
     }
@@ -1367,6 +1367,26 @@ DatePickerFlyoutPresenter::CreateNewFormatter(
     *ppDateTimeFormatter = spFormatter.Detach();
 
 Cleanup:
+    RRETURN(hr);
+}
+
+// A DatePickerFlyout format is not validated, and a DatePicker can hold an unusable one that it has not
+// displayed. Use the default format so that opening the picker does not fail.
+_Check_return_
+HRESULT
+DatePickerFlyoutPresenter::CreateNewFormatterOrDefault(
+    _In_ HSTRING strFormat,
+    _In_ HSTRING strDefaultFormat,
+    _In_ HSTRING strCalendarIdentifier,
+    _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter)
+{
+    HRESULT hr = CreateNewFormatter(strFormat, strCalendarIdentifier, ppDateTimeFormatter);
+
+    if (hr == E_INVALIDARG)
+    {
+        hr = CreateNewFormatter(strDefaultFormat, strCalendarIdentifier, ppDateTimeFormatter);
+    }
+
     RRETURN(hr);
 }
 

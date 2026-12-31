@@ -95,6 +95,7 @@ namespace DirectUI
             _Check_return_ HRESULT GetCachedFormatter(
                 _In_ HSTRING strFormat,
                 _In_ HSTRING strCalendarIdentifier,
+                _In_opt_ HSTRING strDefaultFormat,
                 _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
                 _Inout_opt_ wrl_wrappers::HString* pstrCachedFormat,
                 _Inout_ wrl_wrappers::HString& strCachedCalendarIdentifier,
@@ -393,5 +394,10 @@ namespace DirectUI
 
             bool m_isPropagatingDate{ false };
             bool m_flyoutButtonContentUpdated{ false };
+
+            // The format property whose new value is being applied. Its formatter does not fall back to the default.
+            KnownPropertyIndex m_strictFormatProperty{ KnownPropertyIndex::UnknownType_UnknownProperty };
+            // The string property being restored after a failed change, so that the restore is not reverted again.
+            KnownPropertyIndex m_restoringProperty{ KnownPropertyIndex::UnknownType_UnknownProperty };
     };
 }

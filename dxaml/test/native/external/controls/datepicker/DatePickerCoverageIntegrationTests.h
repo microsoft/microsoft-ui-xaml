@@ -41,6 +41,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"An invalid CalendarIdentifier or Day/Month/YearFormat fails and the property keeps its last valid value.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyUnusableFormatsShowDefaultFormats)
+            TEST_METHOD_PROPERTY(L"Description", L"Unusable Day/Month/YearFormat set without a SelectedDate open and then display with the default formats, also on a DatePickerFlyout; valid formats still apply.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyUnusableFormatsKeepOneWayBindings)
+            TEST_METHOD_PROPERTY(L"Description", L"Without a SelectedDate, a OneWay Binding on Day/Month/YearFormat survives an unusable source value, the picker opens, and the next valid value applies.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyUnusableFormatsSetBeforeTemplateDoNotFailThePicker)
+            TEST_METHOD_PROPERTY(L"Description", L"Unusable formats set before the template is applied show the default formats, and rejecting another one restores the old value without recursing.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyFlyoutButtonOnlyTemplateAndRetemplating)
             TEST_METHOD_PROPERTY(L"Description", L"A template with only a FlyoutButton shows the short date as the button content; replacing the template detaches the old parts.")
         END_TEST_METHOD()

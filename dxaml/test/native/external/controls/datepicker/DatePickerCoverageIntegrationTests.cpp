@@ -11,6 +11,8 @@
 #include <TestCleanupWrapper.h>
 #include <TreeHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <ControlHelper.h>
+#include <DateTimePickerHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -106,11 +108,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(minute, calendar->Minute);
         }
 
+        Platform::String^ FormatDate(const wchar_t* format, wf::DateTime date)
+        {
+            auto formatter = ref new wg::DateTimeFormatting::DateTimeFormatter(ref new Platform::String(format));
+            formatter = ref new wg::DateTimeFormatting::DateTimeFormatter(ref new Platform::String(format), formatter->Languages, formatter->GeographicRegion, wg::CalendarIdentifiers::Gregorian, formatter->Clock);
+            return formatter->Format(date);
+        }
+
         Platform::String^ FormatShortDate(wf::DateTime date)
         {
-            auto formatter = ref new wg::DateTimeFormatting::DateTimeFormatter(L"shortdate");
-            formatter = ref new wg::DateTimeFormatting::DateTimeFormatter(L"shortdate", formatter->Languages, formatter->GeographicRegion, wg::CalendarIdentifiers::Gregorian, formatter->Clock);
-            return formatter->Format(date);
+            return FormatDate(L"shortdate", date);
+        }
+
+        bool IsAssignmentRejected(std::function<void()> assign)
+        {
+            HRESULT hr = S_OK;
+            try
+            {
+                assign();
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            LOG_OUTPUT(L"Assignment returned 0x%08x", hr);
+            return FAILED(hr);
+        }
+
+        void VerifyDateText(xaml_controls::DatePicker^ picker, const wchar_t* textBlockName, const wchar_t* format)
+        {
+            auto textBlock = dynamic_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(picker, ref new Platform::String(textBlockName)));
+            VERIFY_IS_NOT_NULL(textBlock);
+            VERIFY_IS_NOT_NULL(picker->SelectedDate);
+            if (textBlock && picker->SelectedDate)
+            {
+                VERIFY_ARE_EQUAL(FormatDate(format, picker->SelectedDate->Value), textBlock->Text);
+            }
+        }
+
+        // The open DatePickerFlyout, whose MinYear is in 2019, generates its items with the default formats.
+        void VerifyOpenFlyoutUsesDefaultFormats()
+        {
+            xaml_primitives::LoopingSelector^ daySelector = nullptr;
+            xaml_primitives::LoopingSelector^ monthSelector = nullptr;
+            xaml_primitives::LoopingSelector^ yearSelector = nullptr;
+            DateTimePickerHelper::GetDayMonthYearLoopingSelectorsFromOpenFlyout(daySelector, monthSelector, yearSelector);
+
+            RunOnUIThread([&]()
+            {
+                const auto firstDate = MakeDate(2019, 1, 1);
+                auto verifyFirstItem = [&](xaml_primitives::LoopingSelector^ selector, const wchar_t* format)
+                {
+                    VERIFY_IS_TRUE(selector->Items->Size > 0);
+                    if (selector->Items->Size > 0)
+                    {
+                        auto item = dynamic_cast<xaml_controls::IDatePickerFlyoutItem^>(selector->Items->GetAt(0));
+                        VERIFY_IS_NOT_NULL(item);
+                        if (item)
+                        {
+                            VERIFY_ARE_EQUAL(FormatDate(format, firstDate), item->PrimaryText);
+                        }
+                    }
+                };
+                verifyFirstItem(daySelector, L"day");
+                verifyFirstItem(monthSelector, L"{month.full}");
+                verifyFirstItem(yearSelector, L"year.full");
+            });
         }
 
         bool Contains(Platform::String^ text, const wchar_t* part)
@@ -612,6 +675,206 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             picker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2020, 2, 3));
             VERIFY_ARE_EQUAL(ref new Platform::String(L"03"), dayText->Text);
             VerifyDate(picker->Date, 2020, 2, 3);
+        });
+    }
+
+    void DatePickerCoverageIntegrationTests::VerifyUnusableFormatsShowDefaultFormats()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->MinYear = MakeDate(2019, 6, 1);
+        });
+        const auto date = MakeDate(2020, 2, 3);
+        const auto unusableFormats = { L"", L"a long text that goes on and on", L"{bogus}", L"none" };
+
+        auto setFormats = [&](const wchar_t* dayFormat, const wchar_t* monthFormat, const wchar_t* yearFormat)
+        {
+            picker->DayFormat = ref new Platform::String(dayFormat);
+            picker->MonthFormat = ref new Platform::String(monthFormat);
+            picker->YearFormat = ref new Platform::String(yearFormat);
+            VERIFY_ARE_EQUAL(ref new Platform::String(dayFormat), picker->DayFormat);
+            VERIFY_ARE_EQUAL(ref new Platform::String(monthFormat), picker->MonthFormat);
+            VERIFY_ARE_EQUAL(ref new Platform::String(yearFormat), picker->YearFormat);
+        };
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(picker->SelectedDate);
+            for (auto format : unusableFormats)
+            {
+                LOG_OUTPUT(L"Without a SelectedDate, set each format to \"%s\".", format);
+                setFormats(format, format, format);
+            }
+        });
+
+        DateTimePickerHelper::OpenDateTimePicker(picker);
+        VerifyOpenFlyoutUsesDefaultFormats();
+        ControlHelper::ClickFlyoutCloseButton(picker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(picker->SelectedDate);
+            for (auto format : unusableFormats)
+            {
+                LOG_OUTPUT(L"Set each format to \"%s\" without a SelectedDate, then select a date.", format);
+                picker->SelectedDate = nullptr;
+                setFormats(format, format, format);
+                picker->SelectedDate = ref new Platform::Box<wf::DateTime>(date);
+                VerifyDateText(picker, L"DayTextBlock", L"day");
+                VerifyDateText(picker, L"MonthTextBlock", L"{month.full}");
+                VerifyDateText(picker, L"YearTextBlock", L"year.full");
+            }
+        });
+
+        DateTimePickerHelper::OpenDateTimePicker(picker);
+        VerifyOpenFlyoutUsesDefaultFormats();
+        ControlHelper::ClickFlyoutCloseButton(picker, true /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::DatePickerFlyout^ flyout = nullptr;
+        RunOnUIThread([&]()
+        {
+            setFormats(L"{day.integer(2)}", L"{month.abbreviated}", L"{year.abbreviated(2)}");
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer(2)}");
+            VerifyDateText(picker, L"MonthTextBlock", L"{month.abbreviated}");
+            VerifyDateText(picker, L"YearTextBlock", L"{year.abbreviated(2)}");
+
+            flyout = ref new xaml_controls::DatePickerFlyout();
+            flyout->MinYear = MakeDate(2019, 6, 1);
+            flyout->Date = date;
+            flyout->DayFormat = L"";
+            flyout->MonthFormat = L"{bogus}";
+            flyout->YearFormat = L"none";
+        });
+
+        LOG_OUTPUT(L"A DatePickerFlyout shows the default formats too.");
+        FlyoutHelper::OpenFlyout(flyout, picker, FlyoutOpenMethod::Programmatic_ShowAt);
+        VerifyOpenFlyoutUsesDefaultFormats();
+        FlyoutHelper::HideFlyout(flyout);
+    }
+
+    void DatePickerCoverageIntegrationTests::VerifyUnusableFormatsKeepOneWayBindings()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->MinYear = MakeDate(2019, 6, 1);
+        });
+
+        xaml_controls::TextBlock^ daySource = nullptr;
+        xaml_controls::TextBlock^ monthSource = nullptr;
+        xaml_controls::TextBlock^ yearSource = nullptr;
+
+        auto pushFormats = [&](const wchar_t* dayFormat, const wchar_t* monthFormat, const wchar_t* yearFormat)
+        {
+            LOG_OUTPUT(L"The sources push \"%s\", \"%s\" and \"%s\".", dayFormat, monthFormat, yearFormat);
+            daySource->Text = ref new Platform::String(dayFormat);
+            monthSource->Text = ref new Platform::String(monthFormat);
+            yearSource->Text = ref new Platform::String(yearFormat);
+            VERIFY_ARE_EQUAL(daySource->Text, picker->DayFormat);
+            VERIFY_ARE_EQUAL(monthSource->Text, picker->MonthFormat);
+            VERIFY_ARE_EQUAL(yearSource->Text, picker->YearFormat);
+            VERIFY_IS_NOT_NULL(picker->GetBindingExpression(xaml_controls::DatePicker::DayFormatProperty));
+            VERIFY_IS_NOT_NULL(picker->GetBindingExpression(xaml_controls::DatePicker::MonthFormatProperty));
+            VERIFY_IS_NOT_NULL(picker->GetBindingExpression(xaml_controls::DatePicker::YearFormatProperty));
+        };
+
+        RunOnUIThread([&]()
+        {
+            daySource = ref new xaml_controls::TextBlock();
+            monthSource = ref new xaml_controls::TextBlock();
+            yearSource = ref new xaml_controls::TextBlock();
+
+            auto bind = [&](xaml::DependencyProperty^ property, xaml_controls::TextBlock^ source)
+            {
+                auto binding = ref new xaml_data::Binding();
+                binding->Source = source;
+                binding->Path = ref new xaml::PropertyPath(L"Text");
+                binding->Mode = xaml_data::BindingMode::OneWay;
+                picker->SetBinding(property, binding);
+            };
+
+            VERIFY_IS_NULL(picker->SelectedDate);
+            bind(xaml_controls::DatePicker::DayFormatProperty, daySource);
+            bind(xaml_controls::DatePicker::MonthFormatProperty, monthSource);
+            bind(xaml_controls::DatePicker::YearFormatProperty, yearSource);
+            pushFormats(L"", L"", L"");
+            pushFormats(L"{bogus}", L"{bogus}", L"{bogus}");
+        });
+
+        DateTimePickerHelper::OpenDateTimePicker(picker);
+        VerifyOpenFlyoutUsesDefaultFormats();
+        ControlHelper::ClickFlyoutCloseButton(picker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(picker->SelectedDate);
+            pushFormats(L"{day.integer(2)}", L"{month.abbreviated}", L"{year.abbreviated(2)}");
+
+            picker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2020, 2, 3));
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer(2)}");
+            VerifyDateText(picker, L"MonthTextBlock", L"{month.abbreviated}");
+            VerifyDateText(picker, L"YearTextBlock", L"{year.abbreviated(2)}");
+        });
+    }
+
+    void DatePickerCoverageIntegrationTests::VerifyUnusableFormatsSetBeforeTemplateDoNotFailThePicker()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        const auto date = MakeDate(2020, 2, 3);
+        auto picker = LoadDatePicker([&](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->MinYear = MakeDate(2019, 6, 1);
+            datePicker->DayFormat = L"";
+            datePicker->MonthFormat = L"a long text that goes on and on";
+            datePicker->YearFormat = L"{bogus}";
+            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(date);
+        });
+
+        auto verifyDefaultFormats = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(picker->DayFormat->IsEmpty());
+                VERIFY_ARE_EQUAL(ref new Platform::String(L"a long text that goes on and on"), picker->MonthFormat);
+                VERIFY_ARE_EQUAL(ref new Platform::String(L"{bogus}"), picker->YearFormat);
+                VerifyDateText(picker, L"DayTextBlock", L"day");
+                VerifyDateText(picker, L"MonthTextBlock", L"{month.full}");
+                VerifyDateText(picker, L"YearTextBlock", L"year.full");
+            });
+        };
+        verifyDefaultFormats();
+
+        RunOnUIThread([&]()
+        {
+            // The previous value is unusable too; restoring it must not recurse.
+            VERIFY_IS_TRUE(IsAssignmentRejected([&]() { picker->DayFormat = L"{bogus}"; }));
+        });
+        verifyDefaultFormats();
+
+        DateTimePickerHelper::OpenDateTimePicker(picker);
+        VerifyOpenFlyoutUsesDefaultFormats();
+        ControlHelper::ClickFlyoutCloseButton(picker, true /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"A valid format applies while the other formats are unusable.");
+            picker->DayFormat = L"{day.integer(2)}";
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer(2)}");
+            VerifyDateText(picker, L"MonthTextBlock", L"{month.full}");
         });
     }
 

@@ -1153,12 +1153,25 @@ DatePicker::OnStringTypePropertyChanged(
     _In_ IInspectable* pNewValue)
 {
     HRESULT hr = S_OK;
+    const bool isRestoring = nPropertyIndex == m_restoringProperty;
 
-    IFC(RefreshSetup());
+    {
+        // A new format that has to be displayed now must be usable, otherwise it is reverted below. A restored
+        // value was accepted earlier, possibly without being used, so it can fall back to the default format.
+        const KnownPropertyIndex previousStrictFormatProperty = m_strictFormatProperty;
+        auto strictGuard = wil::scope_exit([this, previousStrictFormatProperty]() { m_strictFormatProperty = previousStrictFormatProperty; });
+        m_strictFormatProperty = isRestoring ? KnownPropertyIndex::UnknownType_UnknownProperty : nPropertyIndex;
+
+        IFC(RefreshSetup());
+    }
 
 Cleanup:
-    if (FAILED(hr))
+    if (FAILED(hr) && !isRestoring)
     {
+        const KnownPropertyIndex previousRestoringProperty = m_restoringProperty;
+        auto restoreGuard = wil::scope_exit([this, previousRestoringProperty]() { m_restoringProperty = previousRestoringProperty; });
+        m_restoringProperty = nPropertyIndex;
+
         wrl_wrappers::HString strOldValue;
 
         VERIFYHR(ctl::do_get_value(*strOldValue.GetAddressOf(), pOldValue));
@@ -1519,6 +1532,7 @@ HRESULT
 DatePicker::GetCachedFormatter(
     _In_ HSTRING strFormat,
     _In_ HSTRING strCalendarIdentifier,
+    _In_opt_ HSTRING strDefaultFormat,
     _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
     _Inout_opt_ wrl_wrappers::HString* pstrCachedFormat,
     _Inout_ wrl_wrappers::HString& strCachedCalendarIdentifier,
@@ -1532,7 +1546,16 @@ DatePicker::GetCachedFormatter(
         wrl_wrappers::HString strFormatCopy;
         wrl_wrappers::HString strCalendarCopy;
 
-        IFC_RETURN(CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter));
+        HRESULT hr = CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter);
+
+        // Day/Month/YearFormat can hold an unusable value, set before the template was applied or while it was not
+        // displayed. Show it with the property's default format instead of failing.
+        if (hr == E_INVALIDARG && strDefaultFormat)
+        {
+            hr = CreateNewFormatter(strDefaultFormat, strCalendarIdentifier, &spFormatter);
+        }
+        IFC_RETURN(hr);
+
         if (pstrCachedFormat)
         {
             IFC_RETURN(::WindowsDuplicateString(strFormat, strFormatCopy.ReleaseAndGetAddressOf()));
@@ -1565,6 +1588,7 @@ DatePicker::GetYearFormatter(
     IFC_RETURN(GetCachedFormatter(
         strFormat,
         strCalendarIdentifier,
+        m_strictFormatProperty == KnownPropertyIndex::DatePicker_YearFormat ? nullptr : wrl_wrappers::HStringReference(STR_LEN_PAIR(L"year.full")).Get(),
         m_tpYearFormatter,
         &m_strYearFormat,
         m_strYearCalendarIdentifier,
@@ -1586,6 +1610,7 @@ DatePicker::GetMonthFormatter(
     IFC_RETURN(GetCachedFormatter(
         strFormat,
         strCalendarIdentifier,
+        m_strictFormatProperty == KnownPropertyIndex::DatePicker_MonthFormat ? nullptr : wrl_wrappers::HStringReference(STR_LEN_PAIR(L"{month.full}")).Get(),
         m_tpMonthFormatter,
         &m_strMonthFormat,
         m_strMonthCalendarIdentifier,
@@ -1607,6 +1632,7 @@ DatePicker::GetDayFormatter(
     IFC_RETURN(GetCachedFormatter(
         strFormat,
         strCalendarIdentifier,
+        m_strictFormatProperty == KnownPropertyIndex::DatePicker_DayFormat ? nullptr : wrl_wrappers::HStringReference(STR_LEN_PAIR(L"day")).Get(),
         m_tpDayFormatter,
         &m_strDayFormat,
         m_strDayCalendarIdentifier,
@@ -1702,6 +1728,7 @@ DatePicker::GetDateFormatter(
     IFC_RETURN(GetCachedFormatter(
         wrl_wrappers::HStringReference(STR_LEN_PAIR(L"shortdate")).Get(),
         strCalendarIdentifier,
+        nullptr,
         m_tpDateFormatter,
         nullptr,
         m_strDateCalendarIdentifier,
@@ -1719,6 +1746,7 @@ DatePicker::GetSelectedDateFormatter(
     IFC_RETURN(GetCachedFormatter(
         wrl_wrappers::HStringReference(STR_LEN_PAIR(L"day month.full year")).Get(),
         strCalendarIdentifier,
+        nullptr,
         m_tpSelectedDateFormatter,
         nullptr,
         m_strSelectedDateCalendarIdentifier,
