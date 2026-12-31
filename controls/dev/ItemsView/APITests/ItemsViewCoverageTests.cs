@@ -31,7 +31,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ItemsViewCoverageTests : ApiTestBase
     {
-        private const int c_MaxWaitDuration = 5000;
+        // Only a limit for a hang. On the test machines the app sometimes stands still for 3 to 6 seconds, without a new frame, and
+        // the event that the test waits for is raised after that.
+        private const int c_MaxWaitDuration = 30000;
         private const double c_itemsViewWidth = 200.0;
         private const double c_itemsViewHeight = 400.0;
 

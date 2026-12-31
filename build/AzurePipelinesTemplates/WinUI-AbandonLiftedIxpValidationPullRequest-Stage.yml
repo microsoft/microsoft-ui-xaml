@@ -5,7 +5,10 @@ parameters:
 
 stages:
 - stage: AbandonIxpValidationPR
-  condition: and(eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/liftedixp_validation'), not(failed()))
+  # Only abandon the validation PR when every direct upstream validation stage actually succeeded
+  # (Succeeded or SucceededWithIssues) and nothing failed or was canceled. Allow an indirect Build
+  # skip only when useBuildOutputFromBuildId is set for intentional artifact reuse.
+  condition: and(eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/liftedixp_validation'), not(failed()), not(canceled()), or(succeeded(), ne(variables['useBuildOutputFromBuildId'], '')), in(dependencies.${{ join('.result, ''Succeeded'', ''SucceededWithIssues''), in(dependencies.', parameters.dependsOn) }}.result, 'Succeeded', 'SucceededWithIssues'))
   displayName: "Abandon IXP Validation Pull Request"
   dependsOn: ${{ parameters.dependsOn }}
   jobs:

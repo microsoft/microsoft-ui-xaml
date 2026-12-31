@@ -1,4 +1,4 @@
-# Copyright (c) Microsoft Corporation.
+﻿# Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 <#
 .SYNOPSIS
@@ -65,8 +65,14 @@ function Split-List([string[]]$values)
 function Get-FailureSignature([string]$message)
 {
     $text = ($message -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 3) -join ' '
+    # HRESULTs and exception codes (0x80004005, -2147467259) stay in the signature: two different error codes are two
+    # different failures. Other numbers (values, counts, addresses, line numbers) are normalized.
+    $codePattern = '(?i)\b0x[0-9a-f]{8}\b|-21474\d{5}\b'
+    $codes = @([regex]::Matches($text, $codePattern) | ForEach-Object { $_.Value.ToLowerInvariant() })
+    $text = [regex]::Replace($text, $codePattern, '<code>')
     $text = $text -replace '0x[0-9a-fA-F]+', '0x#' -replace '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}', '<guid>'
     $text = $text -replace '[A-Za-z]:\\[^\s:]*', '<path>' -replace '\d+', '#' -replace '\s+', ' '
+    foreach ($code in $codes) { $text = ([regex]'<code>').Replace($text, $code, 1) }
     $text = $text.Trim()
     if ($text.Length -gt 300) { $text = $text.Substring(0, 300) }
     $sha = [Security.Cryptography.SHA1]::Create()
@@ -92,6 +98,7 @@ function New-Leg([string]$arch)
         failures    = @()
         buildErrors = @()
         infraReason = ''
+        incomplete  = ''
         flaky       = @()
     }
 }
@@ -254,7 +261,12 @@ function Invoke-JobMode
             if ($Kind -eq 'changeTests') { $testNames = @($tests.names | Select-Object -Unique) }
             $leg.failures = @($tests.failures)
             $leg.flaky = @($tests.flaky)
-            if ($leg.failures.Count -gt 0) { $leg[$Kind] = 'fail' }
+            if ($leg.failures.Count -gt 0)
+            {
+                $leg[$Kind] = 'fail'
+                # Failures recorded before a cancel (e.g. a timeout) are not the job's full result.
+                if ($canceled) { $leg.incomplete = "$Kind job '$JobName' ended '$JobStatus'" }
+            }
             elseif ($failed -or $canceled)
             {
                 $leg[$Kind] = 'fail'
@@ -332,7 +344,7 @@ function Merge-Status([string[]]$values, [string]$empty)
     $empty
 }
 
-function Get-JobOutcomeReason
+function Get-JobOutcomeReason([string[]]$Results = @('failed', 'canceled', 'abandoned'))
 {
     # Returns an infra reason naming the jobs that failed, were canceled or were abandoned, or '' when all ended well.
     # Fails closed: a timeline that cannot be read is itself a reason.
@@ -343,7 +355,7 @@ function Get-JobOutcomeReason
     try { $timeline = Get-BuildTimeline }
     catch { return "could not read the job outcomes from the build timeline: $($_.Exception.Message)" }
     $bad = @(Get-Property $timeline 'records' | Where-Object {
-            (Get-Property $_ 'type') -eq 'Job' -and (Get-Property $_ 'result') -in 'failed', 'canceled', 'abandoned' } |
+            (Get-Property $_ 'type') -eq 'Job' -and (Get-Property $_ 'result') -in $Results } |
         ForEach-Object { "'$(Get-Property $_ 'name')' ($(Get-Property $_ 'result'))" } | Sort-Object -Unique)
     if ($bad.Count -eq 0) { return '' }
     "job(s) ended without passing: $($bad -join ', ')"
@@ -400,6 +412,8 @@ function Invoke-MergeMode
         $leg.buildErrors = @($mine | ForEach-Object { @($_.buildErrors) } | Where-Object { $_ })
         $leg.flaky = @($mine | ForEach-Object { if ($_.PSObject.Properties['flaky']) { @($_.flaky) } } | Where-Object { $_ })
         $reasons = @($mine | ForEach-Object { $_.infraReason } | Where-Object { $_ })
+        $leg.incomplete = (@($mine | ForEach-Object { if ($_.PSObject.Properties['incomplete']) { $_.incomplete } } |
+                Where-Object { $_ } | Select-Object -Unique) -join '; ')
 
         $kinds = @($mine | ForEach-Object { $_._meta.kind })
         if ($kinds -notcontains 'build') { $reasons += "no build result for $arch" }
@@ -437,6 +451,12 @@ function Invoke-MergeMode
             $leg.infraReason = (@(@($leg.infraReason, $reason) | Where-Object { $_ }) -join '; ')
             $summary.result = 'fail'
         }
+    }
+    elseif ($CheckJobOutcomes -and $allArchs.Count -gt 0)
+    {
+        # A failing run still records jobs that did not finish (canceled, abandoned, unreadable timeline): its
+        # failures are then not the full result, so they must not pass as known LKG failures.
+        $summary.incompleteJobs = Get-JobOutcomeReason -Results 'canceled', 'abandoned'
     }
 
     foreach ($arch in $allArchs)

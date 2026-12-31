@@ -27,6 +27,15 @@ namespace LibManagedDll
         public void Print() { }
     }
 
+    // The name of the event is the name of the property followed by the suffix that was used for the field
+    // that tracks whether the bindings assigned a deferred value.
+    public class EventNamedAfterDeferredValueFlag : FrameworkElement
+    {
+        public string Value { get; set; }
+
+        public event EventHandler ValueDeferredValueIsSet;
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();

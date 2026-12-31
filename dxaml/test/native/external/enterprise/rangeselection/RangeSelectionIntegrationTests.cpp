@@ -56,6 +56,92 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RangeSelectionIntegrationTests::ValidateSelectedRangesAfterUnselectedItemChanges()
+    {
+        TestCleanupWrapper cleanup;
+        auto listView = SetupEnvironment(30);
+
+        RunOnUIThread([&]()
+        {
+            auto items = safe_cast<Platform::Collections::Vector<int>^>(listView->ItemsSource);
+            for (unsigned index = 0; index < items->Size; ++index)
+            {
+                items->SetAt(index, static_cast<int>(index));
+            }
+            listView->SelectRange(ref new xaml_data::ItemIndexRange(5, 3));
+
+            LOG_OUTPUT(L"Inserting an item above the selected ones.");
+            items->InsertAt(0, -1);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(6, listView->SelectedRanges->GetAt(0)->FirstIndex);
+            VERIFY_ARE_EQUAL(3u, listView->SelectedRanges->GetAt(0)->Length);
+            VERIFY_ARE_EQUAL(5, safe_cast<int>(listView->SelectedItem));
+            VERIFY_ARE_EQUAL(3u, listView->SelectedItems->Size);
+
+            LOG_OUTPUT(L"Inserting an item between the selected ones.");
+            items->InsertAt(7, -2);
+            VERIFY_ARE_EQUAL(2u, listView->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(6, listView->SelectedRanges->GetAt(0)->FirstIndex);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->GetAt(0)->Length);
+            VERIFY_ARE_EQUAL(8, listView->SelectedRanges->GetAt(1)->FirstIndex);
+            VERIFY_ARE_EQUAL(2u, listView->SelectedRanges->GetAt(1)->Length);
+
+            LOG_OUTPUT(L"Removing both again.");
+            items->RemoveAt(7);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(6, listView->SelectedRanges->GetAt(0)->FirstIndex);
+            VERIFY_ARE_EQUAL(3u, listView->SelectedRanges->GetAt(0)->Length);
+
+            items->RemoveAt(0);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(5, listView->SelectedRanges->GetAt(0)->FirstIndex);
+            VERIFY_ARE_EQUAL(3u, listView->SelectedRanges->GetAt(0)->Length);
+            VERIFY_ARE_EQUAL(5, safe_cast<int>(listView->SelectedItem));
+            VERIFY_ARE_EQUAL(3u, listView->SelectedItems->Size);
+        });
+    }
+
+    void RangeSelectionIntegrationTests::ValidateSelectedRangesWhenSelectedItemsHandlerRemovesItem()
+    {
+        TestCleanupWrapper cleanup;
+        auto listView = SetupEnvironment(5);
+
+        RunOnUIThread([&]()
+        {
+            auto items = safe_cast<Platform::Collections::Vector<int>^>(listView->ItemsSource);
+            for (unsigned index = 0; index < items->Size; ++index)
+            {
+                items->SetAt(index, static_cast<int>(index));
+            }
+            listView->SelectionMode = xaml_controls::ListViewSelectionMode::Single;
+            listView->SelectedIndex = 0;
+
+            xaml_data::ItemIndexRange^ rangeInHandler = nullptr;
+            auto selectedItems = safe_cast<wfc::IObservableVector<Platform::Object^>^>(listView->SelectedItems);
+            auto token = selectedItems->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [&](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^ args)
+            {
+                if (!rangeInHandler && args->CollectionChange == wfc::CollectionChange::Reset)
+                {
+                    items->RemoveAt(0);
+                    rangeInHandler = listView->SelectedRanges->GetAt(0);
+                }
+            });
+
+            listView->SelectedIndex = 3;
+            selectedItems->VectorChanged -= token;
+
+            VERIFY_IS_NOT_NULL(rangeInHandler);
+            VERIFY_ARE_EQUAL(2, rangeInHandler->FirstIndex);
+            VERIFY_ARE_EQUAL(1u, rangeInHandler->Length);
+
+            VERIFY_ARE_EQUAL(2, listView->SelectedIndex);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(2, listView->SelectedRanges->GetAt(0)->FirstIndex);
+            VERIFY_ARE_EQUAL(1u, listView->SelectedRanges->GetAt(0)->Length);
+        });
+    }
+
     void RangeSelectionIntegrationTests::ValidateSelectedRangesAfterSelectedItemReorder()
     {
         TestCleanupWrapper cleanup;

@@ -27,6 +27,8 @@ private:
 
     bool IsOrientationVertical();
     void HoldPosition(const winrt::Visual& visual, float sizeRatio);
+    void HoldContentPosition(float sizeRatio);
+    winrt::hstring SetContentShiftParameters(const winrt::CompositionAnimation& animation, float sizeRatio);
     void ReleaseInfoProvider();
     bool OwnsInfoProvider();
 
@@ -49,6 +51,7 @@ private:
 
     winrt::ScalarKeyFrameAnimation m_refreshVisualizerRefreshRequestedAnimation{ nullptr };
     winrt::ScalarKeyFrameAnimation m_infoProviderRefreshRequestedAnimation{ nullptr };
+    winrt::CompositionScopedBatch m_refreshRequestedScopedBatch{ nullptr };
 
     winrt::ScalarKeyFrameAnimation m_refreshVisualizerRefreshCompletedAnimation{ nullptr };
     winrt::ScalarKeyFrameAnimation m_infoProviderRefreshCompletedAnimation{ nullptr };

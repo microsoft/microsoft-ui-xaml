@@ -535,10 +535,91 @@ _Check_return_
     IFCEXPECT(spItemsControl);
     spTemp.Reset();
 
-    spItemsControl->m_tpDisplayMemberTemplate.Clear();
+    IFC(spItemsControl->ReplaceDisplayMemberTemplate());
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ItemsControl::EnsureDisplayMemberTemplate()
+{
+    if (!m_tpDisplayMemberTemplate)
+    {
+        wrl_wrappers::HString strDisplayMemberPath;
+        ctl::ComPtr<DisplayMemberTemplate> spDisplayMemberTemplate;
+
+        IFC_RETURN(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
+        IFC_RETURN(ctl::make(&spDisplayMemberTemplate));
+        IFC_RETURN(spDisplayMemberTemplate->put_DisplayMemberPath(strDisplayMemberPath.Get()));
+        SetPtrValue(m_tpDisplayMemberTemplate, spDisplayMemberTemplate);
+    }
+
+    return S_OK;
+}
+
+// Drops the template for the previous DisplayMemberPath and moves the containers that use it to the new one.
+_Check_return_ HRESULT ItemsControl::ReplaceDisplayMemberTemplate()
+{
+    ctl::ComPtr<IDataTemplate> spOldTemplate(m_tpDisplayMemberTemplate.Get());
+    ctl::ComPtr<IPanel> spItemsHost;
+    UINT count = 0;
+
+    if (spOldTemplate)
+    {
+        wrl_wrappers::HString strOldPath;
+        wrl_wrappers::HString strNewPath;
+
+        // This is also called when the same path is set again.
+        IFC_RETURN(spOldTemplate.Cast<DisplayMemberTemplate>()->get_DisplayMemberPath(strOldPath.GetAddressOf()));
+        IFC_RETURN(get_DisplayMemberPath(strNewPath.GetAddressOf()));
+        if (strOldPath == strNewPath)
+        {
+            return S_OK;
+        }
+    }
+
+    m_tpDisplayMemberTemplate.Clear();
+
+    // Virtualizing hosts prepare their containers again. Other hosts keep the prepared containers, so update those here.
+    IFC_RETURN(get_ItemsHost(&spItemsHost));
+    if (!spOldTemplate || !m_tpItems || spItemsHost.AsOrNull<IVirtualizingPanel>() || spItemsHost.AsOrNull<ICustomGeneratorItemsHost>())
+    {
+        return S_OK;
+    }
+
+    // A recycled container isn't always prepared when it is used again, so don't keep any that has the old template.
+    if (m_tpGenerator)
+    {
+        IFC_RETURN(m_tpGenerator.Cast<ItemContainerGenerator>()->ClearRecyclingQueue());
+    }
+
+    IFC_RETURN(EnsureDisplayMemberTemplate());
+    IFC_RETURN(m_tpItems->get_Size(&count));
+    for (UINT i = 0; i < count; ++i)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainer;
+        ctl::ComPtr<IDataTemplate> spTemplate;
+
+        IFC_RETURN(ContainerFromIndex(i, &spContainer));
+        if (auto spContentPresenter = spContainer.AsOrNull<IContentPresenter>())
+        {
+            IFC_RETURN(spContentPresenter->get_ContentTemplate(&spTemplate));
+            if (spTemplate == spOldTemplate)
+            {
+                IFC_RETURN(spContentPresenter->put_ContentTemplate(m_tpDisplayMemberTemplate.Get()));
+            }
+        }
+        else if (auto spContentControl = spContainer.AsOrNull<IContentControl>())
+        {
+            IFC_RETURN(spContentControl->get_ContentTemplate(&spTemplate));
+            if (spTemplate == spOldTemplate)
+            {
+                IFC_RETURN(spContentControl->put_ContentTemplate(m_tpDisplayMemberTemplate.Get()));
+            }
+        }
+    }
+
+    return S_OK;
 }
 
 _Check_return_
@@ -975,7 +1056,6 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
     ctl::ComPtr<IDataTemplate> spItemTemplate;
     ctl::ComPtr<IDataTemplateSelector> spItemTemplateSelector;
     wrl_wrappers::HString strDisplayMemberPath;
-    ctl::ComPtr<DisplayMemberTemplate> spDisplayMemberTemplate;
     bool skipExpensivePrepareWork = false;
 
     BOOLEAN deferredBehavior = FALSE;
@@ -1032,12 +1112,7 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
         {
             // All the content presenters can share a single copy of this default template.
             // This hardcoded template will expand to a TextBlock with a databinding to the specified path.
-            if (!m_tpDisplayMemberTemplate)
-            {
-                IFC(ctl::make(&spDisplayMemberTemplate));
-                IFC(spDisplayMemberTemplate->put_DisplayMemberPath(strDisplayMemberPath.Get()));
-                SetPtrValue(m_tpDisplayMemberTemplate, spDisplayMemberTemplate);
-            }
+            IFC(EnsureDisplayMemberTemplate());
             IFC(m_tpDisplayMemberTemplate.As(&spItemTemplate));
         }
 
