@@ -112,8 +112,8 @@ def next_bisect(window, results):
 
 def confirm(results, window, lkg_result=PASS):
     """Confirmed only when the culprit fails, its parent passes and every later commit up to head has a result. The
-    LKG is the first commit's parent: `lkg_result` is its probe result without the pre-existing tests (PASS when it
-    was not probed); a different failure or a test it did not run leaves the first commit unconfirmed."""
+    LKG is the first commit's parent: `lkg_result` is its probe result without the pre-existing tests (PASS only
+    when the run has no LKG to probe); any other result, or none, leaves the first commit unconfirmed."""
     commits = _commits(window)
     evidence = [{"sha": c.sha, "pr": c.pr, "result": results[c.sha]} for c in commits if c.sha in results]
     results = _effective(commits, results)

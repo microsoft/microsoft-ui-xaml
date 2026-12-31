@@ -28,8 +28,9 @@ The culprit is the latest pass → fail transition before head (head counts as f
 parent passes, and every later commit up to head has a probe result (an unprobed later commit could be a fix that moves
 the transition). A failure that a later commit in the window already reverted or fixed is listed as
 `earlierFailures`, not blamed. No culprit is confirmed when no single commit reproduces (for example, the parent is
-unbuildable); `probe-record` prints the next commit to probe while the search continues (queue
-`WinUI-Staging-Culprit` again). A sync merge from main is never confirmed as the culprit (`syncCulprit` in the
+unbuildable). The LKG is the first commit's parent: until its probe passes, that commit is not confirmed, and the
+verdict's `lkgResult` says why (`unbuildable`, `different-failure`, `not-run`). `probe-record` prints the next commit
+to probe while the search continues (queue `WinUI-Staging-Culprit` again). A sync merge from main is never confirmed as the culprit (`syncCulprit` in the
 verdict) and `revert-execute` refuses to revert one: reverting it keeps main's ancestry, so the next sync would not
 bring the content back. Fix the break on main or with a staging fix PR. Either name a culprit on the incident and use
 `/approve-revert`, or roll back the whole unvalidated tail with `/staging rollback <reason>`.

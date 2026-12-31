@@ -717,11 +717,42 @@ class ValidationFlowTests(unittest.TestCase):
     def test_a_pr_is_not_blamed_when_the_lkg_fails_differently(self):
         failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
         incident_id, parent, _ = self.failing_incident(850, [failure])
+        self.probe_legs(incident_id, self.lkg)
         self.probe_legs(incident_id, parent, [failure])
         self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [8501])
         self.probe_legs(incident_id, self.lkg, [dict(failure, signature="timeout")])
         value = self.store.get("incidents", incident_id).value
         self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+
+    def test_a_one_pr_window_is_not_blamed_without_a_passing_lkg_probe(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        head = commit(self.repo, "src/a.cpp", "Change (#861)")
+        self.finish(self.plan(head)[0], 860, x64={"bvt": "fail", "failures": [failure]})
+        incident_id = self.store.list("incidents")[0][0]
+
+        def verdict():
+            value = self.store.get("incidents", incident_id).value
+            return value["state"], value["culprits"]
+
+        def planned():
+            out = Path(self.tmp.name) / "probe-860.json"
+            self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+            return [p["sha"] for p in json.loads(out.read_text())["probes"]]
+
+        # The head reproduces, but the LKG has no result yet (still running, or lost to infrastructure).
+        _, text = self.probe_legs(incident_id, head, [failure])
+        self.assertEqual(verdict(), ("unconfirmed", []))
+        self.assertIn('"lkgResult": "not-run"', text)
+        self.assertEqual(planned(), [self.lkg])
+        # An LKG that doesn't build never ran the tests: kept as evidence and not queued again.
+        code, text = self.cli("probe-record", "--incident", incident_id, "--sha", self.lkg, "--result", "unbuildable")
+        self.assertEqual((code, verdict()), (0, ("unconfirmed", [])))
+        self.assertIn('"lkgResult": "unbuildable"', text)
+        self.assertEqual(self.store.get("probes", incident_id).value, {head: "fail", self.lkg: "unbuildable"})
+        self.assertEqual(planned(), [])
+        # A later probe of the LKG that runs the tests replaces it.
+        self.probe_legs(incident_id, self.lkg)
+        self.assertEqual(verdict(), ("culprit-confirmed", [861]))
 
     def test_a_new_failure_while_frozen_gets_its_own_culprit_search(self):
         head = commit(self.repo, "src/a.cpp", "Change (#831)")

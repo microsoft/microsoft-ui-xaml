@@ -1465,12 +1465,12 @@ def cmd_probe_plan(args):
         print(json.dumps(plan, indent=2))
         return 0
     # Probe each top suspect and its parent: the culprit is confirmed only when it fails and its parent passes. The
-    # LKG is the implicit passing parent of the first window commit. The top suspect's later commits (newest first)
+    # LKG is the parent of the first window commit and must pass too. The top suspect's later commits (newest first)
     # come next: confirmation also needs them, since a later pass would move the latest pass -> fail transition.
     index = {c.sha: i for i, c in enumerate(commits)}
     # The LKG first: when it fails the same way, the failure is pre-existing (main or the environment) and no staging
     # PR is blamed; the window's bisect otherwise assumes it passes.
-    targets = [lkg_sha] if lkg_sha and lkg_sha not in per_test else []
+    targets = [lkg_sha] if lkg_sha and lkg_sha not in per_test and lkg_sha not in results else []
     for rank, n in enumerate(first[:3]):
         i = index[by_pr[n].sha]
         shas = [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else [])
@@ -1531,8 +1531,7 @@ def cmd_probe_record(args):
                 print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
                       f"{', '.join(missing)} in the host that failed; nothing recorded")
                 return 1
-        if args.sha != lkg_sha:
-            store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+        store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     outcome = {}
 
     def decide(value):
@@ -1563,7 +1562,12 @@ def cmd_probe_record(args):
         outcome["next"] = next_sha
         if next_sha is None:
             lkg_outcomes = _probe_tests(store, args.incident).get(base)
-            lkg_result = culprit.aggregate(lkg_outcomes, known) if lkg_outcomes is not None else culprit.PASS
+            if lkg_outcomes is not None:
+                lkg_result = culprit.aggregate(lkg_outcomes, known)
+            else:
+                # No per-test outcomes: the LKG is unbuildable or has no result yet, so it is not a passing parent.
+                # Only a run without an LKG, which has nothing to probe, keeps the implicit pass.
+                lkg_result = results.get(base, culprit.NOT_RUN) if base else culprit.PASS
             verdict = culprit.confirm(results, commits, lkg_result)
             confirmed = verdict["status"] == "confirmed"
             state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
