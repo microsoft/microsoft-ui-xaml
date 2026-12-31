@@ -13,6 +13,10 @@
 #include <TreeHelper.h>
 #include <ScrollingCoverageTestHelpers.h>
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Controls::ScrollingCoverageTestHelpers;
 using namespace test_infra;
@@ -137,6 +141,190 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         wf::Point Offset(wf::Point point, bool horizontal, float distance)
         {
             return horizontal ? wf::Point(point.X + distance, point.Y) : wf::Point(point.X, point.Y + distance);
+        }
+
+        // Number of pure green (#00FF00, the Grid behind the ScrollViewer) pixels in a screen rectangle. The content is
+        // red and blue only, so green inside the viewport means the content was drawn past one of its ends.
+        int CountScreenGreenPixels(const RECT& screenRect)
+        {
+            const int width = screenRect.right - screenRect.left;
+            const int height = screenRect.bottom - screenRect.top;
+            const HDC screenDC = ::GetDC(nullptr);
+            if (!screenDC || width <= 0 || height <= 0)
+            {
+                if (screenDC) ::ReleaseDC(nullptr, screenDC);
+                return -1;
+            }
+            auto releaseScreenDC = wil::scope_exit([&]() { ::ReleaseDC(nullptr, screenDC); });
+            wil::unique_hdc memoryDC(::CreateCompatibleDC(screenDC));
+            BITMAPINFO info{};
+            info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            info.bmiHeader.biWidth = width;
+            info.bmiHeader.biHeight = -height;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            info.bmiHeader.biCompression = BI_RGB;
+            void* bits = nullptr;
+            wil::unique_hbitmap bitmap(::CreateDIBSection(screenDC, &info, DIB_RGB_COLORS, &bits, nullptr, 0));
+            if (!memoryDC || !bitmap || !bits)
+            {
+                return -1;
+            }
+            const HGDIOBJ previousBitmap = ::SelectObject(memoryDC.get(), bitmap.get());
+            auto restoreBitmap = wil::scope_exit([&]() { ::SelectObject(memoryDC.get(), previousBitmap); });
+            if (!::BitBlt(memoryDC.get(), 0, 0, width, height, screenDC, screenRect.left, screenRect.top, SRCCOPY))
+            {
+                return -1;
+            }
+            ::GdiFlush();
+            const uint32_t* pixels = static_cast<const uint32_t*>(bits);
+            int green = 0;
+            for (int i = 0; i < width * height; i++)
+            {
+                const uint32_t r = (pixels[i] >> 16) & 0xFF;
+                const uint32_t g = (pixels[i] >> 8) & 0xFF;
+                const uint32_t b = pixels[i] & 0xFF;
+                if (g > 0xC0 && r < 0x40 && b < 0x40)
+                {
+                    green++;
+                }
+            }
+            return green;
+        }
+
+        struct WheelEdgeResult
+        {
+            int samples = 0;
+            int failedCaptures = 0;
+            int samplesShowingGreen = 0;
+            int mostGreenPixels = 0;
+            double finalOffset = -1.0;
+        };
+
+        // Sends wheel notches over the ScrollViewer one at a time and, for durationMs after each, keeps capturing the
+        // viewport from the screen. Returns the capture counts and the VerticalOffset once input is idle.
+        WheelEdgeResult WheelAndWatch(xaml_controls::ScrollViewer^ scrollViewer, const RECT& viewportOnScreen, int notches, int clicksPerNotch, int durationMs)
+        {
+            WheelEdgeResult result;
+            for (int notch = 0; notch < notches; notch++)
+            {
+                TestServices::InputHelper->ScrollMouseWheel(scrollViewer, clicksPerNotch);
+                const auto start = std::chrono::steady_clock::now();
+                while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(durationMs))
+                {
+                    const int green = CountScreenGreenPixels(viewportOnScreen);
+                    result.samples++;
+                    if (green < 0)
+                    {
+                        result.failedCaptures++;
+                    }
+                    else if (green > 0)
+                    {
+                        result.samplesShowingGreen++;
+                        result.mostGreenPixels = (std::max)(result.mostGreenPixels, green);
+                    }
+                    ::Sleep(5);
+                }
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            result.finalOffset = ReadView(scrollViewer).verticalOffset;
+            return result;
+        }
+
+        // 200x200 ScrollViewer over a #00FF00 Grid, with a StackPanel of 20 red/blue 50-pixel Rectangles (ScrollableHeight 800).
+        // Wheels up at the top, down at the bottom and down once in the middle, and checks that the content never leaves
+        // the viewport edges on screen.
+        void VerifyWheelStaysWithinContent(bool isScrollInertiaEnabled)
+        {
+            TestCleanupWrapper cleanup;
+            EnsureForegroundWindow();
+            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+
+            std::wstring markup =
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Background='#FF00FF00'>"
+                L"<ScrollViewer Width='200' Height='200' Margin='50' HorizontalAlignment='Left' VerticalAlignment='Top' VerticalScrollBarVisibility='Hidden' IsScrollInertiaEnabled='";
+            markup.append(isScrollInertiaEnabled ? L"True" : L"False").append(L"'><StackPanel>");
+            for (int i = 0; i < 20; i++)
+            {
+                markup.append(L"<Rectangle Height='50' Fill='").append(i % 2 ? L"#FFFF0000" : L"#FF0000FF").append(L"'/>");
+            }
+            markup.append(L"</StackPanel></ScrollViewer></Grid>");
+            auto root = LoadContent<xaml_controls::Grid>(ref new Platform::String(markup.c_str()));
+            VERIFY_IS_NOT_NULL(root);
+            if (!root) return;
+
+            xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+            RECT viewportOnScreen{};
+            RunOnUIThread([&]()
+            {
+                scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(root->Children->GetAt(0));
+                if (!scrollViewer) return;
+                // Viewport on screen, 3 pixels inside each edge.
+                auto transform = scrollViewer->TransformToVisual(nullptr);
+                const auto topLeft = transform->TransformPoint(wf::Point(0, 0));
+                const auto bottomRight = transform->TransformPoint(wf::Point(static_cast<float>(scrollViewer->ActualWidth), static_cast<float>(scrollViewer->ActualHeight)));
+                const double scale = scrollViewer->XamlRoot->RasterizationScale;
+                POINT origin{};
+                VERIFY_IS_TRUE(!!::ClientToScreen(reinterpret_cast<HWND>(TestServices::WindowHelper->GetElementInputWindow(scrollViewer)), &origin));
+                viewportOnScreen = { origin.x + static_cast<LONG>(std::ceil(topLeft.X * scale)) + 3, origin.y + static_cast<LONG>(std::ceil(topLeft.Y * scale)) + 3,
+                    origin.x + static_cast<LONG>(std::floor(bottomRight.X * scale)) - 3, origin.y + static_cast<LONG>(std::floor(bottomRight.Y * scale)) - 3 };
+            });
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            if (!scrollViewer) return;
+            const double scrollableHeight = ReadView(scrollViewer).scrollableHeight;
+            VERIFY_ARE_EQUAL(800.0, scrollableHeight);
+            LOG_OUTPUT(L"IsScrollInertiaEnabled=%d, viewport on screen (%d,%d)-(%d,%d).", isScrollInertiaEnabled,
+                viewportOnScreen.left, viewportOnScreen.top, viewportOnScreen.right, viewportOnScreen.bottom);
+
+            auto viewChangingRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanging);
+            RunOnUIThread([&]()
+            {
+                viewChangingRegistration.Attach(scrollViewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangingEventArgs^>(
+                    [](Platform::Object^, xaml_controls::ScrollViewerViewChangingEventArgs^ args)
+                    {
+                        LOG_OUTPUT(L"ViewChanging NextView.VerticalOffset=%.2f FinalView.VerticalOffset=%.2f IsInertial=%d.",
+                            args->NextView->VerticalOffset, args->FinalView->VerticalOffset, args->IsInertial);
+                    }));
+            });
+
+            TestServices::InputHelper->MoveMouse(scrollViewer);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Positive control: at rest the viewport shows no green.
+            const int greenAtRest = CountScreenGreenPixels(viewportOnScreen);
+            LOG_OUTPUT(L"Green pixels at rest: %d.", greenAtRest);
+            VERIFY_ARE_EQUAL(0, greenAtRest);
+
+            auto logResult = [](const wchar_t* what, const WheelEdgeResult& r)
+            {
+                LOG_OUTPUT(L"%s: %d samples (%d failed captures), %d showing green (at most %d pixels), final VerticalOffset %.2f.",
+                    what, r.samples, r.failedCaptures, r.samplesShowingGreen, r.mostGreenPixels, r.finalOffset);
+            };
+
+            // Top: three notches up while already at offset 0.
+            const auto atTop = WheelAndWatch(scrollViewer, viewportOnScreen, 3 /*notches*/, 1 /*clicksPerNotch*/, 400 /*durationMs*/);
+            logResult(L"Wheel up at the top", atTop);
+
+            // Bottom: three notches down while already at ScrollableHeight.
+            ChangeViewAndWait(scrollViewer, nullptr, scrollableHeight, nullptr, true /*disableAnimation*/);
+            const auto atBottom = WheelAndWatch(scrollViewer, viewportOnScreen, 3 /*notches*/, -1 /*clicksPerNotch*/, 400 /*durationMs*/);
+            logResult(L"Wheel down at the bottom", atBottom);
+
+            // Middle: one notch down from offset 300.
+            ChangeViewAndWait(scrollViewer, nullptr, 300.0, nullptr, true /*disableAnimation*/);
+            const auto inMiddle = WheelAndWatch(scrollViewer, viewportOnScreen, 1 /*notches*/, -1 /*clicksPerNotch*/, 600 /*durationMs*/);
+            logResult(L"Wheel down in the middle", inMiddle);
+
+            RunOnUIThread([&]() { viewChangingRegistration.Detach(); });
+
+            VERIFY_IS_LESS_THAN(atTop.failedCaptures + atBottom.failedCaptures + inMiddle.failedCaptures, 3);
+            VERIFY_ARE_EQUAL(0, atTop.samplesShowingGreen, L"Wheel up at the top never shows the Grid above the content.");
+            VERIFY_ARE_EQUAL(0, atBottom.samplesShowingGreen, L"Wheel down at the bottom never shows the Grid below the content.");
+            VERIFY_ARE_EQUAL(0, inMiddle.samplesShowingGreen, L"Wheel down in the middle never shows the Grid.");
+            VERIFY_ARE_EQUAL(0.0, atTop.finalOffset);
+            VERIFY_ARE_EQUAL(scrollableHeight, atBottom.finalOffset);
+            VERIFY_IS_GREATER_THAN(inMiddle.finalOffset, 300.0);
+            VERIFY_IS_LESS_THAN(inMiddle.finalOffset, scrollableHeight);
         }
     }
 
@@ -444,6 +632,69 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN_OR_EQUAL(targetBounds.Top, -0.5f);
         VERIFY_IS_LESS_THAN_OR_EQUAL(targetBounds.Bottom, 200.5f);
         VERIFY_IS_GREATER_THAN(ReadView(scrollViewer).verticalOffset, 600.0);
+    }
+
+    void ScrollViewerMouseInputContractIntegrationTests::ValidateWheelWithoutScrollInertiaStaysWithinContent()
+    {
+        VerifyWheelStaysWithinContent(false /*isScrollInertiaEnabled*/);
+    }
+
+    void ScrollViewerMouseInputContractIntegrationTests::ValidateWheelWithScrollInertiaStaysWithinContent()
+    {
+        VerifyWheelStaysWithinContent(true /*isScrollInertiaEnabled*/);
+    }
+
+    void ScrollViewerMouseInputContractIntegrationTests::ValidateWheelWithoutScrollInertiaFollowsScrollModes()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        // One vertical notch down over a 200x200 ScrollViewer. Like DirectManipulation's non-touch configuration, the wheel pans
+        // horizontally only when VerticalScrollMode is Disabled; with VerticalScrollMode Enabled it never scrolls horizontally.
+        auto verifyVerticalWheel = [](const wchar_t* verticalScrollMode, const wchar_t* contentHeight, bool expectHorizontalScroll)
+        {
+            LOG_OUTPUT(L"VerticalScrollMode=%s, content 1000x%s.", verticalScrollMode, contentHeight);
+            std::wstring markup =
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                L"<ScrollViewer Width='200' Height='200' HorizontalAlignment='Left' VerticalAlignment='Top' IsScrollInertiaEnabled='False' "
+                L"HorizontalScrollBarVisibility='Auto' VerticalScrollMode='";
+            markup.append(verticalScrollMode).append(L"'><Rectangle Width='1000' Height='").append(contentHeight).append(L"' Fill='SteelBlue'/></ScrollViewer></Grid>");
+            auto root = LoadContent<xaml_controls::Grid>(ref new Platform::String(markup.c_str()));
+            VERIFY_IS_NOT_NULL(root);
+            if (!root) return;
+            xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+            RunOnUIThread([&]() { scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(root->Children->GetAt(0)); });
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            if (!scrollViewer) return;
+
+            auto log = std::make_shared<ViewChangedLog>();
+            auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
+            RunOnUIThread([&]() { viewChangedRegistration.Attach(scrollViewer, MakeViewChangedHandler(log)); });
+            TestServices::InputHelper->MoveMouse(scrollViewer);
+            TestServices::WindowHelper->WaitForIdle();
+
+            TestServices::InputHelper->ScrollMouseWheel(scrollViewer, -1);
+            const bool viewChanged = log->finalEvent->WaitForNoThrow(std::chrono::milliseconds(expectHorizontalScroll ? 5000 : 1500));
+            TestServices::WindowHelper->WaitForIdle();
+            const auto view = ReadView(scrollViewer);
+            LOG_OUTPUT(L"After one notch down: HorizontalOffset %.2f, VerticalOffset %.2f.", view.horizontalOffset, view.verticalOffset);
+            VERIFY_ARE_EQUAL(expectHorizontalScroll, viewChanged);
+            if (expectHorizontalScroll)
+            {
+                VERIFY_IS_GREATER_THAN(view.horizontalOffset, 0.0);
+                VERIFY_IS_LESS_THAN(view.horizontalOffset, view.scrollableWidth);
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(0.0, view.horizontalOffset);
+            }
+            VERIFY_ARE_EQUAL(0.0, view.verticalOffset);
+            RunOnUIThread([&]() { viewChangedRegistration.Detach(); });
+        };
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+        verifyVerticalWheel(L"Disabled", L"1000", true /*expectHorizontalScroll*/);
+        verifyVerticalWheel(L"Enabled", L"150", false /*expectHorizontalScroll*/);
     }
 
 } } } } } }
