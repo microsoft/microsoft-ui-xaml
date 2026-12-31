@@ -36,14 +36,14 @@ PivotHeaderPanel::PivotHeaderPanel()
 
 _Check_return_
 HRESULT
-PivotHeaderPanel::InitializeImpl()
+PivotHeaderPanel::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::ICanvasFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::ICanvas> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(PivotHeaderPanelGenerated::InitializeImpl());
+    IFC(PivotHeaderPanelGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Canvas).Get(),
@@ -52,7 +52,7 @@ PivotHeaderPanel::InitializeImpl()
     IFC(spInnerFactory.As(&m_canvasStatics));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<IPivotHeaderPanel*>(this)),
+        pOuter ? pOuter : static_cast<IPivotHeaderPanel*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 

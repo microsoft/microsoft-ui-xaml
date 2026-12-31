@@ -517,10 +517,15 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
-    runtimeclass PivotHeaderPanel
+    unsealed runtimeclass PivotHeaderPanel
         : Microsoft.UI.Xaml.Controls.Canvas
     {
-        PivotHeaderPanel();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IPivotHeaderPanelFactory2")]
+        {
+            [method_name("CreateInstance")] PivotHeaderPanel();
+        }
     };
 
 }
