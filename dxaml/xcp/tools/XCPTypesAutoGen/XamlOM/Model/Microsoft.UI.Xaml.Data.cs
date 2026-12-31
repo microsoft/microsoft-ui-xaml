@@ -599,8 +599,62 @@ namespace Microsoft.UI.Xaml.Data
             set;
         }
 
-        // WPF's CollectionViewSource.IsLive*Requested (DependencyProperties) and Live*Properties, applied to View's
-        // ICollectionViewLiveShaping.
+        // WPF's CollectionViewSource.CanChangeLive* / IsLive* (read-only DependencyProperties mirroring View's
+        // ICollectionViewLiveShaping), IsLive*Requested (DependencyProperties) and Live*Properties.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean CanChangeLiveSorting
+        {
+            get;
+            private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean CanChangeLiveFiltering
+        {
+            get;
+            private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean CanChangeLiveGrouping
+        {
+            get;
+            private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean? IsLiveSorting
+        {
+            get;
+            private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean? IsLiveFiltering
+        {
+            get;
+            private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [TypeTable(IsExcludedFromCore = true)]
+        [ReadOnly]
+        public Windows.Foundation.Boolean? IsLiveGrouping
+        {
+            get;
+            private set;
+        }
+
         [VelocityFeature("Feature_ExperimentalApi")]
         [TypeTable(IsExcludedFromCore = true)]
         public Windows.Foundation.Boolean IsLiveSortingRequested

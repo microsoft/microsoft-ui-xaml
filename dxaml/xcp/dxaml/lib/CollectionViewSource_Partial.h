@@ -99,7 +99,10 @@ namespace DirectUI
         _Check_return_ HRESULT FlushPendingRules(bool isNewView = false, _Out_opt_ bool* pIsRecomputed = nullptr);
         _Check_return_ HRESULT CopyRulesToView(_In_ xaml_data::ICollectionView* pView, ShapingTargetKind kind, _Out_ bool* pIsRuleWritten);
         _Check_return_ HRESULT CanChangeAnyLiveShaping(_In_ xaml_data::ICollectionView* pView, _Out_ bool* pCanChange);
+        _Check_return_ HRESULT AttachLiveShapingView(_In_ xaml_data::ICollectionView* pView);
+        _Check_return_ HRESULT FlushPendingLiveShaping(bool isNewView = false);
         _Check_return_ HRESULT CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView);
+        _Check_return_ HRESULT UpdateLiveShapingMirrorProperties(_In_opt_ xaml_data::ICollectionView* pView);
         _Check_return_ HRESULT EnsureFilterWrapper();
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
@@ -144,9 +147,13 @@ namespace DirectUI
 
         // View, when it can be shaped.
         TrackerPtr<xaml_data::ICollectionView> m_tpShapingView;
+        // View, when it implements ICollectionViewLiveShaping without ICollectionViewShaping.
+        TrackerPtr<xaml_data::ICollectionView> m_tpLiveShapingView;
         ShapingTargetKind m_shapingTargetKind = ShapingTargetKind::None;
         // So an EnsureView superseded by a re-entrant one publishes nothing.
         UINT m_viewGeneration = 0;
+        // So a mirror-property update superseded by a nested update or reset stops writing.
+        UINT m_liveShapingMirrorGeneration = 0;
         // The last EnsureView failed for a factory source before publishing its view; View is unchanged.
         bool m_isFactoryViewPending = false;
 
@@ -155,6 +162,9 @@ namespace DirectUI
         UINT m_deferRefreshLevel = 0;
         bool m_isRefreshPending = false;
         bool m_isViewPending = false;
+        bool m_isLiveShapingPending = false;
+        bool m_isApplyingLiveShaping = false;
+        bool m_hasLiveShapingMirrorValues = false;
         Microsoft::WRL::ComPtr<wf::IClosable> m_spViewDeferral;
 
         // Copied to each view.
