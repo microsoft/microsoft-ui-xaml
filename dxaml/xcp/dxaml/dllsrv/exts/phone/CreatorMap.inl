@@ -3,6 +3,7 @@
 WrlCreatorMapIncludePragma(Pivot);
 WrlCreatorMapIncludePragma(PivotItem);
 WrlCreatorMapIncludePragma(PivotHeaderItem);
+WrlCreatorMapIncludePragma(PivotPanel);
 WrlCreatorMapIncludePragma(PivotAutomationPeer);
 WrlCreatorMapIncludePragma(PivotItemAutomationPeer);
 WrlCreatorMapIncludePragma(PivotItemDataAutomationPeer);
