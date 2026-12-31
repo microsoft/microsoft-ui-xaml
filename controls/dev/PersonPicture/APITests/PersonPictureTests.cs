@@ -527,6 +527,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a loaded badge changes between a glyph, a number and an image.
+        // Expected: only the image, else the non-zero number, else the glyph is drawn. The parts share one spot, so the others are empty.
+        [TestMethod]
+        public void VerifyBadgeShowsOnlyOneContentAfterChanges()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var personPicture = new PersonPicture { BadgeGlyph = "\uE765" };
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    var badgeGrid = (FrameworkElement)VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeGrid");
+                    var numberText = (TextBlock)VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeNumberTextBlock");
+                    var glyphIcon = (FontIcon)VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeGlyphIcon");
+                    var badgingEllipse = (Microsoft.UI.Xaml.Shapes.Ellipse)VisualTreeUtils.FindVisualChildByName(personPicture, "BadgingEllipse");
+
+                    void VerifyBadge(string number, string glyph, bool image, string step)
+                    {
+                        Content.UpdateLayout();
+                        bool visible = image || number != "" || glyph != "";
+                        Verify.AreEqual(visible ? Visibility.Visible : Visibility.Collapsed, badgeGrid.Visibility, step + ": badge visibility");
+                        Verify.AreEqual(number, numberText.Text, step + ": number");
+                        Verify.AreEqual(glyph, glyphIcon.Glyph, step + ": glyph");
+                        Verify.AreEqual(image, badgingEllipse.Fill is ImageBrush, step + ": image");
+                    }
+
+                    VerifyBadge("", "\uE765", false, "Glyph only");
+                    personPicture.BadgeNumber = 2;
+                    VerifyBadge("2", "", false, "Number set over the glyph");
+                    personPicture.BadgeNumber = 0;
+                    VerifyBadge("", "\uE765", false, "Number reset to 0");
+
+                    personPicture.BadgeGlyph = "";
+                    VerifyBadge("", "", false, "Glyph cleared");
+                    personPicture.BadgeNumber = 3;
+                    VerifyBadge("3", "", false, "Number only");
+                    personPicture.BadgeGlyph = "\uE765";
+                    VerifyBadge("3", "", false, "Glyph set under the number");
+
+                    personPicture.BadgeImageSource = new WriteableBitmap(16, 16);
+                    VerifyBadge("", "", true, "Image set over the number");
+                    personPicture.BadgeImageSource = null;
+                    VerifyBadge("3", "", false, "Image cleared, number back");
+
+                    personPicture.BadgeNumber = 0;
+                    VerifyBadge("", "\uE765", false, "Number cleared, glyph back");
+                    personPicture.BadgeImageSource = new WriteableBitmap(16, 16);
+                    VerifyBadge("", "", true, "Image set over the glyph");
+                    personPicture.BadgeImageSource = null;
+                    VerifyBadge("", "\uE765", false, "Image cleared, glyph back");
+
+                    personPicture.BadgeGlyph = "";
+                    VerifyBadge("", "", false, "No badge");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
         private TextBlock ShowPersonPicture(ImageSource profilePicture, out PersonPicture personPicture)
         {
             personPicture = new PersonPicture { Initials = "TT", ProfilePicture = profilePicture };
