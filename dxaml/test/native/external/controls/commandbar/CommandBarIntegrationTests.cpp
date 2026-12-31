@@ -1886,6 +1886,152 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ValidateInlineCommandBarOpenDirection(xaml::VerticalAlignment::Bottom);
     }
 
+    void CommandBarIntegrationTests::CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParent()
+    {
+        LOG_OUTPUT(L"Parent FlowDirection=LeftToRight, CommandBar FlowDirection=RightToLeft.");
+        CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParentWorker(xaml::FlowDirection::LeftToRight, xaml::FlowDirection::RightToLeft);
+
+        LOG_OUTPUT(L"Parent FlowDirection=RightToLeft, CommandBar FlowDirection=LeftToRight.");
+        CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParentWorker(xaml::FlowDirection::RightToLeft, xaml::FlowDirection::LeftToRight);
+
+        LOG_OUTPUT(L"Parent FlowDirection=RightToLeft, CommandBar FlowDirection=RightToLeft.");
+        CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParentWorker(xaml::FlowDirection::RightToLeft, xaml::FlowDirection::RightToLeft);
+    }
+
+    void CommandBarIntegrationTests::CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParentWorker(xaml::FlowDirection parentFlowDirection, xaml::FlowDirection commandBarFlowDirection)
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::CommandBar^ cmdBar = nullptr;
+        xaml_controls::AppBarButton^ appBarButton = nullptr;
+
+        auto openedEvent = std::make_shared<Event>();
+        auto clickEvent = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::CommandBar, Opened);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::AppBarButton, Click);
+
+        RunOnUIThread([&]()
+        {
+            appBarButton = ref new xaml_controls::AppBarButton();
+            appBarButton->Label = L"Primary";
+
+            auto secondaryButton = ref new xaml_controls::AppBarButton();
+            secondaryButton->Label = L"Add";
+
+            cmdBar = ref new xaml_controls::CommandBar();
+            cmdBar->Width = 300;
+            cmdBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            cmdBar->VerticalAlignment = xaml::VerticalAlignment::Center;
+            cmdBar->FlowDirection = commandBarFlowDirection;
+            cmdBar->PrimaryCommands->Append(appBarButton);
+            cmdBar->SecondaryCommands->Append(secondaryButton);
+
+            openedRegistration.Attach(cmdBar, [openedEvent]()
+            {
+                openedEvent->Set();
+            });
+
+            clickRegistration.Attach(appBarButton, ref new xaml::RoutedEventHandler([clickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                clickEvent->Set();
+            }));
+
+            auto root = ref new xaml_controls::Grid();
+            root->FlowDirection = parentFlowDirection;
+            root->Children->Append(cmdBar);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            cmdBar->IsOpen = true;
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        // While open, an inline CommandBar is drawn and hit-tested through a LayoutTransitionElement.
+        // If that element is not placed where the CommandBar is laid out, this click lands on the
+        // light-dismiss layer instead of the AppBarButton.
+        LOG_OUTPUT(L"Clicking the primary AppBarButton at its laid-out position.");
+        TestServices::InputHelper->LeftMouseClick(appBarButton);
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_IS_TRUE(clickEvent->HasFired());
+    }
+
+    void CommandBarIntegrationTests::DoesStayInPlaceWhenOpenedAsPopupChildWithDifferentFlowDirection()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::CommandBar^ cmdBar = nullptr;
+        xaml_controls::AppBarButton^ appBarButton = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+        wf::Rect closedBounds = {};
+
+        auto openedEvent = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::CommandBar, Opened);
+
+        RunOnUIThread([&]()
+        {
+            appBarButton = ref new xaml_controls::AppBarButton();
+            appBarButton->Label = L"Primary";
+
+            cmdBar = ref new xaml_controls::CommandBar();
+            cmdBar->Width = 300;
+            cmdBar->FlowDirection = xaml::FlowDirection::LeftToRight;
+            cmdBar->PrimaryCommands->Append(appBarButton);
+
+            openedRegistration.Attach(cmdBar, [openedEvent]()
+            {
+                openedEvent->Set();
+            });
+
+            popup = ref new xaml_primitives::Popup();
+            popup->FlowDirection = xaml::FlowDirection::RightToLeft;
+            popup->IsLightDismissEnabled = false;
+            popup->ShouldConstrainToRootBounds = true;
+            popup->Child = cmdBar;
+
+            auto host = ref new xaml_controls::Grid();
+            host->Width = 300;
+            host->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            host->FlowDirection = xaml::FlowDirection::RightToLeft;
+            host->Children->Append(popup);
+
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(host);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            popup->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The automation bounds include the LayoutTransitionElement that draws the open CommandBar.
+        RunOnUIThread([&]()
+        {
+            closedBounds = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(appBarButton)->GetBoundingRectangle();
+            cmdBar->IsOpen = true;
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto openBounds = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(appBarButton)->GetBoundingRectangle();
+            LOG_OUTPUT(L"AppBarButton X: closed=%f, open=%f.", closedBounds.X, openBounds.X);
+            VERIFY_IS_GREATER_THAN(closedBounds.Width, 0.0f);
+            VERIFY_ARE_EQUAL(closedBounds.X, openBounds.X);
+
+            popup->IsOpen = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
     void CommandBarIntegrationTests::DoesCloseBeforeButtonClickHandlersExecute()
     {
         TestCleanupWrapper cleanup;

@@ -157,6 +157,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the overflow menu is not shown when all the items are Collapsed.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an open inline CommandBar whose FlowDirection differs from its parent's is drawn and hit-tested where it is laid out, so clicking a primary AppBarButton raises Click.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DoesStayInPlaceWhenOpenedAsPopupChildWithDifferentFlowDirection)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a LeftToRight CommandBar that is the direct child of a parented RightToLeft Popup does not move when it opens.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DoesCloseBeforeButtonClickHandlersExecute)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that after clicking on an AppBarButton, the CommandBar closes before the button's click handlers execute.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
@@ -449,6 +459,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         static xaml_controls::Panel^ ValidateUIElementTestSetup(bool addPrimary, bool addSecondary);
         void ValidateOverflowPlacementWorker(OverflowOpenDirection openDirection, OverflowAlignment alignment, bool isRTL);
+        void CanClickPrimaryCommandWhenOpenWithFlowDirectionDifferentFromParentWorker(xaml::FlowDirection parentFlowDirection, xaml::FlowDirection commandBarFlowDirection);
         void ValidateOpenAndCloseWorker(std::function<void(xaml_controls::CommandBar^)> openFunc, std::function<void(xaml_controls::CommandBar^)> closeFunc, bool validateDCompTree = false);
         void ValidateRightClickBehaviorWorker(xaml_controls::AppBarClosedDisplayMode closedDisplayMode);
         void ValidateInlineCommandBarOpenDirection(xaml::VerticalAlignment alignment);

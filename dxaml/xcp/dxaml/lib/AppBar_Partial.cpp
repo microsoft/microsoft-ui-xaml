@@ -1802,20 +1802,36 @@ AppBar::PositionLTEs()
     ASSERT(m_layoutTransitionElement);
 
     ctl::ComPtr<xaml::IDependencyObject> parentDO;
-    ctl::ComPtr<xaml::IUIElement> parent;
 
     IFC_RETURN(VisualTreeHelper::GetParentStatic(this, &parentDO));
 
     // If we don't have a parent, then there's nothing for us to do.
     if (parentDO)
     {
-        IFC_RETURN(parentDO.As(&parent));
+        CUIElement* element = static_cast<CUIElement*>(GetHandle());
+
+        // The LTE is positioned in the space of our adjusted parent. For a Popup's child that is the Popup,
+        // not its visual parent (the PopupRoot).
+        ctl::ComPtr<DependencyObject> adjustedParent;
+        IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(element->GetUIElementAdjustedParentInternal(false /*publicParentsOnly*/), &adjustedParent));
 
         ctl::ComPtr<xaml_media::IGeneralTransform> transform;
-        IFC_RETURN(TransformToVisual(parent.Cast<UIElement>(), &transform));
+        IFC_RETURN(TransformToVisual(adjustedParent.Cast<UIElement>(), &transform));
 
         wf::Point offset = {};
         IFC_RETURN(transform->TransformPoint({ 0, 0 }, &offset));
+
+        // The LTE applies the same RTL flip as we do (CLayoutTransitionElement::GetShouldFlipRTL forwards to us).
+        // When our flow direction differs from our parent's, we are mirrored in place: the flip adds our width to X
+        // in our parent's space, so remove it here or the LTE would add it a second time.
+        bool shouldFlipRTL = false;
+        bool shouldFlipRTLInPlace = false;
+        element->GetShouldFlipRTL(&shouldFlipRTL, &shouldFlipRTLInPlace);
+
+        if (shouldFlipRTL && shouldFlipRTLInPlace)
+        {
+            offset.X -= element->GetActualWidth();
+        }
 
         IFC_RETURN(CoreImports::LayoutTransitionElement_SetDestinationOffset(m_layoutTransitionElement, offset.X, offset.Y));
     }
