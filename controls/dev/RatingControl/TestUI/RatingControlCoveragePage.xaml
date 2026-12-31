@@ -42,5 +42,13 @@
         <CheckBox x:Name="HandleKeyDownCheckBox" Content="Handle KeyDown before the rating"
             AutomationProperties.AutomationId="HandleKeyDownCheckBox"
             Checked="OnHandleKeysChanged" Unchecked="OnHandleKeysChanged"/>
+
+        <!-- Counts the rating's ValueChanged events; the check box turns IsClearEnabled off. -->
+        <muxcontrols:RatingControl x:Name="ValueChangedRating" ValueChanged="OnValueChangedRatingValueChanged"
+            AutomationProperties.AutomationId="ValueChangedRating"/>
+        <TextBlock x:Name="ValueChangedCount" Text="0" AutomationProperties.AutomationId="ValueChangedCount"/>
+        <CheckBox x:Name="UnclearableCheckBox" Content="Turn IsClearEnabled off"
+            AutomationProperties.AutomationId="UnclearableCheckBox"
+            Checked="OnUnclearableChanged" Unchecked="OnUnclearableChanged"/>
     </StackPanel>
 </local:TestPage>

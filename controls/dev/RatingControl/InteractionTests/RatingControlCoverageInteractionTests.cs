@@ -22,7 +22,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // RatingControl input on the existing "RatingControl Tests" page (arrow keys on a fractional rating, mouse hover over
     // image ratings, mouse clicks that set and clear the rating) and on the "RatingControlCoverage Tests" page (mouse hover
     // over an image rating whose image fallbacks all differ; keys that an app-defined RatingControl subclass marks handled
-    // before calling the base implementation). Mouse and keyboard only.
+    // before calling the base implementation; how often input raises ValueChanged). Mouse and keyboard only.
     [TestClass]
     public class RatingControlCoverageInteractionTests
     {
@@ -192,6 +192,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 3.0, "Right that nothing handled first raises the rating to 3");
                 PressKeyAndVerifyValue(rating, rangeValue, Key.End, 5.0, "End that nothing handled first sets the maximum rating");
                 PressKeyAndVerifyValue(rating, rangeValue, Key.Home, 0.0, "Home that nothing handled first clears the rating");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Keys and clicks raise ValueChanged once when they change the value and not at all when they leave it as it was (unset, maximum rating, or 1 with IsClearEnabled false).")]
+        public void CheckRatingInputRaisesValueChangedOnlyWhenValueChanges()
+        {
+            using (var setup = new TestSetupHelper("RatingControlCoverage Tests"))
+            {
+                UIObject rating = FindElement.ById("ValueChangedRating");
+                Verify.IsNotNull(rating, "ValueChangedRating");
+                var rangeValue = new RangeValueImplementation(rating);
+                var count = new TextBlock(FindElement.ById("ValueChangedCount"));
+                var unclearable = new CheckBox(FindElement.ById("UnclearableCheckBox"));
+
+                void VerifyState(double value, int events, string step)
+                {
+                    Wait.ForIdle();
+                    Verify.AreEqual(value, rangeValue.Value, step + ": value");
+                    Verify.AreEqual(events.ToString(), count.DocumentText, step + ": ValueChanged count");
+                }
+
+                void Press(Key key, double value, int events, string step)
+                {
+                    KeyboardHelper.PressKey(rating, key);
+                    VerifyState(value, events, step);
+                }
+
+                void ClickFirstStar(double value, int events, string step)
+                {
+                    InputHelper.LeftClick(rating, 12, RatingItemHeight / 2);
+                    VerifyState(value, events, step);
+                }
+
+                VerifyState(0.0, 0, "Precondition: unset");
+                Press(Key.Home, 0.0, 0, "Home on an unset rating");
+                Press(Key.Right, 1.0, 1, "Right on an unset rating");
+                Press(Key.End, 5.0, 2, "End below the maximum");
+                Press(Key.Right, 5.0, 2, "Right at the maximum");
+                Press(Key.Up, 5.0, 2, "Up at the maximum");
+                Press(Key.End, 5.0, 2, "End at the maximum");
+                Press(Key.Left, 4.0, 3, "Left below the maximum");
+                Press(Key.Home, 0.0, 4, "Home clears the rating");
+                ClickFirstStar(1.0, 5, "Click on the first star of an unset rating");
+                ClickFirstStar(0.0, 6, "Second click on the first star clears the rating");
+
+                unclearable.Check();
+                Wait.ForIdle();
+                Press(Key.Right, 1.0, 7, "Right on an unset unclearable rating");
+                Press(Key.Left, 1.0, 7, "Left at 1 when unclearable");
+                Press(Key.Down, 1.0, 7, "Down at 1 when unclearable");
+                Press(Key.Home, 1.0, 7, "Home at 1 when unclearable");
+                ClickFirstStar(1.0, 7, "Click on the first star at 1 when unclearable");
+                Press(Key.Right, 2.0, 8, "Right from 1 when unclearable");
+                ClickFirstStar(1.0, 9, "Click on the first star at 2 when unclearable");
             }
         }
 

@@ -616,8 +616,11 @@ void RatingControl::SetRatingTo(double newRating, bool originatedFromMouse)
             Value(c_noValueSetSentinel);
         }
 
-        // Notify that the Value has changed
-        m_valueChangedEventSource(*this, nullptr);
+        // Notify that the Value has changed. Input can leave it as it was, for example Right at the maximum rating.
+        if (Value() != oldRatingValue)
+        {
+            m_valueChangedEventSource(*this, nullptr);
+        }
     }
 }
 
