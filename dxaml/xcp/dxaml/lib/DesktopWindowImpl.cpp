@@ -30,6 +30,9 @@
 #undef IsMinimized
 #undef IsMaximized
 #undef IsRestored
+#include <Microsoft.UI.Dispatching.Interop.h>
+#include <algorithm>
+#include <unordered_map>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -47,6 +50,55 @@ using AppWindowChangedHandler = wf::ITypedEventHandler<
 // ----------------------------------------------------------------------
 //                          DesktopWindowImpl
 // ----------------------------------------------------------------------
+
+ULONG DesktopWindowImpl::s_uniqueShowDialogAsyncId = 0;
+
+namespace
+{
+    struct ModalDisableState
+    {
+        wil::srwlock lock;
+        std::unordered_map<HWND, uint32_t> counts;
+    };
+
+    ModalDisableState& GetModalDisableState()
+    {
+        static ModalDisableState s_state;
+        return s_state;
+    }
+
+    bool HasModalDisableCount(HWND hwnd)
+    {
+        auto& state = GetModalDisableState();
+        auto guard = state.lock.lock_shared();
+        return state.counts.find(hwnd) != state.counts.end();
+    }
+
+    void IncrementModalDisableCount(HWND hwnd)
+    {
+        auto& state = GetModalDisableState();
+        auto guard = state.lock.lock_exclusive();
+        ++state.counts[hwnd];
+    }
+
+    // Returns the remaining modal disable count after decrementing.
+    uint32_t DecrementModalDisableCount(HWND hwnd)
+    {
+        auto& state = GetModalDisableState();
+        auto guard = state.lock.lock_exclusive();
+        auto it = state.counts.find(hwnd);
+        if (it == state.counts.end())
+        {
+            return 0;
+        }
+        if (it->second > 1)
+        {
+            return --(it->second);
+        }
+        state.counts.erase(it);
+        return 0;
+    }
+}
 
 extern HINSTANCE g_hInstance;
 
@@ -780,23 +832,64 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
             // will reset so that closing operation can be attempted again
             m_bIsClosing = false;
             m_bIsClosed = false;
+            if (AreNewWindowingApisEnabled() && m_isShowingAsDialog)
+            {
+                // Any close that does not complete (e.g. Window.Closing Cancel=true or Window.Closed Handled=true)
+                // resets DialogResult to null so a subsequent OK click isn't ignored and X doesn't return stale true.
+                m_dialogResult.reset();
+
+                // If ShowDialogAsync was canceled while this close was active and the close was vetoed,
+                // end modal state now so the owner and app are not left blocked.
+                if (m_showDialogAsyncOperation)
+                {
+                    wf::AsyncStatus status = wf::AsyncStatus::Started;
+                    if (SUCCEEDED(m_showDialogAsyncOperation->get_Status(&status)) &&
+                        status == wf::AsyncStatus::Canceled)
+                    {
+                        CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ true);
+                    }
+                }
+            }
         });
 
         m_bIsClosing = true;
+
         // Create and populate the window closed event args
         ctl::ComPtr<WindowEventArgs> windowClosedEventArgs;
         IFC_RETURN(ctl::make(&windowClosedEventArgs));
         IFC_RETURN(windowClosedEventArgs->put_Handled(FALSE));
-        // Raise the window closed event
+        // Raise the window closed event first so an owner veto (Handled = true) leaves all
+        // owned windows untouched.
         IFC_RETURN(m_closedEventSource.Raise(m_dxamlWindowInstance, windowClosedEventArgs.Get()));
+
+        if (m_bIsClosed || !m_desktopWindowXamlSource)
+        {
+            // A Closed handler triggered native DestroyWindow / WM_DESTROY teardown reentrantly.
+            guard.release();
+            return S_OK;
+        }
 
         BOOLEAN handled = FALSE;
         IFC_RETURN(windowClosedEventArgs->get_Handled(&handled));
         if (handled)
         {
             // don't proceed to close if closing event has been handled
-            // m_bIsClosing will get reset to false
+            // m_bIsClosing will get reset to false (and m_dialogResult reset if modal)
             return S_OK;
+        }
+
+        if (AreNewWindowingApisEnabled())
+        {
+            // Owner has committed to closing. Close experimentally owned windows (Window.Owner or
+            // transient modal owner), detaching any owned window that vetoes its own close so
+            // DestroyWindow(ownerHwnd) does not destroy or orphan it.
+            CloseOrDetachOwnedWindows();
+            if (m_bIsClosed || !m_desktopWindowXamlSource)
+            {
+                // Reentrant native destruction already completed teardown.
+                guard.release();
+                return S_OK;
+            }
         }
 
         TrackedRestoredSize closedRestoredSize{};
@@ -845,8 +938,30 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         m_closedEventSource.Clear();
         m_visibilityChangedEventSource.Clear();
 
+        wrl::ComPtr<WindowShowDialogAsyncOperation> pendingAsyncOp;
+        std::optional<bool> finalDialogResult;
+        if (AreNewWindowingApisEnabled() && m_isShowingAsDialog)
+        {
+            // Match WPF: closing a modal dialog without setting DialogResult coerces it to false.
+            if (!m_dialogResult.has_value())
+            {
+                m_dialogResult = false;
+            }
+            finalDialogResult = m_dialogResult;
+
+            // Re-enable disabled thread windows (when their modal disable count hits 0) before DestroyWindow
+            // so Windows restores activation to the owner window rather than an unrelated background window,
+            // but defer completing the ShowDialogAsync operation until AFTER Shutdown() has removed this
+            // window from m_handleToDesktopWindowMap and destroyed its HWND.
+            CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ false, &pendingAsyncOp);
+        }
+
         // Close win32 window, cleanup, and unregister from hwnd mapping from DXamlCore
         Shutdown();
+
+        // Complete ShowDialogAsync AFTER Shutdown() so an inline Completed handler that closes the
+        // owner cannot destroy this dialog's HWND while it is still registered in DXamlCore.
+        CompletePendingShowDialogAsyncOp(pendingAsyncOp.Get(), finalDialogResult);
     }
     return S_OK;
 }
@@ -1443,13 +1558,32 @@ _Check_return_ HRESULT DesktopWindowImpl::ApplyPendingClientSizeIfNeeded()
     return S_OK;
 }
 
-_Check_return_ HRESULT DesktopWindowImpl::OnAppWindowChanged(_In_ ixp::IAppWindow* /*sender*/, _In_ ixp::IAppWindowChangedEventArgs* args)
+_Check_return_ HRESULT DesktopWindowImpl::OnAppWindowChanged(_In_ ixp::IAppWindow* sender, _In_ ixp::IAppWindowChangedEventArgs* args)
 {
-    // Internal callback shared by window sizing and the Windows 10 top-border workaround. Once the window is closed
-    // there's nothing to update, so quietly do nothing.
+    // Internal callback shared by window sizing, modal visibility tracking, and the Windows 10 top-border workaround.
+    // Once the window is closed there's nothing to update, so quietly do nothing.
     if (m_bIsClosed)
     {
         return S_OK;
+    }
+
+    if (AreNewWindowingApisEnabled() && m_isShowingAsDialog && !m_bIsClosing)
+    {
+        boolean didVisibilityChange = false;
+        if (SUCCEEDED(args->get_DidVisibilityChange(&didVisibilityChange)) && didVisibilityChange)
+        {
+            boolean isVisible = true;
+            if (sender != nullptr && SUCCEEDED(sender->get_IsVisible(&isVisible)) && !isVisible)
+            {
+                ctl::ComPtr<xaml::IWindow> spWindow;
+                IFC_RETURN(ResolveWindowWeakReference(&spWindow));
+                if (!m_dialogResult.has_value())
+                {
+                    m_dialogResult = false;
+                }
+                CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ true);
+            }
+        }
     }
 
     boolean didPresenterChange = false;
@@ -1695,6 +1829,17 @@ LRESULT DesktopWindowImpl::OnMessage(
     ctl::ComPtr<xaml::IWindow> spWindow;
     IFCFAILFAST(ResolveWindowWeakReference(&spWindow));
 
+    // During WM_DESTROY, ResolveWindowWeakReference may be null if no event handlers were registered.
+    // Hold a strong reference directly on m_dxamlWindowInstance so Shutdown(false) unpegging cannot
+    // delete this DesktopWindowImpl before OnMessage finishes.
+    ctl::ComPtr<xaml::IWindow> spDestroyWindowGuard;
+    if (uMsg == WM_DESTROY && !spWindow && m_dxamlWindowInstance != nullptr)
+    {
+        spDestroyWindowGuard = m_dxamlWindowInstance;
+    }
+
+    wrl::ComPtr<WindowShowDialogAsyncOperation> pendingDestroyAsyncOp;
+    std::optional<bool> pendingDestroyDialogResult;
     if (AreNewWindowingApisEnabled())
     {
         switch (uMsg)
@@ -1714,8 +1859,44 @@ LRESULT DesktopWindowImpl::OnMessage(
                     TRACE_HR_NORETURN(SaveWindowPlacement());
                 }
                 break;
+            case WM_SHOWWINDOW:
+                if (wParam == FALSE && lParam == 0 && m_isShowingAsDialog && !m_bIsClosing && !m_bIsClosed)
+                {
+                    if (!m_dialogResult.has_value())
+                    {
+                        m_dialogResult = false;
+                    }
+                    CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ true);
+                }
+                break;
             case WM_DESTROY:
                 TRACE_HR_NORETURN(SaveWindowPlacement());
+                if (m_isShowingAsDialog)
+                {
+                    if (!m_dialogResult.has_value())
+                    {
+                        m_dialogResult = false;
+                    }
+                    pendingDestroyDialogResult = m_dialogResult;
+                    CleanupModalState(/*restoreActivation*/ false, /*completeAsyncOp*/ false, &pendingDestroyAsyncOp);
+                }
+                if (!m_bIsClosed)
+                {
+                    // Unexpected native DestroyWindow (e.g. direct Win32 DestroyWindow on this or its owner HWND):
+                    // finish unregistering from DXamlCore and tearing down XAML so no stale map entry blocks
+                    // DispatcherShutdownMode::OnLastWindowClose.
+                    m_bIsClosed = true;
+                    m_bIsClosing = false;
+                    m_sizeChangedEventSource.Clear();
+                    m_activatedEventSource.Clear();
+                    m_closedEventSource.Clear();
+                    m_visibilityChangedEventSource.Clear();
+                    if (m_desktopWindowXamlSource)
+                    {
+                        m_desktopWindowXamlSource->PrepareToClose();
+                    }
+                    Shutdown(/*destroyHwnd*/ false);
+                }
                 break;
         }
     }
@@ -1728,8 +1909,14 @@ LRESULT DesktopWindowImpl::OnMessage(
         && dxamlCore->GetDispatcherShutdownMode() == xaml::DispatcherShutdownMode_OnLastWindowClose)
     {
         PostQuitMessage(0);
+        CompletePendingShowDialogAsyncOp(pendingDestroyAsyncOp.Get(), pendingDestroyDialogResult);
 
         return 0;
+    }
+
+    if (WM_DESTROY == uMsg && pendingDestroyAsyncOp)
+    {
+        CompletePendingShowDialogAsyncOp(pendingDestroyAsyncOp.Get(), pendingDestroyDialogResult);
     }
 
     switch (uMsg)
@@ -2264,7 +2451,7 @@ _Check_return_ HRESULT DesktopWindowImpl::get_WindowHandle(_Out_ HWND* pValue)
     return S_OK;
 }
 
-void DesktopWindowImpl::Shutdown()
+void DesktopWindowImpl::Shutdown(bool destroyHwnd)
 {
     if (AreNewWindowingApisEnabled())
     {
@@ -2280,9 +2467,19 @@ void DesktopWindowImpl::Shutdown()
         *m_isWindowAlive = false;
     }
 
-    // Unregister from TakeFocusRequested event on DWXS
-    IFCFAILFAST(m_desktopWindowXamlSource->remove_TakeFocusRequested(m_takeFocusRequestedEventToken));
-    m_takeFocusRequestedEventToken.value = 0;
+    if (m_desktopWindowXamlSource)
+    {
+        // Unregister from TakeFocusRequested event on DWXS
+        IFCFAILFAST(m_desktopWindowXamlSource->remove_TakeFocusRequested(m_takeFocusRequestedEventToken));
+        m_takeFocusRequestedEventToken.value = 0;
+
+        m_islandInputSite = nullptr;
+        m_positioningBridgeWindowHandle = NULL;
+        IFCFAILFAST(m_desktopWindowXamlSource->put_Content(nullptr));
+        // Explicitly close the private DesktopWindowXamlSource instance
+        VERIFYHR(m_desktopWindowXamlSource->Close());
+        m_desktopWindowXamlSource.Reset();
+    }
 
     // Unsubscribe from AppWindow.Changed (shared by the Width/Height and Min/Max size features). We hold
     // the AppWindow strongly for exactly this, so we don't have to re-resolve it after the HWND is gone.
@@ -2292,24 +2489,24 @@ void DesktopWindowImpl::Shutdown()
     }
     m_appWindowChangedToken.value = 0;
 
-    m_islandInputSite = nullptr;
-    m_positioningBridgeWindowHandle = NULL;
-    IFCFAILFAST(m_desktopWindowXamlSource->put_Content(nullptr));
-    // Explicitly close the private DesktopWindowXamlSource instance
-    VERIFYHR(m_desktopWindowXamlSource->Close());
-    m_desktopWindowXamlSource.Reset();
-    m_windowChrome.Reset();
+    if (m_windowChrome)
+    {
+        m_windowChrome->SetDesktopWindow(nullptr);
+        m_windowChrome.Reset();
+    }
 
     // Unregister the HWND-to-Window mapping from DXamlCore.
     auto iter = m_dxamlCoreNoRef->m_handleToDesktopWindowMap.find(m_hwnd.get());
-    if (iter == m_dxamlCoreNoRef->m_handleToDesktopWindowMap.end())
+    if (iter != m_dxamlCoreNoRef->m_handleToDesktopWindowMap.end())
+    {
+        m_dxamlCoreNoRef->m_handleToDesktopWindowMap.erase(iter);
+    }
+    else if (destroyHwnd)
     {
         // This is a fatal error.  The mapping must exist on DXamlCore for the
         // win32 Window associated with this Microsoft::UI::Xaml::Window instance.
         XAML_FAIL_FAST();
     }
-
-    m_dxamlCoreNoRef->m_handleToDesktopWindowMap.erase(iter);
 
     // AppWindow clears its presenter before forwarding WM_DESTROY to us.
     if (AreNewWindowingApisEnabled() &&
@@ -2318,9 +2515,22 @@ void DesktopWindowImpl::Shutdown()
         m_placementState = PlacementState::SavingOnDestroy;
     }
 
-    // in case base class destructor doesn't get called
-    ::DestroyWindow(m_hwnd.get());
-    m_hwnd = NULL;
+    if (destroyHwnd)
+    {
+        if (m_hwnd != nullptr)
+        {
+            // in case base class destructor doesn't get called
+            ::DestroyWindow(m_hwnd.get());
+            m_hwnd.release();
+        }
+    }
+    else if (m_hwnd != nullptr)
+    {
+        // Called from unexpected WM_DESTROY: detach GWLP_USERDATA before unpegging and release
+        // wil::unique_hwnd without calling DestroyWindow re-entrantly.
+        ::SetWindowLongPtrW(m_hwnd.get(), GWLP_USERDATA, 0);
+        m_hwnd.release();
+    }
     m_appWindowForChangedEvent.Reset();
 
     // UnPeg the window, only if it's pegged before.
@@ -2968,6 +3178,797 @@ _Check_return_ HRESULT DesktopWindowImpl::put_MaxHeightImpl(_In_ DOUBLE value)
     {
         IFC_RETURN(ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint::MaxHeight));
     }
+    return S_OK;
+}
+
+static _Check_return_ HRESULT BoxOptionalBool(
+    const std::optional<bool>& value,
+    _Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
+{
+    IFCPTR_RETURN(ppValue);
+    *ppValue = nullptr;
+
+    if (!value.has_value())
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> spBoxed;
+    ctl::ComPtr<wf::IReference<bool>> spReference;
+    IFC_RETURN(DirectUI::PropertyValue::CreateFromBoolean(value.value(), &spBoxed));
+    IFC_RETURN(spBoxed.As(&spReference));
+    *ppValue = spReference.Detach();
+    return S_OK;
+}
+
+static HWND GetTopLevelNonDesktopWindow(HWND hwnd)
+{
+    HWND desktopHwnd = ::GetDesktopWindow();
+    while (hwnd != nullptr && hwnd != desktopHwnd)
+    {
+        const LONG_PTR style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+        if ((style & WS_CHILD) != 0)
+        {
+            hwnd = ::GetParent(hwnd);
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    if (hwnd == desktopHwnd || !::IsWindow(hwnd))
+    {
+        return nullptr;
+    }
+
+    return hwnd;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFCPTR_RETURN(ppValue);
+    *ppValue = nullptr;
+
+    if (m_weakOwnerWindow)
+    {
+        ctl::ComPtr<xaml::IWindow> spOwner;
+        IFC_RETURN(m_weakOwnerWindow.As(&spOwner));
+        *ppValue = spOwner.Detach();
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_OwnerImpl(_In_opt_ xaml::IWindow* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    if (m_isShowingAsDialog)
+    {
+        return E_INVALID_OPERATION;
+    }
+
+    if (pValue == nullptr)
+    {
+        ::SetLastError(0);
+        const LONG_PTR prevOwner = ::SetWindowLongPtrW(m_hwnd.get(), GWLP_HWNDPARENT, 0);
+        const DWORD lastError = ::GetLastError();
+        if (prevOwner == 0 && lastError != 0)
+        {
+            return HRESULT_FROM_WIN32(lastError);
+        }
+        m_weakOwnerWindow.Reset();
+        return S_OK;
+    }
+
+    ctl::ComPtr<IWindowNative> spOwnerNative;
+    if (FAILED(pValue->QueryInterface(IID_PPV_ARGS(&spOwnerNative))) || !spOwnerNative)
+    {
+        return E_INVALIDARG;
+    }
+
+    HWND ownerHwnd = nullptr;
+    IFC_RETURN(spOwnerNative->get_WindowHandle(&ownerHwnd));
+    if (ownerHwnd == nullptr || !::IsWindow(ownerHwnd))
+    {
+        return E_INVALID_OPERATION;
+    }
+
+    if (ownerHwnd == m_hwnd.get())
+    {
+        return E_INVALIDARG;
+    }
+
+    if (::GetWindowThreadProcessId(ownerHwnd, nullptr) != ::GetCurrentThreadId())
+    {
+        return E_INVALIDARG;
+    }
+
+    // Detect circular ownership chains (e.g. A -> B -> A) across both Win32 GW_OWNER
+    // and tracked WinUI Window.Owner references.
+    HWND currentHwnd = ownerHwnd;
+    constexpr size_t c_maxOwnerChainDepth = 256;
+    for (size_t depth = 0; currentHwnd != nullptr && depth < c_maxOwnerChainDepth; ++depth)
+    {
+        HWND nextOwnerHwnd = ::GetWindow(currentHwnd, GW_OWNER);
+        if (nextOwnerHwnd == nullptr && m_dxamlCoreNoRef != nullptr)
+        {
+            if (Window* currentWindow = GetMUXWindowFromHwnd(m_dxamlCoreNoRef, currentHwnd))
+            {
+                ctl::ComPtr<xaml::IWindow> spNextOwner;
+                if (SUCCEEDED(currentWindow->get_OwnerImpl(&spNextOwner)) && spNextOwner)
+                {
+                    ctl::ComPtr<IWindowNative> spNextNative;
+                    if (SUCCEEDED(spNextOwner.As(&spNextNative)) && spNextNative)
+                    {
+                        VERIFYHR(spNextNative->get_WindowHandle(&nextOwnerHwnd));
+                    }
+                }
+            }
+        }
+
+        if (nextOwnerHwnd == m_hwnd.get())
+        {
+            return E_INVALIDARG;
+        }
+
+        currentHwnd = nextOwnerHwnd;
+    }
+
+    ctl::WeakRefPtr weakOwner;
+    IFC_RETURN(ctl::AsWeak(pValue, &weakOwner));
+
+    ::SetLastError(0);
+    const LONG_PTR prevOwner = ::SetWindowLongPtrW(m_hwnd.get(), GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(ownerHwnd));
+    const DWORD lastError = ::GetLastError();
+    if (prevOwner == 0 && lastError != 0)
+    {
+        return HRESULT_FROM_WIN32(lastError);
+    }
+
+    m_weakOwnerWindow = std::move(weakOwner);
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    // Intentionally does not call CheckIsWindowClosed(): callers inspect DialogResult after ShowDialogAsync() completes.
+    IFC_RETURN(BoxOptionalBool(m_dialogResult, ppValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (!m_isShowingAsDialog)
+    {
+        return E_INVALID_OPERATION;
+    }
+
+    std::optional<bool> newResult;
+    if (pValue != nullptr)
+    {
+        boolean rawValue = FALSE;
+        IFC_RETURN(pValue->get_Value(&rawValue));
+        newResult = (rawValue != FALSE);
+    }
+
+    if (m_dialogResult != newResult)
+    {
+        m_dialogResult = newResult;
+        if (!m_bIsClosing && !m_bIsClosed)
+        {
+            IFC_RETURN(CloseImpl());
+        }
+    }
+
+    return S_OK;
+}
+
+IFACEMETHODIMP WindowShowDialogAsyncOperation::Cancel()
+{
+    HRESULT hr = __super::Cancel();
+
+    ctl::ComPtr<xaml::IWindow> spWindow;
+    ctl::ComPtr<msy::IDispatcherQueue> spDispatcherQueue;
+    {
+        auto guard = m_stateLock.lock_shared();
+        spWindow = m_spWindow;
+        spDispatcherQueue = m_spDispatcherQueue;
+    }
+
+    if (!spWindow)
+    {
+        return hr;
+    }
+
+    auto executeCancelOnUIThread = [](const ctl::ComPtr<xaml::IWindow>& window, const wrl::ComPtr<WindowShowDialogAsyncOperation>& asyncOp)
+    {
+        if (auto* pDirectWindow = static_cast<Window*>(window.Get()))
+        {
+            if (auto* pDesktopImpl = static_cast<DesktopWindowImpl*>(pDirectWindow->GetWindowImpl()))
+            {
+                pDesktopImpl->HandleShowDialogCancelled(asyncOp.Get());
+            }
+        }
+    };
+
+    boolean hasThreadAccess = FALSE;
+    if (spDispatcherQueue)
+    {
+        ctl::ComPtr<msy::IDispatcherQueue2> spQueue2;
+        if (SUCCEEDED(spDispatcherQueue.As(&spQueue2)) && spQueue2)
+        {
+            VERIFYHR(spQueue2->get_HasThreadAccess(&hasThreadAccess));
+        }
+    }
+
+    wrl::ComPtr<WindowShowDialogAsyncOperation> spSelf(this);
+    if (hasThreadAccess || !spDispatcherQueue)
+    {
+        executeCancelOnUIThread(spWindow, spSelf);
+    }
+    else
+    {
+        // Marshal cancel handling onto the UI thread so Window.Close() / CleanupModalState()
+        // never fail CheckThread() or leave the dialog stuck modal.
+        auto callback = WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>(
+            [spWindow, spSelf, executeCancelOnUIThread]() -> HRESULT
+            {
+                executeCancelOnUIThread(spWindow, spSelf);
+                return S_OK;
+            });
+        boolean enqueued = FALSE;
+        IGNOREHR(spDispatcherQueue->TryEnqueue(callback.Get(), &enqueued));
+    }
+
+    return hr;
+}
+
+void DesktopWindowImpl::HandleShowDialogCancelled(_In_ WindowShowDialogAsyncOperation* pAsyncOp)
+{
+    if (m_showDialogAsyncOperation.Get() != pAsyncOp)
+    {
+        return;
+    }
+
+    // If CloseImpl is already in progress, return early so the active CloseImpl owns
+    // Shutdown() and post-Shutdown() completion (or modal cleanup if that close is vetoed).
+    if (m_bIsClosing)
+    {
+        return;
+    }
+
+    if (!m_bIsClosed)
+    {
+        IGNOREHR(CloseImpl());
+    }
+
+    // If Close() was vetoed (e.g. Window.Closed set Handled = true), still end modal state
+    // and fire completion for the Canceled async operation so the owner and app are never
+    // left blocked by a canceled ShowDialogAsync().
+    if (m_showDialogAsyncOperation.Get() == pAsyncOp)
+    {
+        m_dialogResult.reset();
+        CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ true);
+    }
+}
+
+void DesktopWindowImpl::DetachFromClosingOwner(HWND closingOwnerHwnd)
+{
+    if (closingOwnerHwnd == nullptr)
+    {
+        return;
+    }
+
+    if (m_weakOwnerWindow)
+    {
+        ctl::ComPtr<xaml::IWindow> spOwner;
+        if (SUCCEEDED(m_weakOwnerWindow.As(&spOwner)) && spOwner)
+        {
+            ctl::ComPtr<IWindowNative> spOwnerNative;
+            HWND trackedOwnerHwnd = nullptr;
+            if (SUCCEEDED(spOwner.As(&spOwnerNative)) &&
+                spOwnerNative &&
+                SUCCEEDED(spOwnerNative->get_WindowHandle(&trackedOwnerHwnd)) &&
+                trackedOwnerHwnd == closingOwnerHwnd)
+            {
+                m_weakOwnerWindow.Reset();
+            }
+        }
+    }
+
+    if (m_transientModalOwnerHwnd == closingOwnerHwnd)
+    {
+        m_transientModalOwnerHwnd = nullptr;
+    }
+
+    if (m_hwnd != nullptr && ::IsWindow(m_hwnd.get()) && ::GetWindow(m_hwnd.get(), GW_OWNER) == closingOwnerHwnd)
+    {
+        ::SetWindowLongPtrW(m_hwnd.get(), GWLP_HWNDPARENT, 0);
+    }
+
+    // If this window was shown modally on the closing owner and vetoed its own close, end
+    // modal state so the owner and remaining thread windows are unblocked while this window
+    // continues running as an unowned window.
+    if (m_isShowingAsDialog)
+    {
+        if (!m_dialogResult.has_value())
+        {
+            m_dialogResult = false;
+        }
+        CleanupModalState(/*restoreActivation*/ false, /*completeAsyncOp*/ true);
+    }
+}
+
+bool DesktopWindowImpl::IsOwnedByExperimentalOwner(HWND ownerHwnd)
+{
+    if (ownerHwnd == nullptr)
+    {
+        return false;
+    }
+
+    if (m_transientModalOwnerHwnd == ownerHwnd)
+    {
+        return true;
+    }
+
+    if (m_weakOwnerWindow)
+    {
+        ctl::ComPtr<xaml::IWindow> spOwner;
+        if (SUCCEEDED(m_weakOwnerWindow.As(&spOwner)) && spOwner)
+        {
+            ctl::ComPtr<IWindowNative> spOwnerNative;
+            HWND trackedOwnerHwnd = nullptr;
+            if (SUCCEEDED(spOwner.As(&spOwnerNative)) &&
+                spOwnerNative &&
+                SUCCEEDED(spOwnerNative->get_WindowHandle(&trackedOwnerHwnd)) &&
+                trackedOwnerHwnd == ownerHwnd)
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+void DesktopWindowImpl::CloseOrDetachOwnedWindows()
+{
+    if (m_dxamlCoreNoRef == nullptr || m_hwnd == nullptr)
+    {
+        return;
+    }
+
+    const HWND selfHwnd = m_hwnd.get();
+    constexpr size_t c_maxPasses = 64;
+    for (size_t pass = 0; pass < c_maxPasses; ++pass)
+    {
+        std::vector<std::pair<HWND, ctl::ComPtr<xaml::IWindow>>> ownedWindows;
+        for (const auto& entry : m_dxamlCoreNoRef->m_handleToDesktopWindowMap)
+        {
+            const HWND candidateHwnd = entry.first;
+            Window* candidateWindow = entry.second;
+            if (candidateHwnd == nullptr || candidateHwnd == selfHwnd || candidateWindow == nullptr)
+            {
+                continue;
+            }
+
+            auto* candidateImpl = static_cast<DesktopWindowImpl*>(candidateWindow->GetWindowImpl());
+            if (candidateImpl == nullptr)
+            {
+                continue;
+            }
+
+            // Scope strictly to experimental ownership (Window.Owner / transient modal owner)
+            // so interop GW_OWNER windows (such as hide-on-close windows) are unaffected.
+            if (!candidateImpl->IsOwnedByExperimentalOwner(selfHwnd))
+            {
+                continue;
+            }
+
+            // Skip already-closing owned windows (e.g. when a dialog's Closed handler calls
+            // owner.Close()).
+            if (candidateImpl->IsClosing())
+            {
+                continue;
+            }
+
+            ownedWindows.emplace_back(candidateHwnd, candidateWindow);
+        }
+
+        if (ownedWindows.empty())
+        {
+            return;
+        }
+
+        for (auto& owned : ownedWindows)
+        {
+            const HWND ownedHwnd = owned.first;
+            IGNOREHR(owned.second->Close());
+
+            // If the owned window is still registered in DXamlCore and not mid-close, it vetoed
+            // its own close. Because the owner has already committed to closing, detach the owned
+            // window from this owner so DestroyWindow(ownerHwnd) does not destroy or orphan it.
+            auto mapIt = m_dxamlCoreNoRef->m_handleToDesktopWindowMap.find(ownedHwnd);
+            if (mapIt != m_dxamlCoreNoRef->m_handleToDesktopWindowMap.end())
+            {
+                Window* stillOpenWindow = mapIt->second;
+                auto* stillOpenImpl = stillOpenWindow
+                    ? static_cast<DesktopWindowImpl*>(stillOpenWindow->GetWindowImpl())
+                    : nullptr;
+                if (stillOpenImpl != nullptr && !stillOpenImpl->IsClosing())
+                {
+                    stillOpenImpl->DetachFromClosingOwner(selfHwnd);
+                }
+            }
+        }
+    }
+}
+
+void DesktopWindowImpl::ReleaseAllXamlPointerCaptures()
+{
+    if (m_dxamlCoreNoRef != nullptr && m_dxamlCoreNoRef->GetHandle() != nullptr)
+    {
+        if (auto* inputServices = m_dxamlCoreNoRef->GetHandle()->GetInputServices())
+        {
+            // Snapshot captured elements before releasing so PointerCaptureLost handlers cannot
+            // invalidate mapPointerState iteration, and dispatch each release on the element's own
+            // ContentRoot (never on the dummy non-island ContentRoot).
+            std::vector<xref_ptr<CDependencyObject>> capturedElements;
+            auto& mapPointerState = inputServices->GetMapPointerState();
+            for (const auto& entry : mapPointerState)
+            {
+                if (const auto& pointerState = entry.second)
+                {
+                    if (CDependencyObject* captureDO = pointerState->GetCaptureDO())
+                    {
+                        if (std::find_if(capturedElements.begin(), capturedElements.end(),
+                            [captureDO](const xref_ptr<CDependencyObject>& existing) { return existing.get() == captureDO; }) == capturedElements.end())
+                        {
+                            capturedElements.emplace_back(captureDO);
+                        }
+                    }
+                }
+            }
+
+            for (const auto& captureDO : capturedElements)
+            {
+                if (CContentRoot* contentRoot = VisualTree::GetContentRootForElement(captureDO.get()))
+                {
+                    IGNOREHR(contentRoot->GetInputManager().GetPointerInputProcessor().ReleaseAllPointerCaptures(captureDO.get()));
+                }
+            }
+        }
+    }
+
+    if (::GetCapture() != nullptr)
+    {
+        ::ReleaseCapture();
+    }
+}
+
+void DesktopWindowImpl::CompletePendingShowDialogAsyncOp(
+    _In_opt_ WindowShowDialogAsyncOperation* pAsyncOp,
+    const std::optional<bool>& dialogResult)
+{
+    if (pAsyncOp != nullptr)
+    {
+        ctl::ComPtr<wf::IReference<bool>> spResult;
+        VERIFYHR(BoxOptionalBool(dialogResult, &spResult));
+        pAsyncOp->Complete(spResult.Get());
+    }
+}
+
+void DesktopWindowImpl::CleanupModalState(
+    bool restoreActivation,
+    bool completeAsyncOp,
+    _Outptr_opt_result_maybenull_ WindowShowDialogAsyncOperation** ppPendingAsyncOp)
+{
+    if (ppPendingAsyncOp != nullptr)
+    {
+        *ppPendingAsyncOp = nullptr;
+    }
+
+    const bool wasActive = (m_hwnd != nullptr && ::GetActiveWindow() == m_hwnd.get());
+    m_isShowingAsDialog = false;
+
+    HWND ownerToActivate = nullptr;
+    if (m_weakOwnerWindow)
+    {
+        ctl::ComPtr<xaml::IWindow> spOwner;
+        if (SUCCEEDED(m_weakOwnerWindow.As(&spOwner)) && spOwner)
+        {
+            ctl::ComPtr<IWindowNative> spOwnerNative;
+            if (SUCCEEDED(spOwner.As(&spOwnerNative)) && spOwnerNative)
+            {
+                HWND ownerHwnd = nullptr;
+                if (SUCCEEDED(spOwnerNative->get_WindowHandle(&ownerHwnd)) &&
+                    ownerHwnd != nullptr &&
+                    ::IsWindow(ownerHwnd))
+                {
+                    ownerToActivate = ownerHwnd;
+                }
+            }
+        }
+    }
+
+    if (ownerToActivate == nullptr &&
+        m_dialogPreviousActiveHwnd != nullptr &&
+        ::IsWindow(m_dialogPreviousActiveHwnd))
+    {
+        ownerToActivate = m_dialogPreviousActiveHwnd;
+    }
+
+    // Restore OverlappedPresenter.IsModal before updating modal disable refcounts.
+    ctl::ComPtr<ixp::IOverlappedPresenter> modalPresenter = std::move(m_modalPresenter);
+    const bool appliedPresenterIsModal = m_appliedPresenterIsModal;
+    const boolean previousPresenterIsModal = m_previousPresenterIsModal;
+    m_appliedPresenterIsModal = false;
+    m_previousPresenterIsModal = FALSE;
+
+    if (appliedPresenterIsModal && modalPresenter && m_hwnd != nullptr && ::IsWindow(m_hwnd.get()))
+    {
+        IGNOREHR(modalPresenter->put_IsModal(previousPresenterIsModal));
+    }
+
+    // Decrement per-HWND modal disable counts and re-enable a window only when its count
+    // reaches 0 so shared owners and nested modal chains remain disabled until their last
+    // modal dialog exits.
+    auto windowsToRelease = std::move(m_disabledThreadWindows);
+    m_disabledThreadWindows.clear();
+    for (HWND hwnd : windowsToRelease)
+    {
+        if (hwnd == nullptr)
+        {
+            continue;
+        }
+
+        const uint32_t remaining = DecrementModalDisableCount(hwnd);
+        if (remaining > 0)
+        {
+            // Guard against OverlappedPresenter.IsModal teardown re-enabling a shared owner
+            // while another modal dialog still owns a disable count on it.
+            if (::IsWindow(hwnd) && ::IsWindowEnabled(hwnd))
+            {
+                ::EnableWindow(hwnd, FALSE);
+            }
+        }
+        else if (::IsWindow(hwnd))
+        {
+            ::EnableWindow(hwnd, TRUE);
+        }
+    }
+
+    if (m_transientModalOwnerHwnd != nullptr)
+    {
+        if (m_hwnd != nullptr && ::IsWindow(m_hwnd.get()) && !m_weakOwnerWindow)
+        {
+            ::SetWindowLongPtrW(m_hwnd.get(), GWLP_HWNDPARENT, 0);
+        }
+        m_transientModalOwnerHwnd = nullptr;
+    }
+
+    m_dialogPreviousActiveHwnd = nullptr;
+
+    if (restoreActivation &&
+        wasActive &&
+        ownerToActivate != nullptr &&
+        ::IsWindow(ownerToActivate) &&
+        ::IsWindowEnabled(ownerToActivate) &&
+        ::IsWindowVisible(ownerToActivate))
+    {
+        ::SetActiveWindow(ownerToActivate);
+    }
+
+    wrl::ComPtr<WindowShowDialogAsyncOperation> asyncOp = std::move(m_showDialogAsyncOperation);
+    if (asyncOp)
+    {
+        if (completeAsyncOp)
+        {
+            CompletePendingShowDialogAsyncOp(asyncOp.Get(), m_dialogResult);
+        }
+        else if (ppPendingAsyncOp != nullptr)
+        {
+            *ppPendingAsyncOp = asyncOp.Detach();
+        }
+        else
+        {
+            asyncOp->ReleaseWindow();
+        }
+    }
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ShowDialogAsyncImpl(_Outptr_ wf::IAsyncOperation<wf::IReference<bool>*>** ppReturnValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    IFC_RETURN(CheckIsWindowClosed());
+
+    if (m_bIsClosing || m_isShowingAsDialog || ::IsWindowVisible(m_hwnd.get()))
+    {
+        return E_INVALID_OPERATION;
+    }
+
+    // Hold a strong reference to the Window for the entire modal presentation, even when
+    // no event handlers have registered a weak ref yet.
+    ctl::ComPtr<xaml::IWindow> spWindow(m_dxamlWindowInstance);
+
+    ctl::ComPtr<msy::IDispatcherQueue> spDispatcherQueue;
+    IGNOREHR(get_DispatcherQueueImpl(&spDispatcherQueue));
+
+    wrl::ComPtr<WindowShowDialogAsyncOperation> asyncOp;
+    IFC_RETURN(wrl::MakeAndInitialize<WindowShowDialogAsyncOperation>(
+        &asyncOp,
+        ::InterlockedIncrement(&s_uniqueShowDialogAsyncId),
+        nullptr));
+    IFC_RETURN(asyncOp->StartOperation(spWindow.Get(), spDispatcherQueue.Get()));
+
+    m_dialogResult.reset();
+
+    // Enter modal state BEFORE any native calls (SetWindowLongPtrW, put_IsModal, EnableWindow,
+    // pointer capture release, ActivateImpl) so reentrant callbacks cannot re-enter ShowDialogAsync.
+    m_isShowingAsDialog = true;
+    m_showDialogAsyncOperation = asyncOp;
+
+    auto failureGuard = wil::scope_exit([this]()
+    {
+        if (m_isShowingAsDialog || !m_disabledThreadWindows.empty() || m_transientModalOwnerHwnd != nullptr || m_appliedPresenterIsModal || m_showDialogAsyncOperation)
+        {
+            CleanupModalState(/*restoreActivation*/ true, /*completeAsyncOp*/ false);
+        }
+    });
+
+    HWND explicitOwnerHwnd = nullptr;
+    if (m_weakOwnerWindow)
+    {
+        ctl::ComPtr<xaml::IWindow> spOwner;
+        if (SUCCEEDED(m_weakOwnerWindow.As(&spOwner)) && spOwner)
+        {
+            ctl::ComPtr<IWindowNative> spOwnerNative;
+            if (SUCCEEDED(spOwner.As(&spOwnerNative)) && spOwnerNative)
+            {
+                HWND candidateHwnd = nullptr;
+                if (SUCCEEDED(spOwnerNative->get_WindowHandle(&candidateHwnd)) &&
+                    candidateHwnd != nullptr &&
+                    ::IsWindow(candidateHwnd) &&
+                    candidateHwnd != m_hwnd.get())
+                {
+                    explicitOwnerHwnd = candidateHwnd;
+                }
+            }
+        }
+    }
+
+    m_dialogPreviousActiveHwnd = ::GetActiveWindow();
+    HWND effectiveOwnerHwnd = explicitOwnerHwnd;
+
+    // If no explicit Owner was set, transiently use the current active top-level window on
+    // this thread as the Win32 owner without mutating Window.Owner.
+    if (effectiveOwnerHwnd == nullptr && m_dialogPreviousActiveHwnd != nullptr)
+    {
+        HWND candidateOwner = GetTopLevelNonDesktopWindow(m_dialogPreviousActiveHwnd);
+        if (candidateOwner != nullptr &&
+            candidateOwner != m_hwnd.get() &&
+            ::GetWindowThreadProcessId(candidateOwner, nullptr) == ::GetCurrentThreadId())
+        {
+            ::SetLastError(0);
+            const LONG_PTR prevOwner = ::SetWindowLongPtrW(m_hwnd.get(), GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(candidateOwner));
+            const DWORD lastError = ::GetLastError();
+            if (prevOwner != 0 || lastError == 0)
+            {
+                m_transientModalOwnerHwnd = candidateOwner;
+                effectiveOwnerHwnd = candidateOwner;
+            }
+        }
+    }
+
+    struct EnumContext
+    {
+        HWND dialogHwnd;
+        std::vector<HWND>* candidates;
+    };
+
+    m_disabledThreadWindows.clear();
+    std::vector<HWND> disableCandidates;
+    EnumContext enumContext{ m_hwnd.get(), &disableCandidates };
+    ::EnumThreadWindows(
+        ::GetCurrentThreadId(),
+        [](HWND hwnd, LPARAM lParam) -> BOOL
+        {
+            auto* ctx = reinterpret_cast<EnumContext*>(lParam);
+            if (hwnd != ctx->dialogHwnd &&
+                ((::IsWindowVisible(hwnd) && ::IsWindowEnabled(hwnd)) ||
+                 HasModalDisableCount(hwnd)))
+            {
+                ctx->candidates->push_back(hwnd);
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&enumContext));
+
+    // Also include an explicit owner even if it is currently hidden or already disabled by
+    // another modal dialog so its modal disable count reflects this dialog too.
+    if (explicitOwnerHwnd != nullptr &&
+        (::IsWindowEnabled(explicitOwnerHwnd) || HasModalDisableCount(explicitOwnerHwnd)) &&
+        std::find(disableCandidates.begin(), disableCandidates.end(), explicitOwnerHwnd) == disableCandidates.end())
+    {
+        disableCandidates.push_back(explicitOwnerHwnd);
+    }
+
+    // Release XAML and Win32 pointer captures BEFORE disabling windows or setting IsModal so
+    // WM_CANCELMODE does not race with XAML pointer-capture teardown, and so the first click
+    // inside the modal dialog works when ShowDialogAsync() is invoked from a button click handler.
+    ReleaseAllXamlPointerCaptures();
+
+    if (!m_isShowingAsDialog || m_bIsClosed)
+    {
+        failureGuard.release();
+        IFC_RETURN(asyncOp.CopyTo(ppReturnValue));
+        return S_OK;
+    }
+
+    // Apply OverlappedPresenter.IsModal = true when an owner HWND is present and an OverlappedPresenter is active.
+    if (effectiveOwnerHwnd != nullptr)
+    {
+        ctl::ComPtr<ixp::IAppWindow> appWindow;
+        if (SUCCEEDED(get_AppWindowImpl(&appWindow)) && appWindow)
+        {
+            ctl::ComPtr<ixp::IAppWindowPresenter> presenter;
+            if (SUCCEEDED(appWindow->get_Presenter(&presenter)) && presenter)
+            {
+                ctl::ComPtr<ixp::IOverlappedPresenter> overlappedPresenter;
+                if (SUCCEEDED(presenter.As(&overlappedPresenter)) && overlappedPresenter)
+                {
+                    boolean currentIsModal = FALSE;
+                    if (SUCCEEDED(overlappedPresenter->get_IsModal(&currentIsModal)))
+                    {
+                        m_modalPresenter = overlappedPresenter;
+                        m_previousPresenterIsModal = currentIsModal;
+                        if (!currentIsModal && SUCCEEDED(overlappedPresenter->put_IsModal(TRUE)))
+                        {
+                            m_appliedPresenterIsModal = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Increment per-HWND modal disable counts and disable each candidate window using the local
+    // snapshot so a WM_ENABLE callback closing the dialog cannot invalidate iteration or leave
+    // mismatched refcounts.
+    for (HWND hwnd : disableCandidates)
+    {
+        if (!m_isShowingAsDialog || m_bIsClosed)
+        {
+            break;
+        }
+        if (::IsWindow(hwnd))
+        {
+            IncrementModalDisableCount(hwnd);
+            m_disabledThreadWindows.push_back(hwnd);
+            if (::IsWindowEnabled(hwnd))
+            {
+                ::EnableWindow(hwnd, FALSE);
+            }
+        }
+    }
+
+    if (m_isShowingAsDialog && !m_bIsClosed)
+    {
+        IFC_RETURN(ActivateImpl());
+    }
+
+    failureGuard.release();
+    IFC_RETURN(asyncOp.CopyTo(ppReturnValue));
     return S_OK;
 }
 
