@@ -134,6 +134,13 @@ public:
     void SetIsPersistent(bool isPersistent) { m_isPersistent = isPersistent; }
     bool IsPersistent() const { return m_isPersistent; }
 
+    // A mask in the border mask cache must keep matching its cache key. Once it is shared (more than one element uses
+    // it), nothing may draw into it again.
+    void SetIsCachedMask(bool isCachedMask) { m_isCachedMask = isCachedMask; }
+    bool IsCachedMask() const { return m_isCachedMask; }
+    void SetIsSharedMask() { m_isSharedMask = true; }
+    bool IsSharedMask() const { return m_isSharedMask; }
+
 protected:
 
     HWTexture(
@@ -149,6 +156,8 @@ protected:
 
     _Notnull_ DCompSurface *m_pDeviceSurface;
     bool m_isPersistent = false;
+    bool m_isCachedMask = false;
+    bool m_isSharedMask = false;
 
 #if DBG
 public:
@@ -282,6 +291,34 @@ private:
     bool m_holdFlush : 1;
 };
 
+// Everything the pixels of a collapsed rounded-corner border mask depend on, so that elements with equal keys can share
+// one mask texture (see BaseContentRenderer::MaskCombinedRenderHelper).
+struct SharedBorderMaskKey
+{
+    uint32_t elementTypeIndex = 0;
+    bool isStroke = false;
+    bool useLayoutRounding = false;
+    uint32_t backgroundSizing = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    float realizationScaleX = 0.0f;
+    float realizationScaleY = 0.0f;
+    float layoutRoundingScale = 0.0f;
+    // The part of the element the collapsed mask holds: its (layout rounded) size, at most the nine grid insets plus
+    // a pixel. Elements bigger than that have the same mask.
+    float maskedWidth = 0.0f;
+    float maskedHeight = 0.0f;
+    float cornerRadius[4] = {};
+    float borderThickness[4] = {};
+
+    // Hash of every field except isStroke, so that lookups compare one integer for most entries. Call UpdateHash
+    // after setting the fields.
+    uint32_t hash = 0;
+    void UpdateHash();
+
+    bool operator==(const SharedBorderMaskKey& other) const;
+};
+
 //------------------------------------------------------------------------------
 //
 //  Class:     HWTextureManager
@@ -331,6 +368,15 @@ public:
 
     _Check_return_ HRESULT GetHitTestTexture(_Outptr_ HWTexture **ppHitTestTexture);
 
+    // Returns the cached mask for the key, if there is one whose surface wasn't lost.
+    xref_ptr<HWTexture> GetSharedBorderMask(const SharedBorderMaskKey& key);
+
+    // Caches a freshly rasterized mask for later elements that have the same key.
+    void AddSharedBorderMask(const SharedBorderMaskKey& key, _In_ HWTexture* texture);
+
+    // Removes a mask from the cache, before its only user draws other content into it.
+    void RemoveSharedBorderMask(_In_ HWTexture* texture);
+
     uint32_t GetMaxTextureSize() const
     {
         return m_maxTextureSizeProvider.GetMaxTextureSize();
@@ -365,6 +411,23 @@ private:
     XUINT32 m_uMaxTextureHeightInFrame;
 
     HWTexture *m_pHitTestTexture;
+
+    // Recently rasterized border masks. Bounded (the least recently used one is replaced), dropped once no element uses
+    // them (TrimSharedBorderMasks, every frame) and dropped with the device.
+    struct SharedBorderMask
+    {
+        SharedBorderMaskKey key;
+        xref_ptr<HWTexture> texture;
+        uint64_t lastUse = 0;
+    };
+    static constexpr size_t c_maxSharedBorderMasks = 64;
+    std::vector<SharedBorderMask> m_sharedBorderMasks;
+    uint64_t m_sharedBorderMaskUseCount = 0;
+
+    std::vector<SharedBorderMask>::iterator FindSharedBorderMask(const SharedBorderMaskKey& key);
+    void RemoveSharedBorderMaskAt(std::vector<SharedBorderMask>::iterator it);
+    void TrimSharedBorderMasks();
+    void ClearSharedBorderMasks();
 
     bool m_areSurfaceUpdatesSuspended { false };
 

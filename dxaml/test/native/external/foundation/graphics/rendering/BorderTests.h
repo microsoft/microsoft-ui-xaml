@@ -95,6 +95,16 @@ public:
 
     TEST_METHOD(AllBorderBorder)
 
+    BEGIN_TEST_METHOD(IdenticalRoundedBordersShareMasks)
+        TEST_METHOD_PROPERTY(L"Description", L"Identical rounded borders share one background and one outline mask surface with PerfOptIn on, and have their own with it off. A border whose CornerRadius changes gets new masks while the others keep theirs; a border whose content changes at the same mask size, or whose brush is animating, doesn't draw into the shared masks; masks are created again after a scale change or a device loss; and shared masks have the content the borders rasterize for themselves.")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RoundedBorderMasksDifferingInOneInput)
+        TEST_METHOD_PROPERTY(L"Description", L"Rounded borders, Grids and ContentPresenters that differ in one input of their collapsed masks (BackgroundSizing, UseLayoutRounding, BorderThickness, element type) don't share masks, borders that differ only in size do, and every mask has the content the element rasterizes without sharing.")
+        TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 

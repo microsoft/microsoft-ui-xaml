@@ -6,6 +6,7 @@
 #include "ContentRenderer.h"
 
 class CLinearGradientBrush;
+struct SharedBorderMaskKey;
 
 class __declspec(novtable) BaseContentRenderer : public IContentRenderer
 {
@@ -153,7 +154,20 @@ protected:
         XUINT32 height,
         _In_ HWShapeRealization *pHwShapeRealization,
         bool hasBrushAnimation,
-        _Out_ bool *pIsForHitTestOnly);
+        _In_opt_ const SharedBorderMaskKey* pSharedMaskKey,
+        _Out_ bool *pIsForHitTestOnly,
+        _Out_ bool *pNeedsRasterization);
+
+    // Whether the masks of this element can be shared with other elements, and the key that identifies them.
+    bool GetSharedBorderMaskKey(
+        _In_ CUIElement* pUIElement,
+        bool renderCollapsedMask,
+        const CMILMatrix& realizationScale,
+        uint32_t width,
+        uint32_t height,
+        const XTHICKNESS& nineGrid,
+        float onePixel,
+        _Out_ SharedBorderMaskKey* pKey) const;
 
      _Check_return_ HRESULT GetBrushParameters(
         _In_ HWTextureManager *pTextureManager,
