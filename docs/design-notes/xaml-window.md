@@ -89,3 +89,11 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Resolving the hosting Window (`Window.GetWindow`)
+
+`Window.GetWindow(DependencyObject)` (experimental, gated under `Feature_ExperimentalApi` and `WindowImpl::AreNewWindowingApisEnabled()`) resolves the open `Microsoft.UI.Xaml.Window` currently hosting a live `DependencyObject` (including nested elements, popups, flyouts, dialogs, and `TextElement`s).
+
+- Requires the element to be active in a live visual tree (`CDependencyObject::IsActive()`), so detached elements return `null` rather than using their cached weak `VisualTree` pointer.
+- Matches the element's `VisualTree*` directly against each open `DesktopWindowImpl`'s private `DesktopWindowXamlSource` island (`DXamlCore::GetWindowForVisualTreeNoRef`), avoiding Win32 `GetParent(HWND)` lookups so standalone `DesktopWindowXamlSource` islands return `null` even when parented to a `Window`'s HWND.
+- Returns `null` after `Window.Close()` completes (while remaining valid during the `Closed` event handler and if `Closed` is canceled via `Handled = true`).
