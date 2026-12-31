@@ -213,6 +213,18 @@ void DatePicker::DetachActivationHandler()
 // Called when the IsEnabled property changes.
 _Check_return_ HRESULT DatePicker::OnIsEnabledChanged(_In_ IsEnabledChangedEventArgs* pArgs)
 {
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(get_IsEnabled(&isEnabled));
+
+    // Close an open picker so that a disabled DatePicker cannot take a new date.
+    if (!isEnabled && m_tpAsyncSelectionInfo)
+    {
+        // Canceling hides the flyout. Completing the operation releases m_tpAsyncSelectionInfo,
+        // so keep a reference for the duration of the call.
+        ctl::ComPtr<IAsyncInfo> asyncSelectionInfo(m_tpAsyncSelectionInfo.Get());
+        IFC_RETURN(asyncSelectionInfo->Cancel());
+    }
+
     IFC_RETURN(UpdateVisualState());
     return S_OK;
 }
@@ -939,7 +951,12 @@ _Check_return_ HRESULT DatePicker::OnGetDatePickerSelectionAsyncCompleted(
 
     m_tpAsyncSelectionInfo.Clear();
 
-    if (status == wf::AsyncStatus::Completed)
+    // IsEnabledChanged is raised asynchronously, so the user's selection can still arrive
+    // after the DatePicker has been disabled. Drop it in that case.
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(get_IsEnabled(&isEnabled));
+
+    if (status == wf::AsyncStatus::Completed && isEnabled)
     {
         ctl::ComPtr<wf::IReference<wf::DateTime>> selectedDate;
         IFC_RETURN(getOperation->GetResults(&selectedDate));

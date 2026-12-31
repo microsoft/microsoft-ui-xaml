@@ -123,6 +123,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that the DatePicker's Automation Name is empty when no date is selected")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(DisablingClosesOpenFlyoutAndReenablingAllowsSelection)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that disabling the DatePicker closes its flyout without changing the date, and that it works again once re-enabled.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AcceptingAsDatePickerIsDisabledDoesNotChangeDate)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a date accepted right after the DatePicker is disabled is dropped.")
+        END_TEST_METHOD()
+
     private:
         static Microsoft::UI::Xaml::Controls::DatePicker^ SetupDatePickerTest();
 
