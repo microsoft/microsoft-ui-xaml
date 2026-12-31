@@ -6063,6 +6063,149 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyPaneButtonsDoNotCoverContentOverlayInLeftModes()
+        {
+            var paneDisplayModes = new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.LeftMinimal };
+            foreach (var paneDisplayMode in paneDisplayModes)
+            {
+                foreach (var flowDirection in new[] { FlowDirection.LeftToRight, FlowDirection.RightToLeft })
+                {
+                    Log.Comment($"Verify ContentOverlay with PaneDisplayMode={paneDisplayMode}, FlowDirection={flowDirection}");
+                    NavigationView navView = null;
+                    Button overlay = null;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        overlay = new Button() { Content = "Inside", Height = 100.0, HorizontalAlignment = HorizontalAlignment.Stretch };
+                        navView = CreateNavigationViewWithContentOverlay(paneDisplayMode, overlay);
+                        navView.FlowDirection = flowDirection;
+                        Content = navView;
+                        Content.UpdateLayout();
+                    });
+                    IdleSynchronizer.Wait();
+
+                    foreach (bool isPaneOpen in new[] { false, true })
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            navView.IsPaneOpen = isPaneOpen;
+                            Content.UpdateLayout();
+                        });
+                        IdleSynchronizer.Wait();
+
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Log.Comment($"IsPaneOpen={isPaneOpen}");
+                            var overlayBounds = GetBoundsInRoot(overlay);
+                            var buttonGrid = VisualTreeUtils.FindVisualChildByName(navView, "PaneToggleButtonGrid") as FrameworkElement;
+                            Verify.IsFalse(Overlaps(overlayBounds, GetBoundsInRoot(buttonGrid)), "PaneToggleButtonGrid must not cover ContentOverlay");
+
+                            int visibleButtons = 0;
+                            foreach (var buttonName in new[] { "NavigationViewBackButton", "NavigationViewCloseButton", "TogglePaneButton" })
+                            {
+                                var button = VisualTreeUtils.FindVisualChildByName(navView, buttonName) as Button;
+                                if (button.Visibility != Visibility.Visible)
+                                {
+                                    continue;
+                                }
+                                visibleButtons++;
+
+                                var buttonBounds = GetBoundsInRoot(button);
+                                Verify.IsFalse(Overlaps(overlayBounds, buttonBounds), $"{buttonName} must not cover ContentOverlay");
+
+                                // Where the button would be if it didn't move down with the pane.
+                                var point = new global::Windows.Foundation.Point(
+                                    buttonBounds.X + buttonBounds.Width / 2,
+                                    buttonBounds.Y + buttonBounds.Height / 2 - overlayBounds.Height);
+                                Verify.IsTrue(IsHitByPoint(overlay, point, navView), "ContentOverlay should be hit where the pane buttons used to cover it");
+                                Verify.IsFalse(IsHitByPoint(button, point, navView), $"{buttonName} should not be hit over ContentOverlay");
+                            }
+                            Verify.IsGreaterThanOrEqual(visibleButtons, 2, "Back (or close) and toggle buttons should be visible");
+                        });
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void VerifyPaneButtonsOffsetFollowsContentOverlayAndPaneDisplayMode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var navView = CreateNavigationViewWithContentOverlay(NavigationViewPaneDisplayMode.LeftCompact, null);
+                Content = navView;
+                Content.UpdateLayout();
+
+                var buttonGrid = VisualTreeUtils.FindVisualChildByName(navView, "PaneToggleButtonGrid") as FrameworkElement;
+                var splitView = VisualTreeUtils.FindVisualChildByName(navView, "RootSplitView") as SplitView;
+                Func<FrameworkElement, double> top = (element) => GetBoundsInRoot(element).Y - GetBoundsInRoot(navView).Y;
+                Action<double, double> verifyTops = (expectedButtonGridTop, expectedSplitViewTop) =>
+                {
+                    Content.UpdateLayout();
+                    Verify.IsLessThan(Math.Abs(top(buttonGrid) - expectedButtonGridTop), 0.5, $"PaneToggleButtonGrid top: {top(buttonGrid)}, expected {expectedButtonGridTop}");
+                    Verify.IsLessThan(Math.Abs(top(splitView) - expectedSplitViewTop), 0.5, $"RootSplitView top: {top(splitView)}, expected {expectedSplitViewTop}");
+                };
+
+                Log.Comment("No ContentOverlay");
+                verifyTops(0.0, 0.0);
+
+                Log.Comment("Add ContentOverlay");
+                var overlay = new Border() { Height = 50.0 };
+                navView.ContentOverlay = overlay;
+                verifyTops(50.0, 50.0);
+
+                Log.Comment("Switch to Top: the back button stays in the top bar and ContentOverlay stays below it");
+                navView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top;
+                Content.UpdateLayout();
+                var topNavGrid = VisualTreeUtils.FindVisualChildByName(navView, "TopNavGrid") as FrameworkElement;
+                Verify.IsLessThan(Math.Abs(top(buttonGrid)), 0.5);
+                Verify.IsGreaterThanOrEqual(top(overlay), top(topNavGrid) + topNavGrid.ActualHeight - 0.5);
+
+                Log.Comment("Switch back to LeftMinimal");
+                navView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                verifyTops(50.0, 50.0);
+
+                Log.Comment("Hide back and toggle buttons: no extra gap");
+                navView.IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed;
+                navView.IsPaneToggleButtonVisible = false;
+                verifyTops(50.0, 50.0);
+                Verify.IsLessThan(Math.Abs(top(overlay)), 0.5);
+
+                Log.Comment("Collapse ContentOverlay");
+                overlay.Visibility = Visibility.Collapsed;
+                verifyTops(0.0, 0.0);
+
+                Log.Comment("Show, then remove ContentOverlay");
+                overlay.Visibility = Visibility.Visible;
+                verifyTops(50.0, 50.0);
+                navView.ContentOverlay = null;
+                verifyTops(0.0, 0.0);
+            });
+        }
+
+        private static NavigationView CreateNavigationViewWithContentOverlay(NavigationViewPaneDisplayMode paneDisplayMode, UIElement contentOverlay)
+        {
+            var navView = new NavigationView()
+            {
+                PaneDisplayMode = paneDisplayMode,
+                PaneTitle = "Title",
+                IsBackButtonVisible = NavigationViewBackButtonVisible.Visible,
+                IsBackEnabled = true,
+                ContentOverlay = contentOverlay,
+                Width = 800.0,
+                Height = 500.0
+            };
+            navView.MenuItems.Add(new NavigationViewItem() { Content = "Item", Icon = new SymbolIcon(Symbol.Home) });
+            return navView;
+        }
+
+        private static bool Overlaps(global::Windows.Foundation.Rect first, global::Windows.Foundation.Rect second)
+        {
+            return first.Left < second.Right - 0.5 && second.Left < first.Right - 0.5 &&
+                first.Top < second.Bottom - 0.5 && second.Top < first.Bottom - 0.5;
+        }
+
+        [TestMethod]
         public void VerifyHeaderPaddingUpdatesWhenCompactModeThresholdWidthChangesDisplayMode()
         {
             const double minimalThreshold = 641.0;
