@@ -97,10 +97,16 @@ void TwoPaneView::OnXamlRootChanged(const winrt::IInspectable& sender, const win
 
 void TwoPaneView::OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
 {
-    UpdateMode();
+    UpdateMode(true /* isSizeChange */);
 }
 
-void TwoPaneView::UpdateMode()
+void TwoPaneView::OnLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args)
+{
+    m_layoutUpdatedRevoker.revoke();
+    m_sizeChangeModeSwitches = 0;
+}
+
+void TwoPaneView::UpdateMode(bool isSizeChange)
 {
     // Don't bother running this logic until after we hit OnApplyTemplate.
     if (!m_loaded) return;
@@ -108,7 +114,8 @@ void TwoPaneView::UpdateMode()
     const double controlWidth = ActualWidth();
     const double controlHeight = ActualHeight();
 
-    ViewMode newMode = (PanePriority() == winrt::TwoPaneViewPriority::Pane1) ? ViewMode::Pane1Only : ViewMode::Pane2Only;
+    const ViewMode singlePaneMode = (PanePriority() == winrt::TwoPaneViewPriority::Pane1) ? ViewMode::Pane1Only : ViewMode::Pane2Only;
+    ViewMode newMode = singlePaneMode;
 
     // Calculate new mode
     const DisplayRegionHelperInfo info = DisplayRegionHelper::GetRegionInfo();
@@ -149,12 +156,30 @@ void TwoPaneView::UpdateMode()
         }
     }
 
+    // A content-sized control can get a size in one mode that asks for another, for example when its tall
+    // content only fits one pane. Layout would then switch back and forth until it fails with a layout
+    // cycle, so keep a single pane until layout settles. Only clamp when actually switching mode so a
+    // stable Wide or Tall layout is never forced back to SinglePane.
+    if (isSizeChange && newMode != m_currentMode && m_sizeChangeModeSwitches >= c_maxSizeChangeModeSwitches)
+    {
+        newMode = singlePaneMode;
+    }
+
     // Update row/column sizes (this may need to happen even if the mode doesn't change)
     UpdateRowsColumns(newMode, info, rcControl);
 
     // Update mode if necessary
     if (newMode != m_currentMode)
     {
+        if (isSizeChange && m_currentMode != ViewMode::None)
+        {
+            ++m_sizeChangeModeSwitches;
+            if (!m_layoutUpdatedRevoker)
+            {
+                m_layoutUpdatedRevoker = LayoutUpdated(winrt::auto_revoke, { this, &TwoPaneView::OnLayoutUpdated });
+            }
+        }
+
         m_currentMode = newMode;
 
         winrt::TwoPaneViewMode newViewMode = winrt::TwoPaneViewMode::SinglePane;

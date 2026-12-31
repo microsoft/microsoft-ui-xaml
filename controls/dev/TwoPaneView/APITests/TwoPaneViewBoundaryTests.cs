@@ -282,6 +282,126 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        public void ContentSizedHeightSettlesOnOnePaneInsteadOfCycling()
+        {
+            VerifyContentSizedViewSettles(Orientation.Vertical, TwoPaneViewMode.Tall);
+        }
+
+        [TestMethod]
+        public void ContentSizedWidthSettlesOnOnePaneInsteadOfCycling()
+        {
+            VerifyContentSizedViewSettles(Orientation.Horizontal, TwoPaneViewMode.Wide);
+        }
+
+        [TestMethod]
+        public void ResizingAcrossTheThresholdInSuccessiveLayoutsKeepsSwitching()
+        {
+            ExecuteOnUIThread(() =>
+            {
+                var view = new TwoPaneView
+                {
+                    Width = 200,
+                    Height = 200,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    Pane1 = new Border(),
+                    Pane2 = new Border()
+                };
+                Content = view;
+                view.UpdateLayout();
+
+                for (int i = 0; i < 3; i++)
+                {
+                    view.Width = 400;
+                    view.UpdateLayout();
+                    Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode);
+
+                    view.Width = 200;
+                    view.UpdateLayout();
+                    Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+                }
+            });
+        }
+
+        // Along the StackPanel's orientation the view takes the size of its panes. Alone, Pane1 passes the
+        // threshold of 300, but split with a Pane1Length of 60 the view is only 110 long, so no mode fits.
+        private void VerifyContentSizedViewSettles(Orientation orientation, TwoPaneViewMode splitMode)
+        {
+            bool isVertical = orientation == Orientation.Vertical;
+            TwoPaneView view = null;
+            Border pane1 = null;
+            var events = new List<TwoPaneViewMode>();
+
+            ExecuteOnUIThread(() =>
+            {
+                pane1 = new Border();
+                var pane2 = new Border();
+                SetLength(pane1, 500);
+                SetLength(pane2, 50);
+
+                view = new TwoPaneView
+                {
+                    Pane1 = pane1,
+                    Pane2 = pane2,
+                    Pane1Length = new GridLength(60),
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                if (isVertical)
+                {
+                    view.Width = 200;
+                }
+                else
+                {
+                    view.Height = 200;
+                }
+                view.ModeChanged += (sender, args) => events.Add(sender.Mode);
+
+                Content = new StackPanel { Orientation = orientation, Children = { view } };
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4, events.Count, "The view must stop switching after the size-change switch cap and settle on SinglePane.");
+                Verify.AreEqual(splitMode, events[0]);
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, events[1]);
+                Verify.AreEqual(splitMode, events[2]);
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, events[3]);
+            });
+            VerifySettled(TwoPaneViewMode.SinglePane, 500);
+
+            ExecuteOnUIThread(() => SetLength(pane1, 600));
+            VerifySettled(TwoPaneViewMode.SinglePane, 600);
+
+            // A split that is long enough on its own must still apply.
+            ExecuteOnUIThread(() => view.Pane1Length = new GridLength(400));
+            VerifySettled(splitMode, 450);
+
+            ExecuteOnUIThread(() => view.Pane1Length = new GridLength(60));
+            VerifySettled(TwoPaneViewMode.SinglePane, 600);
+
+            void SetLength(Border pane, double length)
+            {
+                if (isVertical)
+                {
+                    pane.Height = length;
+                }
+                else
+                {
+                    pane.Width = length;
+                }
+            }
+
+            void VerifySettled(TwoPaneViewMode mode, double length)
+            {
+                IdleSynchronizer.Wait();
+                ExecuteOnUIThread(() =>
+                {
+                    Verify.AreEqual(mode, view.Mode);
+                    Verify.AreEqual(length, Math.Round(isVertical ? view.ActualHeight : view.ActualWidth));
+                });
+            }
+        }
+
         private static void RunWithCleanup(Action action, Action cleanup)
         {
             bool completed = false;

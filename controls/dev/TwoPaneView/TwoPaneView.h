@@ -14,6 +14,9 @@ static constexpr double c_defaultMinTallModeHeight{ 641.0 };
 static constexpr winrt::GridLength c_pane1LengthDefault{ 1, winrt::GridUnitType::Auto };
 static constexpr winrt::GridLength c_pane2LengthDefault{ 1, winrt::GridUnitType::Star };
 
+// Allows one switch and back before a layout pass is treated as alternating between modes.
+static constexpr int c_maxSizeChangeModeSwitches{ 2 };
+
 enum class ViewMode
 {
     Pane1Only,
@@ -44,9 +47,10 @@ private:
 
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void OnXamlRootChanged(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs& args);
+    void OnLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args);
 
     void UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo info, winrt::Rect rcControl);
-    void UpdateMode();
+    void UpdateMode(bool isSizeChange = false);
 
     winrt::Rect GetControlRect();
     bool IsInMultipleRegions(DisplayRegionHelperInfo info, winrt::Rect rcControl);
@@ -54,6 +58,10 @@ private:
     ViewMode m_currentMode { ViewMode::None } ;
 
     bool m_loaded { false };
+
+    // Mode switches made by SizeChanged since layout last settled.
+    int m_sizeChangeModeSwitches { 0 };
+    winrt::FrameworkElement::LayoutUpdated_revoker m_layoutUpdatedRevoker{};
 
     winrt::Control::Loaded_revoker m_pane1LoadedRevoker{};
     winrt::Control::Loaded_revoker m_pane2LoadedRevoker{};
