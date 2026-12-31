@@ -77,7 +77,11 @@ public:
         );
 
     // Clears the cached glyph run data (textures, edge stores)...
+    // The glyph run surfaces are kept so the next render can redraw into them.
     void ClearGlyphRunCaches();
+
+    // Clears the cached glyph run data and frees the surfaces kept for reuse.
+    void ReleaseGlyphRunTextures();
 
     void SaveAndClearGlyphRunRealizations(_In_opt_ const HWRenderParams* const pRenderParams);
 
@@ -273,6 +277,11 @@ private:
     // Collection of cached glyph textures.
     DynamicArray<GlyphRunRealization> *m_pGlyphRunRealizations;
 
+    // Surfaces from glyph run realizations released by ClearGlyphRunCaches. The next render
+    // redraws into them instead of creating new composition surfaces; any it does not reuse
+    // are released at the end of that render.
+    std::vector<HWTexture*> m_reusableGlyphRunTextures;
+
     // Volatile state for the currently rendered text line.
     LineInfo m_currentLineInfo;
 
@@ -382,6 +391,17 @@ private:
         XUINT32 glyphRunStartIndex,
         XUINT32 glyphRunCount
         );
+
+    void ReleaseGlyphRunRealizations(bool retainTexturesForReuse);
+
+    HWTexture* TakeReusableGlyphRunTexture(
+        bool isColorBitmap,
+        bool isVirtual,
+        XUINT32 width,
+        XUINT32 height
+        );
+
+    void ReleaseReusableGlyphRunTextures();
 
     // PC glyph texture rendering.
     _Check_return_ HRESULT HWRenderGlyphTextures(_In_ IContentRenderer* pContentRenderer);

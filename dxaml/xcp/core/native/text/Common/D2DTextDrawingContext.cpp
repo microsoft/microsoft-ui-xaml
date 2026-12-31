@@ -125,6 +125,7 @@ D2DTextDrawingContext::D2DTextDrawingContext(
 D2DTextDrawingContext::~D2DTextDrawingContext()
 {
     Clear();
+    ReleaseReusableGlyphRunTextures();
 }
 
 //---------------------------------------------------------------------------
@@ -651,8 +652,22 @@ void D2DTextDrawingContext::Clear()
 //------------------------------------------------------------------------------
 void D2DTextDrawingContext::ClearGlyphRunCaches()
 {
-    // Release cached glyph textures.
-    SaveAndClearGlyphRunRealizations(nullptr);
+    // Release cached glyph textures, keeping their surfaces for the next render to redraw into.
+    ReleaseGlyphRunRealizations(true /* retainTexturesForReuse */);
+}
+
+//------------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Releases the cached glyph run realizations and any surfaces retained for
+//      reuse. Used when the element leaves the tree or device resources are
+//      cleaned up, where nothing should be kept alive.
+//
+//------------------------------------------------------------------------------
+void D2DTextDrawingContext::ReleaseGlyphRunTextures()
+{
+    ReleaseGlyphRunRealizations(false /* retainTexturesForReuse */);
+    ReleaseReusableGlyphRunTextures();
 }
 
 //------------------------------------------------------------------------------
@@ -665,15 +680,105 @@ void D2DTextDrawingContext::ClearGlyphRunCaches()
 //------------------------------------------------------------------------------
 void D2DTextDrawingContext::SaveAndClearGlyphRunRealizations(_In_opt_ const HWRenderParams* const pRenderParams)
 {
+    ASSERT(m_pGlyphRunRealizations == nullptr || pRenderParams == nullptr);
+    ReleaseGlyphRunRealizations(false /* retainTexturesForReuse */);
+}
+
+void D2DTextDrawingContext::ReleaseGlyphRunRealizations(bool retainTexturesForReuse)
+{
     if (m_pGlyphRunRealizations != nullptr)
     {
-        ASSERT(pRenderParams == nullptr);
         for (XUINT32 i = 0, collectionSize = m_pGlyphRunRealizations->GetCount(); i < collectionSize; i++)
         {
-            ReleaseInterface((*m_pGlyphRunRealizations)[i].TextRealization);
+            HWTextRealization* realization = (*m_pGlyphRunRealizations)[i].TextRealization;
+            if (retainTexturesForReuse && realization != nullptr)
+            {
+                HWTexture* texture = realization->GetTextHwTexture();
+                if (texture != nullptr && !texture->IsSurfaceLost())
+                {
+                    texture->AddRef();
+                    m_reusableGlyphRunTextures.push_back(texture);
+                }
+            }
+
+            ReleaseInterface(realization);
         }
         m_pGlyphRunRealizations->Clear();
     }
+}
+
+HWTexture* D2DTextDrawingContext::TakeReusableGlyphRunTexture(
+    bool isColorBitmap,
+    bool isVirtual,
+    XUINT32 width,
+    XUINT32 height
+    )
+{
+    const PixelFormat pixelFormat = isColorBitmap
+        ? pixelColor32bpp_A8R8G8B8
+        : pixelGray8bpp;
+
+    auto takeAt = [this](size_t index)
+    {
+        HWTexture* texture = m_reusableGlyphRunTextures[index];
+        m_reusableGlyphRunTextures.erase(m_reusableGlyphRunTextures.begin() + index);
+        return texture;
+    };
+
+    size_t firstFitIndex = SIZE_MAX;
+    size_t firstCompatibleIndex = SIZE_MAX;
+
+    for (size_t i = 0; i < m_reusableGlyphRunTextures.size();)
+    {
+        HWTexture* texture = m_reusableGlyphRunTextures[i];
+        if (texture->IsSurfaceLost())
+        {
+            ReleaseInterface(texture);
+            m_reusableGlyphRunTextures.erase(m_reusableGlyphRunTextures.begin() + i);
+            continue;
+        }
+
+        if (texture->GetPixelFormat() == pixelFormat && texture->IsVirtual() == isVirtual)
+        {
+            if (texture->GetWidth() == width && texture->GetHeight() == height)
+            {
+                return takeAt(i);
+            }
+
+            if (texture->GetWidth() >= width && texture->GetHeight() >= height && firstFitIndex == SIZE_MAX)
+            {
+                firstFitIndex = i;
+            }
+
+            if (firstCompatibleIndex == SIZE_MAX)
+            {
+                firstCompatibleIndex = i;
+            }
+        }
+
+        ++i;
+    }
+
+    if (firstFitIndex != SIZE_MAX)
+    {
+        return takeAt(firstFitIndex);
+    }
+
+    if (firstCompatibleIndex != SIZE_MAX)
+    {
+        return takeAt(firstCompatibleIndex);
+    }
+
+    return nullptr;
+}
+
+void D2DTextDrawingContext::ReleaseReusableGlyphRunTextures()
+{
+    for (HWTexture* texture : m_reusableGlyphRunTextures)
+    {
+        ReleaseInterface(texture);
+    }
+    m_reusableGlyphRunTextures.clear();
 }
 
 //----------------------------------------------------------------------------
@@ -697,7 +802,7 @@ void D2DTextDrawingContext::CleanupRealizations()
     // We do not want to clean up the brushes as they might
     // be shared resources. They will get cleaned up when they leave or
     // through their dependency object owners..
-    SaveAndClearGlyphRunRealizations(nullptr);
+    ReleaseGlyphRunTextures();
 }
 
 bool D2DTextDrawingContext::BaseRealizationHasSubPixelOffsets() const
@@ -1277,6 +1382,9 @@ D2DTextDrawingContext::HWRender(
         m_pBaseRealization->UpdateRealizationParameters(&rasterizationMatrix, rp.isTransformAnimating, 0, 0, false /* renderCollapsedMask */);
         IFC(HWBuildGlyphRunTextures(&rp, &rasterizationMatrix));
     }
+
+    // Surfaces that the rebuilt realizations did not reuse are no longer needed.
+    ReleaseReusableGlyphRunTextures();
 
     // Render the lines
     IFC(HWRenderLines(pContentRenderer));
@@ -2003,24 +2111,47 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
                 flags |= HWTextureFlags_IsVirtual;
             }
 
+            const uint32_t targetTextureWidth = desiredTextureWidth;
+            const uint32_t targetTextureHeight = desiredTextureHeight;
+
             xref_ptr<HWTexture> texture;
-            IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
-                pixelFormat,
-                desiredTextureWidth,
-                desiredTextureHeight,
-                static_cast<HWTextureFlags>(flags),
-                texture.ReleaseAndGetAddressOf()
-                ));
+            texture.attach(TakeReusableGlyphRunTexture(
+                isColorBitmap,
+                !!(flags & HWTextureFlags_IsVirtual),
+                targetTextureWidth,
+                targetTextureHeight));
+
+            // A reused surface is resized to the exact size of the text, so surfaces never stay larger than needed.
+            if (texture &&
+                (texture->GetWidth() != targetTextureWidth || texture->GetHeight() != targetTextureHeight))
+            {
+                IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->EnsureLegacyDeviceSurface(
+                    texture.get(),
+                    targetTextureWidth,
+                    targetTextureHeight));
+            }
+            else if (!texture)
+            {
+                IFC_RETURN(pHWRenderParams->pHWWalk->GetTextureManager()->CreateTexture(
+                    pixelFormat,
+                    targetTextureWidth,
+                    targetTextureHeight,
+                    static_cast<HWTextureFlags>(flags),
+                    texture.ReleaseAndGetAddressOf()
+                    ));
+            }
 
             // Iterate through the surface as tiles.  In the case of a virtual surface, it will be locked or drawn as a tiled updateRect and
             // DComp will piece together the tiles at rendering time.
-            for (uint32_t tileOffsetY = 0; tileOffsetY < desiredTextureHeight; tileOffsetY += maxTextureSize)
+            const uint32_t textureWidth = texture->GetWidth();
+            const uint32_t textureHeight = texture->GetHeight();
+            for (uint32_t tileOffsetY = 0; tileOffsetY < textureHeight; tileOffsetY += maxTextureSize)
             {
-                const uint32_t tileHeight = MIN(maxTextureSize, desiredTextureHeight - tileOffsetY);
+                const uint32_t tileHeight = MIN(maxTextureSize, textureHeight - tileOffsetY);
 
-                for (uint32_t tileOffsetX = 0; tileOffsetX < desiredTextureWidth; tileOffsetX += maxTextureSize)
+                for (uint32_t tileOffsetX = 0; tileOffsetX < textureWidth; tileOffsetX += maxTextureSize)
                 {
-                    const uint32_t tileWidth = MIN(maxTextureSize, desiredTextureWidth - tileOffsetX);
+                    const uint32_t tileWidth = MIN(maxTextureSize, textureWidth - tileOffsetX);
 
                     XRECT updateRect = { tileOffsetX, tileOffsetY, tileWidth, tileHeight };
 

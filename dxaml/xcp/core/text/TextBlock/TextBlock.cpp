@@ -231,7 +231,7 @@ _Check_return_ HRESULT CTextBlock::LeaveImpl(
 
         if (m_pTextDrawingContext != nullptr)
         {
-            m_pTextDrawingContext->ClearGlyphRunCaches();
+            m_pTextDrawingContext->ReleaseGlyphRunTextures();
         }
 
         // Deleting TextSelectionManager here so that Popup can be removed while tree is still alive,
@@ -2933,7 +2933,7 @@ void CTextBlock::CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp)
 
     if (m_pTextDrawingContext != nullptr)
     {
-        m_pTextDrawingContext->ClearGlyphRunCaches();
+        m_pTextDrawingContext->ReleaseGlyphRunTextures();
     }
 
     m_alphaMask.Hide();
