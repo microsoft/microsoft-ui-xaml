@@ -735,6 +735,7 @@
     X(L"Window", L"Microsoft.UI.Xaml.Window", L"{b0d8d8be-9fae-4cdc-a457-523fb68b3953}", true) \
     X(L"WindowActivatedEventArgs", L"Microsoft.UI.Xaml.WindowActivatedEventArgs", L"{b9796474-209f-4799-b9b1-f3a1ae5e8f57}", false) \
     X(L"WindowChrome", L"Microsoft.UI.Xaml.WindowChrome", L"{b2e03930-7cb2-4feb-a4b9-a38498b9d75e}", false) \
+    X(L"WindowClosingEventArgs", L"Microsoft.UI.Xaml.WindowClosingEventArgs", L"{e9f1541a-c4fa-4bae-9fe8-80d2158737b8}", false) \
     X(L"WindowCreatedEventArgs", L"Microsoft.UI.Xaml.WindowCreatedEventArgs", L"{a0822dce-f5c8-42b6-9ca4-fe7f3a18d675}", false) \
     X(L"WindowEventArgs", L"Microsoft.UI.Xaml.WindowEventArgs", L"{dd062bdd-ccc8-43c5-88f1-5bb8255060dd}", false) \
     X(L"WindowSizeChangedEventArgs", L"Microsoft.UI.Xaml.WindowSizeChangedEventArgs", L"{3245a2ca-e6da-482f-a972-ae0bdf7fec4a}", false) \
@@ -1603,6 +1604,7 @@
     X(L"Microsoft.UI.Xaml.Window") \
     X(L"Microsoft.UI.Xaml.WindowActivatedEventArgs") \
     X(L"Microsoft.UI.Xaml.WindowChrome") \
+    X(L"Microsoft.UI.Xaml.WindowClosingEventArgs") \
     X(L"Microsoft.UI.Xaml.WindowCreatedEventArgs") \
     X(L"Microsoft.UI.Xaml.WindowEventArgs") \
     X(L"Microsoft.UI.Xaml.WindowSizeChangedEventArgs") \
