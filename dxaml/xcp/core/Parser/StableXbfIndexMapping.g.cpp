@@ -1007,6 +1007,7 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::WindowStyle,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -2011,6 +2012,7 @@ namespace Parser
         StableXbfTypeIndex::VirtualKeyModifiers,
         StableXbfTypeIndex::Visibility,
         StableXbfTypeIndex::WindowInteractionState,
+        StableXbfTypeIndex::WindowStyle,
         StableXbfTypeIndex::WindowVisualState,
         StableXbfTypeIndex::XYFocusKeyboardNavigationMode,
         StableXbfTypeIndex::XYFocusNavigationStrategy,
@@ -4514,6 +4516,10 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Window_ShowActivated,
+        KnownPropertyIndex::Window_ShowInTaskbar,
+        KnownPropertyIndex::Window_Topmost,
+        KnownPropertyIndex::Window_WindowStyle,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5002,10 +5008,14 @@ namespace Parser
         StableXbfPropertyIndex::Window_MinHeight,
         StableXbfPropertyIndex::Window_MinWidth,
         StableXbfPropertyIndex::Window_PlacementId,
+        StableXbfPropertyIndex::Window_ShowActivated,
+        StableXbfPropertyIndex::Window_ShowInTaskbar,
         StableXbfPropertyIndex::Window_SystemBackdrop,
         StableXbfPropertyIndex::Window_Title,
+        StableXbfPropertyIndex::Window_Topmost,
         StableXbfPropertyIndex::Window_TransparentBackground,
         StableXbfPropertyIndex::Window_Width,
+        StableXbfPropertyIndex::Window_WindowStyle,
         StableXbfPropertyIndex::XamlUICommand_AccessKey,
         StableXbfPropertyIndex::XamlUICommand_Command,
         StableXbfPropertyIndex::XamlUICommand_Description,

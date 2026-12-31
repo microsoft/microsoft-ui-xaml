@@ -2215,6 +2215,15 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(WindowInteractionState);
 
+    enum class WindowStyle : uint8_t
+    {
+        None = 0,
+        SingleBorderWindow = 1,
+        ThreeDBorderWindow = 2,
+        ToolWindow = 3,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(WindowStyle);
+
     enum class WindowVisualState : uint8_t
     {
         Normal = 0,
