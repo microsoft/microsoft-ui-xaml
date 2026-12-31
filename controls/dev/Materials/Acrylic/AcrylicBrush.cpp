@@ -180,6 +180,15 @@ void AcrylicBrush::OnPropertyChanged(const winrt::DependencyPropertyChangedEvent
             __RP_Marker_ClassMemberById(RuntimeProfiler::ProfId_Acrylic, RuntimeProfiler::ProfMemberId_Acrylic_TintLuminosityOpacity_Changed);
         }
     }
+#ifdef MUX_PRERELEASE
+    else if (property == s_IsNoiseEnabledProperty)
+    {
+        if (m_brush && (m_isUsingAcrylicBrush || m_isWaitingForFallbackAnimationComplete))
+        {
+            m_brush.Properties().InsertScalar(NoiseOpacityOpacity, IsNoiseEnabled() ? sc_noiseOpacity : 0.0f);
+        }
+    }
+#endif
     else if (property == s_AlwaysUseFallbackProperty)
     {
         UpdateAcrylicBrush();
@@ -539,6 +548,9 @@ winrt::CompositionEffectFactory AcrylicBrush::CreateAcrylicBrushCompositionEffec
     auto noiseOpacityEffect = winrt::make_self<Microsoft::UI::Private::Composition::Effects::OpacityEffect>();
     noiseOpacityEffect->Name(L"NoiseOpacity");
     noiseOpacityEffect->Opacity(sc_noiseOpacity);
+#ifdef MUX_PRERELEASE
+    animatedProperties.push_back(winrt::hstring{ NoiseOpacityOpacity });
+#endif
     noiseOpacityEffect->Source(*noiseBorderEffect);
 
     // Blend noise on top of tint
@@ -633,6 +645,9 @@ void AcrylicBrush::CreateAcrylicBrush(bool useCrossFadeEffect, bool forceCreateA
         MUX_ASSERT(m_noiseBrush);
         acrylicBrush.SetSourceParameter(L"Noise", m_noiseBrush);
         acrylicBrush.Properties().InsertColor(TintColorColor, tintColor);
+#ifdef MUX_PRERELEASE
+        acrylicBrush.Properties().InsertScalar(NoiseOpacityOpacity, IsNoiseEnabled() ? sc_noiseOpacity : 0.0f);
+#endif
 
         if (!m_isUsingOpaqueBrush)
         {

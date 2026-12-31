@@ -37,6 +37,13 @@ unsealed runtimeclass AcrylicBrush : Microsoft.UI.Xaml.Media.XamlCompositionBrus
     {
         static Microsoft.UI.Xaml.DependencyProperty TintLuminosityOpacityProperty { get; };
     }
+
+    [MUX_PREVIEW]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean IsNoiseEnabled{ get; set; };
+
+    [MUX_PREVIEW]
+    static Microsoft.UI.Xaml.DependencyProperty IsNoiseEnabledProperty { get; };
 }
 
 }

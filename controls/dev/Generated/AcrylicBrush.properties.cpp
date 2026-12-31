@@ -7,6 +7,7 @@
 #include "AcrylicBrush.h"
 
 GlobalDependencyProperty AcrylicBrushProperties::s_AlwaysUseFallbackProperty{ nullptr };
+GlobalDependencyProperty AcrylicBrushProperties::s_IsNoiseEnabledProperty{ nullptr };
 GlobalDependencyProperty AcrylicBrushProperties::s_TintColorProperty{ nullptr };
 GlobalDependencyProperty AcrylicBrushProperties::s_TintLuminosityOpacityProperty{ nullptr };
 GlobalDependencyProperty AcrylicBrushProperties::s_TintOpacityProperty{ nullptr };
@@ -29,6 +30,17 @@ void AcrylicBrushProperties::EnsureProperties()
                 false /* isAttached */,
                 ValueHelper<bool>::BoxedDefaultValue(),
                 winrt::PropertyChangedCallback(&OnAlwaysUseFallbackPropertyChanged));
+    }
+    if (!s_IsNoiseEnabledProperty)
+    {
+        s_IsNoiseEnabledProperty =
+            InitializeDependencyProperty(
+                L"IsNoiseEnabled",
+                winrt::name_of<bool>(),
+                winrt::name_of<winrt::AcrylicBrush>(),
+                false /* isAttached */,
+                ValueHelper<bool>::BoxValueIfNecessary(true),
+                winrt::PropertyChangedCallback(&OnIsNoiseEnabledPropertyChanged));
     }
     if (!s_TintColorProperty)
     {
@@ -79,6 +91,7 @@ void AcrylicBrushProperties::EnsureProperties()
 void AcrylicBrushProperties::ClearProperties()
 {
     s_AlwaysUseFallbackProperty = nullptr;
+    s_IsNoiseEnabledProperty = nullptr;
     s_TintColorProperty = nullptr;
     s_TintLuminosityOpacityProperty = nullptr;
     s_TintOpacityProperty = nullptr;
@@ -86,6 +99,14 @@ void AcrylicBrushProperties::ClearProperties()
 }
 
 void AcrylicBrushProperties::OnAlwaysUseFallbackPropertyChanged(
+    winrt::DependencyObject const& sender,
+    winrt::DependencyPropertyChangedEventArgs const& args)
+{
+    auto owner = sender.as<winrt::AcrylicBrush>();
+    winrt::get_self<AcrylicBrush>(owner)->OnPropertyChanged(args);
+}
+
+void AcrylicBrushProperties::OnIsNoiseEnabledPropertyChanged(
     winrt::DependencyObject const& sender,
     winrt::DependencyPropertyChangedEventArgs const& args)
 {
@@ -156,6 +177,19 @@ void AcrylicBrushProperties::AlwaysUseFallback(bool value)
 bool AcrylicBrushProperties::AlwaysUseFallback()
 {
     return ValueHelper<bool>::CastOrUnbox(static_cast<AcrylicBrush*>(this)->GetValue(s_AlwaysUseFallbackProperty));
+}
+
+void AcrylicBrushProperties::IsNoiseEnabled(bool value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<AcrylicBrush*>(this)->SetValue(s_IsNoiseEnabledProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
+    }
+}
+
+bool AcrylicBrushProperties::IsNoiseEnabled()
+{
+    return ValueHelper<bool>::CastOrUnbox(static_cast<AcrylicBrush*>(this)->GetValue(s_IsNoiseEnabledProperty));
 }
 
 void AcrylicBrushProperties::TintColor(winrt::Color const& value)
