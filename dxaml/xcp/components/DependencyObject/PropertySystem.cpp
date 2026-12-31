@@ -3310,6 +3310,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateSignedValue(_In_ KnownProperty
     case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
     case KnownPropertyIndex::Grid_Row:
     case KnownPropertyIndex::Grid_Column:
+    case KnownPropertyIndex::ToolTipService_InitialShowDelay:
+    case KnownPropertyIndex::ToolTipService_ShowDuration:
+    case KnownPropertyIndex::ToolTipService_BetweenShowDelay:
         if (value < 0)
         {
             IFC_RETURN(E_INVALIDARG);
