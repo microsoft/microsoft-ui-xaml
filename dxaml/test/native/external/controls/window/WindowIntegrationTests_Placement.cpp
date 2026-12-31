@@ -16,6 +16,7 @@
 #include <memory>
 #include <roerrorapi.h>
 #include <string>
+#include <vector>
 
 #pragma comment(lib, "dwmapi.lib")
 
@@ -496,6 +497,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             const double restoredHeight = restoredWindow->Height;
             restoredWindow->ExtendsContentIntoTitleBar = true;
             VerifyClientSizeInDips(restoredWindow.get(), restoredWidth, restoredHeight);
+        });
+    }
+
+    void WindowIntegrationTests::WindowPlacementPublishesSettledVisibility()
+    {
+        TestCleanupWrapper cleanup;
+        PlacementData data;
+        WindowAutoCloser restoredWindow;
+        std::vector<bool> visibility;
+        auto visibilityRegistration = CreateSafeEventRegistration(xaml::Window, VisibilityChanged);
+
+        RunOnUIThread([&]()
+        {
+            SavePlacementFromNewWindow(data);
+            restoredWindow.Attach(ref new xaml::Window());
+            restoredWindow->PlacementId = data.id;
+            visibilityRegistration.Attach(restoredWindow.get(),
+                ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowVisibilityChangedEventArgs^>(
+                    [&](Platform::Object^, xaml::WindowVisibilityChangedEventArgs^ args)
+                    {
+                        VERIFY_ARE_EQUAL(!!restoredWindow->Visible, !!args->Visible);
+                        visibility.push_back(!!args->Visible);
+                    }));
+            restoredWindow->Activate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(restoredWindow->Visible);
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned>(visibility.size()));
+            VERIFY_IS_TRUE(visibility[0]);
+            visibilityRegistration.Detach();
+            restoredWindow->Close();
         });
     }
 

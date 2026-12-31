@@ -70,6 +70,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(WindowPlacementPublishesSettledVisibility)
+            TEST_METHOD_PROPERTY(L"Description", L"Restoring a saved placement reports only the final effective visible state.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(WindowPlacementPersistMovedBounds)
             TEST_METHOD_PROPERTY(L"Description", L"persist-moved-bounds: Reopens at the user's updated position and size, not the initial bounds.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
