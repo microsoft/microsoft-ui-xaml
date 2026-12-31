@@ -65,6 +65,7 @@ public:
     _Check_return_ HRESULT SetIsSelected(_In_ bool state);
     _Check_return_ HRESULT SetIsBlackout(_In_ bool state);
     _Check_return_ HRESULT SetIsHovered(_In_ bool state);
+    _Check_return_ HRESULT SetIsRangePreview(_In_ bool state);
     _Check_return_ HRESULT SetIsPressed(_In_ bool state);
     _Check_return_ HRESULT SetIsOutOfScope(_In_ bool state);
 
@@ -307,6 +308,7 @@ protected:
     bool m_isSelected : 1;
     bool m_isBlackout : 1;
     bool m_isHovered : 1;
+    bool m_isRangePreview : 1;
     bool m_isPressed : 1;
     bool m_isOutOfScope : 1;
     bool m_hasLabel : 1;

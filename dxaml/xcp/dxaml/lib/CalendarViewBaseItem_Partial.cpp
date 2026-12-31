@@ -364,6 +364,12 @@ _Check_return_ HRESULT CalendarViewBaseItem::SetIsHovered(_In_ bool state)
     return pChrome->SetIsHovered(state);
 }
 
+_Check_return_ HRESULT CalendarViewBaseItem::SetIsRangePreview(_In_ bool state)
+{
+    CCalendarViewBaseItemChrome* pChrome = static_cast<CCalendarViewBaseItemChrome*>(GetHandle());
+    return pChrome->SetIsRangePreview(state);
+}
+
 _Check_return_ HRESULT CalendarViewBaseItem::SetIsPressed(_In_ bool state)
 {
     CCalendarViewBaseItemChrome* pChrome = static_cast<CCalendarViewBaseItemChrome*>(GetHandle());

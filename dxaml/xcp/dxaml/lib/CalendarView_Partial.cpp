@@ -49,11 +49,17 @@ CalendarView::CalendarView()
     , m_areDirectManipulationStateChangeHandlersHooked(false)
     , m_isSetDisplayDateRequested(true) // by default there is a displayDate request, which is m_lastDisplayedDate
     , m_isNavigationButtonClicked(false)
+    , m_hasRangeSelectionStart(false)
+    , m_isShiftRangeSelection(false)
+    , m_hasRangeHoverEnd(false)
+    , m_isPreparingDayItemContainer(false)
 {
     m_today.UniversalTime = 0;
     m_maxDate.UniversalTime = 0;
     m_minDate.UniversalTime = 0;
     m_lastDisplayedDate.UniversalTime = 0;
+    m_rangeSelectionStart.UniversalTime = 0;
+    m_rangeHoverEnd.UniversalTime = 0;
 }
 
 CalendarView::~CalendarView()
@@ -77,6 +83,8 @@ _Check_return_ HRESULT CalendarView::PrepareState()
 
     {
         m_dateComparer.reset(new DateComparer());
+        m_knownBlackoutDates = std::make_unique<std::set<wf::DateTime, std::function<bool(wf::DateTime, wf::DateTime)>>>(
+            m_dateComparer->GetLessThanComparer());
 
         ctl::ComPtr<TrackableDateCollection> spSelectedDates;
 
@@ -983,6 +991,10 @@ _Check_return_ HRESULT CalendarView::CreateCalendarAndMonthYearFormatter()
 
     // create a Calendar clone (have the same timezone, same calendarlanguages and identifier) for DateComparer and SelectedDates
     // changing the date on the Calendar in DateComparer will not affect the Calendar in CalendarView.
+    if (m_knownBlackoutDates)
+    {
+        m_knownBlackoutDates->clear();
+    }
     IFC_RETURN(m_dateComparer->SetCalendarForComparison(spCalendar.Get()));
     IFC_RETURN(m_tpSelectedDates.Cast<TrackableDateCollection>()->SetCalendarForComparison(spCalendar.Get()));
 
@@ -1989,6 +2001,12 @@ _Check_return_ HRESULT CalendarView::OnDisplayModeChanged(
                 pScrollViewer->RemoveFocusEngagement();
             }
         }
+    }
+
+    if (oldDisplayMode == xaml_controls::CalendarViewDisplayMode_Month &&
+        newDisplayMode != xaml_controls::CalendarViewDisplayMode_Month)
+    {
+        IFC_RETURN(ClearRangeHoverPreview());
     }
 
     IFC_RETURN(UpdateLastDisplayedDate(oldDisplayMode));

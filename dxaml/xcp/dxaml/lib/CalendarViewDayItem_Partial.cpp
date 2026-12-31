@@ -28,14 +28,12 @@ _Check_return_ HRESULT CalendarViewDayItem::OnPropertyChanged2(
 
         IFC(SetIsBlackout(isBlackout));
 
-        // when setting an item to blackout, we need to remove it from selectedDates (if it exists)
-        if (isBlackout)
+        // Notify parent CalendarView on both true and false transitions so selection
+        // and SingleRange hover preview state stay in sync.
+        ctl::ComPtr<CalendarView> spParentCalendarView(GetParentCalendarView());
+        if (spParentCalendarView)
         {
-            ctl::ComPtr<CalendarView> spParentCalendarView(GetParentCalendarView());
-            if (spParentCalendarView)
-            {
-                IFC(spParentCalendarView->OnDayItemBlackoutChanged(this, isBlackout));
-            }
+            IFC(spParentCalendarView->OnDayItemBlackoutChanged(this, isBlackout));
         }
     }
 
@@ -67,6 +65,30 @@ _Check_return_ HRESULT CalendarViewDayItem::GetBuildTreeArgs(_Out_ ctl::ComPtr<x
 
 Cleanup:
     return hr;
+}
+
+// Called when a pointer enters a CalendarViewDayItem.
+IFACEMETHODIMP CalendarViewDayItem::OnPointerEntered(
+    _In_ IPointerRoutedEventArgs* pArgs)
+{
+    IFC_RETURN(CalendarViewDayItemGenerated::OnPointerEntered(pArgs));
+
+    ctl::ComPtr<IPointer> spPointer;
+    mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
+    IFC_RETURN(pArgs->get_Pointer(&spPointer));
+    IFCPTR_RETURN(spPointer);
+    IFC_RETURN(spPointer->get_PointerDeviceType(&pointerDeviceType));
+
+    if (pointerDeviceType != mui::PointerDeviceType_Touch)
+    {
+        ctl::ComPtr<CalendarView> spParentCalendarView(GetParentCalendarView());
+        if (spParentCalendarView)
+        {
+            IFC_RETURN(spParentCalendarView->OnDayItemPointerEntered(this));
+        }
+    }
+
+    return S_OK;
 }
 
 // Called when a pointer makes a tap gesture on a CalendarViewBaseItem.

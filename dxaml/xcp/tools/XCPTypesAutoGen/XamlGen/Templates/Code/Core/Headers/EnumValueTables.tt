@@ -8,12 +8,21 @@
 
 #pragma once
 
+#include <FeatureFlags.h>
+
 <# foreach (var type in Model.GetTypeTableEnums().Where(e => e.GenerateInCore)) { #>
 extern __declspec(selectany) const XTABLE <#= type.ValueTableArrayName #>[] =
 {
-<#     foreach (var value in type.Values) { #>
+<#     foreach (var value in type.Values) {
+           bool hasVelocityFeature = !string.IsNullOrEmpty(value.VelocityFeatureName);
+           if (hasVelocityFeature) { #>
+#if WI_IS_FEATURE_PRESENT(<#= value.VelocityFeatureName #>)
+<#         } #>
     { <#= AsStringStorage(value.Name) #>, <#= (type.XamlEnumFlags.AreValuesFlags && value.Value >= 0 ? string.Format("0x{0:X}", value.Value) : value.Value == int.MinValue ? "(-2147483647 - 1)" : value.Value.ToString()) #> },
-<#     } #>
+<#         if (hasVelocityFeature) { #>
+#endif
+<#         }
+       } #>
 };
 
 <# } #>

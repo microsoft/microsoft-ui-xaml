@@ -92,13 +92,23 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::PrepareItemCon
         // there is a discussion that who should clear the flags - the developer clear them in phase 0 (in CIC phase 0 event)
         // or we clear them in phase 0 (before CIC phase 0 event). the result is we do this to make the logical simple.
 
-        // reset the blackout state
-        IFC(spContainer->put_IsBlackout(FALSE));
+        // reset the blackout state without erasing other dates' blackout entries,
+        // then clear this prepared date's cached entry before CalendarViewDayItemChanging runs.
+        GetOwner()->SetIsPreparingDayItemContainer(true);
+        HRESULT hrBlackoutReset = spContainer->put_IsBlackout(FALSE);
+        GetOwner()->SetIsPreparingDayItemContainer(false);
+        IFC(hrBlackoutReset);
+        GetOwner()->ClearKnownBlackoutDate(date);
 
         // set selection state.
         bool isSelected = false;
         IFC(GetOwner()->IsSelected(date, &isSelected));
         IFC(spContainer->SetIsSelected(isSelected));
+
+        // set range hover preview state.
+        bool isInRangePreview = false;
+        IFC(GetOwner()->IsInRangePreview(date, &isInRangePreview));
+        IFC(spContainer->SetIsRangePreview(isInRangePreview));
     }
 
     // clear the density bar as well.
