@@ -3504,6 +3504,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Binding_NotifyOnValidationError = 2492,
+        Binding_ValidatesOnExceptions = 2493,
+        Binding_ValidatesOnNotifyDataErrors = 2494,
     }
 
     // Define the stable XBF event indices
@@ -5535,11 +5538,14 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Binding_ElementName, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.ElementName", StableXbfTypeIndex.String, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_FallbackValue, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.FallbackValue", StableXbfTypeIndex.Object, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_Mode, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.Mode", StableXbfTypeIndex.BindingMode, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Binding_NotifyOnValidationError, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.NotifyOnValidationError", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_Path, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.Path", StableXbfTypeIndex.String, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_RelativeSource, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.RelativeSource", StableXbfTypeIndex.RelativeSource, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_Source, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.Source", StableXbfTypeIndex.Object, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_TargetNullValue, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.TargetNullValue", StableXbfTypeIndex.Object, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Binding_UpdateSourceTrigger, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.UpdateSourceTrigger", StableXbfTypeIndex.UpdateSourceTrigger, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Binding_ValidatesOnExceptions, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.ValidatesOnExceptions", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Binding_ValidatesOnNotifyDataErrors, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.Binding.ValidatesOnNotifyDataErrors", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Binding, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.BitmapImage_AutoPlay, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Imaging.BitmapImage.AutoPlay", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.BitmapImage, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.BitmapImage_CreateOptions, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Imaging.BitmapImage.CreateOptions", StableXbfTypeIndex.BitmapCreateOptions, StableXbfTypeIndex.BitmapImage, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.BitmapImage_DecodePixelHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Imaging.BitmapImage.DecodePixelHeight", StableXbfTypeIndex.Int32, StableXbfTypeIndex.BitmapImage, XamlPropertyFlags.None) },

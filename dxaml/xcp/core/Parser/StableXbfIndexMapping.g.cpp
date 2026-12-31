@@ -4514,6 +4514,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Binding_NotifyOnValidationError,
+        KnownPropertyIndex::Binding_ValidatesOnExceptions,
+        KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5289,11 +5292,14 @@ namespace Parser
         StableXbfPropertyIndex::Binding_ElementName,
         StableXbfPropertyIndex::Binding_FallbackValue,
         StableXbfPropertyIndex::Binding_Mode,
+        StableXbfPropertyIndex::Binding_NotifyOnValidationError,
         StableXbfPropertyIndex::Binding_Path,
         StableXbfPropertyIndex::Binding_RelativeSource,
         StableXbfPropertyIndex::Binding_Source,
         StableXbfPropertyIndex::Binding_TargetNullValue,
         StableXbfPropertyIndex::Binding_UpdateSourceTrigger,
+        StableXbfPropertyIndex::Binding_ValidatesOnExceptions,
+        StableXbfPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
         StableXbfPropertyIndex::BitmapImage_AutoPlay,
         StableXbfPropertyIndex::BitmapImage_CreateOptions,
         StableXbfPropertyIndex::BitmapImage_DecodePixelHeight,
