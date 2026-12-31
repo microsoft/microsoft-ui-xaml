@@ -1754,21 +1754,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             const wchar_t* firstColumnAttributes;
             const wchar_t* extraColumns;
             const wchar_t* fillAttributes;
+            const wchar_t* thumbColumn;
             const wchar_t* otherChildren;
             double expectedWidth;
+            // Off where the Slider's own arithmetic, which ignores ColumnSpacing, puts the thumb past its edge.
+            bool isThumbInside;
         };
         const TrackCase trackCases[] =
         {
-            { L"MinWidth of the filled part", L"", L"", L"", L"MinWidth='50'", L"<Rectangle Grid.ColumnSpan='3' Width='40' />", 60 },
-            { L"MinWidth of its column", L"", L"MinWidth='70'", L"", L"", L"", 80 },
-            { L"Another child in its column", L"", L"", L"", L"", L"<Rectangle Width='120' />", 130 },
-            { L"A child that spans all columns", L"", L"", L"", L"", L"<Rectangle Grid.ColumnSpan='3' Width='300' />", 300 },
-            { L"A child that spans two columns, next to one in the third", L"", L"", L"", L"",
-                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 230 },
-            { L"A child that spans two columns with ColumnSpacing", L"ColumnSpacing='10'", L"", L"", L"",
-                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 240 },
-            { L"Four-column track with a fixed fourth column", L"", L"", L"<ColumnDefinition Width='25' />", L"", L"<Rectangle Grid.Column='3' Width='25' />", 35 },
-            { L"MaxWidth of the filled part, smaller than its Margin", L"", L"", L"", L"MaxWidth='20' Margin='30,0,0,0'", L"", 40 },
+            { L"MinWidth of the filled part", L"", L"", L"", L"MinWidth='50'", L"1", L"<Rectangle Grid.ColumnSpan='3' Width='40' />", 60, true },
+            { L"MinWidth of its column", L"", L"MinWidth='70'", L"", L"", L"1", L"", 80, true },
+            { L"Another child in its column", L"", L"", L"", L"", L"1", L"<Rectangle Width='120' />", 130, true },
+            { L"A child that spans all columns", L"", L"", L"", L"", L"1", L"<Rectangle Grid.ColumnSpan='3' Width='300' />", 300, true },
+            { L"A child that spans two columns, next to one in the third", L"", L"", L"", L"", L"1",
+                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 230, true },
+            { L"A child that spans two columns with ColumnSpacing", L"ColumnSpacing='10'", L"", L"", L"", L"1",
+                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 240, false },
+            { L"A filled part that spans two columns", L"", L"", L"", L"Grid.ColumnSpan='2'", L"2", L"", 10, true },
+            { L"Four-column track with a fixed fourth column", L"", L"", L"<ColumnDefinition Width='25' />", L"", L"1", L"<Rectangle Grid.Column='3' Width='25' />", 35, true },
+            // The filled part stays at its MaxWidth, so it still counts.
+            { L"MaxWidth of the filled part, smaller than its Margin", L"", L"", L"", L"MaxWidth='20' Margin='30,0,0,0'", L"1", L"", 60, true },
         };
 
         for (const auto& trackCase : trackCases)
@@ -1791,7 +1796,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                                                     <ColumnDefinition Width='*' />)" + trackCase.extraColumns + LR"(
                                                 </Grid.ColumnDefinitions>
                                                 <Rectangle x:Name='HorizontalDecreaseRect' )" + trackCase.fillAttributes + LR"( />
-                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />)" + trackCase.otherChildren + LR"(
+                                                <Thumb x:Name='HorizontalThumb' Width='10' Height='20' Grid.Column=')" + trackCase.thumbColumn + L"' />" + trackCase.otherChildren + LR"(
                                             </Grid>
                                         </Grid>
                                     </ControlTemplate>
@@ -1803,8 +1808,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
                 TestServices::WindowHelper->WindowContent = rootPanel;
             });
+
+            auto verifyTrack = [&]()
+            {
+                RunOnUIThread([&]()
+                {
+                    VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth);
+                    if (trackCase.isThumbInside)
+                    {
+                        auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+                        const auto thumbOrigin = thumb->TransformToVisual(slider)->TransformPoint(wf::Point(0, 0));
+                        VERIFY_IS_LESS_THAN_OR_EQUAL(thumbOrigin.X + thumb->ActualWidth, slider->ActualWidth + 0.5);
+                    }
+                });
+            };
+
             TestServices::WindowHelper->WaitForIdle();
-            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth); });
+            verifyTrack();
 
             RunOnUIThread([&]() { slider->Width = 900; });
             TestServices::WindowHelper->WaitForIdle();
@@ -1812,7 +1832,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             RunOnUIThread([&]() { slider->ClearValue(xaml::FrameworkElement::WidthProperty); });
             TestServices::WindowHelper->WaitForIdle();
-            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth); });
+            verifyTrack();
         }
 
         // Vertical custom-template track with RowSpacing, MinHeight and a spanning child.
@@ -1901,34 +1921,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
-        // Finite-width container with a star-column child must settle without a layout cycle at Maximum.
-        LOG_OUTPUT(L"Finite-width left-aligned custom Slider at Maximum with star-column child settles cleanly.");
+        // A star-column child in a finite width must not make the Slider's size alternate, also when a
+        // stretched Slider takes its width from a content-sized parent.
+        for (bool isStretched : { false, true })
         {
+            LOG_OUTPUT(L"Finite-width custom Slider at Maximum with a star-column child, stretched in a content-sized parent: %d.", isStretched);
             xaml_controls::Slider^ slider;
             RunOnUIThread([&]()
             {
-                const wchar_t* markup =
+                const std::wstring markup = std::wstring(
                     LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='200' Height='100'>
-                            <Slider x:Name='slider' Value='100' HorizontalAlignment='Left' VerticalAlignment='Top'>
-                                <Slider.Template>
-                                    <ControlTemplate TargetType='Slider'>
-                                        <Grid x:Name='SliderContainer'>
-                                            <Grid x:Name='HorizontalTemplate'>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width='Auto' />
-                                                    <ColumnDefinition Width='Auto' />
-                                                    <ColumnDefinition Width='*' />
-                                                </Grid.ColumnDefinitions>
-                                                <Rectangle x:Name='HorizontalDecreaseRect' />
-                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />
-                                                <Rectangle Grid.Column='2' Width='150' />
+                            <Border HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider x:Name='slider' Value='100' )") + (isStretched ? L"" : L"HorizontalAlignment='Left'") + LR"(>
+                                    <Slider.Template>
+                                        <ControlTemplate TargetType='Slider'>
+                                            <Grid x:Name='SliderContainer'>
+                                                <Grid x:Name='HorizontalTemplate'>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width='Auto' />
+                                                        <ColumnDefinition Width='Auto' />
+                                                        <ColumnDefinition Width='*' />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Rectangle x:Name='HorizontalDecreaseRect' />
+                                                    <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />
+                                                    <Rectangle Grid.Column='2' Width='150' />
+                                                </Grid>
                                             </Grid>
-                                        </Grid>
-                                    </ControlTemplate>
-                                </Slider.Template>
-                            </Slider>
+                                        </ControlTemplate>
+                                    </Slider.Template>
+                                </Slider>
+                            </Border>
                         </Grid>)";
-                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
                 slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
                 TestServices::WindowHelper->WindowContent = rootPanel;
             });
@@ -1986,6 +2010,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(starText->IsTextTrimmed, L"Star-column TextBlock should still trim within the remaining track width.");
                 VERIFY_IS_GREATER_THAN(spanText->ActualHeight, 30.0, L"Spanning TextBlock should wrap to multiple lines within 200px.");
             });
+        }
+
+        // A MinWidth between physical pixels, at 150% scale: 33.5 rounds to 50 pixels, the thumb is 15.
+        LOG_OUTPUT(L"A filled part with a MinWidth between physical pixels at 150%% scale.");
+        {
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(1000, 700), 1.5f);
+            xaml_controls::Slider^ slider;
+            RunOnUIThread([&]()
+            {
+                const wchar_t* markup =
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='600' Height='400'>
+                            <Slider x:Name='slider' Value='100' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='HorizontalTemplate'>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='*' />
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name='HorizontalDecreaseRect' MinWidth='33.5' />
+                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() { slider->Width = 500; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { slider->ClearValue(xaml::FrameworkElement::WidthProperty); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_IS_LESS_THAN(std::abs(slider->ActualWidth - 130.0 / 3.0), 0.01); });
         }
     }
 

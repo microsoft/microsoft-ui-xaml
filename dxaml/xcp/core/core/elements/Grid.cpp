@@ -359,7 +359,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
             if(columnSpan ==1 )
             {
                 CDefinitionBase* pChildColumn = GetColumnNoRef(pChild);
-                pChildColumn->UpdateEffectiveMinSize(pChild->DesiredSize.width);
+                pChildColumn->UpdateEffectiveMinSize(GetCellDesiredSize(pChild).width);
             }
             else
             {
@@ -367,7 +367,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
                     spanStore, 
                     GetColumnIndex(pChild), 
                     columnSpan, 
-                    pChild->DesiredSize.width, 
+                    GetCellDesiredSize(pChild).width,
                     true /* isColumnDefinition */);
             }
         }
@@ -379,7 +379,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
             if(rowSpan == 1)
             {
                 CDefinitionBase* pChildRow = GetRowNoRef(pChild);
-                pChildRow->UpdateEffectiveMinSize(pChild->DesiredSize.height);
+                pChildRow->UpdateEffectiveMinSize(GetCellDesiredSize(pChild).height);
             }
             else
             {
@@ -387,7 +387,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
                     spanStore, 
                     GetRowIndex(pChild), 
                     rowSpan, 
-                    pChild->DesiredSize.height, 
+                    GetCellDesiredSize(pChild).height,
                     false /* isColumnDefinition */);
             }
         }
@@ -968,6 +968,78 @@ void CGrid::EnsureTempDefinitionsStorage(unsigned int minCount)
 
 //------------------------------------------------------------------------
 //
+//  Method:   CGrid::SetSliderFill
+//
+//------------------------------------------------------------------------
+void CGrid::SetSliderFill(_In_ CUIElement* fill, bool isVertical)
+{
+    if (m_sliderFill.lock_noref() != fill || m_isSliderFillVertical != isVertical)
+    {
+        m_sliderFill = xref::get_weakref(fill);
+        m_isSliderFillVertical = isVertical;
+        InvalidateMeasure();
+    }
+}
+
+// The part of the Slider-set length that the filled part adds to its desired size. Without it the
+// Slider's desired size would contain a share of its own length and keep it from getting smaller.
+float CGrid::GetSliderFillLengthToExclude(_Outptr_result_maybenull_ CUIElement** fillNoRef) const
+{
+    *fillNoRef = nullptr;
+
+    CUIElement* fill = m_sliderFill.lock_noref();
+    if (!fill || fill->GetUIElementParentInternal() != this)
+    {
+        return 0.0f;
+    }
+
+    // A Grid that doesn't stretch along the track is arranged at its desired size, which then
+    // has to include the filled part.
+    if (m_isSliderFillVertical
+        ? m_pLayoutProperties->m_verticalAlignment != DirectUI::VerticalAlignment::Stretch
+        : m_pLayoutProperties->m_horizontalAlignment != DirectUI::HorizontalAlignment::Stretch)
+    {
+        return 0.0f;
+    }
+
+    const auto fillElement = static_cast<CFrameworkElement*>(fill);
+    const float length = m_isSliderFillVertical ? fillElement->m_eHeight : fillElement->m_eWidth;
+    const float minLength = m_isSliderFillVertical
+        ? fillElement->m_pLayoutProperties->m_eMinHeight
+        : fillElement->m_pLayoutProperties->m_eMinWidth;
+    const float maxLength = m_isSliderFillVertical
+        ? fillElement->m_pLayoutProperties->m_eMaxHeight
+        : fillElement->m_pLayoutProperties->m_eMaxWidth;
+
+    // A filled part held at its MaxWidth (MaxHeight) no longer follows the Slider's length.
+    if (_isnan(length) || length >= maxLength)
+    {
+        return 0.0f;
+    }
+
+    // MinWidth (MinHeight) limits it from below, as in CFrameworkElement::GetMinMax.
+    const auto roundLength = [fillElement](const float value)
+    {
+        return fillElement->GetUseLayoutRounding() ? fillElement->LayoutRound(value) : value;
+    };
+    *fillNoRef = fill;
+    return roundLength(std::max(length, minLength)) - roundLength(minLength);
+}
+
+// The size that a measured child asks of its columns and rows.
+XSIZEF CGrid::GetCellDesiredSize(_In_ CUIElement* child) const
+{
+    XSIZEF size = child->GetLayoutStorage()->m_desiredSize;
+    if (child == m_excludedFillNoRef)
+    {
+        float& length = m_isSliderFillVertical ? size.height : size.width;
+        length = std::max(0.0f, length - m_excludedFillLength);
+    }
+    return size;
+}
+
+//------------------------------------------------------------------------
+//
 //  Method:   CGrid::MeasureOverride
 //
 //  Synopsis:
@@ -975,6 +1047,42 @@ void CGrid::EnsureTempDefinitionsStorage(unsigned int minCount)
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize)
+{
+    CUIElement* fillNoRef = nullptr;
+    const float fillLength = GetSliderFillLengthToExclude(&fillNoRef);
+    if (fillLength <= 0.0f)
+    {
+        return MeasureGrid(availableSize, desiredSize);
+    }
+
+    // Along the track, take the desired size from a measure that leaves the Slider-set length out,
+    // so it can't depend on that length, not even through the constraint of star cells. Then
+    // measure as usual, so that children and definitions are ready for arrange.
+    XSIZEF sizeWithoutFill = {};
+    {
+        m_excludedFillNoRef = fillNoRef;
+        m_excludedFillLength = fillLength;
+        auto restore = wil::scope_exit([&]
+        {
+            m_excludedFillNoRef = nullptr;
+        });
+        IFC_RETURN(MeasureGrid(availableSize, sizeWithoutFill));
+    }
+    IFC_RETURN(MeasureGrid(availableSize, desiredSize));
+
+    if (m_isSliderFillVertical)
+    {
+        desiredSize.height = sizeWithoutFill.height;
+    }
+    else
+    {
+        desiredSize.width = sizeWithoutFill.width;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CGrid::MeasureGrid(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize)
 {
     // Locking the row and columns definitions to prevent changes by user code
     // during the measure pass.
@@ -1168,196 +1276,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
         // cells belonging to auto rows.
         IFC_RETURN(MeasureCellsGroup(cellGroups.group1, childrenCount, rowSpacing, columnSpacing, FALSE, FALSE, cellCacheVector));
 
-        // A Slider gives the filled part of its track a share of the track's current length.
-        // For a content-sized Slider, temporarily exclude that fill excess from the Auto fill
-        // definition while resolving star definitions and measuring star/spanning children, then
-        // restore it before ArrangeOverride. For stretched/fixed-size Sliders, keep measure
-        // constraints unchanged and only strip the fill excess from desiredSize.
-        CDependencyObject* templatedParent = GetTemplatedParent();
-        const bool isSliderTrack = templatedParent && templatedParent->OfTypeByIndex<KnownTypeIndex::Slider>();
-        const auto* sliderElement = isSliderTrack ? static_cast<CFrameworkElement*>(templatedParent) : nullptr;
-        const bool isSliderContentSizedWidth = sliderElement &&
-            _isnan(sliderElement->m_eWidth) &&
-            sliderElement->m_pLayoutProperties->m_horizontalAlignment != DirectUI::HorizontalAlignment::Stretch;
-        const bool isSliderContentSizedHeight = sliderElement &&
-            _isnan(sliderElement->m_eHeight) &&
-            sliderElement->m_pLayoutProperties->m_verticalAlignment != DirectUI::VerticalAlignment::Stretch;
-
-        const auto computeSliderFillExcess = [&](const bool isColumn, _Outptr_result_maybenull_ CDefinitionBase** outFillDefinition = nullptr) -> float
-        {
-            if (outFillDefinition)
-            {
-                *outFillDefinition = nullptr;
-            }
-            if (!isSliderTrack)
-            {
-                return 0.0f;
-            }
-            if (isColumn)
-            {
-                const auto columnCount = m_pColumns->GetCount();
-                if ((columnCount != 3 && columnCount != 4) ||
-                    m_pLayoutProperties->m_horizontalAlignment != DirectUI::HorizontalAlignment::Stretch)
-                {
-                    return 0.0f;
-                }
-            }
-            else
-            {
-                if (m_pRows->GetCount() != 3 ||
-                    m_pLayoutProperties->m_verticalAlignment != DirectUI::VerticalAlignment::Stretch)
-                {
-                    return 0.0f;
-                }
-            }
-
-            for (UINT32 i = 0; i < childrenCount; ++i)
-            {
-                CUIElement* fill = children[i];
-                if (!fill->OfTypeByIndex<KnownTypeIndex::Rectangle>() ||
-                    !(isColumn
-                        ? fill->m_strName.Equals(XSTRING_PTR_EPHEMERAL(L"HorizontalDecreaseRect"))
-                        : fill->m_strName.Equals(XSTRING_PTR_EPHEMERAL(L"VerticalDecreaseRect"))))
-                {
-                    continue;
-                }
-
-                const auto fillElement = static_cast<CFrameworkElement*>(fill);
-                const float length = isColumn ? fillElement->m_eWidth : fillElement->m_eHeight;
-                const float minLength = isColumn
-                    ? fillElement->m_pLayoutProperties->m_eMinWidth
-                    : fillElement->m_pLayoutProperties->m_eMinHeight;
-                const float maxLength = isColumn
-                    ? fillElement->m_pLayoutProperties->m_eMaxWidth
-                    : fillElement->m_pLayoutProperties->m_eMaxHeight;
-                CDefinitionBase* fillDefinition = isColumn ? GetColumnNoRef(fill) : GetRowNoRef(fill);
-
-                if (!_isnan(length) && fillDefinition->GetEffectiveUnitType() == DirectUI::GridUnitType::Auto)
-                {
-                    // How much the set length adds to the part's desired length. MinWidth and MaxWidth
-                    // (MinHeight and MaxHeight) limit it, as in CFrameworkElement::GetMinMax.
-                    const auto roundLength = [fillElement](const float value)
-                    {
-                        return fillElement->GetUseLayoutRounding() ? fillElement->LayoutRound(value) : value;
-                    };
-                    const float addedLength =
-                        roundLength(std::max(std::min(length, maxLength), minLength)) - roundLength(minLength);
-
-                    // What the column or row needs without it.
-                    float neededLength = GetUseLayoutRounding()
-                        ? LayoutRound(fillDefinition->GetUserMinSize())
-                        : fillDefinition->GetUserMinSize();
-                    for (UINT32 j = 0; j < childrenCount; ++j)
-                    {
-                        CUIElement* child = children[j];
-                        const UINT32 span = isColumn ? GetColumnSpan(child) : GetRowSpan(child);
-                        if (span == 1 &&
-                            (isColumn ? GetColumnNoRef(child) : GetRowNoRef(child)) == fillDefinition)
-                        {
-                            if (const auto* layoutStorage = child->GetLayoutStorage())
-                            {
-                                const XSIZEF childSize = layoutStorage->m_desiredSize;
-                                const float childLength = isColumn ? childSize.width : childSize.height;
-                                neededLength = std::max(neededLength, child == fill ? childLength - addedLength : childLength);
-                            }
-                        }
-                        else if (span > 1)
-                        {
-                            const UINT32 start = isColumn ? GetColumnIndex(child) : GetRowIndex(child);
-                            bool coversFill = false;
-                            bool hasStar = false;
-                            float otherDefsSize = (isColumn ? columnSpacing : rowSpacing) * (span - 1);
-                            for (UINT32 k = start; k < start + span; ++k)
-                            {
-                                const auto def = static_cast<CDefinitionBase*>(
-                                    isColumn ? m_pColumns->GetItemImpl(k) : m_pRows->GetItemImpl(k));
-                                if (def == fillDefinition)
-                                {
-                                    coversFill = true;
-                                }
-                                else if (def->GetEffectiveUnitType() == DirectUI::GridUnitType::Star)
-                                {
-                                    hasStar = true;
-                                    break;
-                                }
-                                else
-                                {
-                                    otherDefsSize += def->GetEffectiveUnitType() == DirectUI::GridUnitType::Pixel
-                                        ? def->GetMeasureArrangeSize()
-                                        : def->GetEffectiveMinSize();
-                                }
-                            }
-                            if (coversFill && !hasStar)
-                            {
-                                if (const auto* layoutStorage = child->GetLayoutStorage())
-                                {
-                                    const XSIZEF childSize = layoutStorage->m_desiredSize;
-                                    const float childLength = isColumn ? childSize.width : childSize.height;
-                                    neededLength = std::max(neededLength, childLength - otherDefsSize);
-                                }
-                            }
-                        }
-                    }
-
-                    const float excessLength = fillDefinition->GetEffectiveMinSize() - neededLength;
-                    if (excessLength > 0.0f)
-                    {
-                        if (outFillDefinition)
-                        {
-                            *outFillDefinition = fillDefinition;
-                        }
-                        return excessLength;
-                    }
-                }
-                break;
-            }
-            return 0.0f;
-        };
-
-        CDefinitionBase* loweredColumnFillDef = nullptr;
-        float savedColumnFillMinSize = 0.0f;
-        CDefinitionBase* loweredRowFillDef = nullptr;
-        float savedRowFillMinSize = 0.0f;
-        auto restoreLoweredFillDefs = wil::scope_exit([&]
-        {
-            if (loweredColumnFillDef)
-            {
-                loweredColumnFillDef->SetEffectiveMinSize(
-                    std::max(savedColumnFillMinSize, loweredColumnFillDef->GetEffectiveMinSize()));
-            }
-            if (loweredRowFillDef)
-            {
-                loweredRowFillDef->SetEffectiveMinSize(
-                    std::max(savedRowFillMinSize, loweredRowFillDef->GetEffectiveMinSize()));
-            }
-        });
-
-        const auto lowerContentSizedFillBeforeStar = [&](const bool isColumn)
-        {
-            if (isColumn ? (!isSliderContentSizedWidth || loweredColumnFillDef != nullptr)
-                         : (!isSliderContentSizedHeight || loweredRowFillDef != nullptr))
-            {
-                return;
-            }
-            CDefinitionBase* fillDef = nullptr;
-            const float excess = computeSliderFillExcess(isColumn, &fillDef);
-            if (excess > 0.0f && fillDef)
-            {
-                const float saved = fillDef->GetEffectiveMinSize();
-                fillDef->SetEffectiveMinSize(std::max(0.0f, saved - excess));
-                if (isColumn)
-                {
-                    loweredColumnFillDef = fillDef;
-                    savedColumnFillMinSize = saved;
-                }
-                else
-                {
-                    loweredRowFillDef = fillDef;
-                    savedRowFillMinSize = saved;
-                }
-            }
-        };
-
         // After Group1 is measured, only Group3 may have cells belonging to
         // Auto rows.
         if(!HasGridFlags(GridFlags::HasAutoRowsAndStarColumn))
@@ -1365,7 +1283,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             // We have no cyclic dependency; resolve star row/auto column first.
             if (HasGridFlags(GridFlags::HasStarRows))
             {
-                lowerContentSizedFillBeforeStar(false /* isColumn */);
                 ResolveStar(m_pRows, innerAvailableSize.height);
             }
 
@@ -1374,7 +1291,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
             if (HasGridFlags(GridFlags::HasStarColumns))
             {
-                lowerContentSizedFillBeforeStar(true /* isColumn */);
                 ResolveStar(m_pColumns, innerAvailableSize.width);
             }
 
@@ -1389,7 +1305,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             {
                 if (HasGridFlags(GridFlags::HasStarColumns))
                 {
-                    lowerContentSizedFillBeforeStar(true /* isColumn */);
                     ResolveStar(m_pColumns, innerAvailableSize.width);
                 }
 
@@ -1398,7 +1313,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarRows))
                 {
-                    lowerContentSizedFillBeforeStar(false /* isColumn */);
                     ResolveStar(m_pRows, innerAvailableSize.height);
                 }
             }
@@ -1410,7 +1324,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarColumns))
                 {
-                    lowerContentSizedFillBeforeStar(true /* isColumn */);
                     ResolveStar(m_pColumns, innerAvailableSize.width);
                 }
 
@@ -1419,7 +1332,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarRows))
                 {
-                    lowerContentSizedFillBeforeStar(false /* isColumn */);
                     ResolveStar(m_pRows, innerAvailableSize.height);
                 }
 
@@ -1433,50 +1345,6 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
         desiredSize.width = GetDesiredInnerSize(m_pColumns) + combinedColumnSpacing;
         desiredSize.height = GetDesiredInnerSize(m_pRows) + combinedRowSpacing;
-
-        if (isSliderTrack)
-        {
-            const auto removeFillLength = [&](const bool isColumn, float& desiredLength)
-            {
-                // If this axis was already lowered before ResolveStar, desiredLength already excludes it.
-                if (isColumn ? (loweredColumnFillDef != nullptr) : (loweredRowFillDef != nullptr))
-                {
-                    return;
-                }
-                CDefinitionBase* fillDefinition = nullptr;
-                const float excessLength = computeSliderFillExcess(isColumn, &fillDefinition);
-                if (excessLength > 0.0f && fillDefinition)
-                {
-                    const float shortenedLength = desiredLength - excessLength;
-                    float neededGridLength = shortenedLength;
-                    for (UINT32 j = 0; j < childrenCount; ++j)
-                    {
-                        CUIElement* child = children[j];
-                        const UINT32 span = isColumn ? GetColumnSpan(child) : GetRowSpan(child);
-                        if (span > 1)
-                        {
-                            // A spanning child needs its own length next to the columns or rows that it doesn't cover.
-                            const XSIZEF childSize = child->GetLayoutStorage()->m_desiredSize;
-                            float spanningLength = (isColumn ? childSize.width : childSize.height) +
-                                shortenedLength - (isColumn ? columnSpacing : rowSpacing) * (span - 1);
-                            const UINT32 start = isColumn ? GetColumnIndex(child) : GetRowIndex(child);
-                            for (UINT32 k = start; k < start + span; ++k)
-                            {
-                                const auto definition = static_cast<CDefinitionBase*>(
-                                    isColumn ? m_pColumns->GetItemImpl(k) : m_pRows->GetItemImpl(k));
-                                spanningLength -= definition->GetEffectiveMinSize() -
-                                    (definition == fillDefinition ? excessLength : 0.0f);
-                            }
-                            neededGridLength = std::max(neededGridLength, spanningLength);
-                        }
-                    }
-                    desiredLength = std::min(desiredLength, neededGridLength);
-                }
-            };
-
-            removeFillLength(true /* isColumn */, desiredSize.width);
-            removeFillLength(false /* isColumn */, desiredSize.height);
-        }
     }
 
     desiredSize.width += combinedThickness.width;
