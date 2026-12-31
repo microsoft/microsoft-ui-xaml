@@ -16,6 +16,13 @@
 
 #define __Selector_GUID "ea21182d-8ec7-468c-998f-2cd20f52f288"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Selector;
@@ -96,18 +103,19 @@ namespace DirectUI
     // CreateInstance functions with the same base factory generate the same assembly instructions and thus will
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
-    class __declspec(novtable) SelectorFactory:
+    class __declspec(novtable) SelectorFactoryGenerated:
        public ctl::BetterAggregableAbstractCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory2
     {
-        BEGIN_INTERFACE_MAP(SelectorFactory, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
-            INTERFACE_ENTRY(SelectorFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory)
-            INTERFACE_ENTRY(SelectorFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics)
-        END_INTERFACE_MAP(SelectorFactory, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(SelectorFactoryGenerated, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
+            INTERFACE_ENTRY(SelectorFactoryGenerated, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics)
+            INTERFACE_ENTRY(SelectorFactoryGenerated, ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory2)
+        END_INTERFACE_MAP(SelectorFactoryGenerated, ctl::BetterAggregableAbstractCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelector** ppInstance);
 
         // Static properties.
 
@@ -143,3 +151,5 @@ namespace DirectUI
          _Check_return_ HRESULT GetIsSelectionActiveImpl(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pReturnValue); 
     };
 }
+
+#include "SelectorFactory_Partial.h"

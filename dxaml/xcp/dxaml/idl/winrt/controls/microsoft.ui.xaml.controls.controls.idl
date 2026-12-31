@@ -2973,7 +2973,6 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ISelectorFactory")]
     unsealed runtimeclass Selector
         : Microsoft.UI.Xaml.Controls.ItemsControl
     {
@@ -2989,6 +2988,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         static Microsoft.UI.Xaml.DependencyProperty SelectedValuePathProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsSynchronizedWithCurrentItemProperty{ get; };
         static Boolean GetIsSelectionActive(Microsoft.UI.Xaml.DependencyObject element);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ISelectorFactory2")]
+        {
+            [method_name("CreateInstance")] protected Selector();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
