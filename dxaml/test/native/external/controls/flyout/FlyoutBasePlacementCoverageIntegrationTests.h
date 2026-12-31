@@ -52,6 +52,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifySimulatedInputPaneRepositionsOpenFlyout)
             TEST_METHOD_PROPERTY(L"Description", L"An open flyout shrinks to the space left by a (simulated) input pane and returns to its natural size when the input pane hides.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutoPlacementFlyoutOpensAtDefaultPlacement)
+            TEST_METHOD_PROPERTY(L"Description", L"A Flyout with Placement=Auto opens above its target (the default placement) through ShowAt, ShowAt with options (including at a point), ShowAttachedFlyout, a click, Space and Enter, and FlyoutShowOptions.Placement still overrides it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutoPlacementMenuFlyoutOpensAtDefaultPlacement)
+            TEST_METHOD_PROPERTY(L"Description", L"A MenuFlyout with Placement=Auto opens above its target (the default placement) through ShowAt and a button click, and also opens at a point.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
