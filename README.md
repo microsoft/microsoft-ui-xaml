@@ -1,5 +1,7 @@
 ![WinUI hero image](docs/external/images/header.png)
 
+<!-- Temporary internal test PR for validating the Azure Pipelines /azp run trigger; no product change. -->
+
 <h1 align="center">
     WinUI
 </h1>
