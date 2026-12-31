@@ -14801,7 +14801,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        19, // Property slot count
+        20, // Property slot count
     },
     // Microsoft.UI.Xaml.WindowCreatedEventArgs
     {
@@ -26844,6 +26844,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Window, // Declaring type
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Window.HasTransparentBackground
+    {
+        KnownPropertyIndex::Window_HasTransparentBackground, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Window.Height
     {
@@ -39286,7 +39294,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::VisualTransition_Storyboard, // VisualTransition_GeneratedEasingFunction
     KnownPropertyIndex::VisualTransition_To, // VisualTransition_Storyboard
     KnownPropertyIndex::DependencyObject_Column, // VisualTransition_To
-    KnownPropertyIndex::Window_Height, // Window_Content
+    KnownPropertyIndex::Window_HasTransparentBackground, // Window_Content
+    KnownPropertyIndex::Window_Height, // Window_HasTransparentBackground
     KnownPropertyIndex::Window_MaxHeight, // Window_Height
     KnownPropertyIndex::Window_MaxWidth, // Window_MaxHeight
     KnownPropertyIndex::Window_MinHeight, // Window_MaxWidth
@@ -41264,16 +41273,17 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     11, // VisualTransition_Storyboard
     12, // VisualTransition_To
     8, // Window_Content
-    9, // Window_Height
-    10, // Window_MaxHeight
-    11, // Window_MaxWidth
-    12, // Window_MinHeight
-    13, // Window_MinWidth
-    14, // Window_PlacementId
-    15, // Window_SystemBackdrop
-    16, // Window_Title
-    17, // Window_TransparentBackground
-    18, // Window_Width
+    9, // Window_HasTransparentBackground
+    10, // Window_Height
+    11, // Window_MaxHeight
+    12, // Window_MaxWidth
+    13, // Window_MinHeight
+    14, // Window_MinWidth
+    15, // Window_PlacementId
+    16, // Window_SystemBackdrop
+    17, // Window_Title
+    18, // Window_TransparentBackground
+    19, // Window_Width
     8, // XamlUICommand_AccessKey
     9, // XamlUICommand_Command
     10, // XamlUICommand_Description
@@ -43241,6 +43251,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Storyboard"),
     XSTRING_PTR_STORAGE(L"To"),
     XSTRING_PTR_STORAGE(L"Content"),
+    XSTRING_PTR_STORAGE(L"HasTransparentBackground"),
     XSTRING_PTR_STORAGE(L"Height"),
     XSTRING_PTR_STORAGE(L"MaxHeight"),
     XSTRING_PTR_STORAGE(L"MaxWidth"),

@@ -447,6 +447,21 @@ _Check_return_ HRESULT UWPWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING /*val
     return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);
 }
 
+_Check_return_ HRESULT UWPWindowImpl::get_HasTransparentBackgroundImpl(_Out_ BOOLEAN* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *pValue = FALSE;
+    IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+_Check_return_ HRESULT UWPWindowImpl::put_HasTransparentBackgroundImpl(_In_ BOOLEAN /*value*/)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
 _Check_return_ HRESULT UWPWindowImpl::ActivateImpl()
 {
     HRESULT hr = S_OK;
