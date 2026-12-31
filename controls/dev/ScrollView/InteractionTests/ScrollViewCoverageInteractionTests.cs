@@ -341,6 +341,272 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Nested ScrollViews (ScrollViewNestedWheelPage): a horizontal-only inner ScrollView (640px content in a 400px
+        // viewport, like a horizontal ItemsView) inside a vertical outer ScrollView. These tests pin the behavior that main
+        // already has and that the #10607 fix keeps: the vertical mouse wheel over the inner ScrollView scrolls the outer one
+        // vertically and leaves the inner one at its horizontal offset. The InteractionTracker of the inner ScrollPresenter
+        // does not take vertical wheel input (its PositionYSourceMode is Disabled) and chains it to the outer
+        // ScrollPresenter's InteractionTracker on the compositor thread, so ScrollView::OnPointerWheelChanged is not raised.
+
+        [TestMethod]
+        [TestProperty("Description", "With OS animations on, vertical wheel notches over a horizontal-only ScrollView nested in a vertical ScrollView scroll the outer ScrollView and leave the inner one at HorizontalOffset 0, as on main (#10607).")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView()
+        {
+            NestedWheelScenario(isRightToLeft: false, turnOffAnimations: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with FlowDirection RightToLeft and OS animations on.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewInRTL()
+        {
+            NestedWheelScenario(isRightToLeft: true, turnOffAnimations: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with OS animations turned off (SPI_SETCLIENTAREAANIMATION). Restores the OS setting.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewWithOsAnimationsDisabled()
+        {
+            NestedWheelScenario(isRightToLeft: false, turnOffAnimations: true);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with FlowDirection RightToLeft and OS animations turned off. Restores the OS setting.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewInRTLWithOsAnimationsDisabled()
+        {
+            NestedWheelScenario(isRightToLeft: true, turnOffAnimations: true);
+        }
+
+        private void NestedWheelScenario(bool isRightToLeft, bool turnOffAnimations)
+        {
+            const int c_mouseWheelNotch = 120;
+            const int c_notchCount = 2;
+
+            try
+            {
+                if (turnOffAnimations)
+                {
+                    ScrollViewCoverageAnimationSettings.TurnOffClientAreaAnimation();
+                    Verify.IsFalse(ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "SPI_GETCLIENTAREAANIMATION reports animations off");
+                }
+
+                using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToNestedWheel" }))
+                {
+                    if (turnOffAnimations)
+                    {
+                        new Button(FindElement.ById("btnGetAnimationsEnabled")).InvokeAndWait();
+                        if (!WaitForEditValue("txtAnimationsEnabled", "False", 2.0 /*secondsTimeout*/, false /*throwOnError*/))
+                        {
+                            Verify.Fail("The test app still reports UISettings.AnimationsEnabled=" + new Edit(FindElement.ById("txtAnimationsEnabled")).Value +
+                                " after SPI_SETCLIENTAREAANIMATION(FALSE); the ScrollView animations-off route cannot be exercised.");
+                        }
+                    }
+                    else if (!AreAppAnimationsEnabledOrLogSkip())
+                    {
+                        return;
+                    }
+
+                    if (isRightToLeft)
+                    {
+                        Log.Comment("Setting the outer ScrollView's FlowDirection to RightToLeft");
+                        new CheckBox(FindElement.ById("chkRightToLeft")).Toggle();
+                        Wait.ForIdle();
+                    }
+
+                    UIObject innerScrollPresenter = FindElement.ById("innerScrollPresenter");
+                    Verify.IsNotNull(innerScrollPresenter, "Verifying that innerScrollPresenter was found");
+
+                    double innerScrollableWidth = ReadDouble("txtInnerScrollableWidth");
+                    Log.Comment($"Inner ScrollableWidth={innerScrollableWidth}");
+                    Verify.IsGreaterThan(innerScrollableWidth, 1.0, "Precondition: the inner ScrollView can scroll horizontally");
+                    double outerVerticalOffset;
+                    double innerHorizontalOffset;
+                    ReadNestedOffsets(out outerVerticalOffset, out innerHorizontalOffset);
+                    Verify.AreEqual(0.0, outerVerticalOffset, "Precondition: outer VerticalOffset is 0");
+                    Verify.AreEqual(0.0, innerHorizontalOffset, "Precondition: inner HorizontalOffset is 0");
+
+                    for (int notch = 1; notch <= c_notchCount; notch++)
+                    {
+                        double previousOuterVerticalOffset = outerVerticalOffset;
+
+                        Log.Comment($"Wheel notch #{notch} down over the inner ScrollView");
+                        InputHelper.RotateWheel(innerScrollPresenter, -c_mouseWheelNotch);
+                        WaitForSettledOffsets(ReadNestedOffsets, out outerVerticalOffset, out innerHorizontalOffset);
+
+                        Verify.IsGreaterThan(outerVerticalOffset, previousOuterVerticalOffset + 1.0, $"Notch #{notch}: the outer ScrollView scrolls down");
+                        Verify.AreEqual(0.0, innerHorizontalOffset, $"Notch #{notch}: the inner ScrollView stays at HorizontalOffset 0");
+                    }
+                }
+            }
+            finally
+            {
+                if (turnOffAnimations)
+                {
+                    ScrollViewCoverageAnimationSettings.RestoreClientAreaAnimationIfNeeded();
+                }
+            }
+        }
+
+        // ScrollViewNestedWheelPage also hosts the same horizontal-only ScrollView inside a vertical ScrollViewer, like a horizontal
+        // ItemsView in a page that scrolls with a ScrollViewer. ScrollViewer processes the wheel on the UI thread when the
+        // PointerWheelChanged event reaches it, so the inner ScrollView gets the event first: with the #10607 fix it scrolls
+        // horizontally until its edge, then leaves the event unhandled and the ScrollViewer scrolls vertically. On main the
+        // ScrollViewer scrolls on the first notch.
+
+        [TestMethod]
+        [TestProperty("Description", "With OS animations on, vertical wheel notches over a horizontal-only ScrollView nested in a vertical ScrollViewer scroll the inner ScrollView until its horizontal edge without moving the ScrollViewer; at the edge the next notch scrolls the ScrollViewer (#10607).")]
+        public void NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdge()
+        {
+            NestedInScrollViewerWheelScenario(isRightToLeft: false, turnOffAnimations: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdge with FlowDirection RightToLeft and OS animations on.")]
+        public void NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdgeInRTL()
+        {
+            NestedInScrollViewerWheelScenario(isRightToLeft: true, turnOffAnimations: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdge with OS animations turned off (SPI_SETCLIENTAREAANIMATION). Restores the OS setting.")]
+        public void NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdgeWithOsAnimationsDisabled()
+        {
+            NestedInScrollViewerWheelScenario(isRightToLeft: false, turnOffAnimations: true);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdge with FlowDirection RightToLeft and OS animations turned off. Restores the OS setting.")]
+        public void NestedHorizontalScrollViewInScrollViewerTakesWheelUntilItsEdgeInRTLWithOsAnimationsDisabled()
+        {
+            NestedInScrollViewerWheelScenario(isRightToLeft: true, turnOffAnimations: true);
+        }
+
+        private void NestedInScrollViewerWheelScenario(bool isRightToLeft, bool turnOffAnimations)
+        {
+            const int c_mouseWheelNotch = 120;
+            const int c_maxNotchesToEdge = 10;
+
+            try
+            {
+                if (turnOffAnimations)
+                {
+                    ScrollViewCoverageAnimationSettings.TurnOffClientAreaAnimation();
+                    Verify.IsFalse(ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "SPI_GETCLIENTAREAANIMATION reports animations off");
+                }
+
+                using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToNestedWheel" }))
+                {
+                    if (turnOffAnimations)
+                    {
+                        new Button(FindElement.ById("btnGetAnimationsEnabled")).InvokeAndWait();
+                        if (!WaitForEditValue("txtAnimationsEnabled", "False", 2.0 /*secondsTimeout*/, false /*throwOnError*/))
+                        {
+                            Verify.Fail("The test app still reports UISettings.AnimationsEnabled=" + new Edit(FindElement.ById("txtAnimationsEnabled")).Value +
+                                " after SPI_SETCLIENTAREAANIMATION(FALSE); the ScrollView animations-off route cannot be exercised.");
+                        }
+                    }
+                    else if (!AreAppAnimationsEnabledOrLogSkip())
+                    {
+                        return;
+                    }
+
+                    if (isRightToLeft)
+                    {
+                        Log.Comment("Setting the outer ScrollViewer's FlowDirection to RightToLeft");
+                        new CheckBox(FindElement.ById("chkRightToLeft")).Toggle();
+                        Wait.ForIdle();
+                    }
+
+                    UIObject innerScrollPresenter = FindElement.ById("innerScrollPresenterInScrollViewer");
+                    Verify.IsNotNull(innerScrollPresenter, "Verifying that innerScrollPresenterInScrollViewer was found");
+
+                    double innerScrollableWidth = ReadDouble("txtInnerInScrollViewerScrollableWidth");
+                    Log.Comment($"Inner ScrollableWidth={innerScrollableWidth}");
+                    Verify.IsGreaterThan(innerScrollableWidth, 1.0, "Precondition: the inner ScrollView can scroll horizontally");
+                    double outerVerticalOffset;
+                    double innerHorizontalOffset;
+                    ReadScrollViewerNestedOffsets(out outerVerticalOffset, out innerHorizontalOffset);
+                    Verify.AreEqual(0.0, outerVerticalOffset, "Precondition: ScrollViewer VerticalOffset is 0");
+                    Verify.AreEqual(0.0, innerHorizontalOffset, "Precondition: inner HorizontalOffset is 0");
+
+                    int notchCount = 0;
+                    while (innerHorizontalOffset < innerScrollableWidth - 0.5)
+                    {
+                        Verify.IsLessThan(notchCount, c_maxNotchesToEdge, "The inner ScrollView reaches its horizontal edge within " + c_maxNotchesToEdge + " notches");
+                        double previousInnerHorizontalOffset = innerHorizontalOffset;
+
+                        notchCount++;
+                        Log.Comment($"Wheel notch #{notchCount} down over the inner ScrollView");
+                        InputHelper.RotateWheel(innerScrollPresenter, -c_mouseWheelNotch);
+                        WaitForSettledOffsets(ReadScrollViewerNestedOffsets, out outerVerticalOffset, out innerHorizontalOffset);
+
+                        Verify.IsGreaterThan(innerHorizontalOffset, previousInnerHorizontalOffset, $"Notch #{notchCount}: the inner ScrollView scrolls horizontally");
+                        Verify.AreEqual(0.0, outerVerticalOffset, $"Notch #{notchCount}: the ScrollViewer does not scroll while the inner ScrollView can still scroll");
+                    }
+
+                    VerifyIsWithin(innerScrollableWidth - 0.5, innerScrollableWidth + 0.5, innerHorizontalOffset, "The inner ScrollView rests at its horizontal edge");
+
+                    Log.Comment("Wheel notch down over the inner ScrollView at its edge");
+                    double innerHorizontalOffsetAtEdge = innerHorizontalOffset;
+                    InputHelper.RotateWheel(innerScrollPresenter, -c_mouseWheelNotch);
+                    WaitForSettledOffsets(ReadScrollViewerNestedOffsets, out outerVerticalOffset, out innerHorizontalOffset);
+
+                    Verify.IsGreaterThan(outerVerticalOffset, 1.0, "At the inner ScrollView's edge, the next notch scrolls the ScrollViewer");
+                    VerifyIsWithin(innerHorizontalOffsetAtEdge - 0.5, innerHorizontalOffsetAtEdge + 0.5, innerHorizontalOffset, "The inner ScrollView stays at its edge");
+                }
+            }
+            finally
+            {
+                if (turnOffAnimations)
+                {
+                    ScrollViewCoverageAnimationSettings.RestoreClientAreaAnimationIfNeeded();
+                }
+            }
+        }
+
+        private static void ReadScrollViewerNestedOffsets(out double outerVerticalOffset, out double innerHorizontalOffset)
+        {
+            outerVerticalOffset = ReadDouble("txtOuterScrollViewerVerticalOffset");
+            innerHorizontalOffset = ReadDouble("txtInnerInScrollViewerHorizontalOffset");
+            Log.Comment($"ScrollViewer VerticalOffset={outerVerticalOffset}, inner HorizontalOffset={innerHorizontalOffset}");
+        }
+
+        private delegate void ReadOffsetsDelegate(out double outerVerticalOffset, out double innerHorizontalOffset);
+
+        // Waits until both offsets are unchanged over two reads 250ms apart (about 5 seconds at most), so a wheel
+        // scroll, animated or not, has ended.
+        private static void WaitForSettledOffsets(ReadOffsetsDelegate readOffsets, out double outerVerticalOffset, out double innerHorizontalOffset)
+        {
+            double previousOuter = double.NaN;
+            double previousInner = double.NaN;
+            outerVerticalOffset = double.NaN;
+            innerHorizontalOffset = double.NaN;
+
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                Thread.Sleep(250);
+                readOffsets(out outerVerticalOffset, out innerHorizontalOffset);
+                if (attempt > 0 && outerVerticalOffset == previousOuter && innerHorizontalOffset == previousInner)
+                {
+                    return;
+                }
+                previousOuter = outerVerticalOffset;
+                previousInner = innerHorizontalOffset;
+            }
+        }
+
+        private static double ReadDouble(string editId)
+        {
+            string value = new Edit(FindElement.ById(editId)).Value;
+            return String.IsNullOrWhiteSpace(value) ? double.NaN : Convert.ToDouble(value);
+        }
+
+        private static void ReadNestedOffsets(out double outerVerticalOffset, out double innerHorizontalOffset)
+        {
+            outerVerticalOffset = ReadDouble("txtOuterVerticalOffset");
+            innerHorizontalOffset = ReadDouble("txtInnerHorizontalOffset");
+            Log.Comment($"Outer VerticalOffset={outerVerticalOffset}, inner HorizontalOffset={innerHorizontalOffset}");
+        }
+
         // Reads UISettings.AnimationsEnabled as seen by the test app (ScrollViewsWithSimpleContentsPage) and logs a skip
         // when animations are off, following the repo's AreAnimationsEnabledOrLogSkip convention.
         private bool AreAppAnimationsEnabledOrLogSkip()

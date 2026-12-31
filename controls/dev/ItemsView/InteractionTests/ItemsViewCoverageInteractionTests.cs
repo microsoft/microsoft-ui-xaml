@@ -746,7 +746,101 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("TestSuite", "B")]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over an ItemsView with a horizontal StackLayout, which can only scroll horizontally, and verifies a notch down scrolls it right and a notch up scrolls it back left (#10607).")]
+        public void VerticalMouseWheelScrollsHorizontalStackLayout()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpSummaryItemsView("Single", "StackLayout", c_lightweightSquareItemContainerTemplate, "List<Entity>");
+                string initialExceptionReport = GetEditValue("txtExceptionReport");
+
+                SelectComboBoxItem("cmbStackLayoutOrientation", "Horizontal");
+                InvokeButton("btnSetStackLayoutOrientation");
+                Wait.ForIdle();
+
+                UIObject itemsViewUIObject = FindElement.ById("markupItemsView");
+                Verify.IsNotNull(itemsViewUIObject, "Verifying that markupItemsView was found");
+                InvokeButton("btnGetExtentWidth");
+                double extentWidth = ParseEditValue("txtExtentWidth");
+                Log.Comment($"ExtentWidth={extentWidth}");
+                Verify.IsGreaterThan(extentWidth, 500.0, "Precondition: the horizontal StackLayout is wider than the 500px wide ItemsView");
+                Verify.AreEqual(0.0, GetSummaryHorizontalOffset(), "Precondition: HorizontalOffset is 0");
+
+                Log.Comment("Rotating the mouse wheel one notch down over item 0.");
+                InputHelper.RotateWheel(GetItemContainerUIObject(0), -c_mouseWheelNotch);
+                double offsetAfterNotchDown = WaitForSettledOffset(GetSummaryHorizontalOffset);
+                Verify.IsGreaterThan(offsetAfterNotchDown, 1.0, "A vertical mouse wheel notch down scrolls the horizontal StackLayout to the right");
+                Verify.AreEqual(0.0, GetSummaryVerticalOffset(), "VerticalOffset stays 0");
+
+                Log.Comment("Rotating the mouse wheel one notch up.");
+                InputHelper.RotateWheel(GetItemContainerUIObject(3), c_mouseWheelNotch);
+                double offsetAfterNotchUp = WaitForSettledOffset(GetSummaryHorizontalOffset);
+                Verify.IsLessThan(offsetAfterNotchUp, offsetAfterNotchDown, "A vertical mouse wheel notch up scrolls the horizontal StackLayout back to the left");
+
+                Verify.AreEqual(initialExceptionReport, GetEditValue("txtExceptionReport"), "No exception was reported by the test page");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "B")]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over an ItemsView with a vertical StackLayout and verifies it keeps scrolling vertically only.")]
+        public void VerticalMouseWheelScrollsVerticalStackLayoutVertically()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ItemsView Tests", "navigateToSummary" }))
+            {
+                SetUpSummaryItemsView("Single", "StackLayout", c_lightweightSquareItemContainerTemplate, "List<Entity>");
+
+                Log.Comment("Rotating the mouse wheel one notch down over item 0.");
+                InputHelper.RotateWheel(GetItemContainerUIObject(0), -c_mouseWheelNotch);
+                double verticalOffset = WaitForSettledOffset(GetSummaryVerticalOffset);
+                Verify.IsGreaterThan(verticalOffset, 1.0, "A vertical mouse wheel notch down scrolls the vertical StackLayout down");
+                Verify.AreEqual(0.0, GetSummaryHorizontalOffset(), "HorizontalOffset stays 0");
+            }
+        }
+
         // Helpers
+
+        private const int c_mouseWheelNotch = 120;
+
+        private double ParseEditValue(string editId)
+        {
+            return double.Parse(GetEditValue(editId), System.Globalization.CultureInfo.CurrentCulture);
+        }
+
+        private double GetSummaryHorizontalOffset()
+        {
+            InvokeButton("btnGetHorizontalOffset");
+            double horizontalOffset = ParseEditValue("txtHorizontalOffset");
+            Log.Comment($"HorizontalOffset={horizontalOffset}");
+            return horizontalOffset;
+        }
+
+        private double GetSummaryVerticalOffset()
+        {
+            InvokeButton("btnGetVerticalOffset");
+            double verticalOffset = ParseEditValue("txtVerticalOffset");
+            Log.Comment($"VerticalOffset={verticalOffset}");
+            return verticalOffset;
+        }
+
+        // Polls an offset until two consecutive reads 250ms apart match, so a wheel scroll animation has ended.
+        private static double WaitForSettledOffset(Func<double> getOffset)
+        {
+            double previousOffset = double.NaN;
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                Wait.ForMilliseconds(250);
+                double offset = getOffset();
+                if (offset == previousOffset)
+                {
+                    return offset;
+                }
+                previousOffset = offset;
+            }
+            return previousOffset;
+        }
 
         private void SetUpSummaryItemsView(string selectionMode, string layout, string itemTemplate, string itemsSource)
         {
