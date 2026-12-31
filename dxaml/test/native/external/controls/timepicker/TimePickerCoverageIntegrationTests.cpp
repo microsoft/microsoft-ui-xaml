@@ -1061,4 +1061,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TimePickerCoverageIntegrationTests::VerifyFlyoutButtonNameFollowsHeaderAndAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadTimePicker([](xaml_controls::TimePicker^ timePicker)
+        {
+            timePicker->Header = L"Alarm";
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto verifyNameStartsWith = [&](const wchar_t* label)
+            {
+                auto name = GetFlyoutButtonName(picker);
+                LOG_OUTPUT(L"FlyoutButton name '%s', expected label '%s'", name.c_str(), label);
+                VERIFY_IS_TRUE(name.find(label) == 0);
+            };
+
+            verifyNameStartsWith(L"Alarm ");
+
+            picker->Header = L"Snooze";
+            verifyNameStartsWith(L"Snooze ");
+
+            picker->Header = nullptr;
+            auto name = GetFlyoutButtonName(picker);
+            LOG_OUTPUT(L"FlyoutButton name without a Header '%s'", name.c_str());
+            VERIFY_IS_TRUE(!name.empty() && name.find(L"Snooze") == std::wstring::npos);
+
+            LOG_OUTPUT(L"AutomationProperties.Name wins over the Header until it is cleared.");
+            picker->Header = L"Snooze";
+            xaml_automation::AutomationProperties::SetName(picker, L"Wake up");
+            verifyNameStartsWith(L"Wake up ");
+            picker->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+            verifyNameStartsWith(L"Snooze ");
+        });
+    }
+
 } } } } } }

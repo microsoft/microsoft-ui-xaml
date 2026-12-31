@@ -44,6 +44,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyFlyoutButtonOnlyTemplateAndRetemplating)
             TEST_METHOD_PROPERTY(L"Description", L"A template with only a FlyoutButton shows the short date as the button content; replacing the template detaches the old parts.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFlyoutButtonNameFollowsHeaderAndAutomationName)
+            TEST_METHOD_PROPERTY(L"Description", L"Changing or clearing the Header or AutomationProperties.Name before or after load updates the FlyoutButton's automation name.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

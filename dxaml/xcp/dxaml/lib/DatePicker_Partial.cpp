@@ -1499,6 +1499,11 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::DatePicker_Header:
         case KnownPropertyIndex::DatePicker_HeaderTemplate:
             IFC_RETURN(UpdateHeaderPresenterVisibility());
+            IFC_RETURN(RefreshFlyoutButtonAutomationName());
+            break;
+
+        case KnownPropertyIndex::AutomationProperties_Name:
+            IFC_RETURN(RefreshFlyoutButtonAutomationName());
             break;
 
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)

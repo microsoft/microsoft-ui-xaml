@@ -681,4 +681,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void DatePickerCoverageIntegrationTests::VerifyFlyoutButtonNameFollowsHeaderAndAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        LOG_OUTPUT(L"The Header is changed before the template is applied.");
+        auto picker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->Header = L"Draft";
+            datePicker->Header = L"Start";
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto button = dynamic_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(picker, L"FlyoutButton"));
+            VERIFY_IS_NOT_NULL(button);
+            if (!button)
+            {
+                return;
+            }
+            auto verifyNameStartsWith = [&](const wchar_t* label)
+            {
+                auto name = xaml_automation::AutomationProperties::GetName(button);
+                LOG_OUTPUT(L"FlyoutButton name '%s', expected label '%s'", name->Data(), label);
+                VERIFY_IS_TRUE(std::wstring(name->Data()).find(label) == 0);
+            };
+
+            verifyNameStartsWith(L"Start ");
+
+            picker->Header = L"End";
+            verifyNameStartsWith(L"End ");
+
+            picker->Header = nullptr;
+            auto name = xaml_automation::AutomationProperties::GetName(button);
+            LOG_OUTPUT(L"FlyoutButton name without a Header '%s'", name->Data());
+            VERIFY_IS_TRUE(name->Length() > 0);
+            VERIFY_IS_FALSE(Contains(name, L"Start"));
+            VERIFY_IS_FALSE(Contains(name, L"End"));
+
+            LOG_OUTPUT(L"AutomationProperties.Name wins over the Header until it is cleared.");
+            picker->Header = L"End";
+            xaml_automation::AutomationProperties::SetName(picker, L"Check-in");
+            verifyNameStartsWith(L"Check-in ");
+            picker->Header = L"Departure";
+            verifyNameStartsWith(L"Check-in ");
+            picker->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+            verifyNameStartsWith(L"Departure ");
+        });
+    }
+
 } } } } } }
