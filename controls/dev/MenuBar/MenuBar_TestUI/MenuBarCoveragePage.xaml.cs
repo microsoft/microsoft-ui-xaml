@@ -41,6 +41,17 @@ namespace MUXControlsTestApp
                 {
                     flyout.Hide();
                 }
+                if (ReapplyTemplateDuringOpeningCheckBox.IsChecked == true)
+                {
+                    var template = Menu1Item.Template;
+                    Menu1Item.Template = null;
+                    Menu1Item.ApplyTemplate();
+                    Menu1Item.Template = template;
+                    Menu1Item.ApplyTemplate();
+
+                    var replacementButton = (FrameworkElement)FindVisualChildByName(Menu1Item, "ContentButton");
+                    replacementButton.ContextFlyout.ShowAt(replacementButton);
+                }
                 if (OpenNextDuringOpeningCheckBox.IsChecked == true)
                 {
                     var nextButton = (FrameworkElement)FindVisualChildByName(Menu2Item, "ContentButton");

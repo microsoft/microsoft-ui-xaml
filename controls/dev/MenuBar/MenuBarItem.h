@@ -67,6 +67,7 @@ private:
     weak_ref<winrt::DependencyObject> m_passThroughElement;
     weak_ref<winrt::MenuBar> m_menuBar;
     bool m_isFlyoutOpen{ false };
+    uint64_t m_flyoutOpeningVersion{ 0 };
 
     // Event tokens and handlers
     winrt::UIElement::KeyDown_revoker m_presenterKeyDownRevoker{};

@@ -427,6 +427,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: the page hides Menu 1 in its flyout's Opening event, reapplies Menu 1's template, and opens the
+        //     replacement flyout before the queued cancellation check for the old flyout runs.
+        // Expected: the replacement flyout remains open, Menu 1 stays Expanded without raising a stale Collapsed
+        //     event, and Right arrow navigation still moves to Menu 2.
+        // Failure means: the queued check for the canceled old flyout cleared the replacement flyout's state/handlers.
+        [TestMethod]
+        public void ReapplyingTemplateAndOpeningReplacementFlyoutDuringCanceledOpeningStaysExpanded()
+        {
+            using (var setup = new TestSetupHelper("MenuBarCoverage Tests"))
+            {
+                var menu1 = new ExpandCollapseImplementation(FindElement.ById("Menu1Item"));
+                FindElement.ById<CheckBox>("HideDuringOpeningCheckBox").Check();
+                FindElement.ById<CheckBox>("ReapplyTemplateDuringOpeningCheckBox").Check();
+                Wait.ForIdle();
+
+                using (var collapsedWaiter = menu1.GetCollapsedWaiter())
+                {
+                    menu1.Expand();
+                    Wait.ForIdle();
+
+                    Verify.IsFalse(collapsedWaiter.TryWait(TimeSpan.FromMilliseconds(500)),
+                        "The stale check for the canceled flyout must not announce Collapsed while the replacement flyout is open.");
+                }
+
+                VerifyElement.Found("Menu 1 leaf", FindBy.Name);
+                Verify.AreEqual(ExpandCollapseState.Expanded, menu1.ExpandCollapseState,
+                    "Menu 1 should remain Expanded while the replacement flyout is open.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                Wait.ForIdle();
+                VerifyElement.Found("Menu 2 sub", FindBy.Name);
+                Verify.AreEqual(ExpandCollapseState.Collapsed, menu1.ExpandCollapseState,
+                    "Moving to Menu 2 should collapse Menu 1.");
+
+                KeyboardHelper.PressKey(Key.Escape);
+            }
+        }
+
         // Runs the action and checks that UI Automation clients are told about the new state. Like a screen reader, the filter
         // reads the state when the event arrives, so an event that is raised before the state has changed doesn't count.
         private static void VerifyStateChange(ExpandCollapseImplementation item, ExpandCollapseState newState, string trigger, Action action)

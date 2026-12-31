@@ -512,7 +512,8 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
 {
     Focus(winrt::FocusState::Programmatic);
 
-    m_isFlyoutOpen = true;
+    const bool wasFlyoutOpen = std::exchange(m_isFlyoutOpen, true);
+    const uint64_t openingVersion = ++m_flyoutOpeningVersion;
 
     m_subPresenterKeyDownRevokers.clear();
     m_gettingFocusRevoker.revoke();
@@ -532,20 +533,26 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
     UpdateVisualStates();
 
     // Not in OnFlyoutOpened: by then focus, and a screen reader with it, has moved into the menu.
-    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    if (!wasFlyoutOpen && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
     {
         SharedHelpers::RaiseAutomationPropertyChangedEvent(*this, winrt::ExpandCollapseState::Collapsed, winrt::ExpandCollapseState::Expanded);
     }
 
     // The opening can still be canceled, for example with Hide(), and then Closed never comes. So look again afterwards.
     DispatcherQueue().TryEnqueue(winrt::DispatcherQueueHandler(
-        [weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this)), weakFlyout = winrt::make_weak(sender.as<winrt::FlyoutBase>())]()
+        [weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this)),
+         weakFlyout = winrt::make_weak(sender.as<winrt::FlyoutBase>()),
+         openingVersion]()
         {
-            auto const strongThis = weakThis.get();
-            auto const flyout = weakFlyout.get();
-            if (strongThis && !(flyout && flyout.IsOpen()))
+            if (auto const strongThis = weakThis.get())
             {
-                winrt::get_self<MenuBarItem>(strongThis)->OnFlyoutClosed(nullptr, nullptr);
+                auto const menuBarItem = winrt::get_self<MenuBarItem>(strongThis);
+                auto const flyout = weakFlyout.get();
+                if (menuBarItem->m_flyoutOpeningVersion == openingVersion &&
+                    !(flyout && flyout.IsOpen()))
+                {
+                    menuBarItem->OnFlyoutClosed(nullptr, nullptr);
+                }
             }
         }));
 }
