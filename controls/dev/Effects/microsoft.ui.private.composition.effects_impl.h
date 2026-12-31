@@ -115,6 +115,9 @@ inline winrt::IPropertyValue& to_winrt(abi::IPropertyValue*& instance)
     return reinterpret_cast<winrt::IPropertyValue&>(instance);
 }
 
+#pragma push_macro("IFACEMETHODIMP")
+#undef IFACEMETHODIMP
+#define IFACEMETHODIMP COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE
 
 namespace Microsoft { namespace UI { namespace Private { namespace Composition { namespace Effects
 {
@@ -161,10 +164,11 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
     protected:
         // Invokes a functor with the pointer to the property factory
-        static HRESULT UsePropertyFactory(_Outptr_ abi::IPropertyValue **value, std::function<winrt::IInspectable()> const& func) try
+        template <typename Func>
+        static HRESULT UsePropertyFactory(_Outptr_ abi::IPropertyValue **value, Func&& func) noexcept try
         {
             auto ret = func();
-            auto propertyValue = ret.as<winrt::IPropertyValue>();
+            auto propertyValue = ret.template as<winrt::IPropertyValue>();
             to_winrt(*value) = propertyValue;
             MUX_CATCH_RETURN;
         }
@@ -313,7 +317,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -348,7 +352,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -378,7 +382,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -411,7 +415,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -424,6 +428,8 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                                 return winrt::PropertyValue::CreateUInt32(D2D1_COLORMANAGEMENT_ALPHA_MODE_PREMULTIPLIED);
                             case winrt::CanvasAlphaMode::Straight:
                                 return winrt::PropertyValue::CreateUInt32(D2D1_COLORMANAGEMENT_ALPHA_MODE_STRAIGHT);
+                            case winrt::CanvasAlphaMode::Ignore:
+                                break;
                         }
                         break;
                     }
@@ -450,7 +456,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -481,7 +487,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -511,7 +517,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -540,7 +546,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -581,7 +587,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -631,7 +637,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -667,7 +673,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -727,7 +733,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -774,7 +780,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -814,7 +820,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -877,7 +883,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -927,7 +933,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -966,7 +972,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1014,7 +1020,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1054,7 +1060,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1094,7 +1100,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1124,7 +1130,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1137,6 +1143,8 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
                                 return winrt::PropertyValue::CreateUInt32(D2D1_COLORMANAGEMENT_ALPHA_MODE_PREMULTIPLIED);
                             case winrt::CanvasAlphaMode::Straight:
                                 return winrt::PropertyValue::CreateUInt32(D2D1_COLORMANAGEMENT_ALPHA_MODE_STRAIGHT);
+                            case winrt::CanvasAlphaMode::Ignore:
+                                break;
                         }
                         break;
                     }
@@ -1180,7 +1188,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1239,7 +1247,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1282,7 +1290,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1313,7 +1321,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1348,7 +1356,7 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 
         IFACEMETHODIMP GetProperty(UINT index, _Outptr_ abi::IPropertyValue ** value) override
         {
-            return UsePropertyFactory(value, [=]()
+            return UsePropertyFactory(value, [this, index]()
             {
                 switch (index)
                 {
@@ -1386,4 +1394,5 @@ namespace Microsoft { namespace UI { namespace Private { namespace Composition {
 #endif
 
 }}}}}
+#pragma pop_macro("IFACEMETHODIMP")
 #pragma warning(pop)

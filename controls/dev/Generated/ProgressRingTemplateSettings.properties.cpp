@@ -61,7 +61,7 @@ void ProgressRingTemplateSettingsProperties::ClearProperties()
 
 void ProgressRingTemplateSettingsProperties::EllipseDiameter(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRingTemplateSettings*>(this)->SetValue(s_EllipseDiameterProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -74,7 +74,7 @@ double ProgressRingTemplateSettingsProperties::EllipseDiameter()
 
 void ProgressRingTemplateSettingsProperties::EllipseOffset(winrt::Thickness const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRingTemplateSettings*>(this)->SetValue(s_EllipseOffsetProperty, ValueHelper<winrt::Thickness>::BoxValueIfNecessary(value));
     }
@@ -87,7 +87,7 @@ winrt::Thickness ProgressRingTemplateSettingsProperties::EllipseOffset()
 
 void ProgressRingTemplateSettingsProperties::MaxSideLength(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ProgressRingTemplateSettings*>(this)->SetValue(s_MaxSideLengthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

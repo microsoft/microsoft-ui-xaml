@@ -715,6 +715,9 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::OnCollectionChanged(
 
     switch (action)
     {
+        case wfc::CollectionChange_ItemInserted:
+            break;
+
         case wfc::CollectionChange_ItemRemoved:
             //IFC(e->get_Index(&nIndex));
             //IFC(OnItemRemoved(nIndex));
@@ -831,6 +834,9 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::FindItemByPropertyImpl(
             break;
         case AutomationPropertiesEnum::IsSelectedProperty:
             IFC(ctl::do_get_value(bIsSelectedPropertyValue, pValue));
+            break;
+        default:
+            break;
         }
     }
     else
@@ -861,7 +867,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::FindItemByPropertyImpl(
                     break;
                 case AutomationPropertiesEnum::AutomationIdProperty:
                     hr = static_cast<ItemAutomationPeer*>(pItemPeer)->GetAutomationId(strValue.GetAddressOf());
-                    if (hr == UIA_E_ELEMENTNOTAVAILABLE)
+                    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                     {
                         hr = S_OK;
                     }
@@ -870,7 +876,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::FindItemByPropertyImpl(
                     break;
                 case AutomationPropertiesEnum::NameProperty:
                     hr = static_cast<ItemAutomationPeer*>(pItemPeer)->GetName(strValue.GetAddressOf());
-                    if (hr == UIA_E_ELEMENTNOTAVAILABLE)
+                    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                     {
                         hr = S_OK;
                     }
@@ -879,7 +885,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::FindItemByPropertyImpl(
                     break;
                 case AutomationPropertiesEnum::ControlTypeProperty:
                     hr = static_cast<ItemAutomationPeer*>(pItemPeer)->GetAutomationControlType(&controlTypeValue);
-                    if (hr == UIA_E_ELEMENTNOTAVAILABLE)
+                    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                     {
                         hr = S_OK;
                     }
@@ -892,7 +898,7 @@ _Check_return_ HRESULT ItemsControlAutomationPeer::FindItemByPropertyImpl(
                 case AutomationPropertiesEnum::IsSelectedProperty:
                     IFC(ctl::do_query_interface(pItemPeerAsSelectorItem, pItemPeer));
                     hr = static_cast<SelectorItemAutomationPeer*>(pItemPeerAsSelectorItem)->get_IsSelected(&bIsSelectedValue);
-                    if (hr == UIA_E_ELEMENTNOTAVAILABLE)
+                    if (hr == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                     {
                         hr = S_OK;
                     }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <XamlProfilerTracing.h>
 #include "Animation.h"
 #include "KeyFrame.h"
 #include "KeyTime.h"
@@ -224,6 +225,7 @@ KnownPropertyIndex CAnimation::MapToDCompAnimationProperty(KnownPropertyIndex xa
 
         // This maps to all of A/R/G/B, but since either all are animated or none are animated, we can just use the A channel when checking for existing animations.
         case KnownPropertyIndex::SolidColorBrush_Color: { return KnownPropertyIndex::SolidColorBrush_ColorAAnimation; }
+        default: break;
     }
 
     return KnownPropertyIndex::UnknownType_UnknownProperty;
@@ -254,6 +256,14 @@ CompositionAnimationConversionResult CAnimation::MakeCompositionAnimationVirtual
 
         if (result == CompositionAnimationConversionResult::Success)
         {
+            if (m_spWUCAnimation && m_wucAnimator)
+            {
+                TraceAnimationActivity(XamlAnimationOperation::WucReplaced);
+            }
+            if (m_spWUCAnimation)
+            {
+                TraceAnimationActivity(XamlAnimationOperation::WucCreated);
+            }
             m_wucAnimator.Reset();
 
             // In order for this Xaml animation to create a WUC animation, the Xaml animation must be dirty. That means either:
@@ -286,6 +296,10 @@ _Check_return_ CompositionAnimationConversionResult CAnimation::MakeCompositionK
 
 void CAnimation::ReleaseDCompResources()
 {
+    if (m_spWUCAnimation && !m_wucAnimator && !m_wucScopedBatch)
+    {
+        TraceAnimationActivity(XamlAnimationOperation::WucResourcesReleased);
+    }
     __super::ReleaseDCompResources();
 
     m_spWUCAnimation.Reset();

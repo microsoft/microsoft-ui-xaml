@@ -12,7 +12,7 @@ template <typename D, typename WinRTClassType, template <typename, typename ...>
 struct reference_tracker_implements : 
     public ImplT<D, WinRTClassType, I ..., winrt::composable, winrt::composing>
 {
-    using class_type = typename WinRTClassType;
+    using class_type = WinRTClassType;
 
     reference_tracker_implements()
     {
@@ -58,10 +58,28 @@ void CleanupIgnoringExitedThread(Cleanup&& cleanup)
     }
 }
 
+template <typename D, typename I>
+D* TryGetSelf(I const& value) noexcept
+{
+    return value ? winrt::get_self<D>(value) : nullptr;
+}
+
+// Query the projected runtime class first so a failed query remains null.
+template <typename D, typename I>
+winrt::com_ptr<D> TryGetImplementation(I const& value) noexcept
+{
+    if (auto projected = value.template try_as<typename D::class_type>())
+    {
+        return winrt::get_self<D>(projected)->get_strong();
+    }
+
+    return nullptr;
+}
+
 template <typename D, template <typename, typename ...> class ImplT, typename ... I>
 struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, public ITrackerHandleManager
 {
-    using impl_type = typename ImplT<D, I ..., ::IReferenceTrackerExtension>;
+    using impl_type = ImplT<D, I ..., ::IReferenceTrackerExtension>;
 
     template <typename... Args>
     ReferenceTracker(Args&&... args) : impl_type(std::forward<Args>(args) ...)
@@ -97,7 +115,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     template <typename BaseType>
     auto GetBase()
     {
-        return this->m_inner.as<BaseType>();
+        return this->m_inner.template as<BaseType>();
     }
 
     // Generally callers should use This(), but inner is a non-delegating inspectable so
@@ -254,7 +272,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         }
         if (this->m_inner)
         {
-            if (auto trackerOwnerInner = this->m_inner.try_as<::ITrackerOwner>()) // Only exists on RS2+
+            if (auto trackerOwnerInner = this->m_inner.template try_as<::ITrackerOwner>()) // Only exists on RS2+
             {
                 m_trackerOwnerInnerNoRef = static_cast<::ITrackerOwner*>(winrt::get_abi(trackerOwnerInner));
             }
@@ -313,5 +331,5 @@ private:
 #define ForwardRefToBaseReferenceTracker(baseClass) \
     HRESULT __stdcall QueryInterface(GUID const& id, void** object) noexcept override \
     { \
-        return baseClass##::QueryInterface(id, object); \
+        return baseClass::QueryInterface(id, object); \
     } \

@@ -676,7 +676,7 @@ public:
 
     virtual _Check_return_ HRESULT RaiseIsEnabledChangedEvent(_In_ CValue *pValue)
     {
-        (pValue); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pValue);
         return S_OK;
     }
 
@@ -2410,6 +2410,12 @@ public:
     void ReEnterPCScene();
     bool IsInPCScene() const;
     bool IsInPCScene_IncludingDeviceLost() const;
+
+    // True once a render walk has finished drawing this element, until the element leaves the live tree. Unlike IsInPCScene,
+    // this covers an element drawn only by a secondary LTE, and it's still false while the element is being drawn for the first time.
+    bool HasRenderedContent() const { return m_hasRenderedContent; }
+    void SetHasRenderedContent(bool value) { m_hasRenderedContent = value; }
+
     void LeavePCSceneRecursive();
     void CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp) override;
     void ReleaseDCompResources() final;
@@ -2449,6 +2455,11 @@ public:
 
     _Check_return_ HRESULT GetInnerBounds(
         _In_opt_ HitTestParams *hitTestParams,
+        _Out_ XRECTF_RB* pBounds
+        );
+
+    // GetInnerBounds leaves out the descendants with 3D depth. This also includes them if their depth is only a Z translation or Z scale.
+    _Check_return_ HRESULT GetInnerBoundsWith3DDescendants(
         _Out_ XRECTF_RB* pBounds
         );
 
@@ -3334,9 +3345,11 @@ protected:
     // True if this UIElement should play an opacity animation to fade in its drop shadow
     unsigned int m_shouldFadeInDropShadow : 1;
 
+    // True once a render walk has finished drawing this element. Cleared when the element leaves the live tree.
+    unsigned int m_hasRenderedContent : 1;
+
     /* Remove one of these each time you use a new bit so we can keep track of when we'll pop to a new word of size, which we really should avoid
 
-    unsigned int m_unused22 : 1;
     unsigned int m_unused23 : 1;
     unsigned int m_unused24 : 1;
     unsigned int m_unused25 : 1;

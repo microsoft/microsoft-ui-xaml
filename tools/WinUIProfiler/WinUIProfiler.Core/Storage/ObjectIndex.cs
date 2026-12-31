@@ -311,7 +311,10 @@ internal sealed class ObjectIndex : IDisposable
 
         var names = profilerEvent.Fields.Select(field => field.Name).ToArray();
         var fields = new List<(int, Role)>();
-        if (profilerEvent is { TraceLogging: true, Provider: XamlProvider.Xaml or XamlProvider.XamlProfiler })
+        // Animation observations have their own identities. Older schemas may reuse these field names for timelines.
+        if (profilerEvent is { TraceLogging: true, Provider: XamlProvider.Xaml or XamlProvider.XamlProfiler } &&
+            !string.Equals(profilerEvent.Name, "AnimationActivity", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(profilerEvent.Name, "StoryboardActivity", StringComparison.OrdinalIgnoreCase))
         {
             for (var i = 0; i < names.Length; i++)
             {

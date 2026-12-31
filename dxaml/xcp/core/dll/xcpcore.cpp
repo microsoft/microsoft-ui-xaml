@@ -4911,15 +4911,15 @@ CCoreServices::HitTestLinkFromTextControl(
 
     if (CTextBlock *pTextBlock = do_pointer_cast<CTextBlock>(pLinkContainer))
     {
-        IFC_RETURN(pTextBlock->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pTextBlock->HitTestLink(ptHit, &pLink));
     }
     else if (CRichTextBlock *pRichTextBlock = do_pointer_cast<CRichTextBlock>(pLinkContainer))
     {
-        IFC_RETURN(pRichTextBlock->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pRichTextBlock->HitTestLink(ptHit, &pLink));
     }
     else if (CRichTextBlockOverflow *pRichTextBlockOverflow = do_pointer_cast<CRichTextBlockOverflow>(pLinkContainer))
     {
-        IFC_RETURN(pRichTextBlockOverflow->HitTestLink(&ptHit, &pLink));
+        IFC_RETURN(pRichTextBlockOverflow->HitTestLink(ptHit, &pLink));
     }
 
     if (pLink)
@@ -6783,6 +6783,9 @@ CCoreServices::NWDrawTree(
             case InitializationType::BackgroundTask:
             case InitializationType::IslandsOnly:
                 IFC(dcompTreeHost->UpdateExplicitAtlasHint());
+                break;
+
+            default:
                 break;
         }
 
@@ -8955,7 +8958,12 @@ _Check_return_ HRESULT CCoreServices::CleanupDeviceRelatedResources(_In_ bool cl
     // Cleanup all the dictionaries on core.
     if (m_pDeploymentTree != nullptr)
     {
-        m_pDeploymentTree->GetApplicationObjectForResourceLookup()->CleanupDeviceRelatedResourcesRecursive(cleanupDComp);
+        // This is null early in startup, when a frame can already find the device lost.
+        CApplication* application = m_pDeploymentTree->GetApplicationObjectForResourceLookup();
+        if (application != nullptr)
+        {
+            application->CleanupDeviceRelatedResourcesRecursive(cleanupDComp);
+        }
     }
     if (m_pThemeResources != nullptr)
     {

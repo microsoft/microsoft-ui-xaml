@@ -46,6 +46,7 @@ internal static partial class CliApplication
                                                  [--element <address>] [--object <id>] [--surface <address>]
                                                  [--texture <address>] [--texture-object <id>]
                                                  [--offset <count>] [--count <count>] [--json]
+          WinUIProfiler.Cli animations <session.sqlite> [--storyboard <id>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
           WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
           WinUIProfiler.Cli compare-runs <before.sqlite> <after.sqlite> --before-region ID[,ID...] --after-region ID[,ID...] [--json]
@@ -91,6 +92,11 @@ internal static partial class CliApplication
                      one row per texture with the elements that share it. --element and --surface take an address,
                      --object an object ID from 'objects', --texture an address and --texture-object a texture's
                      TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
+          animations Lists the storyboards running at the end of the recording (ActiveStoryboards), longest running
+                     first, with the timelines in each, from the runtime's StoryboardActivity and AnimationActivity
+                     bookkeeping. They are candidates to investigate: the bookkeeping doesn't record which storyboard
+                     made the UI thread request a frame. --storyboard prints one storyboard, its timelines and its
+                     lifecycle records.
           latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
                      CPU Precise is public; CPA requires the internal module. See latency --help.
           compare-runs  Compares explicitly selected regions or ticks in saved SQLite recordings, retaining each run.
@@ -189,6 +195,11 @@ internal static partial class CliApplication
         if (args.Length > 0 && args[0] == "gpu")
         {
             return Gpu(args, output, error, cancellationToken);
+        }
+
+        if (args.Length > 0 && args[0] == "animations")
+        {
+            return Animations(args, output, error, cancellationToken);
         }
 
         if (args is ["processes" or "summary" or "dump" or "record" or "launch" or "objects" or "timeline" or "frames" or "interesting", "--help"])

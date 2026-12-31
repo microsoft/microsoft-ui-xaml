@@ -194,7 +194,7 @@ struct Coercion<ctl::WeakRefPtr, ctl::ComPtr<T>>
 
     Coercion(ctl::WeakRefPtr& value)
     {
-        ctl::ComPtr<WeakRefTypeTraits<T>::ResolveType> spResolved;
+        ctl::ComPtr<typename WeakRefTypeTraits<T>::ResolveType> spResolved;
     
         hr = value.As(&spResolved);
         if (SUCCEEDED(hr))

@@ -500,4 +500,77 @@ void WindowsXamlManagerShutdownIntegrationTests::XamlRootKeptPastXamlShutdownRep
     VERIFY_IS_TRUE(seen->hostIsHidden);
 }
 
+// An app can keep a ToolTip that's open when its window closes and the window's thread shuts Xaml down, and release it
+// later on another thread, usually the finalizer. By then the ToolTip's owner has no core object, so there's no island
+// root left to unhook the ToolTip from, and the owner's LayoutUpdated handler can't be removed off its thread.
+void WindowsXamlManagerShutdownIntegrationTests::OpenToolTipReleasedOffThreadAfterXamlShutdown()
+{
+    // TestServices is unavailable in Win32Explicit; the scenario's UI thread shuts its own Xaml down.
+    TestCleanupWrapper cleanup([]() {});
+
+    struct Observations
+    {
+        bool toolTipOpened = false;
+        int shutdownCompletedCalls = 0;
+        Platform::Object^ owner = nullptr;
+        Platform::Object^ toolTip = nullptr;
+    };
+    auto seen = std::make_shared<Observations>();
+
+    const UIThreadRun run = RunOnNewUIThread([seen]()
+    {
+        auto dqc = msy::DispatcherQueueController::CreateOnCurrentThread();
+        WindowsXamlManager^ manager = WindowsXamlManager::InitializeForCurrentThread();
+        manager->XamlShutdownCompletedOnThread += ref new ShutdownCompletedHandler(
+            [seen](WindowsXamlManager^, xaml_hosting::XamlShutdownCompletedOnThreadEventArgs^) { ++seen->shutdownCompletedCalls; });
+
+        HWND hwnd = CreateXamlRootHostWindow();
+        ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        ABI::Microsoft::UI::WindowId windowId = {};
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowIdFromWindow(hwnd, &windowId));
+        auto source = ref new xaml_hosting::DesktopWindowXamlSource();
+        source->Initialize(mu::WindowId{ windowId.Value });
+        auto owner = ref new xaml_controls::Button();
+        owner->Content = L"Owner";
+        auto toolTip = ref new xaml_controls::ToolTip();
+        toolTip->Content = L"ToolTip";
+        xaml_controls::ToolTipService::SetToolTip(owner, toolTip);
+        toolTip->Opened += ref new xaml::RoutedEventHandler([seen](Platform::Object^, xaml::RoutedEventArgs^) { seen->toolTipOpened = true; });
+        source->Content = owner;
+        PumpQueuedWork(dqc);
+        toolTip->IsOpen = true;
+        PumpUntil([seen]() { return seen->toolTipOpened; }, 10000);
+
+        // Close the window with the ToolTip still open, then shut Xaml down with the thread's DispatcherQueue.
+        seen->owner = owner;
+        seen->toolTip = toolTip;
+        owner = nullptr;
+        toolTip = nullptr;
+        delete source;
+        source = nullptr;
+        ::DestroyWindow(hwnd);
+        dqc->ShutdownQueue();
+        manager = nullptr;
+        ::UnregisterClassW(c_xamlRootHostWindowClassName, ::GetModuleHandleW(nullptr));
+
+        // Release the ToolTip, then its owner, on an MTA thread like a finalizer. This thread waits so its apartment,
+        // and with it Microsoft.UI.Xaml.dll, stays loaded the way it does in an app.
+        std::thread([seen]()
+        {
+            const HRESULT initialized = ::RoInitialize(RO_INIT_MULTITHREADED);
+            seen->toolTip = nullptr;
+            seen->owner = nullptr;
+            if (SUCCEEDED(initialized))
+            {
+                ::RoUninitialize();
+            }
+        }).join();
+    });
+
+    VERIFY_IS_TRUE(run.finished, L"The UI thread finished.");
+    VERIFY_SUCCEEDED(run.roInitialize, L"The scenario thread initialized the Windows Runtime (setup).");
+    VERIFY_IS_TRUE(seen->toolTipOpened, L"The ToolTip opened.");
+    VERIFY_ARE_EQUAL(1, seen->shutdownCompletedCalls, L"Xaml shut down with the DispatcherQueue.");
+}
+
 } } } } } }

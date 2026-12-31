@@ -199,6 +199,12 @@ public:
     BEGIN_TEST_METHOD(EnsureDwxsEventOrderDuringTabTraversal)
     END_TEST_METHOD()
 
+    TEST_METHOD(DialogHostedIslandAnswersGetDlgCode)
+    TEST_METHOD(DialogTabEntryFocusesFirstOrLastElement)
+    TEST_METHOD(DialogTabSkipsAdjacentEmptyIslands)
+    TEST_METHOD(DialogTabEntryKeepsAppChosenFocus)
+    TEST_METHOD(DialogTabInNestedWin32Dialog)
+
     BEGIN_TEST_METHOD(NavigateFocusDirectionalUsesHintRect)
         TEST_METHOD_PROPERTY(L"Description", L"A directional DesktopWindowXamlSource.NavigateFocus seeds the XY manifold from the request's hint rect: the candidate aligned with the hint rect wins over a nearer, partly aligned one, for each of two hint rects.")
     END_TEST_METHOD()
@@ -209,6 +215,22 @@ public:
 
     BEGIN_TEST_METHOD(EnsureWin32SetOnProgrammaticFocusToFocusedElement)
         TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightDismissDoesNotStealWin32FocusFromSiblingHwnd)
+        TEST_METHOD_PROPERTY(L"Description", L"Moving Win32 focus to a sibling HWND while a light-dismiss flyout (non-windowed, windowed, CommandBarFlyout, MenuFlyout submenu) is open in the island closes it without stealing Win32 focus back. Focus moved to the top-level frame, to a hidden HWND or to no HWND is still restored to the island, and with LightDismissFocusRestoreKeepsIslandWin32Focus off the old behavior (focus taken back) is kept.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightDismissRestoresIslandWin32FocusWhenPopupHadFocus)
+        TEST_METHOD_PROPERTY(L"Description", L"Hiding a light-dismiss flyout (non-windowed, windowed) while it has keyboard focus, or closing a focused MenuFlyout submenu, restores both XAML focus and Win32 focus to the island.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightDismissInXamlWindowDoesNotStealWin32FocusFromSiblingHwnd)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Microsoft.UI.Xaml.Window with a sibling Win32 child HWND, moving Win32 focus to the sibling while a flyout is open closes it without stealing focus back, and focus moved to a hidden HWND is restored to the Window's content.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightDismissRestoresIslandWin32FocusFromHostedComponentHwnd)
+        TEST_METHOD_PROPERTY(L"Description", L"When the focused element in a closing flyout hosts an HWND-based component (IHwndComponentHost, like WebView2) whose HWND or a child of it has Win32 focus, and the component hides its HWND only when it's unloaded, the focus restore takes Win32 focus back to the island instead of leaving it on the hidden HWND.")
     END_TEST_METHOD()
     
     TEST_METHOD(StagedFlyoutTest)
@@ -251,6 +273,11 @@ public:
     BEGIN_TEST_METHOD(ValidateCallbackErrorPropagatesInDesktopApp)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         TEST_METHOD_PROPERTY(L"Description", L"Verify that an app callback failure in Application.Start propagates as an error return instead of fail-fasting inside WinUI.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DeviceLostDuringDesktopAppStartup)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        TEST_METHOD_PROPERTY(L"Description", L"Regression test: losing the graphics device before the app has created its Application must not crash.")
     END_TEST_METHOD()
 
     TEST_METHOD(EffectiveViewportChangedInWindowedPopup)

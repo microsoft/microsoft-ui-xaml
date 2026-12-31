@@ -24,6 +24,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Day item peers report their class name, blackout state, grid spans and containers, the weekday column of cached items, and scroll an item into view.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyDayItemWithoutCalendarHasNoGridItemPattern)
+            TEST_METHOD_PROPERTY(L"Description", L"The peer of a day item that an app created itself, outside of any CalendarView, has no GridItem pattern.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyYearViewItemPeerNameAndScrollIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"A month item peer is named after the month and falls back to the item's text when the name is cleared.")
         END_TEST_METHOD()
@@ -42,6 +46,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyPhasedCallbacksDuringBackwardScrollAndRecycle)
             TEST_METHOD_PROPERTY(L"Description", L"Phased callbacks keep being delivered after scrolling backward and back, with callbacks requested for recycled items and a focused item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDayItemCanBeChangedAfterItsCalendarIsGone)
+            TEST_METHOD_PROPERTY(L"Description", L"A day item that an app keeps after its CalendarView was released can still be blacked out, and has no GridItem pattern.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPendingPhaseWorkIsDiscardedOnXamlShutdown)

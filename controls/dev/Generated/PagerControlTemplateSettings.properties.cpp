@@ -55,7 +55,7 @@ void PagerControlTemplateSettingsProperties::ClearProperties()
 
 void PagerControlTemplateSettingsProperties::NumberPanelItems(winrt::IVector<winrt::IInspectable> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControlTemplateSettings*>(this)->SetValue(s_NumberPanelItemsProperty, ValueHelper<winrt::IVector<winrt::IInspectable>>::BoxValueIfNecessary(value));
     }
@@ -68,7 +68,7 @@ winrt::IVector<winrt::IInspectable> PagerControlTemplateSettingsProperties::Numb
 
 void PagerControlTemplateSettingsProperties::Pages(winrt::IVector<winrt::IInspectable> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControlTemplateSettings*>(this)->SetValue(s_PagesProperty, ValueHelper<winrt::IVector<winrt::IInspectable>>::BoxValueIfNecessary(value));
     }

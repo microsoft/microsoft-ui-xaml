@@ -450,7 +450,6 @@ namespace DirectUI
         _Check_return_ HRESULT IsChildOfTarget(
             _In_opt_ xaml::IDependencyObject* pChild,
             _In_ BOOLEAN doSearchLogicalParents,
-            _In_ BOOLEAN doCacheResult,
             _Out_ BOOLEAN* pIsChildOfTarget);
 
         _Check_return_ HRESULT OnOpen();
@@ -581,6 +580,7 @@ namespace DirectUI
 
         // TypeAhead methods and members
         wrl_wrappers::HString m_searchString;
+        WCHAR m_highSurrogate = L'\0'; // First half of a surrogate pair, waiting for the second.
         Jupiter::HighResolutionClock::time_point m_timeSinceLastCharacterReceived;
         ctl::ComPtr<PropertyPathListener> m_spPropertyPathListener;
         // Keeps track of the item's index that matched the last search.

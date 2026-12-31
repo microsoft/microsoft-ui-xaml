@@ -185,7 +185,7 @@
   <Thickness x:Key="ToggleSwitchTopHeaderMargin">0,0,0,4</Thickness>
   <x:Double x:Key="ToggleSwitchPreContentMargin">10</x:Double>
   <x:Double x:Key="ToggleSwitchPostContentMargin">10</x:Double>
-  <x:Double x:Key="ToggleSwitchThemeMinWidth">154</x:Double>
+  <x:Double x:Key="ToggleSwitchThemeMinWidth">48</x:Double>
   <Style TargetType="ToggleSwitch" BasedOn="{StaticResource DefaultToggleSwitchStyle}" />
   <Style x:Key="DefaultToggleSwitchStyle" TargetType="ToggleSwitch">
     <Setter Property="Foreground" Value="{ThemeResource ToggleSwitchContentForeground}" />
@@ -209,10 +209,6 @@
                   <VisualState.Setters>
                     <Setter Target="OuterBorder.Stroke" Value="{ThemeResource ToggleSwitchStrokeOff}" />
                     <Setter Target="OuterBorder.Fill" Value="{ThemeResource ToggleSwitchFillOff}" />
-                    <Setter Target="SwitchKnobOff.Fill" Value="{ThemeResource ToggleSwitchKnobFillOff}" />
-                    <Setter Target="SwitchKnobOn.Background" Value="{ThemeResource ToggleSwitchKnobFillOn}" />
-                    <Setter Target="SwitchKnobBounds.Fill" Value="{ThemeResource ToggleSwitchFillOn}" />
-                    <Setter Target="SwitchKnobBounds.Stroke" Value="{ThemeResource ToggleSwitchStrokeOn}" />
                     <Setter Target="SwitchAreaGrid.Background" Value="{ThemeResource ToggleSwitchContainerBackground}" />
                   </VisualState.Setters>
                   <Storyboard>

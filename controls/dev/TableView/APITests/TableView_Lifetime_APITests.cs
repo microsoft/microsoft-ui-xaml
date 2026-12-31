@@ -312,9 +312,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             // Only the table's columns collection holds the app's column (a plain COM reference), so it is collected only
             // once the table is deleted; the release reaching zero off the UI thread queues the delete there.
-            for (var attempt = 0; attempt < 5 && column.IsAlive; attempt++)
+            // The source is released separately, by the repeater's items view, so wait for both.
+            var subscribers = 1;
+            for (var attempt = 0; attempt < 5 && (column.IsAlive || subscribers > 0); attempt++)
             {
                 CollectGarbage(passes: 1);
+                RunOnUIThread.Execute(() => subscribers = items.Subscribers);
             }
             RunOnUIThread.Execute(() => Log.Comment($"Source subscribers after collection: {items.Subscribers}."));
 
@@ -590,6 +593,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Exception failure = null;
             Exception clearPoolFailure = null;
             bool templatesPooled = false;
+
+            // The app creates its start page two seconds after its launch. ApiTestBase waits for that page, so this test has to do it
+            // itself: RunOnUIThread runs nothing before the page exists.
+            RunOnUIThread.Execute(() => { });
+            IdleSynchronizer.Wait();
 
             var thread = new global::System.Threading.Thread(() =>
             {

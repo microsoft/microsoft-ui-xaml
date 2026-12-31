@@ -100,7 +100,6 @@ namespace MUXControlsTestApp
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [ThreadStatic] private static Window currentWindow = null;
-        private static DispatcherQueue s_launchDispatcherQueue = null;
         public static Window CurrentWindow
         {
             get
@@ -122,6 +121,8 @@ namespace MUXControlsTestApp
                 return appLaunchedEvent;
             }
         }
+
+        private static int s_isLaunched = 0;
 
         public Frame RootFrame
         {
@@ -255,13 +256,13 @@ namespace MUXControlsTestApp
         /// <param name="e">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs e)
         {
-            // WindowsXamlManager.InitializeForCurrentThread raises OnLaunched again on each extra UI thread a test
-            // starts. The test window, root frame and test hooks belong to the app's first UI thread.
-            if (s_launchDispatcherQueue != null && !s_launchDispatcherQueue.HasThreadAccess)
+            // XAML also calls this on every other thread that a test starts XAML on (WindowsXamlManager.InitializeForCurrentThread).
+            // The app is launched only once, on its own thread: a second start page would be created in the middle of such a test, or
+            // while its thread is shutting down, and IdleSynchronizer has to keep using the app's own thread.
+            if (Interlocked.Exchange(ref s_isLaunched, 1) != 0)
             {
                 return;
             }
-            s_launchDispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
             MUXControlsTestApp.Utilities.IdleSynchronizer.Init();
 

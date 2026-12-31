@@ -293,7 +293,7 @@ D2DPrecomputeParams::GetCacheSize(
     XFLOAT rWidth = m_cacheSize.right - m_cacheSize.left + 2;
     XFLOAT rHeight = m_cacheSize.bottom - m_cacheSize.top + 2;
 
-    if (rWidth < XINT32_MAX)
+    if (rWidth < static_cast<XFLOAT>(XINT32_MAX))
     {
         width = static_cast<XINT32>(floorf(rWidth));
     }
@@ -302,7 +302,7 @@ D2DPrecomputeParams::GetCacheSize(
         width = XINT32_MAX;
     }
 
-    if (rHeight < XINT32_MAX)
+    if (rHeight < static_cast<XFLOAT>(XINT32_MAX))
     {
         height = static_cast<XINT32>(floorf(rHeight));
     }
@@ -552,6 +552,8 @@ _Check_return_ HRESULT CUIElement::GetValue(_In_ const CDependencyProperty* dp, 
                 }
             }
             break;
+        default:
+            break;
     }
 
    IFC_RETURN(CDependencyObject::GetValue(dp, value));
@@ -632,6 +634,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 case valueEnum:
                     newPropertyValue = std::to_wstring(args.m_value.AsEnum());
                     break;
+                default:
+                    break;
                 }
                 if (!newPropertyValue.empty())
                 {
@@ -656,7 +660,7 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
         {
             case KnownPropertyIndex::UIElement_ManipulationMode:
             {
-                DirectUI::ManipulationModes manipulationMode;
+                DirectUI::ManipulationModes manipulationMode = DirectUI::ManipulationModes::None;
                 if (args.m_value.IsEnum())
                 {
                     manipulationMode = static_cast<DirectUI::ManipulationModes>(args.m_value.AsEnum());
@@ -812,6 +816,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 wasOpacityImplicitAnimationStarted = BeforeSetLocalOpacity(static_cast<float>(args.m_value.As<valueDouble>()));
                 break;
             }
+            default:
+                break;
         }
 
         DirectUI::Visibility oldVisibility = GetVisibility();
@@ -937,6 +943,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
 
                 break;
             }
+        default:
+            break;
         }
         IFC(hr);
     }
@@ -1069,6 +1077,8 @@ _Check_return_ HRESULT CUIElement::OnPropertyChanged(_In_ const PropertyChangedP
             }
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1246,6 +1256,8 @@ bool CUIElement::ShouldRaiseEvent(_In_ EventHandle hEvent, _In_ bool fInputEvent
         case KnownEventIndex::UIElement_Drop:
             // Do not raise drag events for non allowed element.
             return false;
+        default:
+            break;
         }
     }
 
@@ -1870,6 +1882,14 @@ _Check_return_ HRESULT CUIElement::LeaveImpl(_In_ CDependencyObject *pNamescopeO
             // the Property Render Data was completely restored.  Clean up the
             // composition data.
             RemoveCompositionPeer();
+        }
+
+        // The element is no longer on screen, so there's no old color for a brush transition to start from. Clean up the
+        // transitions it already has, so that they don't play if the element is added back.
+        m_hasRenderedContent = false;
+        if (DCompTreeHost* dcompTreeHost = GetDCompTreeHost())
+        {
+            dcompTreeHost->GetWUCBrushManager()->CleanUpBrushTransitions(*this);
         }
 
         // If there is a UIA client listening, register this element to have the StructureChanged
@@ -3578,7 +3598,7 @@ CUIElementCollection::OnChildrenChanged(_In_opt_ CDependencyObject *pChildSender
     // It won't cause checking/sorting and won't be cleared until we have added a second
     // child.
     //
-    if (   child && child->GetZIndex() != 0
+    if ((child && child->GetZIndex() != 0)
         || HasSortedChildren())
     {
         SetSortedCollectionDirty(TRUE);
@@ -7299,6 +7319,7 @@ void CUIElement::StartHandOffVisualCaching(_In_ WUComp::IVisual* pHandOffVisual)
     data.dcompPropertyChangedListener = listener;
     auto emplaceResult = handOffVisualDataMap.emplace(this, data);
     ASSERT(emplaceResult.second == true);
+    UNREFERENCED_PARAMETER(emplaceResult);
 
     m_hasEverStoredHandoffOrHandinVisual = true;
 }
@@ -7364,6 +7385,7 @@ void CUIElement::SetStoredHandInVisual(_In_opt_ WUComp::IVisual* pChildVisual)
         handInVisualsMap.erase(this);
         auto retryEmplaceResult = handInVisualsMap.emplace(this, handInVisual);
         ASSERT(retryEmplaceResult.second == true);
+        UNREFERENCED_PARAMETER(retryEmplaceResult);
     }
 
     m_hasEverStoredHandoffOrHandinVisual = true;
@@ -10960,8 +10982,12 @@ void CUIElement::UnsetRequiresComposition(
     // If composition requirements changed, propagate the change through the tree.
     if (didRequireCompNode && !RequiresCompositionNode())
     {
-        // Mark the element as dirty for render because it no longer has a comp node.
-        CUIElement::NWSetHasCompositionNodeDirty(this, DirtyFlags::Render);
+        // Mark the element as dirty for render because it no longer has a comp node. Dirty flags can't be propagated during
+        // the render walk. There, the element is leaving the scene and will be rendered from scratch if it returns.
+        if (!GetContext()->InRenderWalk())
+        {
+            CUIElement::NWSetHasCompositionNodeDirty(this, DirtyFlags::Render);
+        }
 
         RemoveCompositionPeer();
     }
@@ -11183,6 +11209,7 @@ CUIElement::CreateTemporaryCompositionPeer(
 
     CompositorTreeHost *pCompTreeHostNoRef = pParentNode->GetCompositorTreeHost();
     HWCompTreeNode *pTemporaryCompNode = NULL;
+    DCompTreeHost* dcompTreeHost = nullptr;
 
     // If there's already a real composition peer, we should have found it and used it for the LTE.
     ASSERT(m_pCompositionPeer == NULL);
@@ -11217,7 +11244,7 @@ CUIElement::CreateTemporaryCompositionPeer(
     XRECTF prependClip;
     SetInfiniteClip(&prependClip);
 
-    DCompTreeHost* dcompTreeHost = GetDCompTreeHost();
+    dcompTreeHost = GetDCompTreeHost();
 
     IFC(pTemporaryCompNode->SetPrependProperties(
         pPrependMatrix,
@@ -11276,6 +11303,13 @@ CUIElement::RemoveCompositionPeer()
                 // animation completes, so if the ancestor finished unloading while there's still an implicit hide animation going,
                 // then it was canceled by something else.
                 CancelImplicitAnimation(ImplicitAnimationType::Hide);
+            }
+
+            if (m_pCompositionPeer == nullptr)
+            {
+                // The app cleared the animation while it was playing, and canceling it applied that change. This element no
+                // longer requires a comp node, so UnsetRequiresComposition has already removed it.
+                return;
             }
 
             // In sprite visuals mode we don't have any render data comp nodes to merge or split, so we can remove comp nodes
@@ -11710,6 +11744,9 @@ void CUIElement::CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp)
     // cleanupDComp == true only when MockDComp triggers device loss
     if (cleanupDComp)
     {
+        // The DComp tree is being reset, so nothing is left on screen for this element.
+        m_hasRenderedContent = false;
+
         // Any running implicit Show/Hide animation takes references on Composition objects, clean these up
         CancelImplicitAnimation(ImplicitAnimationType::Show);
         CancelImplicitAnimation(ImplicitAnimationType::Hide);
@@ -12990,6 +13027,9 @@ _Check_return_ HRESULT CUIElement::EnsureContentInnerBounds(_In_opt_ HitTestPara
     return S_OK;
 }
 
+template HRESULT CUIElement::HitTestLocal<XPOINTF>(const XPOINTF&, bool*);
+template HRESULT CUIElement::HitTestLocal<HitTestPolygon>(const HitTestPolygon&, bool*);
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -14108,6 +14148,48 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     return S_OK;
 }
 
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
+                localTransform4x4.SetM43(0);
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
+                {
+                    continue;
+                }
+
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 CUIElement::GetGlobalBoundsLogical(
     _Out_ XRECTF_RB* pBounds,
@@ -14996,7 +15078,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     )
 {
     bool hitTestResult = false;
-    bool continueWalk = false;
     BoundsWalkHitResult result = BoundsWalkHitResult::Stop;
 
     if (hitPostChildren)
@@ -15011,12 +15092,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     if (hitTestResult)
     {
         IFC_RETURN(m_pHitElements->Add(pElement));
-
-        continueWalk = !!m_hitMultiple;
-    }
-    else
-    {
-        continueWalk = true;
     }
 
     //

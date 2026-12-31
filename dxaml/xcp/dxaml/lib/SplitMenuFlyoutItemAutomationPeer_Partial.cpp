@@ -179,12 +179,13 @@ _Check_return_ HRESULT SplitMenuFlyoutItemAutomationPeer::InvokeImpl()
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::HasKeyboardFocusCore(_Out_ BOOLEAN* returnValue)
 {
     HRESULT hr = S_OK;
+    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
     *returnValue = FALSE;
 
     // Since the EventsSource of the primary button is set to the SplitMenuFlyoutItem's automation peer,
     // we need to redirect focus queries to check if primary button has focus.
-    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = GetPrimaryButtonPeer();
+    pPrimaryButtonPeer = GetPrimaryButtonPeer();
     
     if (pPrimaryButtonPeer)
     {
@@ -199,10 +200,11 @@ Cleanup:
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::IsKeyboardFocusableCore(_Out_ BOOLEAN* returnValue)
 {
     HRESULT hr = S_OK;
+    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
     *returnValue = FALSE;
 
-    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = GetPrimaryButtonPeer();
+    pPrimaryButtonPeer = GetPrimaryButtonPeer();
     
     if (pPrimaryButtonPeer)
     {
@@ -219,12 +221,13 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetPeerFromPointCore(
     _Outptr_ xaml_automation_peers::IAutomationPeer** returnValue)
 {
     HRESULT hr = S_OK;
+    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
     *returnValue = nullptr;
 
     // When using narrator with a touch screen, focus the primary button programmatically
     // to sync the narrator focus with the keyboard focus.
-    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = GetPrimaryButtonPeer();
+    pPrimaryButtonPeer = GetPrimaryButtonPeer();
     
     if (pPrimaryButtonPeer)
     {
@@ -258,6 +261,7 @@ Cleanup:
 IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetBoundingRectangleCore(_Out_ wf::Rect* returnValue)
 {
     HRESULT hr = S_OK;
+    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = nullptr;
     IFCPTR(returnValue);
     
     // Initialize to empty rectangle
@@ -268,7 +272,7 @@ IFACEMETHODIMP SplitMenuFlyoutItemAutomationPeer::GetBoundingRectangleCore(_Out_
 
     // Get the bounding rectangle from the primary button since that's where
     // narrator focus will be and what users will interact with
-    xaml_automation_peers::IAutomationPeer* pPrimaryButtonPeer = GetPrimaryButtonPeer();
+    pPrimaryButtonPeer = GetPrimaryButtonPeer();
     
     if (pPrimaryButtonPeer)
     {
