@@ -669,6 +669,7 @@ static_assert(sizeof(CTextBlock::m_textWrapping) == sizeof(uint8_t), "Incorrect 
 static_assert(sizeof(CTextBox::m_bAcceptsReturn) == sizeof(bool), "Incorrect size for CTextBox::m_bAcceptsReturn");
 static_assert(sizeof(CTextBox::m_textAlignment) == sizeof(uint8_t), "Incorrect size for CTextBox::m_textAlignment");
 static_assert(sizeof(CTextBox::m_pInputScope) == sizeof(nullptr_t), "Incorrect size for CTextBox::m_pInputScope");
+static_assert(sizeof(CTextBox::m_isCaretVisible) == sizeof(bool), "Incorrect size for CTextBox::m_isCaretVisible");
 static_assert(sizeof(CTextBox::m_isColorFontEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_isColorFontEnabled");
 static_assert(sizeof(CTextBox::m_isDesktopPopupMenuEnabled) == sizeof(bool), "Incorrect size for CTextBox::m_isDesktopPopupMenuEnabled");
 static_assert(sizeof(CTextBox::m_bIsReadOnly) == sizeof(bool), "Incorrect size for CTextBox::m_bIsReadOnly");
@@ -17222,6 +17223,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.TextBox.InputValidationMode
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.IsCaretVisible
+    {
+        (METHODPFN)OFFSET(CTextBox, m_isCaretVisible), // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

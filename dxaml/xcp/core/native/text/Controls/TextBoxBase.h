@@ -120,6 +120,7 @@ public:
 
     // Property values, overridden by derived classes.
     virtual bool IsReadOnly() const;
+    virtual bool IsCaretVisible() const { return true; }
     virtual bool IsPassword() const;
     virtual bool AcceptsReturn() const; // TODO: make this protected again once RichEdit GetNaturalSize EMU bug 152434 is fixed.
     virtual bool IsPasswordRevealed() const;

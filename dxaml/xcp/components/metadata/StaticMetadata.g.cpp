@@ -18716,7 +18716,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         167, // First enter property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         154, // First render property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         166, // First object property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
-        201, // Property slot count
+        202, // Property slot count
     },
     // Microsoft.UI.Xaml.Internal.TextBoxBase
     {
@@ -35261,6 +35261,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.IsCaretVisible
+    {
+        KnownPropertyIndex::TextBox_IsCaretVisible, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.IsColorFontEnabled
     {
         KnownPropertyIndex::TextBox_IsColorFontEnabled, // Index name
@@ -40338,7 +40346,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextBox_InputScope, // TextBox_HorizontalTextAlignment
     KnownPropertyIndex::TextBox_InputValidationKind, // TextBox_InputScope
     KnownPropertyIndex::TextBox_InputValidationMode, // TextBox_InputValidationKind
-    KnownPropertyIndex::TextBox_IsColorFontEnabled, // TextBox_InputValidationMode
+    KnownPropertyIndex::TextBox_IsCaretVisible, // TextBox_InputValidationMode
+    KnownPropertyIndex::TextBox_IsColorFontEnabled, // TextBox_IsCaretVisible
     KnownPropertyIndex::TextBox_IsCoreDesktopPopupMenuEnabled, // TextBox_IsColorFontEnabled
     KnownPropertyIndex::TextBox_IsReadOnly, // TextBox_IsCoreDesktopPopupMenuEnabled
     KnownPropertyIndex::TextBox_IsSpellCheckEnabled, // TextBox_IsReadOnly
@@ -42316,31 +42325,32 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     173, // TextBox_InputScope
     174, // TextBox_InputValidationKind
     175, // TextBox_InputValidationMode
-    176, // TextBox_IsColorFontEnabled
-    177, // TextBox_IsCoreDesktopPopupMenuEnabled
-    178, // TextBox_IsReadOnly
-    179, // TextBox_IsSpellCheckEnabled
-    180, // TextBox_IsTelemetryCollectionEnabled
-    181, // TextBox_IsTextPredictionEnabled
-    182, // TextBox_MaxLength
-    183, // TextBox_PlaceholderForeground
-    184, // TextBox_PlaceholderText
-    185, // TextBox_PreventEditFocusLoss
-    186, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
-    187, // TextBox_ProofingMenuFlyout
-    188, // TextBox_SelectedText
-    189, // TextBox_SelectionFlyout
-    190, // TextBox_SelectionHighlightColor
-    191, // TextBox_SelectionHighlightColorWhenNotFocused
-    192, // TextBox_SelectionLength
-    193, // TextBox_SelectionStart
-    194, // TextBox_Text
-    195, // TextBox_TextAlignment
-    196, // TextBox_TextReadingOrder
-    197, // TextBox_TextWrapping
-    198, // TextBox_ValidationCommand
-    199, // TextBox_ValidationContext
-    200, // TextBox_ValidationErrors
+    176, // TextBox_IsCaretVisible
+    177, // TextBox_IsColorFontEnabled
+    178, // TextBox_IsCoreDesktopPopupMenuEnabled
+    179, // TextBox_IsReadOnly
+    180, // TextBox_IsSpellCheckEnabled
+    181, // TextBox_IsTelemetryCollectionEnabled
+    182, // TextBox_IsTextPredictionEnabled
+    183, // TextBox_MaxLength
+    184, // TextBox_PlaceholderForeground
+    185, // TextBox_PlaceholderText
+    186, // TextBox_PreventEditFocusLoss
+    187, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
+    188, // TextBox_ProofingMenuFlyout
+    189, // TextBox_SelectedText
+    190, // TextBox_SelectionFlyout
+    191, // TextBox_SelectionHighlightColor
+    192, // TextBox_SelectionHighlightColorWhenNotFocused
+    193, // TextBox_SelectionLength
+    194, // TextBox_SelectionStart
+    195, // TextBox_Text
+    196, // TextBox_TextAlignment
+    197, // TextBox_TextReadingOrder
+    198, // TextBox_TextWrapping
+    199, // TextBox_ValidationCommand
+    200, // TextBox_ValidationContext
+    201, // TextBox_ValidationErrors
     160, // Thumb_IsDragging
     142, // TickBar_Fill
     160, // TimePicker_ClockIdentifier
@@ -44293,6 +44303,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"InputScope"),
     XSTRING_PTR_STORAGE(L"InputValidationKind"),
     XSTRING_PTR_STORAGE(L"InputValidationMode"),
+    XSTRING_PTR_STORAGE(L"IsCaretVisible"),
     XSTRING_PTR_STORAGE(L"IsColorFontEnabled"),
     XSTRING_PTR_STORAGE(L"IsCoreDesktopPopupMenuEnabled"),
     XSTRING_PTR_STORAGE(L"IsReadOnly"),

@@ -957,4 +957,228 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace
+    {
+        xaml::FrameworkElement^ GetTextBoxCaretElement(xaml_controls::TextBox^ textBox)
+        {
+            auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            if (!scrollViewer)
+            {
+                return nullptr;
+            }
+            auto view = dynamic_cast<xaml::UIElement^>(scrollViewer->Content);
+            if (!view || xaml_media::VisualTreeHelper::GetChildrenCount(view) == 0)
+            {
+                return nullptr;
+            }
+            return dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(view, 0));
+        }
+
+        bool IsTextBoxCaretVisuallyVisible(xaml_controls::TextBox^ textBox)
+        {
+            auto caretElement = GetTextBoxCaretElement(textBox);
+            return caretElement != nullptr
+                && caretElement->Visibility == xaml::Visibility::Visible
+                && caretElement->Width > 0.0
+                && caretElement->Height > 0.0;
+        }
+    }
+
+    void TextBoxIntegrationTests::VerifyIsCaretVisibleDefaultsClearValueAndXamlMarkup()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = ref new xaml_controls::TextBox();
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+            VERIFY_IS_TRUE(safe_cast<bool>(textBox->GetValue(xaml_controls::TextBox::IsCaretVisibleProperty)));
+
+            textBox->IsCaretVisible = false;
+            VERIFY_IS_FALSE(textBox->IsCaretVisible);
+            VERIFY_IS_FALSE(safe_cast<bool>(textBox->GetValue(xaml_controls::TextBox::IsCaretVisibleProperty)));
+
+            textBox->ClearValue(xaml_controls::TextBox::IsCaretVisibleProperty);
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+            VERIFY_IS_TRUE(safe_cast<bool>(textBox->GetValue(xaml_controls::TextBox::IsCaretVisibleProperty)));
+
+            textBox->SetValue(xaml_controls::TextBox::IsCaretVisibleProperty, false);
+            VERIFY_IS_FALSE(textBox->IsCaretVisible);
+            textBox->ClearValue(xaml_controls::TextBox::IsCaretVisibleProperty);
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+
+            auto parsedHidden = safe_cast<xaml_controls::TextBox^>(xaml_markup::XamlReader::Load(
+                L"<TextBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' IsCaretVisible='False' />"));
+            VERIFY_IS_FALSE(parsedHidden->IsCaretVisible);
+
+            auto parsedVisible = safe_cast<xaml_controls::TextBox^>(xaml_markup::XamlReader::Load(
+                L"<TextBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' IsCaretVisible='True' />"));
+            VERIFY_IS_TRUE(parsedVisible->IsCaretVisible);
+
+            auto parsedDefault = safe_cast<xaml_controls::TextBox^>(xaml_markup::XamlReader::Load(
+                L"<TextBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' />"));
+            VERIFY_IS_TRUE(parsedDefault->IsCaretVisible);
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifyIsCaretVisibleHidesAndTogglesCaretWhileFocused()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto gotFocusEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+        auto gotFocusRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, GotFocus);
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 240;
+            textBox->Text = L"Hello";
+
+            loadedRegistration.Attach(textBox, [loadedEvent]() { loadedEvent->Set(); });
+            gotFocusRegistration.Attach(textBox, [gotFocusEvent]() { gotFocusEvent->Set(); });
+
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox->Focus(xaml::FocusState::Keyboard);
+        });
+        gotFocusEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Default focused TextBox renders a visible caret element.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+            VERIFY_IS_TRUE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+
+        LOG_OUTPUT(L"Setting IsCaretVisible=false while focused collapses the caret element.");
+        RunOnUIThread([&]()
+        {
+            textBox->IsCaretVisible = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(textBox->IsCaretVisible);
+            VERIFY_IS_FALSE(IsTextBoxCaretVisuallyVisible(textBox));
+            auto caretElement = GetTextBoxCaretElement(textBox);
+            VERIFY_IS_NOT_NULL(caretElement);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, caretElement->Visibility);
+        });
+
+        LOG_OUTPUT(L"Toggling IsCaretVisible=true while focused restores the caret element.");
+        RunOnUIThread([&]()
+        {
+            textBox->IsCaretVisible = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+            VERIFY_IS_TRUE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+
+        LOG_OUTPUT(L"ClearValue(IsCaretVisibleProperty) restores default true and shows the caret while focused.");
+        RunOnUIThread([&]()
+        {
+            textBox->IsCaretVisible = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(IsTextBoxCaretVisuallyVisible(textBox));
+            textBox->ClearValue(xaml_controls::TextBox::IsCaretVisibleProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBox->IsCaretVisible);
+            VERIFY_IS_TRUE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifyIsCaretVisibleFalseBeforeFocusAndTypingSelectionPreserved()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto gotFocusEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+        auto gotFocusRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, GotFocus);
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 240;
+            textBox->IsCaretVisible = false;
+
+            loadedRegistration.Attach(textBox, [loadedEvent]() { loadedEvent->Set(); });
+            gotFocusRegistration.Attach(textBox, [gotFocusEvent]() { gotFocusEvent->Set(); });
+
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox->Focus(xaml::FocusState::Keyboard);
+        });
+        gotFocusEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Focusing a TextBox with IsCaretVisible=false keeps focus without rendering a caret.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_NOT_EQUAL(xaml::FocusState::Unfocused, textBox->FocusState);
+            VERIFY_IS_FALSE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+
+        LOG_OUTPUT(L"Typing text while IsCaretVisible=false still updates Text and keeps caret hidden.");
+        TestServices::KeyboardHelper->PressKeySequence(L"1234");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"1234"), textBox->Text);
+            VERIFY_IS_FALSE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+
+        LOG_OUTPUT(L"Selection works while IsCaretVisible=false, and collapsing selection keeps caret hidden.");
+        RunOnUIThread([&]()
+        {
+            textBox->Select(1, 2);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"23"), textBox->SelectedText);
+            textBox->Select(4, 0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(4, textBox->SelectionStart);
+            VERIFY_IS_FALSE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+
+        LOG_OUTPUT(L"Setting IsCaretVisible=true while focused shows the caret.");
+        RunOnUIThread([&]()
+        {
+            textBox->IsCaretVisible = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(IsTextBoxCaretVisuallyVisible(textBox));
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::TextBox
