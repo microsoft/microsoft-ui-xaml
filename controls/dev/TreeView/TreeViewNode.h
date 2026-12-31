@@ -61,6 +61,7 @@ private:
     winrt::ItemsSourceView::CollectionChanged_revoker m_itemItemsSourceViewChangedRevoker{};
     bool m_HasUnrealizedChildren{ false };
     tracker_ref<winrt::IVector<winrt::TreeViewNode>> m_children{ this };
+    void EnsureChildren();
     tracker_ref<winrt::IInspectable> m_itemsSource{ this };
     winrt::ItemsSourceView m_itemsDataSource{ nullptr };
     void OnItemsSourceChanged(const winrt::IInspectable& sender, const winrt::NotifyCollectionChangedEventArgs& args);

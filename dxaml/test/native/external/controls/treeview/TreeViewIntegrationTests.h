@@ -29,4 +29,23 @@ public:
     END_TEST_METHOD()
 };
 
+// Runs in the test infrastructure's XAML host, which can read XAML's allocation counters.
+class TreeViewNodeAllocationTests : public WEX::TestClass<TreeViewNodeAllocationTests>
+{
+public:
+    BEGIN_TEST_CLASS(TreeViewNodeAllocationTests)
+        TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+        TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+        TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+    END_TEST_CLASS()
+
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_METHOD_SETUP(TestSetup)
+    TEST_METHOD_CLEANUP(TestCleanup)
+
+    BEGIN_TEST_METHOD(NodeMakesChildrenVectorOnFirstRead)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies a TreeViewNode makes its Children vector when Children is first read, not when the node is made.")
+    END_TEST_METHOD()
+};
+
 } } } } } }

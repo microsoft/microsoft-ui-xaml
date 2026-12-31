@@ -3601,6 +3601,203 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode, Multiple selection; the root item R has HasUnrealizedChildren and no children, and R is
+        //   selected. Expand R, then publish 1,000 child items with one Reset of R's collection, as an app does after it
+        //   reads them on a background thread. Then collapse and expand R, and give the first child its first child.
+        // Expected: see VerifyContentModeResetPublishesChildren.
+        [TestMethod]
+        public void TreeViewContentModeResetPublishes1000Children()
+        {
+            VerifyContentModeResetPublishesChildren(1000);
+        }
+
+        // Scenario: The same as TreeViewContentModeResetPublishes1000Children, with 5,000 child items.
+        [TestMethod]
+        public void TreeViewContentModeResetPublishes5000Children()
+        {
+            VerifyContentModeResetPublishesChildren(5000);
+        }
+
+        // Expected: R gets one child node per item, in item order (Parent R, Depth 1, HasChildren false). Each one is added
+        //   with its own Children ItemInserted event (0 to count - 1) and its own row (ItemInserted 1 to count), and is
+        //   selected because R is. R stays expanded with HasChildren, and no Expanding or Collapsed event is raised.
+        //   Collapse removes the rows and expand shows the same nodes again. The first child shows HasChildren and a
+        //   Depth 2 row for the child item that it gets later.
+        // Failure means: TreeViewNode::SyncChildrenNodesWithItemsSource, the rows or the selection of new children no
+        //   longer follow the items of a large Reset, or a node that has no children vector yet
+        //   (TreeViewNode::EnsureChildren) cannot take children later.
+        private void VerifyContentModeResetPublishesChildren(int count)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rootChildren = new ExtendedObservableCollection<TreeViewItemSource>();
+                var root = new TreeViewItemSource() { Content = "R", HasUnrealizedChildren = true, Children = rootChildren };
+                var items = Enumerable.Range(0, count).Select(i => new TreeViewItemSource() { Content = "c" + i }).ToList();
+                var treeView = (TreeView)XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='400' Height='400' SelectionMode='Multiple'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'
+                                    HasUnrealizedChildren='{Binding HasUnrealizedChildren}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>");
+                treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>() { root };
+                Content = treeView;
+                Content.UpdateLayout();
+                var nodeR = treeView.RootNodes[0];
+                treeView.SelectedNodes.Add(nodeR);
+                treeView.Expand(nodeR);
+                Content.UpdateLayout();
+                Verify.IsTrue(nodeR.IsExpanded, "Precondition: R is expanded");
+                Verify.IsTrue(nodeR.HasChildren, "Precondition: R has HasChildren from HasUnrealizedChildren");
+                Verify.AreEqual(0, nodeR.Children.Count, "Precondition: R has no child nodes");
+
+                var flatList = (IObservableVector<object>)((TreeViewList)VisualTreeUtils.FindVisualChildByName(treeView, "ListControl")).ItemsSource;
+                var childEvents = new List<string>();
+                var rowEvents = new List<string>();
+                int expandEvents = 0;
+                VectorChangedEventHandler<TreeViewNode> onChildren = (sender, args) => childEvents.Add(args.CollectionChange + " " + args.Index);
+                VectorChangedEventHandler<object> onRows = (sender, args) => rowEvents.Add(args.CollectionChange + " " + args.Index);
+                var children = (IObservableVector<TreeViewNode>)nodeR.Children;
+                children.VectorChanged += onChildren;
+                flatList.VectorChanged += onRows;
+                treeView.Expanding += (sender, args) => expandEvents++;
+                treeView.Collapsed += (sender, args) => expandEvents++;
+
+                rootChildren.ReplaceAll(items);
+                Content.UpdateLayout();
+                children.VectorChanged -= onChildren;
+                flatList.VectorChanged -= onRows;
+
+                // One check per list, so that thousands of rows do not each log a verification.
+                string FirstEventProblem(List<string> events, int firstIndex)
+                {
+                    for (int i = 0; i < Math.Max(events.Count, count); i++)
+                    {
+                        string expected = i < count ? "ItemInserted " + (firstIndex + i) : "nothing";
+                        string actual = i < events.Count ? events[i] : "nothing";
+                        if (expected != actual)
+                        {
+                            return $"event {i} is {actual}, expected {expected}";
+                        }
+                    }
+                    return null;
+                }
+                Verify.IsNull(FirstEventProblem(childEvents, 0), "Children events");
+                Verify.IsNull(FirstEventProblem(rowEvents, 1), "Row events");
+                Verify.AreEqual(0, expandEvents, "Expanding and Collapsed events");
+                Verify.IsTrue(nodeR.IsExpanded, "R stays expanded");
+                Verify.IsTrue(nodeR.HasChildren, "R has HasChildren");
+
+                string FirstChildProblem()
+                {
+                    if (nodeR.Children.Count != count)
+                    {
+                        return "R has " + nodeR.Children.Count + " children";
+                    }
+                    for (int i = 0; i < count; i++)
+                    {
+                        var node = nodeR.Children[i];
+                        if (node.Content != items[i] || node.Parent != nodeR || node.Depth != 1 || node.HasChildren || node.IsExpanded)
+                        {
+                            return $"child {i}: {DescribeItem(node)}, Depth {node.Depth}, HasChildren {node.HasChildren}, IsExpanded {node.IsExpanded}";
+                        }
+                    }
+                    return null;
+                }
+                string FirstRowProblem(int expectedCount)
+                {
+                    if (flatList.Count != expectedCount)
+                    {
+                        return flatList.Count + " rows, expected " + expectedCount;
+                    }
+                    if (flatList[0] != root)
+                    {
+                        return "row 0 is " + DescribeItem(flatList[0]);
+                    }
+                    for (int i = 1; i < expectedCount; i++)
+                    {
+                        if (flatList[i] != items[i - 1])
+                        {
+                            return $"row {i} is {DescribeItem(flatList[i])}";
+                        }
+                    }
+                    return null;
+                }
+
+                Verify.IsNull(FirstChildProblem(), "Child nodes after the Reset");
+                Verify.IsNull(FirstRowProblem(count + 1), "Rows after the Reset");
+                var selectedItems = new HashSet<object>(treeView.SelectedItems);
+                Verify.AreEqual(count + 1, treeView.SelectedNodes.Count, "Selected nodes");
+                Verify.AreEqual(count + 1, selectedItems.Count, "Selected items");
+                Verify.IsTrue(selectedItems.Contains(root) && items.All(item => selectedItems.Contains(item)), "R and every child item are selected");
+
+                var nodes = nodeR.Children.ToList();
+                treeView.Collapse(nodeR);
+                Content.UpdateLayout();
+                Verify.IsNull(FirstRowProblem(1), "Rows after collapse");
+                treeView.Expand(nodeR);
+                Content.UpdateLayout();
+                Verify.IsNull(FirstRowProblem(count + 1), "Rows after expand");
+                Verify.IsTrue(nodes.SequenceEqual(nodeR.Children), "Expand shows the same nodes");
+                Verify.IsNull(FirstChildProblem(), "Child nodes after collapse and expand");
+
+                var grandchild = new TreeViewItemSource() { Content = "g" };
+                items[0].Children.Add(grandchild);
+                Verify.IsTrue(nodes[0].HasChildren, "The first child has HasChildren once its item has a child");
+                treeView.Expand(nodes[0]);
+                Content.UpdateLayout();
+                Verify.AreEqual(count + 2, flatList.Count, "Rows after expanding the first child");
+                Verify.AreSame(grandchild, flatList[2], "The grandchild row follows the first child");
+                Verify.AreEqual(2, nodes[0].Children[0].Depth, "The grandchild's Depth");
+            });
+        }
+
+        // Scenario: Node mode; a new node L whose Children was never read is added under the expanded root R, gets
+        //   HasUnrealizedChildren and loses it, then gets its first child G, is expanded, and moves under Q0.
+        // Expected: Depth, HasChildren and the rows follow each step, and Children returns the same vector each time.
+        // Failure means: TreeViewNode::UpdateDepth, UpdateHasChildren or EnsureChildren mishandle a node that does not
+        //   have its children vector yet.
+        [TestMethod]
+        public void TreeViewNodeWithoutChildrenVectorKeepsDepthAndHasChildren()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var l = new TreeViewNode() { Content = "L" };
+                var r = MakeNode("R", true);
+                var q0 = MakeNode("Q0", true);
+                var treeView = ShowTreeView(r, MakeNode("Q", true, q0));
+                using (var recorder = new FlatListRecorder(treeView))
+                {
+                    Verify.AreEqual(-1, l.Depth);
+                    Verify.IsFalse(l.HasChildren);
+                    recorder.VerifyEdit("Add L under R", () => r.Children.Add(l), "+1", "R,L,Q,Q0");
+                    Verify.AreEqual(1, l.Depth);
+                    Verify.IsFalse(l.HasChildren);
+
+                    l.HasUnrealizedChildren = true;
+                    Verify.IsTrue(l.HasChildren, "HasUnrealizedChildren sets HasChildren");
+                    l.HasUnrealizedChildren = false;
+                    Verify.IsFalse(l.HasChildren, "HasChildren is false again");
+
+                    Verify.AreSame(l.Children, l.Children, "Children returns the same vector");
+                    var g = MakeNode("G");
+                    recorder.VerifyEdit("Add G under the collapsed L", () => l.Children.Add(g), "", "R,L,Q,Q0");
+                    Verify.IsTrue(l.HasChildren, "L has HasChildren");
+                    Verify.AreEqual(2, g.Depth);
+                    recorder.VerifyEdit("Expand L", () => treeView.Expand(l), "+2", "R,L,G,Q,Q0");
+                    recorder.VerifyEdit("Move L under Q0", () =>
+                    {
+                        r.Children.Remove(l);
+                        q0.Children.Add(l);
+                    }, "-2,-1,+3,+4", "R,Q,Q0,L,G");
+                    Verify.AreEqual(2, l.Depth);
+                    Verify.AreEqual(3, g.Depth);
+                }
+            });
+        }
+
         // Scenario: Content mode whose child collections the TreeView cannot write node moves back to
         //   (IObservableVector<object> without IBindableVector, as in C++/WinRT apps). As drops do, move a0 from A to the
         //   expanded B, and a1 from A to C, which has no child collection, and expand C; the empty A collapses. Then scroll
