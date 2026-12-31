@@ -48,14 +48,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var child = new Grid();
                     var descendant = new Border();
                     child.Children.Add(descendant);
+                    Verify.IsFalse(descendant.IsLoaded);
                     var expected = child.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
                     root.RequestedTheme = expected;
                     var notified = false;
                     var token = child.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) =>
                     {
                         notified = true;
+                        // No Loaded handler is attached, so IsLoaded tracks entry into the live tree here.
+                        Verify.IsTrue(descendant.IsLoaded);
                         Verify.AreEqual(expected, descendant.ActualTheme);
                         child.Children.Remove(descendant);
+                        Verify.IsFalse(descendant.IsLoaded);
                         Verify.IsNull(VisualTreeHelper.GetParent(descendant));
                     });
                     try
