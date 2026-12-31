@@ -226,6 +226,14 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->SetSigned(-1);
         return S_OK;
 
+    case KnownPropertyIndex::TextBox_MinLines:
+        defaultValue->SetSigned(1);
+        return S_OK;
+
+    case KnownPropertyIndex::TextBox_MaxLines:
+        defaultValue->SetSigned(INT_MAX);
+        return S_OK;
+
     case KnownPropertyIndex::ScrollViewer_MaxZoomFactor:
         defaultValue->SetFloat(10.0f);
         return S_OK;
