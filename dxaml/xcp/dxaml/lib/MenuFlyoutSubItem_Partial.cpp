@@ -361,8 +361,16 @@ MenuFlyoutSubItem::ForwardPresenterProperties(
     IFC_RETURN(pParentMenuFlyoutPresenter->get_RequestedTheme(&parentPresenterTheme));
     IFC_RETURN(pSubMenuFlyoutPresenter->put_RequestedTheme(parentPresenterTheme));
 
-    // Set the sub presenter's DataContext from the parent presenter's DataContext
-    IFC_RETURN(pParentMenuFlyoutPresenter->get_DataContext(&spDataContext));
+    // For a generated MenuFlyoutSubItem, forward its own DataContext (the bound data row) so inline
+    // child commands/parameters bind to that row; otherwise inherit from the parent presenter.
+    if (GetIsGeneratedContainer())
+    {
+        IFC_RETURN(get_DataContext(&spDataContext));
+    }
+    else
+    {
+        IFC_RETURN(pParentMenuFlyoutPresenter->get_DataContext(&spDataContext));
+    }
     IFC_RETURN(pSubMenuFlyoutPresenter->put_DataContext(spDataContext.Get()));
 
     // Set the sub presenter's FlowDirection from the current sub menu item's FlowDirection
@@ -508,7 +516,8 @@ MenuFlyoutSubItem::UpdateParentOwner(
 // focus to the current presenter.
 _Check_return_ HRESULT
 MenuFlyoutSubItem::SetIsOpen(
-_In_ BOOLEAN isOpen)
+    _In_ BOOLEAN isOpen,
+    _In_ bool restoreFocus)
 {
     BOOLEAN isOpened = FALSE;
     BOOLEAN focusUpdated = FALSE;
@@ -579,7 +588,7 @@ _In_ BOOLEAN isOpen)
                 FALSE /*animateIfBringIntoView*/,
                 &focusUpdated));
         }
-        else
+        else if (restoreFocus)
         {
             ctl::ComPtr<xaml::IDependencyObject> spThisAsDO = this;
 
@@ -603,6 +612,16 @@ _In_ BOOLEAN isOpen)
         IFC_RETURN(UpdateVisualState());
     }
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutSubItem::CloseSubMenuForRemoval()
+{
+    if (m_menuHelper) { IFC_RETURN(m_menuHelper->CancelCloseSubMenu()); }
+    if (m_tpPresenter) { IFC_RETURN(m_tpPresenter.Cast<MenuFlyoutPresenter>()->CloseSubMenuForRemoval()); }
+    if (m_tpPopup) { IFC_RETURN(SetIsOpen(FALSE, false /* restoreFocus */)); }
+    IFC_RETURN(ClearStateFlags());
     return S_OK;
 }
 

@@ -113,6 +113,19 @@ _Check_return_ HRESULT MenuFlyoutPresenterAutomationPeer::OnCreateItemAutomation
     ctl::ComPtr<xaml_controls::IMenuFlyoutSeparator> spSeparatorItem;
     
     spSeparatorItem = spItem.AsOrNull<IMenuFlyoutSeparator>();
+    if (!spSeparatorItem)
+    {
+        ctl::ComPtr<IUIElement> spOwner;
+        IFC(get_Owner(&spOwner));
+        ctl::ComPtr<MenuFlyoutPresenter> spPresenter = spOwner.AsOrNull<MenuFlyoutPresenter>();
+        if (spPresenter)
+        {
+            ctl::ComPtr<xaml::IDependencyObject> spContainer;
+            IFC(spPresenter->ContainerFromItem(item, &spContainer));
+            spSeparatorItem = spContainer.AsOrNull<IMenuFlyoutSeparator>();
+        }
+    }
+
     // Not providing automation peer for separator element
     if (spSeparatorItem)
     {

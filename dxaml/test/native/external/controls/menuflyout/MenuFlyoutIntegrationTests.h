@@ -524,6 +524,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithStringsAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with string items, live observable vector updates, fallback to static Items, and reused generated container DataContext preservation.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemTemplateSelector)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with ItemTemplateSelector (including null fallback, templated separators excluded from UIA peers, and PositionInSet/SizeOfSet).")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         enum class InputMethod
         {
