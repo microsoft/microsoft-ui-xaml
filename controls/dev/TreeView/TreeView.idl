@@ -167,6 +167,13 @@ unsealed runtimeclass TreeView : Microsoft.UI.Xaml.Controls.Control
         Object SelectedItem{ get; set; };
         Windows.Foundation.Collections.IVector<Object> SelectedItems{ get; };
     }
+
+    [MUX_PREVIEW]
+    {
+        void DeselectAll();
+        void SelectItems(Windows.Foundation.Collections.IIterable<Object> items);
+        void DeselectItems(Windows.Foundation.Collections.IIterable<Object> items);
+    }
 }
 
 [MUX_PUBLIC]
