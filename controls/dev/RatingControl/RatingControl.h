@@ -81,6 +81,7 @@ private:
     void OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& sender, const winrt::PointerRoutedEventArgs& args);
 
     // Layout calculation helpers, and animations
+    double RatingAtPointer(const winrt::PointerRoutedEventArgs& args);
     double CalculateTotalRatingControlWidth();
     double CalculateStarCenter(int starIndex);
     double CalculateActualRatingWidth();
@@ -143,6 +144,8 @@ private:
     bool m_isPointerOver{ false };
     bool m_isPointerDown{ false };
     bool m_hasPointerCapture{ false };
+    // Rating under the pointer when it was pressed; -1 once the gesture is no longer a click on it.
+    double m_pressedRating{ -1.0 };
     double m_mousePercentage{ 0.0 };
     double m_firstItemOffset{ 0.0 };
 
