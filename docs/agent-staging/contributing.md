@@ -68,7 +68,15 @@ date with the branch ("Update branch").
 
 ## When validation fails
 
-1. Intake freezes: only `staging-fix` and `revert` PRs can merge.
+1. Build and BVT failures always fail the run: intake freezes (only `staging-fix` and `revert` PRs can merge), then
+   the culprit search, revert and stall ladder follow. Change-specific test failures are checked against the LKG:
+   - A change test that fails the same way at the LKG (same test, architecture and failure signature) is a known LKG
+     failure: it does not fail the run, freeze staging or blame a PR. The evidence is kept on the LKG record and
+     carried to the next LKG until the test runs and passes; there is no quarantine list.
+   - A change test the LKG has no evidence for holds intake (`failurePolicy.holdWhileBaselinePending`, default true)
+     while the LKG probe runs. If it fails the same way at the LKG the incident is resolved and staging unfrozen; if
+     the LKG passes it, it is a regression and the culprit search and revert flow continue. Such a run never stalls
+     staging on its own.
 2. The suspects are ranked and probed; the culprit's `PR-Owner` and the pipeline owners are notified in the staging
    Teams channel. The LKG is probed first: a failing test that fails the same way there is pre-existing (on main or
    in the test environment) and blames no staging PR; when the LKG fails differently or does not run a test, the first PR in the window is not blamed either. A probe only reproduces a failure when the test fails with the

@@ -122,3 +122,31 @@ class ShouldRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BaselinePendingTests(unittest.TestCase):
+    def pending(self, n):
+        run = fail("test", n)
+        run.baselinePending = True
+        return run
+
+    def test_held_by_default_without_stalling(self):
+        state = PipelineState(consecutiveFailures=2)
+        state, actions = controller.on_run_finished(state, self.pending(3), OWNERS)
+        self.assertTrue(state.frozen)
+        self.assertIn("culprit-search", types(actions))
+        self.assertFalse(state.stalled)
+        self.assertNotIn("disable-schedule", types(actions))
+
+    def test_not_frozen_when_the_policy_does_not_hold(self):
+        owners = dict(OWNERS, failurePolicy=dict(OWNERS["failurePolicy"], holdWhileBaselinePending=False))
+        state, actions = controller.on_run_finished(PipelineState(), self.pending(1), owners)
+        self.assertFalse(state.frozen)
+        self.assertNotIn("freeze", types(actions))
+        self.assertIn("culprit-search", types(actions))
+
+    def test_a_second_pending_run_while_frozen_proposes_no_revert(self):
+        state, _ = controller.on_run_finished(PipelineState(), self.pending(1), OWNERS)
+        state, actions = controller.on_run_finished(state, self.pending(2), OWNERS)
+        self.assertNotIn("revert", types(actions))
+

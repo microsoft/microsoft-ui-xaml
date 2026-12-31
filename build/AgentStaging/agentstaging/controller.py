@@ -81,7 +81,8 @@ def on_run_finished(state: PipelineState, run: ValidationRun, owners: dict):
     new.consecutiveFailures += 1
     count = new.consecutiveFailures
     stall_at = int(_policy(owners).get("consecutiveFailuresToStall", DEFAULT_STALL_AT))
-    stalling = count >= stall_at
+    # A run whose only failures await the LKG baseline does not stall staging: they may be pre-existing.
+    stalling = count >= stall_at and run.baselinePending is not True
     task_enabled = _policy(owners).get("createAdoTaskOnFailure", True)
     failure = dict(base, failureType=failure_type, consecutiveFailures=count)
 
@@ -91,12 +92,17 @@ def on_run_finished(state: PipelineState, run: ValidationRun, owners: dict):
             actions.append(dict(failure, type="create-ado-task", tags=["staging-break", "infra"],
                                 assignee=owner))
     elif failure_type in PRODUCT_FAILURES:
+        # Change tests failing without LKG evidence: the LKG probe decides pre-existing (no freeze) or regression.
+        # By default staging holds intake meanwhile and is unfrozen if they turn out pre-existing.
+        hold = run.baselinePending is not True or _policy(owners).get("holdWhileBaselinePending", True)
         if not new.frozen:
-            new.frozen = True
-            actions.append(dict(failure, type="freeze"))
+            if hold:
+                new.frozen = True
+                actions.append(dict(failure, type="freeze"))
             actions.append(dict(failure, type="culprit-search", lkgSha=run.lkgSha))
             actions.append(dict(failure, type="notify", stage="failure", to=[owner]))
-        elif not stalling:
+        elif not stalling and run.baselinePending is not True:
+            # A run whose failures await the LKG baseline proposes no revert: they may be pre-existing.
             actions.append(dict(failure, type="revert", approvalRequired=_revert_approval_required(owners)))
             actions.append(dict(failure, type="notify", stage="revert", to=[owner]))
         if task_enabled:

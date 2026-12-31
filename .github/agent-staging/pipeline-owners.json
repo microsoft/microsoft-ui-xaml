@@ -25,7 +25,8 @@
     "consecutiveFailuresToStall": 3,
     "infraFailureAction": "notify",
     "createAdoTaskOnFailure": false,
-    "revertApprovalRequired": true
+    "revertApprovalRequired": true,
+    "holdWhileBaselinePending": true
   },
   "phase": 0,
   "rotation": [
