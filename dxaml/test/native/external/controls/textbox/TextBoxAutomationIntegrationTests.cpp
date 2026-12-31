@@ -519,6 +519,218 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TextBoxAutomationIntegrationTests::VerifyDescriptionIsExposedAsFullDescription()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_automation_peers::AutomationPeer^ textBoxAP = nullptr;
+        Platform::String^ const header = L"Ten letters at most";
+        Platform::String^ const description = L"Longer ones are cut";
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Header = header;
+            textBox->MaxLength = 10;
+            textBox->Description = description;
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_ARE_EQUAL(description, textBoxAP->GetFullDescription());
+            VERIFY_ARE_EQUAL(header, textBoxAP->GetName());
+        });
+    }
+
+    void TextBoxAutomationIntegrationTests::VerifyFullDescriptionFollowsDescriptionChanges()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_automation_peers::AutomationPeer^ textBoxAP = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_IS_TRUE(textBoxAP->GetFullDescription() == L"");
+
+            textBox->Description = L"First description";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"First description"), textBoxAP->GetFullDescription());
+
+            auto textBlock = ref new xaml_controls::TextBlock();
+            textBlock->Text = L"TextBlock description";
+            textBox->Description = textBlock;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"TextBlock description"), textBoxAP->GetFullDescription());
+
+            textBox->Description = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBoxAP->GetFullDescription() == L"");
+        });
+    }
+
+    void TextBoxAutomationIntegrationTests::VerifyDescriptionDoesNotOverrideAutomationProperties()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::Button^ describedByButton = nullptr;
+        xaml_automation_peers::AutomationPeer^ textBoxAP = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            textBox->PlaceholderText = L"Placeholder";
+            textBox->Description = L"Visible description";
+            describedByButton = ref new xaml_controls::Button();
+            rootPanel->Children->Append(textBox);
+            rootPanel->Children->Append(describedByButton);
+
+            xaml_automation::AutomationProperties::SetFullDescription(textBox, L"App full description");
+            xaml_automation::AutomationProperties::SetHelpText(textBox, L"App help text");
+            xaml_automation::AutomationProperties::GetDescribedBy(textBox)->Append(describedByButton);
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"App full description"), textBoxAP->GetFullDescription());
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"App help text"), textBoxAP->GetHelpText());
+
+            auto describedBy = textBoxAP->GetDescribedByCore()->First();
+            auto buttonAP = safe_cast<xaml_automation_peers::FrameworkElementAutomationPeer^>(describedBy->Current);
+            VERIFY_ARE_EQUAL(describedByButton, safe_cast<xaml_controls::Button^>(buttonAP->Owner));
+
+            VERIFY_IS_TRUE(describedBy->MoveNext());
+            auto placeholderAP = safe_cast<xaml_automation_peers::FrameworkElementAutomationPeer^>(describedBy->Current);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Placeholder"), safe_cast<xaml_controls::TextBlock^>(placeholderAP->Owner)->Text);
+            VERIFY_IS_FALSE(describedBy->MoveNext());
+        });
+    }
+
+    void TextBoxAutomationIntegrationTests::VerifyFullDescriptionUsesVisibleDescriptionContent()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::TextBlock^ errorText = nullptr;
+        xaml_automation_peers::AutomationPeer^ textBoxAP = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            errorText = ref new xaml_controls::TextBlock();
+            errorText->Text = L"Invalid email";
+            errorText->Visibility = xaml::Visibility::Collapsed;
+            textBox->Description = errorText;
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_IS_TRUE(textBoxAP->GetFullDescription() == L"");
+
+            errorText->Visibility = xaml::Visibility::Visible;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Invalid email"), textBoxAP->GetFullDescription());
+
+            auto panel = ref new xaml_controls::StackPanel();
+            auto first = ref new xaml_controls::TextBlock();
+            first->Text = L"At least 8 characters.";
+            auto hidden = ref new xaml_controls::TextBlock();
+            hidden->Text = L"Hidden";
+            hidden->Visibility = xaml::Visibility::Collapsed;
+            auto link = ref new xaml_controls::HyperlinkButton();
+            link->Content = L"Learn more";
+            panel->Children->Append(first);
+            panel->Children->Append(hidden);
+            panel->Children->Append(link);
+            textBox->Description = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"At least 8 characters. Learn more"), textBoxAP->GetFullDescription());
+
+            auto namedText = ref new xaml_controls::TextBlock();
+            namedText->Text = L"10";
+            xaml_automation::AutomationProperties::SetName(namedText, L"At most 10 characters");
+            textBox->Description = namedText;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"At most 10 characters"), textBoxAP->GetFullDescription());
+
+            auto presenter = TreeHelper::GetVisualChildByName(textBox, L"DescriptionPresenter");
+            VERIFY_IS_NOT_NULL(presenter);
+            presenter->Visibility = xaml::Visibility::Collapsed;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(textBoxAP->GetFullDescription() == L"");
+        });
+    }
+
+    void TextBoxAutomationIntegrationTests::VerifyAutoSuggestBoxFullDescriptionWinsOverDescription()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::AutoSuggestBox^ autoSuggestBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = ref new xaml_controls::AutoSuggestBox();
+            autoSuggestBox->Description = L"Short hint";
+            xaml_automation::AutomationProperties::SetFullDescription(autoSuggestBox, L"App full description");
+            TestServices::WindowHelper->WindowContent = autoSuggestBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(autoSuggestBox, L"TextBox"));
+            auto textBoxAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"App full description"), textBoxAP->GetFullDescription());
+
+            xaml_automation::AutomationProperties::SetFullDescription(autoSuggestBox, L"");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Short hint"), textBoxAP->GetFullDescription());
+        });
+    }
+
     void TextBoxAutomationIntegrationTests::VerifyTextRangerProviderCompare()
     {
         TestCleanupWrapper cleanup;
