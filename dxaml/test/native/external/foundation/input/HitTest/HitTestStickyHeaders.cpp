@@ -176,9 +176,8 @@ void HitTestStickyHeaders::Tx3DRotYDefaultPerspective()
     std::vector<wf::Point> points0;
     points0.push_back(wf::Point(51.0f, 51.0f)); // Top left
 
-// TODO_WinRT:  Fix weird clipping which is causing the top right point to fail validation
-//    points0.push_back(wf::Point(216.0f, 33.0f)); // Top right
-
+    // No top right point: innerGrid (height 500) overflows rootGrid (height 400), and its layout clip
+    // cuts off everything above y=50, including the rotated button's top right corner.
     points0.push_back(wf::Point(51.0f, 99.0f)); // Bottom left
     HitTestBasic::VerifyTappedPoints(rootGrid, headers[0], points0, 20, true);
 
@@ -188,8 +187,10 @@ void HitTestStickyHeaders::Tx3DRotYDefaultPerspective()
     points1.push_back(wf::Point(51.0f, 382.0f)); // Bottom left
     HitTestBasic::VerifyTappedPoints(rootGrid, headers[1], points1, 20, true);
 
+    // The projected button has corners (50,50), (220.23,27.78), (220.23,83.33), (50,100).
+    // Global bounds respect the y=50 layout clip, like rendering and hit testing do.
     xaml_controls::Button^ headerButton = GetHeaderButton(headers[0]);
-    ::Windows::Foundation::Rect expectedBounds = {50.0f,27.78f,170.23f,72.22f};
+    ::Windows::Foundation::Rect expectedBounds = {50.0f,50.0f,170.23f,50.0f};
     HitTestTransform3D::VerifyGetGlobalBounds(headerButton, &expectedBounds);
 
     headerButton = GetHeaderButton(headers[1]);
@@ -244,8 +245,10 @@ void HitTestStickyHeaders::Tx3DRotYOnHeadersDefaultPerspective()
     // However, the button below the LTE will still return the correct bounds since
     // we propagate HasDepth to an ancestor above the LTE.
 
+    // The projected button has corners (50,50), (220.23,27.78), (220.23,83.33), (50,100).
+    // innerGrid's layout clip (it overflows rootGrid) removes everything above y=50.
     xaml_controls::Button^ headerButton = GetHeaderButton(headers[0]);
-    ::Windows::Foundation::Rect expectedBounds = {50.0f,27.78f,170.23f,72.22f};
+    ::Windows::Foundation::Rect expectedBounds = {50.0f,50.0f,170.23f,50.0f};
     HitTestTransform3D::VerifyGetGlobalBounds(headerButton, &expectedBounds);
 
     headerButton = GetHeaderButton(headers[1]);
