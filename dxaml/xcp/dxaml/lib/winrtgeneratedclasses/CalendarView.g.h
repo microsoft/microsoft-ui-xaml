@@ -14,8 +14,27 @@
 #include "Control.g.h"
 #include "CornerRadius.g.h"
 #include "Thickness.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __CalendarView_GUID "75e4fc5d-5fba-49e5-a2e5-6bf05427e18c"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->template This_helper<impl_type>(); }
+        IFACEMETHOD(add_CalendarViewItemChanging)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewItemChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_CalendarViewItemChanging(pValue, pToken); }
+        IFACEMETHOD(remove_CalendarViewItemChanging)(EventRegistrationToken token) override { return This()->remove_CalendarViewItemChanging(token); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -28,6 +47,9 @@ namespace DirectUI
     class __declspec(novtable) CalendarViewGenerated:
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarView
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi, CalendarViewGenerated >
+#endif
     {
         friend class DirectUI::CalendarView;
 
@@ -35,6 +57,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(CalendarViewGenerated, DirectUI::Control)
             INTERFACE_ENTRY(CalendarViewGenerated, ABI::Microsoft::UI::Xaml::Controls::ICalendarView)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(CalendarViewGenerated, ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(CalendarViewGenerated, DirectUI::Control)
 
     public:
@@ -215,6 +240,10 @@ namespace DirectUI
         _Check_return_ HRESULT GetCalendarViewDayItemChangingEventSourceNoRef(_Outptr_ CalendarViewDayItemChangingEventSourceType** ppEventSource);
         IFACEMETHOD(add_CalendarViewDayItemChanging)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewDayItemChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_CalendarViewDayItemChanging)(EventRegistrationToken token) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_CalendarViewItemChanging(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewItemChangingEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_CalendarViewItemChanging(EventRegistrationToken token);
+#endif
         _Check_return_ HRESULT GetSelectedDatesChangedEventSourceNoRef(_Outptr_ SelectedDatesChangedEventSourceType** ppEventSource);
         IFACEMETHOD(add_SelectedDatesChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarView*, ABI::Microsoft::UI::Xaml::Controls::CalendarViewSelectedDatesChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_SelectedDatesChanged)(EventRegistrationToken token) override;

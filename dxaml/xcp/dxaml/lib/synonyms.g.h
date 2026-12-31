@@ -279,8 +279,10 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_HeaderPlacement ICalendarDatePickerFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateChangedEventArgs ICalendarDatePickerDateChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarView ICalendarView;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi ICalendarViewFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItem ICalendarViewDayItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventArgs ICalendarViewDayItemChangingEventArgs;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarViewItemChangingEventArgs ICalendarViewItemChangingEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICalendarViewSelectedDatesChangedEventArgs ICalendarViewSelectedDatesChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICandidateWindowBoundsChangedEventArgs ICandidateWindowBoundsChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICanvas ICanvas;
@@ -485,6 +487,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IAppBarToggleButtonTemplateSettings IAppBarToggleButtonTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IButtonBase IButtonBase;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanel ICalendarPanel;
+    typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem ICalendarViewItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewTemplateSettings ICalendarViewTemplateSettings;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::ICarouselPanel ICarouselPanel;
     typedef ABI::Microsoft::UI::Xaml::Controls::Primitives::IComboBoxTemplateSettings IComboBoxTemplateSettings;

@@ -367,6 +367,7 @@ using namespace DirectUI;
 #include "CalendarView.g.cpp"
 #include "CalendarViewDayItem.g.cpp"
 #include "CalendarViewDayItemChangingEventArgs.g.cpp"
+#include "CalendarViewItemChangingEventArgs.g.cpp"
 #include "CalendarViewSelectedDatesChangedEventArgs.g.cpp"
 #include "CandidateWindowBoundsChangedEventArgs.g.cpp"
 #include "Canvas.g.cpp"
