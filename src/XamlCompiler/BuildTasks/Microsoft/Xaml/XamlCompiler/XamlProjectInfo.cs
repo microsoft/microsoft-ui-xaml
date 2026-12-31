@@ -30,6 +30,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         EnableWin32Codegen = 0x08,
         UsingCSWinRT = 0x10,
         EnableBindingDiagnostics = 0x20,
+        EnableTypedEnumCreateFromString = 0x40,
     }
 
     internal class XamlProjectInfo
@@ -55,6 +56,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public bool EnableTypeInfoReflection { get; set; }
         public bool EnableDefaultValidationContextGeneration { get; set; }
+
+        // When true, the generated C# XamlUserType.CreateFromString returns enum text as a boxed value of the
+        // enum type instead of its underlying integer type (GH #7633).
+        public bool EnableTypedEnumCreateFromString { get; set; }
+
         public bool HasCodeGenFlag(CodeGenCtrlFlags flag)
         {
             return (CodeGenFlags & flag) == flag;

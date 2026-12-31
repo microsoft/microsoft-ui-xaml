@@ -42,6 +42,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public String LocalAssemblyName { get; set; }
 
         public string XamlFeatureControlFlags { get; set; }
+        // Flags last seen by pass 1. Pass 1 and pass 2 track their own flags so that neither consumes the other's change.
+        public string XamlFeatureControlFlagsPass1 { get; set; }
         public string EnabledXamlOptionalChanges { get; set; }
         public string DisabledXamlOptionalChanges { get; set; }
         public bool? XamlTypeInfoHasMetadataProvider { get; set; }
@@ -215,6 +217,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_XamlSourceFileDataList = "XamlSourceFileDataList";
         private const string XMLNAME_XamlSourceFileData = "XamlSourceFileData";
         private const string XMLNAME_XamlFeatureControlFlags = "XamlFeatureControlFlags";
+        private const string XMLNAME_XamlFeatureControlFlagsPass1 = "XamlFeatureControlFlagsPass1";
         private const string XMLNAME_EnabledXamlOptionalChanges = "EnabledXamlOptionalChanges";
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
         private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
@@ -251,6 +254,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                     {
                                         case XMLNAME_XamlFeatureControlFlags:
                                             XamlFeatureControlFlags = child.InnerText;
+                                            break;
+
+                                        case XMLNAME_XamlFeatureControlFlagsPass1:
+                                            XamlFeatureControlFlagsPass1 = child.InnerText;
                                             break;
 
                                         case XMLNAME_EnabledXamlOptionalChanges:
@@ -382,6 +389,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
 
             writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
+            writer.WriteElementString(XMLNAME_XamlFeatureControlFlagsPass1, XamlFeatureControlFlagsPass1);
             writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
             writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
             if (XamlTypeInfoHasMetadataProvider.HasValue)

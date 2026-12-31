@@ -1,0 +1,15 @@
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<UserControl
+    x:Class="EnumLibCS.EnumPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EnumLibCS">
+    <UserControl.Resources>
+        <local:EnumHolder x:Key="Holder" Int="Two" NullableInt="Two" SByte="NegativeOne" Long="Big" ULong="Three"
+                          Byte="One" Short="One" UShort="One" UInt="One">
+            <local:EnumHolder.Content>
+                <local:ContentAlignment>Vertical</local:ContentAlignment>
+            </local:EnumHolder.Content>
+        </local:EnumHolder>
+    </UserControl.Resources>
+</UserControl>

@@ -640,5 +640,122 @@ namespace UnitTests
         {
             DiffCodegen(@"Features\MarkupExtensions\MarkupExtensionsCS\generated");
         }
+
+        [TestMethod]
+        public void Codegen_CSharpEnumProvider()
+        {
+            // GH #7633: by default, enum text on an object-typed property still arrives as the underlying integer.
+            RunEnumProvider(@"EnumLib\EnumLibCS", typedEnums: false);
+        }
+
+        [TestMethod]
+        public void Codegen_CSharpTypedEnumProvider()
+        {
+            // The same library compiled with EnableTypedEnumCreateFromString.
+            RunEnumProvider(@"TypedEnumLib\TypedEnumLibCS", typedEnums: true);
+        }
+
+        // Runs the metadata provider of a C# library that the normal test build compiled, for each enum of EnumHolder.cs.
+        private static void RunEnumProvider(string projectDir, bool typedEnums)
+        {
+            string library = Path.Combine(CodegenRoot.Value, @"CompilerTests\Basic\CSharp", projectDir, Path.GetFileName(projectDir) + ".dll");
+            Assert.IsTrue(File.Exists(library), $"No '{library}'. Build XamlCompilerTests.sln before running this test.");
+
+            // The projection assemblies (Microsoft.WinUI.dll, ...) are staged for the tests by XamlCompilerUnitTests.csproj.
+            var loadContext = new System.Runtime.Loader.AssemblyLoadContext(Path.GetFileName(projectDir));
+            loadContext.Resolving += (context, name) =>
+            {
+                string reference = Path.Combine(TestBinDir, "ProjectionReferences", name.Name + ".dll");
+                return File.Exists(reference) ? context.LoadFromAssemblyPath(reference) : null;
+            };
+            Assembly assembly = loadContext.LoadFromAssemblyPath(library);
+            Type providerType = assembly.GetTypes().Single(type => type.Name == "XamlMetaDataProvider");
+            object provider = Activator.CreateInstance(providerType);
+
+            // For some types the provider also asks WinUI's own metadata providers. Those need the WinUI runtime, which
+            // isn't available here, so leave them out.
+            object typeInfoProvider = providerType.GetProperty("Provider", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(provider);
+            FieldInfo otherProviders = typeInfoProvider.GetType().GetField("_otherProviders", BindingFlags.Instance | BindingFlags.NonPublic);
+            otherProviders.SetValue(typeInfoProvider, Activator.CreateInstance(otherProviders.FieldType));
+
+            MethodInfo getXamlType = providerType.GetMethod("GetXamlType", new[] { typeof(Type) });
+            MethodInfo createFromString = getXamlType.ReturnType.GetMethod("CreateFromString");
+            Type EnumType(string name) => assembly.GetType("EnumLibCS." + name, throwOnError: true);
+            object XamlType(Type type)
+            {
+                object xamlType = getXamlType.Invoke(provider, new object[] { type });
+                Assert.IsNotNull(xamlType, "The provider has no type " + type);
+                return xamlType;
+            }
+
+            object AssertCreates(string enumName, string input, object expected)
+            {
+                Type enumType = EnumType(enumName);
+                Type underlyingType = Enum.GetUnderlyingType(enumType);
+                object value = createFromString.Invoke(XamlType(enumType), new object[] { input });
+                string message = $"{enumName}, CreateFromString(\"{input}\")";
+                Assert.AreEqual(typedEnums ? enumType : underlyingType, value?.GetType(), message);
+                Assert.AreEqual(Convert.ChangeType(expected, underlyingType), Convert.ChangeType(value, underlyingType), message);
+                return value;
+            }
+
+            void AssertOverflows(string enumName, string input)
+            {
+                object xamlType = XamlType(EnumType(enumName));
+                TargetInvocationException e = Assert.ThrowsExactly<TargetInvocationException>(
+                    () => createFromString.Invoke(xamlType, new object[] { input }), $"{enumName}, CreateFromString(\"{input}\")");
+                Assert.IsInstanceOfType(e.InnerException, typeof(OverflowException));
+            }
+
+            AssertCreates("IntEnum", "Two", 2);
+            AssertCreates("IntEnum", "two", 2);
+            AssertCreates("IntEnum", "2", 2);
+            AssertCreates("IntEnum", "One, Four", 5);
+            AssertCreates("SByteEnum", "NegativeOne", -1);
+            AssertCreates("LongEnum", "Big", 0x100000000L);
+            AssertCreates("ULongEnum", "Three", 3);
+            // Same as main in both modes: the generated code converts each part with Convert.ToInt64.
+            AssertOverflows("ULongEnum", "Max");
+
+            foreach (var (enumName, minimum, maximum) in new[]
+            {
+                ("ByteEnum", (long)byte.MinValue, (long)byte.MaxValue),
+                ("ShortEnum", short.MinValue, short.MaxValue),
+                ("UShortEnum", ushort.MinValue, ushort.MaxValue),
+                ("UIntEnum", uint.MinValue, uint.MaxValue),
+            })
+            {
+                AssertCreates(enumName, minimum.ToString(), minimum);
+                AssertCreates(enumName, maximum.ToString(), maximum);
+                AssertCreates(enumName, " \tOne\r\n ", 1);
+                AssertCreates(enumName, "One, Four", 5);
+                AssertCreates(enumName, "One, 8", 9);
+                AssertCreates(enumName, "", 0);
+                AssertOverflows(enumName, (minimum - 1).ToString());
+                AssertOverflows(enumName, (maximum + 1).ToString());
+            }
+
+            // Nullable<IntEnum> goes through BoxedType and BoxInstance and is the enum in both modes.
+            object nullableType = XamlType(typeof(Nullable<>).MakeGenericType(EnumType("IntEnum")));
+            Assert.AreSame(XamlType(EnumType("IntEnum")), getXamlType.ReturnType.GetProperty("BoxedType").GetValue(nullableType));
+            object nullableValue = createFromString.Invoke(nullableType, new object[] { "Two" });
+            Assert.AreEqual(Enum.Parse(EnumType("IntEnum"), "Two"), nullableValue);
+
+            // The generated setters: an object-typed property keeps what CreateFromString returned (GH #7633, #11885), and
+            // an enum property accepts it in both modes.
+            Type holderType = EnumType("EnumHolder");
+            object holder = Activator.CreateInstance(holderType);
+            MethodInfo getMember = getXamlType.ReturnType.GetMethod("GetMember");
+            MethodInfo setValue = getMember.ReturnType.GetMethod("SetValue");
+            object Set(string property, object value)
+            {
+                setValue.Invoke(getMember.Invoke(XamlType(holderType), new object[] { property }), new[] { holder, value });
+                return holderType.GetProperty(property).GetValue(holder);
+            }
+            Type contentType = EnumType("ContentAlignment");
+            Assert.AreEqual(typedEnums ? Enum.Parse(contentType, "Vertical") : 2, Set("Content", AssertCreates("ContentAlignment", "Vertical", 2)));
+            Assert.AreEqual(Enum.Parse(EnumType("IntEnum"), "Two"), Set("Int", AssertCreates("IntEnum", "Two", 2)));
+            Assert.AreEqual(nullableValue, Set("NullableInt", nullableValue));
+        }
     }
 }

@@ -1019,6 +1019,148 @@ namespace UnitTests
             return app;
         }
 
+        private const string CommandParameterEnumXaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Button>
+        <Button.CommandParameter>
+            <dll:MyEnum>MyEnum2</dll:MyEnum>
+        </Button.CommandParameter>
+    </Button>
+</Page>";
+
+        [TestMethod]
+        public void CodeGenerator_CSharpEnumOptInPreservesMainTextWhenUnsetOrReset()
+        {
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(CommandParameterEnumXaml, schema);
+            var context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest), "CSharpEnumCompatibility");
+            Func<string> generate = () => string.Join(Environment.NewLine,
+                _testHelper.GenerateTypeInfo(false, collector.SchemaInfo, context.ProjectInfo,
+                    new ClassName("MyNamespace.App"), CodeGenLanguage.CSharp)
+                    .Select(pair => pair.Contents));
+
+            // Copied verbatim from 60b11bf5e3's Basic/CSharp/Simple/generated/XamlTypeInfo.g.cs.
+            // Pin CRLF explicitly, including the two trailing spaces inside the method.
+            string expectedMethod = (@"        override public object CreateFromString(string input)
+        {
+            if (BoxedType != null)
+            {
+                return BoxInstance(BoxedType.CreateFromString(input));
+            }
+
+            if (CreateFromStringMethod != null)
+            {
+                return this.CreateFromStringMethod(input);
+            }
+            else if (_enumValues != null)
+            {
+                long value = 0;
+
+                string[] valueParts = input.Split(',');
+
+                foreach (string valuePart in valueParts) " + @"
+                {
+                    object partValue;
+                    long enumFieldValue = 0;
+                    try
+                    {
+                        if (_enumValues.TryGetValue(valuePart.Trim(), out partValue))
+                        {
+                            enumFieldValue = global::System.Convert.ToInt64(partValue);
+                        }
+                        else
+                        {
+                            try
+                            {
+                                enumFieldValue = global::System.Convert.ToInt64(valuePart.Trim());
+                            }
+                            catch( global::System.FormatException )
+                            {
+                                foreach( string key in _enumValues.Keys )
+                                {
+                                    if( string.Compare(valuePart.Trim(), key, global::System.StringComparison.OrdinalIgnoreCase) == 0 )
+                                    {
+                                        if( _enumValues.TryGetValue(key.Trim(), out partValue) )
+                                        {
+                                            enumFieldValue = global::System.Convert.ToInt64(partValue);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        value |= enumFieldValue; " + @"
+                    }
+                    catch( global::System.FormatException )
+                    {
+                        throw new global::System.ArgumentException(input, FullName);
+                    }
+                }
+
+                return global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType));
+            }
+            throw new global::System.ArgumentException(input, FullName);
+        }
+").Replace("\r\n", "\n").Replace("\n", "\r\n");
+
+            // Do not set the new property: this is an unchanged project's first generation.
+            string defaultCode = generate();
+            MethodDeclarationSyntax method = CSharpSyntaxTree.ParseText(defaultCode).GetRoot()
+                .DescendantNodes().OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "XamlUserType")
+                .Members.OfType<MethodDeclarationSyntax>()
+                .Single(member => member.Identifier.ValueText == "CreateFromString");
+            int lineStart = defaultCode.LastIndexOf('\n', method.SpanStart) + 1;
+            int lineEnd = defaultCode.IndexOf('\n', method.Span.End) + 1;
+            Assert.IsTrue(lineEnd > method.Span.End, "The generated method must end with a newline.");
+            Assert.AreEqual(expectedMethod, defaultCode.Substring(lineStart, lineEnd - lineStart),
+                "An unset opt-in must preserve main's exact method text, not just its syntax or behavior.");
+
+            const string legacyReturn = "return global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType));";
+            const string typedReturn = "return global::System.Enum.ToObject(this.UnderlyingType, global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType)));";
+            context.ProjectInfo.EnableTypedEnumCreateFromString = true;
+            Assert.AreEqual(defaultCode.Replace(legacyReturn, typedReturn), generate(),
+                "Opting in must change only the enum return expression, without whitespace changes.");
+
+            context.ProjectInfo.EnableTypedEnumCreateFromString = false;
+            Assert.AreEqual(defaultCode, generate(),
+                "Disabling the opt-in after generation must restore every character of the default output.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicEnumCreateFromStringIsUnchangedByTypedEnumFlag()
+        {
+            // The opt-in applies to the C# generator only. The VB type info is identical with and without it, so a VB
+            // project keeps main's Int32 result (tracked as a separate follow-up).
+            string off = GenerateEnumTypeInfo(CommandParameterEnumXaml, "VisualBasicEnumCreateFromString", false, CodeGenLanguage.VisualBasic);
+            string on = GenerateEnumTypeInfo(CommandParameterEnumXaml, "VisualBasicEnumCreateFromString", true, CodeGenLanguage.VisualBasic);
+            StringAssert.Contains(off, "Return returnValue");
+            Assert.AreEqual(off, on);
+        }
+
+        private string GenerateEnumTypeInfo(string xaml, string projectName, bool typedEnums, CodeGenLanguage language = CodeGenLanguage.CSharp)
+        {
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                projectName);
+            context.ProjectInfo.EnableTypedEnumCreateFromString = typedEnums;
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                language);
+
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
         private static List<string> ExtractXamlMetadataProviderPublicSurface(string source)
         {
             SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
