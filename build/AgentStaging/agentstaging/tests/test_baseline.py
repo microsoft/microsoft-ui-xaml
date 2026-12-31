@@ -46,6 +46,19 @@ class ApplyTests(unittest.TestCase):
                              ("fail", [IMG], [], False))
 
 
+    def test_known_failures_from_an_unfinished_job_do_not_pass_the_run(self):
+        run = failed([IMG])
+        run.incompleteJobs = ["changeTests job 'RunDev_x64fre 2' ended 'Canceled'"]
+        run = baseline.apply(run, [IMG])
+        self.assertEqual(run.result, "fail")
+        self.assertIn("did not finish", run.infraReason)
+        self.assertFalse(lkg.qualifies(run)[0])
+
+    def test_a_failure_without_a_signature_is_never_known(self):
+        blank = dict(IMG, signature="")
+        self.assertEqual(baseline.split([blank], [blank]), ([blank], []))
+
+
 class InheritTests(unittest.TestCase):
     def test_a_new_lkg_keeps_known_failures_until_they_run_and_pass(self):
         gone = {"test": "T::fixed", "arch": "x64fre", "signature": "x"}

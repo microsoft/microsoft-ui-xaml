@@ -18,7 +18,7 @@ import sys
 from . import STAGING_BRANCH, MAIN_BRANCH, LKG_POINTER_TAG
 from . import config
 from .merge_queue import SYNC_BRANCH_PREFIX
-from .models import (LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
+from .models import (PRODUCT_FAILURES, LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
                      RESULT_FAIL, RESULT_PASS, parse_iso, utc_iso)
 from .store import FileStore, open_store
 
@@ -518,6 +518,23 @@ def _load_legs(results_dir):
     return legs, failures, build_errors, "; ".join(infra)
 
 
+def _incomplete_jobs(results_dir):
+    """Test jobs that did not finish: per-leg markers and the summary's job-outcome check."""
+    out = []
+    for path in sorted(Path(results_dir).rglob("leg.json")):
+        marker = (_read_json(path).get("incomplete") or "").strip()
+        if marker and marker not in out:
+            out.append(marker)
+    for path in sorted(Path(results_dir).rglob("summary.json")):
+        try:
+            marker = (_read_json(path).get("incompleteJobs") or "").strip()
+        except (OSError, ValueError, AttributeError):
+            marker = ""
+        if marker and marker not in out:
+            out.append(marker)
+    return out
+
+
 def _change_tests_run(results_dir):
     for path in sorted(Path(results_dir).rglob("summary.json")):
         try:
@@ -550,7 +567,7 @@ def build_validation_run(plan, results_dir, run_id, url, now, known=()):
         result=RESULT_PASS if passed else RESULT_FAIL, window=plan.get("window", []), legs=legs,
         failures=failures, buildErrors=build_errors, infraReason=infra,
         selectorsRun=plan.get("selectors", []), changeTestsRun=_change_tests_run(results_dir),
-        finishedAt=utc_iso(now), url=url)
+        incompleteJobs=_incomplete_jobs(results_dir), finishedAt=utc_iso(now), url=url)
     return baseline.apply(run, known)
 
 
@@ -570,6 +587,9 @@ def cmd_validation_finish(args):
             return 1
         known = (_lkg_record(store, plan.get("lkgSha", "")) or {}).get("knownFailures") or []
         run = build_validation_run(plan, args.results, args.run_id, args.url, now, known)
+        if run.baselinePending and _decided_regression(store, run):
+            # The LKG already passed these tests: a regression, so the usual ladder (revert proposal, stall) applies.
+            run.baselinePending = False
         owners = config.load_owners()
         state = load_state(store)
         saved = store.get("runs", run.runId)
@@ -607,6 +627,21 @@ def cmd_validation_finish(args):
     print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
           f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
     return 0 if run.result == RESULT_PASS else 1
+
+
+def _decided_regression(store, run):
+    """Whether an open incident already decided (LKG probe) that one of the run's failing tests is a regression."""
+    from . import incidents
+
+    failing = {(f.get("test"), f.get("arch")) for f in run.failures}
+    for _, stored in store.list("incidents"):
+        value = stored.value
+        if value.get("state") in incidents.TERMINAL or value.get("baselineDecided") != "regression":
+            continue
+        earlier = store.get("runs", value.get("runId", ""))
+        if failing & {(f.get("test"), f.get("arch")) for f in ((earlier.value if earlier else {}).get("failures") or [])}:
+            return True
+    return False
 
 
 def _results_key(run_dict):
@@ -676,9 +711,8 @@ def _record_validation_run(store, run, state, owners, now):
         actions = [dict(a, incident=incident.id) for a in actions
                    if not (a["type"] == "create-ado-task"
                            or (a["type"] == "notify" and a.get("stage") in ("failure", "infra", "stalled")))]
-        if incident.runId == run.runId and len(incident.history) == 1 \
-                and not any(a["type"] == "culprit-search" for a in actions) \
-                and any(a["type"] == "revert" for a in actions):
+        if incident.runId == run.runId and len(incident.history) == 1 and run.failureType in PRODUCT_FAILURES \
+                and not any(a["type"] == "culprit-search" for a in actions):
             # A new failure while frozen (a different cluster from the open incident) has no culprit to revert yet:
             # search for its own culprit instead of asking to approve a revert of an incident that has none.
             actions = [a for a in actions if a["type"] != "revert" and a.get("stage") != "revert"]
@@ -1657,36 +1691,63 @@ def _apply_lkg_baseline(args, store, incident_id, now):
                else "regression" if any(outcome(f) == culprit.PASS for f in failures) else "")
     if not verdict:
         return  # a different failure or a test the LKG did not run: the culprit search leaves it to a person
-    decided = {}
+    claimed = {}
 
-    def mark(v):
-        # The verdict acts once per incident, and never on one already closed or being reverted.
-        if v.get("baselineDecided") or v.get("state") in incidents.TERMINAL | {INCIDENT_REVERT_PENDING,
-                                                                               INCIDENT_REVERTING}:
+    def claim(v):
+        # Decided once per incident (`baselineDecided`) and applied until `baselineApplied`: a retry after a failed
+        # write finishes the remaining steps, which are idempotent. Never on an incident being reverted.
+        if v.get("baselineApplied") or v.get("state") in {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING}:
             return v
-        decided["now"] = True
-        return dict(v, baselineDecided=verdict)
+        if v.get("state") in incidents.TERMINAL and not v.get("baselineDecided"):
+            return v
+        claimed["verdict"] = v.get("baselineDecided") or verdict
+        return v if v.get("baselineDecided") else dict(v, baselineDecided=verdict)
 
-    store.update("incidents", incident_id, mark)
-    if not decided:
+    store.update("incidents", incident_id, claim)
+    if not claimed:
         return
+    verdict, run_id, opened = claimed["verdict"], run.get("runId", ""), value.get("openedAt", "")
     note = None
     if verdict == "pre-existing":
-        incidents.transition(store, incident_id, INCIDENT_RESOLVED, "probe",
-                             "every failing change test fails the same way at the LKG: pre-existing", now)
+        if (store.get("incidents", incident_id).value or {}).get("state") not in incidents.TERMINAL:
+            incidents.transition(store, incident_id, INCIDENT_RESOLVED, "probe",
+                                 "every failing change test fails the same way at the LKG: pre-existing", now)
         others = [k for k, s in store.list("incidents") if k != incident_id and _holds_freeze(store, s.value)]
+        lifted = {}
 
         def lift(v):
-            n = max(0, int(v.get("consecutiveFailures") or 0) - (1 if v.get("lastRunId") == run.get("runId") else 0))
-            return dict(v, consecutiveFailures=n, frozen=bool(v.get("frozen")) and bool(others))
-        store.update(STATE_TABLE, STATE_KEY, lift, default=PipelineState().to_dict())
+            done = list(v.get("baselineLiftedRuns") or [])
+            n = int(v.get("consecutiveFailures") or 0)
+            if run_id not in done:
+                n = max(0, n - (1 if v.get("lastRunId") == run_id else 0))
+                done = (done + [run_id])[-20:]
+            frozen, by = bool(v.get("frozen")), v.get("frozenBy") or ""
+            # Only the automatic hold is lifted: an operator's /staging freeze and other incidents' freezes stay.
+            if frozen and by == "baseline-hold" and not others:
+                frozen, by = False, ""
+                lifted["now"] = True
+            return dict(v, consecutiveFailures=n, frozen=frozen, frozenBy=by, baselineLiftedRuns=done)
+
+        state = store.update(STATE_TABLE, STATE_KEY, lift, default=PipelineState().to_dict())
         note = (f"{incident_id}: the failing change tests fail the same way at the LKG {lkg_sha[:12]} (pre-existing "
-                "on main or in the test environment). No staging PR is blamed"
-                + ("; staging stays frozen for other open incidents." if others else "; staging is unfrozen."))
-    elif not load_state(store).frozen:
-        store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, frozen=True), default=PipelineState().to_dict())
+                "on main or in the test environment). No staging PR is blamed; "
+                + ("staging is unfrozen." if lifted or not state.get("frozen") else
+                   "staging stays frozen (another incident or an operator freeze)."))
+    else:
+        frozen = {}
+
+        def freeze(v):
+            # Never over an operator's /staging unfreeze made after this incident opened.
+            if v.get("frozen") or (v.get("operatorUnfrozenAt") and opened and v["operatorUnfrozenAt"] >= opened):
+                return v
+            frozen["now"] = True
+            return dict(v, frozen=True, frozenBy="controller")
+
+        store.update(STATE_TABLE, STATE_KEY, freeze, default=PipelineState().to_dict())
         note = (f"{incident_id}: a failing change test passes at the LKG {lkg_sha[:12]}: a staging regression. "
-                "Staging is frozen; the culprit search and revert flow continue.")
+                + ("Staging is frozen; " if frozen else "")
+                + "the culprit search and revert flow continue.")
+    store.update("incidents", incident_id, lambda v: dict(v, baselineApplied=True))
     if note:
         print(note)
         try:

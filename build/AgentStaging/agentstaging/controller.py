@@ -62,6 +62,7 @@ def on_run_finished(state: PipelineState, run: ValidationRun, owners: dict):
     if run.result == RESULT_PASS:
         new.consecutiveFailures = 0
         new.frozen = False
+        new.frozenBy = ""
         ok, reasons = lkg.qualifies(run)
         if ok:
             new.lkgSha = run.sha
@@ -98,6 +99,7 @@ def on_run_finished(state: PipelineState, run: ValidationRun, owners: dict):
         if not new.frozen:
             if hold:
                 new.frozen = True
+                new.frozenBy = "baseline-hold" if run.baselinePending is True else "controller"
                 actions.append(dict(failure, type="freeze"))
             actions.append(dict(failure, type="culprit-search", lkgSha=run.lkgSha))
             actions.append(dict(failure, type="notify", stage="failure", to=[owner]))

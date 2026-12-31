@@ -76,7 +76,12 @@ date with the branch ("Update branch").
    - A change test the LKG has no evidence for holds intake (`failurePolicy.holdWhileBaselinePending`, default true)
      while the LKG probe runs. If it fails the same way at the LKG the incident is resolved and staging unfrozen; if
      the LKG passes it, it is a regression and the culprit search and revert flow continue. Such a run never stalls
-     staging on its own.
+     staging on its own, and once the LKG has shown a regression later runs with that failure take the usual ladder.
+   - Only a failure with the same signature counts as known; signatures keep HRESULTs and exception codes, and a
+     failure without a signature never matches. Known failures from a test job that did not finish (canceled or
+     abandoned) never pass a run: it is reported as an infrastructure failure.
+   - The automatic verdict only lifts its own hold and never refreezes over an operator's `/staging unfreeze`; an
+     operator's `/staging freeze` stays until `/staging unfreeze`.
 2. The suspects are ranked and probed; the culprit's `PR-Owner` and the pipeline owners are notified in the staging
    Teams channel. The LKG is probed first: a failing test that fails the same way there is pre-existing (on main or
    in the test environment) and blames no staging PR; when the LKG fails differently or does not run a test, the first PR in the window is not blamed either. A probe only reproduces a failure when the test fails with the

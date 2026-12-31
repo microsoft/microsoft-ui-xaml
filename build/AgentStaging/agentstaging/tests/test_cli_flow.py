@@ -789,6 +789,69 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual([(k["test"], k["arch"]) for k in self.store.get("lkg", tag).value["knownFailures"]],
                          [("T::img", "x64fre")])
 
+    def held_failure(self, run_id, failure, path):
+        head = commit(self.repo, path, f"Change (#{run_id}1)")
+        self.finish(self.plan(head)[0], run_id, x64={"failures": [failure]})
+        return next(k for k, v in self.store.list("incidents") if v.value["runId"] == str(run_id))
+
+    def test_a_second_different_change_test_failure_while_frozen_gets_its_own_search(self):
+        self.lkg_record()
+        self.held_failure(920, {"test": "T::a", "arch": "x64fre", "signature": "a"}, "src/a.cpp")
+        second = self.held_failure(921, {"test": "T::b", "arch": "x64fre", "signature": "b"}, "src/b.cpp")
+        queued = [c[1][2]["incidentId"] for c in self.ado.calls if c[0] == "queue_build"]
+        self.assertIn(second, queued)
+
+    def test_a_decided_regression_gets_the_revert_proposal_on_the_next_failure(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.lkg_record()
+        incident_id = self.held_failure(930, failure, "src/a.cpp")
+        self.probe_legs(incident_id, self.lkg, ran=("T::x",))
+        self.assertEqual(self.store.get("incidents", incident_id).value["baselineDecided"], "regression")
+        head = commit(self.repo, "src/b.cpp", "Change (#9312)")
+        self.finish(self.plan(head)[0], 931, x64={"failures": [failure]})
+        run = self.store.get("runs", "931").value
+        self.assertFalse(run["baselinePending"])
+        # The revert step ran: the incident waits for /approve-revert.
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "revert-pending")
+
+    def test_a_retry_finishes_a_verdict_whose_write_failed(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        self.lkg_record()
+        incident_id = self.held_failure(940, img, "src/a.cpp")
+        from agentstaging import incidents
+        real = incidents.transition
+        calls = {"n": 0}
+
+        def flaky(*args, **kwargs):
+            if args[2] == "resolved" and calls["n"] == 0:
+                calls["n"] += 1
+                raise RuntimeError("store unavailable")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(incidents, "transition", side_effect=flaky):
+            with self.assertRaises(RuntimeError):
+                self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+            self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+        self.assertEqual(self.store.get("incidents", incident_id).value["state"], "resolved")
+        state = self.state()
+        self.assertEqual((state.frozen, state.consecutiveFailures), (False, 0))
+
+    def test_an_operator_freeze_or_unfreeze_wins_over_the_automatic_verdict(self):
+        img = {"test": "T::img", "arch": "x64fre", "signature": "master"}
+        self.lkg_record()
+        incident_id = self.held_failure(950, img, "src/a.cpp")
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=True, frozenBy="operator"))  # /staging freeze
+        self.probe_legs(incident_id, self.lkg, [img], ran=("T::img",))
+        self.assertTrue(self.state().frozen)
+
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=False, frozenBy=""))
+        regression = self.held_failure(951, failure, "src/b.cpp")
+        self.store.update("state", "pipeline", lambda v: dict(v, frozen=False, frozenBy="",
+                                                             operatorUnfrozenAt="2099-01-01T00:00:00Z"))
+        self.probe_legs(regression, self.lkg, ran=("T::x",))
+        self.assertFalse(self.state().frozen)
+
     def test_a_reproduced_failure_counts_when_another_failing_test_did_not_run(self):
         crash = {"test": "T::x", "arch": "x64fre", "signature": "crash"}
         other = {"test": "T::y", "arch": "x64fre", "signature": "assert"}

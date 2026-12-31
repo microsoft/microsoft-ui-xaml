@@ -22,11 +22,12 @@ def change_tests_only(legs):
 
 
 def split(failures, known):
-    """(blocking, known_hits): failures the LKG does not have with the same signature, and those it has."""
-    known_keys = {key(k) for k in known or ()}
+    """(blocking, known_hits): failures the LKG does not have with the same signature, and those it has. A failure
+    without a signature never matches: it cannot show it fails the same way."""
+    known_keys = {key(k) for k in known or () if k.get("signature")}
     blocking, hits = [], []
     for failure in failures or ():
-        (hits if key(failure) in known_keys else blocking).append(failure)
+        (hits if failure.get("signature") and key(failure) in known_keys else blocking).append(failure)
     return blocking, hits
 
 
@@ -68,6 +69,10 @@ def apply(run, known):
         return run
     blocking, hits = split(run.failures, known)
     run.knownFailures = hits
+    if run.incompleteJobs and not blocking:
+        # Known failures from jobs that did not finish are not the full result: no pass, no LKG. Infra, not product.
+        run.infraReason = "test job(s) did not finish: " + "; ".join(run.incompleteJobs)
+        return run
     if blocking:
         run.failures, run.baselinePending = blocking, True
     else:

@@ -120,10 +120,6 @@ class ShouldRunTests(unittest.TestCase):
         self.assertFalse(controller.should_run(PipelineState(stalled=True), "h2", NOW, force=True)[0])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class BaselinePendingTests(unittest.TestCase):
     def pending(self, n):
         run = fail("test", n)
@@ -150,3 +146,6 @@ class BaselinePendingTests(unittest.TestCase):
         state, actions = controller.on_run_finished(state, self.pending(2), OWNERS)
         self.assertNotIn("revert", types(actions))
 
+
+if __name__ == "__main__":
+    unittest.main()

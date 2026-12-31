@@ -46,7 +46,8 @@ def classify_probe_by_arch(expected, summary):
         leg = legs.get(arch)
         failed = {x.get("signature") or "" for x in ((leg or {}).get("failures") or []) if x.get("test") == test}
         if failed:
-            outcome = FAIL if (not signature or signature in failed) else DIFFERENT
+            # Pre-existing needs the same failure: an empty signature proves nothing.
+            outcome = FAIL if (signature and signature in failed) else DIFFERENT
         else:
             outcome = PASS if leg is not None and test in ran else NOT_RUN
         out[f"{test}@{arch}"] = outcome
