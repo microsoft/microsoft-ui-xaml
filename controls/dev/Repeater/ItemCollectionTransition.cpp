@@ -71,9 +71,11 @@ winrt::ItemCollectionTransitionProgress ItemCollectionTransition::Start()
     return m_progress.safe_get();
 }
 
+#ifdef MUX_PRERELEASE
 namespace winrt::Microsoft::UI::Xaml::Controls
 {
     CppWinRTActivatableClassWithBasicFactory(ItemCollectionTransition)
 }
 
 #include "ItemCollectionTransition.g.cpp"
+#endif
