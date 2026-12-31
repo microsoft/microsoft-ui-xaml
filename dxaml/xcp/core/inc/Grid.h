@@ -146,7 +146,9 @@ private:
 
     void SetFinalSize(
         _In_ CDefinitionCollectionBase* definitions,
-        XFLOAT finalSize);
+        XFLOAT finalSize,
+        XFLOAT startOffset,
+        XFLOAT spacing);
 
     void ResolveStar(
         _In_ CDefinitionCollectionBase* definitions,
@@ -186,10 +188,6 @@ private:
 
     DirectUI::BackgroundSizing GetBackgroundSizing() const final;
 
-    float GetRowSpacing() const;
-
-    float GetColumnSpacing() const;
-
 protected:
     CGrid(_In_ CCoreServices *pCore)
         : CPanel(pCore)
@@ -201,6 +199,8 @@ protected:
     _Check_return_ HRESULT ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZEF& newFinalSize) override;
 
     _Check_return_ HRESULT OnPropertyChanged(_In_ const PropertyChangedParams& args) final;
+
+    _Check_return_ HRESULT GenerateContentBounds(_Out_ XRECTF_RB* pBounds) override;
 
 public:
     ~CGrid() override;
@@ -216,6 +216,13 @@ public:
     {
         SetGridFlags(GridFlags::DefinitionsChanged);
     }
+
+    bool GetShowGridLines() const;
+    float GetRowSpacing() const;
+    float GetColumnSpacing() const;
+
+    CRowDefinitionCollection* GetEffectiveRowsNoRef() const { return m_pRows; }
+    CColumnDefinitionCollection* GetEffectiveColumnsNoRef() const { return m_pColumns; }
 
 public:
     CRowDefinitionCollection* m_pRowDefinitions = nullptr;          // User specified rows.

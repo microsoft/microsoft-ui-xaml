@@ -31,6 +31,12 @@ HRESULT DirectUI::ColumnDefinition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinition*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::DependencyObject::QueryInterfaceImpl(iid, ppObject));
@@ -62,6 +68,10 @@ IFACEMETHODIMP DirectUI::ColumnDefinition::put_MinWidth(DOUBLE value)
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MinWidth, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ColumnDefinition::get_Offset(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_Offset, pValue));
 }
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_Width(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
@@ -108,6 +118,7 @@ IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_MinWidthProperty(_Out_ ABI
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MinWidth, ppValue));
 }
+
 
 
 // Attached properties.

@@ -1299,9 +1299,11 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
 
         // Given an effective final size, compute the offsets and sizes of each
         // row and column, including the redistribution of Star sizes based on
-        // the new width and height.
-        SetFinalSize(m_pRows, innerRect.Height - combinedRowSpacing);
-        SetFinalSize(m_pColumns, innerRect.Width - combinedColumnSpacing);
+        // the new width and height. Raw m_finalOffset accumulation is preserved
+        // identically for ArrangeOverride; Grid-relative public offsets are
+        // computed separately to avoid float-rounding drift at fractional scales.
+        SetFinalSize(m_pRows, innerRect.Height - combinedRowSpacing, innerRect.Y, rowSpacing);
+        SetFinalSize(m_pColumns, innerRect.Width - combinedColumnSpacing, innerRect.X, columnSpacing);
 
         auto children = GetUnsortedChildren();
         UINT32 count = children.GetCount();
@@ -1326,6 +1328,11 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
         }
     }
 
+    if (GetShowGridLines())
+    {
+        CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
+    }
+
     newFinalSize = finalSize;
 
     return S_OK;
@@ -1342,7 +1349,9 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
 //------------------------------------------------------------------------
 void CGrid::SetFinalSize(
     _In_ CDefinitionCollectionBase* definitions,
-    XFLOAT finalSize
+    XFLOAT finalSize,
+    XFLOAT startOffset,
+    XFLOAT spacing
     )
 {
     XFLOAT allPreferredArrangeSize = 0;
@@ -1445,11 +1454,14 @@ void CGrid::SetFinalSize(
     //Process definitions in original order to calculate offsets
     currDefinition = static_cast<CDefinitionBase*>(definitions->GetItemImpl(0));
     currDefinition->SetFinalOffset(0.0f);
+    currDefinition->SetPublicFinalOffset(startOffset);
 
     for(XUINT32 i=0; i<definitions->GetCount()-1; i++)
     {
         nextDefinition = static_cast<CDefinitionBase*>(definitions->GetItemImpl(i+1));
-        nextDefinition->SetFinalOffset(currDefinition->GetFinalOffset() + currDefinition->GetMeasureArrangeSize());
+        const float rawOffset = currDefinition->GetFinalOffset() + currDefinition->GetMeasureArrangeSize();
+        nextDefinition->SetFinalOffset(rawOffset);
+        nextDefinition->SetPublicFinalOffset(rawOffset + startOffset + (spacing * (i + 1)));
         currDefinition = nextDefinition;
         nextDefinition = nullptr;
     }
@@ -1640,10 +1652,40 @@ _Check_return_ HRESULT CGrid::OnPropertyChanged(_In_ const PropertyChangedParams
            InvalidateDefinitions();
            break;
         }
+        case KnownPropertyIndex::Grid_ShowGridLines:
+        {
+            CUIElement::NWSetContentAndBoundsDirty(this, DirtyFlags::Render | DirtyFlags::Bounds);
+            break;
+        }
         default:
             break;
     }
     RRETURN(S_OK);
+}
+
+_Check_return_ HRESULT CGrid::GenerateContentBounds(_Out_ XRECTF_RB* pBounds)
+{
+    if (GetShowGridLines())
+    {
+        IFC_RETURN(GenerateContentBoundsImpl(pBounds));
+    }
+    else
+    {
+        IFC_RETURN(CPanel::GenerateContentBounds(pBounds));
+    }
+    return S_OK;
+}
+
+bool CGrid::GetShowGridLines() const
+{
+    if (IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_ShowGridLines))
+    {
+        return false;
+    }
+
+    CValue result;
+    IFCFAILFAST(GetValueByIndex(KnownPropertyIndex::Grid_ShowGridLines, &result));
+    return result.AsBool();
 }
 
 xref_ptr<CBrush> CGrid::GetBorderBrush() const

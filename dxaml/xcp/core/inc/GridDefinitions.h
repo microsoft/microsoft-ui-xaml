@@ -74,6 +74,16 @@ public:
         m_finalOffset = value;
     }
 
+    float GetPublicFinalOffset() const
+    {
+        return m_publicFinalOffset;
+    }
+
+    void SetPublicFinalOffset(float value)
+    {
+        m_publicFinalOffset = value;
+    }
+
     DirectUI::GridUnitType GetEffectiveUnitType() const
     {
         return m_effectiveUnitType;
@@ -105,9 +115,17 @@ public:
         _In_opt_ IInspectable* pValueOuter,
         _Out_ CValue *pResult);
 
+    _Check_return_ static HRESULT Offset(
+        _In_ CDependencyObject *pObject,
+        _In_ XUINT32 cArgs,
+        _In_reads_(cArgs) CValue *pArgs,
+        _In_opt_ IInspectable* pValueOuter,
+        _Out_ CValue *pResult);
+
 private:
 
     float GetActualSize() const;
+    float GetOffset() const;
 
 public:
     // Backing fields for public properties.
@@ -120,6 +138,7 @@ private:
     float m_measureArrangeSize                  = 0.0f;
     float m_sizeCache                           = 0.0f;
     float m_finalOffset                         = 0.0f;
+    float m_publicFinalOffset                   = 0.0f;
     DirectUI::GridUnitType m_effectiveUnitType  = DirectUI::GridUnitType::Auto;
 };
 
