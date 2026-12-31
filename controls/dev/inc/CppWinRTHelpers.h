@@ -374,6 +374,11 @@ struct PropertyChanged_revoker
     {
         return static_cast<bool>(m_object);
     }
+
+    winrt::DependencyObject source() const noexcept
+    {
+        return m_object.get();
+    }
 private:
     void move_from(PropertyChanged_revoker& other)
     {
