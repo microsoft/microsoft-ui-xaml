@@ -18,10 +18,13 @@ ItemTemplateWrapper::ItemTemplateWrapper(winrt::DataTemplateSelector const& data
 
 void ItemTemplateWrapper::EnableTracking(const ITrackerHandleManager* owner)
 {
-    if (owner && m_dataTemplate)
+    if (owner)
     {
+        // Release the raw refs; the tracker_refs now own them
         m_trackedDataTemplate.emplace(owner, m_dataTemplate);
-        m_dataTemplate = nullptr;  // Release the raw ref; tracker_ref now owns it
+        m_dataTemplate = nullptr;
+        m_trackedDataTemplateSelector.emplace(owner, m_dataTemplateSelector);
+        m_dataTemplateSelector = nullptr;
         m_isTracking = true;
     }
 }
@@ -29,6 +32,11 @@ void ItemTemplateWrapper::EnableTracking(const ITrackerHandleManager* owner)
 winrt::DataTemplate ItemTemplateWrapper::GetDataTemplate() const
 {
     return m_isTracking ? m_trackedDataTemplate->get() : m_dataTemplate;
+}
+
+winrt::DataTemplateSelector ItemTemplateWrapper::GetDataTemplateSelector() const
+{
+    return m_isTracking ? m_trackedDataTemplateSelector->get() : m_dataTemplateSelector;
 }
 
 winrt::DataTemplate ItemTemplateWrapper::Template()
@@ -50,12 +58,19 @@ void ItemTemplateWrapper::Template(winrt::DataTemplate const& value)
 
 winrt::DataTemplateSelector ItemTemplateWrapper::TemplateSelector()
 {
-    return m_dataTemplateSelector;
+    return GetDataTemplateSelector();
 }
 
 void ItemTemplateWrapper::TemplateSelector(winrt::DataTemplateSelector const& value)
 {
-    m_dataTemplateSelector = value;
+    if (m_isTracking)
+    {
+        m_trackedDataTemplateSelector->set(value);
+    }
+    else
+    {
+        m_dataTemplateSelector = value;
+    }
 }
 
 #pragma region IElementFactory
@@ -63,14 +78,15 @@ void ItemTemplateWrapper::TemplateSelector(winrt::DataTemplateSelector const& va
 winrt::UIElement ItemTemplateWrapper::GetElement(winrt::ElementFactoryGetArgs const& args)
 {
     auto dataTemplate = GetDataTemplate();
-    auto selectedTemplate = dataTemplate ? dataTemplate : m_dataTemplateSelector.SelectTemplate(args.Data());
+    auto dataTemplateSelector = GetDataTemplateSelector();
+    auto selectedTemplate = dataTemplate ? dataTemplate : dataTemplateSelector.SelectTemplate(args.Data());
     // Check if selected template we got is valid
     if (selectedTemplate == nullptr)
     {
         // Null template, use other SelectTemplate method
         try
         {
-            selectedTemplate = m_dataTemplateSelector.SelectTemplate(args.Data(), nullptr);
+            selectedTemplate = dataTemplateSelector.SelectTemplate(args.Data(), nullptr);
         }
         catch (winrt::hresult_error e)
         {

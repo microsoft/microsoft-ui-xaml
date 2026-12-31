@@ -37,5 +37,4 @@ public:
 private:
     tracker_ref<winrt::RecyclePool> m_recyclePool{ this };
     tracker_ref<winrt::IMap<winrt::hstring, winrt::DataTemplate>> m_templates{ this };
-    tracker_ref<winrt::SelectTemplateEventArgs> m_args{ this };
 };
