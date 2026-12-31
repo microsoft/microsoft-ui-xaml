@@ -650,6 +650,14 @@ def _record_validation_run(store, run, state, owners, now):
         actions = [dict(a, incident=incident.id) for a in actions
                    if not (a["type"] == "create-ado-task"
                            or (a["type"] == "notify" and a.get("stage") in ("failure", "infra", "stalled")))]
+        if incident.runId == run.runId and len(incident.history) == 1 \
+                and not any(a["type"] == "culprit-search" for a in actions) \
+                and any(a["type"] == "revert" for a in actions):
+            # A new failure while frozen (a different cluster from the open incident) has no culprit to revert yet:
+            # search for its own culprit instead of asking to approve a revert of an incident that has none.
+            actions = [a for a in actions if a["type"] != "revert" and a.get("stage") != "revert"]
+            actions.append({"type": "culprit-search", "runId": run.runId, "sha": run.sha, "lkgSha": run.lkgSha,
+                            "incident": incident.id, "failureType": run.failureType})
         notes = notify.incident_notifications(incident, run, owners, config.load_area_tests(),
                                               area_owners=config.load_area_owners(), stalled=new_state.stalled, now=now)
         for note in notes:
@@ -1427,7 +1435,12 @@ def cmd_probe_plan(args):
     results = store.get("probes", args.incident)
     results = results.value if results else {}
     by_pr = {c.pr: c for c in commits}
+    lkg_sha = (run.value.get("lkgSha") if run else "") or ""
+    per_test = _probe_tests(store, args.incident)
+    known = culprit.pre_existing(per_test.get(lkg_sha))
     failing = sorted({f["test"] for f in (run.value.get("failures", []) if run else [])})
+    # Tests already shown to fail the same way at the LKG are not probed again; the rest still are.
+    failing = [t for t in failing if t not in known] or failing
     archs = sorted({f.get("arch") for f in (run.value.get("failures", []) if run else []) if f.get("arch")}) \
         or ["x64fre"]
     first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
@@ -1455,7 +1468,9 @@ def cmd_probe_plan(args):
     # LKG is the implicit passing parent of the first window commit. The top suspect's later commits (newest first)
     # come next: confirmation also needs them, since a later pass would move the latest pass -> fail transition.
     index = {c.sha: i for i, c in enumerate(commits)}
-    targets = []
+    # The LKG first: when it fails the same way, the failure is pre-existing (main or the environment) and no staging
+    # PR is blamed; the window's bisect otherwise assumes it passes.
+    targets = [lkg_sha] if lkg_sha and lkg_sha not in per_test else []
     for rank, n in enumerate(first[:3]):
         i = index[by_pr[n].sha]
         shas = [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else [])
@@ -1467,6 +1482,7 @@ def cmd_probe_plan(args):
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
+            "lkgSha": lkg_sha, "preExisting": sorted(known),
             "probes": [{"sha": sha, "tests": sorted({taef_test_name(t) for t in failing}), "archs": archs,
                         "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
                        for sha in targets]}
@@ -1483,16 +1499,38 @@ def cmd_probe_record(args):
     store = _store(args)
     now = now_utc()
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
-    if args.result == "pass":
-        run = store.get("runs", incident.runId)
-        missing = _tests_not_run(run.value if run else None, args.tests_run)
-        if missing:
-            # A pass only counts when every failing test ran in the host it failed in: a selector that matched
-            # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
-            print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
-                  f"{', '.join(missing)} in the host that failed; nothing recorded")
+    run = store.get("runs", incident.runId)
+    expected = [f for f in ((run.value.get("failures") if run else None) or []) if f.get("test")]
+    lkg_sha = (run.value.get("lkgSha") if run else "") or ""
+    summary = None
+    if args.tests_run:
+        try:
+            summary = _read_json(args.tests_run)
+        except (OSError, ValueError):
+            summary = None
+    if args.result in ("pass", "fail") and expected and isinstance(summary, dict) and "legs" in summary:
+        # Per test: the same failure (signature) as the run, a different failure, or a pass.
+        outcomes = culprit.classify_probe(expected, summary)
+        known = culprit.pre_existing(outcomes if args.sha == lkg_sha else _probe_tests(store, args.incident).get(lkg_sha))
+        missing = sorted(t for t, o in outcomes.items() if o == culprit.NOT_RUN and t not in known)
+        if args.sha != lkg_sha and missing:
+            # A pass only counts when every failing test ran in the host it failed in.
+            print(f"##vso[task.logissue type=error]the probe of {args.sha} did not run {', '.join(missing)} in the "
+                  "host that failed; nothing recorded")
             return 1
-    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+        store.update("probe-tests", args.incident, lambda v: dict(v, **{args.sha: outcomes}), default={})
+        _reaggregate_probes(store, args.incident, lkg_sha)
+    else:
+        if args.result == "pass":
+            missing = _tests_not_run(run.value if run else None, args.tests_run)
+            if missing:
+                # A pass only counts when every failing test ran in the host it failed in: a selector that matched
+                # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
+                print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
+                      f"{', '.join(missing)} in the host that failed; nothing recorded")
+                return 1
+        if args.sha != lkg_sha:
+            store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     outcome = {}
 
     def decide(value):
@@ -1507,6 +1545,16 @@ def cmd_probe_record(args):
         # The window of the run the incident tracks now: a newer failing run may have attached since it was read.
         run = store.get("runs", value.get("runId"))
         commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+        failing = {f["test"] for f in ((run.value.get("failures") if run else None) or []) if f.get("test")}
+        base = (run.value.get("lkgSha") if run else "") or ""
+        known = culprit.pre_existing(_probe_tests(store, args.incident).get(base))
+        if failing and failing <= known:
+            verdict = {"status": "pre-existing", "culprits": [], "preExisting": sorted(known), "lkgSha": base}
+            outcome.update(next=None, verdict=verdict)
+            return incidents.apply_verdict(
+                value, INCIDENT_UNCONFIRMED, [], "probe",
+                f"every failing test fails the same way at the LKG {base[:12]}: pre-existing on main or in the test "
+                "environment, not caused by a staging PR; quarantine or fix the tests, then unfreeze", now)
         next_sha = culprit.next_bisect(commits, results)
         # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
@@ -1533,6 +1581,29 @@ def cmd_probe_record(args):
               "queue WinUI-Staging-Culprit again to probe it")
     print(json.dumps(outcome["verdict"], indent=2))
     return 0
+
+
+def _probe_tests(store, incident_id):
+    """{sha: {test: outcome}} recorded by probe-record for an incident."""
+    stored = store.get("probe-tests", incident_id)
+    return dict(stored.value) if stored else {}
+
+
+def _reaggregate_probes(store, incident_id, lkg_sha):
+    """Rewrite every probed commit's result from its per-test outcomes without the pre-existing tests (those failing
+    the same way at the LKG), which may have changed with this result. Results recorded without per-test outcomes
+    (unbuildable) are kept."""
+    from . import culprit
+
+    per_test = _probe_tests(store, incident_id)
+    known = culprit.pre_existing(per_test.get(lkg_sha))
+    fresh = {sha: culprit.aggregate(o, known) for sha, o in per_test.items() if sha != lkg_sha}
+
+    def merge(value):
+        kept = {k: v for k, v in value.items() if k not in per_test}
+        return dict(kept, **{k: v for k, v in fresh.items() if v is not None})
+
+    store.update("probes", incident_id, merge, default={})
 
 
 def cmd_review_decide(args):

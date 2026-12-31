@@ -1,15 +1,58 @@
 """Culprit search over a staging window (WI-44, spec §6 step 3).
 
 `window` is the list of staging commits after the LKG (exclusive) up to head, oldest first.
-The LKG is assumed to pass and is the implicit parent of `window[0]`. Probe results map
-sha -> "pass" | "fail" | "unbuildable".
+The LKG is the implicit parent of `window[0]`; it is probed too, and a failing test that fails the same way at
+the LKG is pre-existing (main or the environment), never a staging PR's. Probe results map
+sha -> "pass" | "fail" | "different-failure" | "unbuildable", derived per test by `classify_probe` and `aggregate`.
 """
 
 from .models import StagingCommit
 
 PASS = "pass"
 FAIL = "fail"
+DIFFERENT = "different-failure"
 UNBUILDABLE = "unbuildable"
+NOT_RUN = "not-run"
+
+
+def classify_probe(expected, summary):
+    """{test: outcome} for the incident's failing tests (`expected`: [{test, signature}]) from a probe's summary.json:
+    `fail` when it fails with the same signature, `different-failure` when it fails otherwise, `pass` when it ran
+    (`changeTestsRun`) without failing, `not-run` otherwise."""
+    summary = summary or {}
+    failed = {}
+    for leg in (summary.get("legs") or {}).values():
+        for f in (leg or {}).get("failures") or []:
+            failed.setdefault(f.get("test"), set()).add(f.get("signature") or "")
+    ran = set(summary.get("changeTestsRun") or [])
+    out = {}
+    for f in expected or []:
+        test, signature = f["test"], f.get("signature") or ""
+        if test in failed:
+            out[test] = FAIL if (not signature or signature in failed[test]) else DIFFERENT
+        else:
+            out[test] = PASS if test in ran else NOT_RUN
+    return out
+
+
+def pre_existing(lkg_outcomes):
+    """Failing tests that fail the same way at the LKG: not caused by any commit in the window."""
+    return {t for t, o in (lkg_outcomes or {}).items() if o == FAIL}
+
+
+def aggregate(outcomes, ignore=()):
+    """One commit's result from its per-test outcomes, without the `ignore`d (pre-existing) tests: `fail` when any
+    test fails as in the run, else `different-failure` when any fails otherwise, `pass` when all ran and passed, and
+    None when a test did not run (no result: a pass must have run every test)."""
+    left = {t: o for t, o in (outcomes or {}).items() if t not in set(ignore)}
+    if not left:
+        return None
+    values = set(left.values())
+    if FAIL in values:
+        return FAIL
+    if DIFFERENT in values:
+        return DIFFERENT
+    return PASS if values == {PASS} else None
 
 
 def _commits(window):
@@ -79,6 +122,8 @@ def confirm(results, window):
                "earlierFailures": earlier}
     if bad is None:
         return outcome
+    # A commit failing for another reason neither passes nor reproduces the run: a human looks at it.
+    outcome["differentFailures"] = [c.pr for c in commits[good + 1:bad] if results.get(c.sha) == DIFFERENT]
     parent_passes = bad == 0 or results.get(commits[bad - 1].sha) == PASS
     if parent_passes and not unprobed_after(commits, results, bad) and commits[bad].kind == "sync":
         # A sync merge is not revertible: the revert keeps main's ancestry, so the next sync would not bring the

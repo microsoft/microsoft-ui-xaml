@@ -540,8 +540,10 @@ class ValidationFlowTests(unittest.TestCase):
         out = Path(self.tmp.name) / "probe.json"
         code, _ = self.cli("probe-plan", "--incident", incident_id, "--ranked", str(ranked), "--out", str(out))
         self.assertEqual(code, 0)
-        # The top suspect #722, its parent #721, then #723 (after the suspect; the failing head needs no probe).
-        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]], [second, first, third])
+        # The LKG first, then the top suspect #722, its parent #721, then #723 (after the suspect; the failing head
+        # needs no probe).
+        self.assertEqual([p["sha"] for p in json.loads(out.read_text())["probes"]],
+                         [self.lkg, second, first, third])
 
     def test_probe_record_confirms_while_a_revert_is_pending_and_reevaluates(self):
         first = commit(self.repo, "src/a.cpp", "Change (#731)")
@@ -654,6 +656,62 @@ class ValidationFlowTests(unittest.TestCase):
         code, _ = self.probe_record(incident_id, parent, "pass", ran=("M.Tests.B", "WPF.N::Tests::A"))
         self.assertEqual(code, 0)
         self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [762])
+
+    def probe_legs(self, incident_id, sha, failures=(), ran=("T::x", "T::y")):
+        summary = Path(self.tmp.name) / f"legs-{sha[:7]}.json"
+        summary.write_text(json.dumps({"legs": {"x64fre": {"failures": list(failures)}}, "changeTestsRun": list(ran)}))
+        return self.cli("probe-record", "--incident", incident_id, "--sha", sha,
+                        "--result", "fail" if failures else "pass", "--tests-run", str(summary))
+
+    def failing_incident(self, run_id, failures):
+        parent = commit(self.repo, f"src/{run_id}a.cpp", f"Change (#{run_id}1)")
+        head = commit(self.repo, f"src/{run_id}b.cpp", f"Change (#{run_id}2)")
+        self.finish(self.plan(head)[0], run_id, x64={"bvt": "fail", "failures": failures})
+        return self.store.list("incidents")[0][0], parent, head
+
+    def test_a_failure_the_lkg_already_has_is_pre_existing_and_blames_no_pr(self):
+        same = {"test": "T::x", "arch": "x64fre", "signature": "img"}
+        incident_id, parent, _ = self.failing_incident(800, [same])
+        self.assertEqual(self.probe_legs(incident_id, parent, [same])[0], 0)
+        self.assertEqual(self.probe_legs(incident_id, self.lkg, [same])[0], 0)
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+        self.assertIn("fails the same way at the LKG", value["history"][-1]["reason"])
+        self.assertEqual(self.store.get("probes", incident_id).value, {})
+
+    def test_only_the_tests_the_lkg_passes_are_bisected(self):
+        old = {"test": "T::x", "arch": "x64fre", "signature": "img"}
+        new = {"test": "T::y", "arch": "x64fre", "signature": "crash"}
+        incident_id, parent, _ = self.failing_incident(810, [old, new])
+        self.probe_legs(incident_id, self.lkg, [old])
+        out = Path(self.tmp.name) / "probe-810.json"
+        self.cli("probe-plan", "--incident", incident_id, "--out", str(out))
+        plan = json.loads(out.read_text())
+        self.assertEqual((plan["preExisting"], plan["probes"][0]["tests"]), (["T::x"], ["T::y"]))
+        # The parent still fails T::x (pre-existing) but passes T::y: the head's PR is the culprit.
+        self.assertEqual(self.probe_legs(incident_id, parent, [old])[0], 0)
+        self.assertEqual(self.store.get("incidents", incident_id).value["culprits"], [8102])
+
+    def test_a_probe_failing_for_another_reason_is_not_a_reproduction(self):
+        failure = {"test": "T::x", "arch": "x64fre", "signature": "assert"}
+        incident_id, parent, _ = self.failing_incident(820, [failure])
+        self.probe_legs(incident_id, self.lkg)
+        self.probe_legs(incident_id, parent, [dict(failure, signature="timeout")])
+        self.assertEqual(self.store.get("probes", incident_id).value, {parent: "different-failure"})
+        value = self.store.get("incidents", incident_id).value
+        self.assertEqual((value["state"], value["culprits"]), ("unconfirmed", []))
+
+    def test_a_new_failure_while_frozen_gets_its_own_culprit_search(self):
+        head = commit(self.repo, "src/a.cpp", "Change (#831)")
+        self.finish(self.plan(head)[0], 830, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        head = commit(self.repo, "src/b.cpp", "Change (#832)")
+        self.finish(self.plan(head)[0], 831, x64={"bvt": "fail", "failures": [{"test": "T::other", "arch": "x64fre"}]})
+        incidents = sorted(k for k, _ in self.store.list("incidents"))
+        self.assertEqual(len(incidents), 2)
+        queued = [c[1][2]["incidentId"] for c in self.ado.calls if c[0] == "queue_build"]
+        self.assertEqual(sorted(queued), incidents)
+        run = self.store.get("runs", "831").value
+        self.assertNotIn("revert", [a["type"] for a in run.get("pendingActions", [])])
 
     def test_probe_record_decides_on_the_window_of_the_run_the_incident_tracks_now(self):
         parent = commit(self.repo, "src/a.cpp", "Change (#771)")
