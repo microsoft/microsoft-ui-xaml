@@ -1498,6 +1498,7 @@ _Check_return_ HRESULT CConnectedAnimation::ClearElementInfo(_In_ ConnectedAnima
 
     info.element = nullptr;
     info.visual = nullptr;
+    info.surfaceBrush.Reset();
     return S_OK;
 }
 
