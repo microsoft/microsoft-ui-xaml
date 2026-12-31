@@ -34,7 +34,7 @@ public:
 
 private:
     void UpdateExpandDirection(bool useTransitions);
-    void UpdateExpandState(bool useTransitions);
+    void UpdateExpandState(bool useTransitions, bool raiseAutomationEvent = true);
     void OnContentSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args);
 
     winrt::Border::SizeChanged_revoker m_expanderContentSizeChangedRevoker{};
