@@ -884,6 +884,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             TreeViewKeyboardReorderTest(isContentMode:true);
         }
 
+        private void TreeViewMultiSelectKeyboardReorderKeepsSelection(bool isContentMode = false)
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                SetContentMode(isContentMode);
+
+                ClickButton("ToggleSelectionMode");
+
+                UIObject ItemRoot = LabelFirstItem();
+                InputHelper.Tap(ItemRoot);
+
+                ClickButton("DisableClickToExpand");
+                ClickButton("LabelItems");
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult());
+
+                // Check Root.0 and Root.1: Root is partially selected and Root.2 is its only unchecked child.
+                InputHelper.Tap(ItemRoot);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Space);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Space);
+
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0, Root.1", ReadResult());
+
+                // Move Root.2 above Root.1.
+                InputHelper.Tap(ItemRoot);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Down);
+                KeyboardHelper.PressKey(Key.Up, ModifierKey.Alt | ModifierKey.Shift);
+
+                ClickButton("GetChildrenOrder");
+                Verify.AreEqual("Root | Root.0 | Root.2 | Root.1", ReadResult());
+
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0, Root.1", ReadResult());
+            }
+        }
+
+        // Scenario (#9093 review): Node mode, multi-select: expand Root, check Root.0 and Root.1 with Space, then
+        //   Alt+Shift+Up on the unchecked Root.2.
+        // Expected: GetChildrenOrder is "Root | Root.0 | Root.2 | Root.1" and GetSelected is still "Root.0, Root.1".
+        // Failure means: TreeViewItem::ReorderItems no longer updates Root once, after the whole move (TreeViewChildrenEditScope),
+        //   so Root was fully selected while Root.2 was out and Root.2 inherited that selection when reinserted.
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewMultiSelectKeyboardReorderKeepsSelection_NodeMode()
+        {
+            TreeViewMultiSelectKeyboardReorderKeepsSelection();
+        }
+
+        // Scenario (#9093 review): Content mode (SetContentMode), multi-select: expand Root, check Root.0 and Root.1 with
+        //   Space, then Alt+Shift+Up on the unchecked Root.2.
+        // Expected: GetChildrenOrder is "Root | Root.0 | Root.2 | Root.1" and GetSelected is still "Root.0, Root.1".
+        // Failure means: TreeViewItem::ReorderItems no longer updates Root once, after the whole move (TreeViewChildrenEditScope),
+        //   so Root was fully selected while Root.2 was out and Root.2 inherited that selection when reinserted.
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewMultiSelectKeyboardReorderKeepsSelection_ContentMode()
+        {
+            TreeViewMultiSelectKeyboardReorderKeepsSelection(isContentMode: true);
+        }
+
         private void TreeViewDragAndDropOnNode(bool isContentMode = false)
         {
             if (IsPhoneDevice())

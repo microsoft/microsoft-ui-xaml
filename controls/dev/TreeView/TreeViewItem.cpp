@@ -576,8 +576,12 @@ void TreeViewItem::ReorderItems(const winrt::ListView& listControl, const winrt:
 
     const auto parentNode = targetNode.Parent();
     const auto children = winrt::get_self<TreeViewNodeVector>(parentNode.Children());
-    children->RemoveAt(childIndex);
-    children->InsertAt(childIndex + positionModifier, targetNode);
+    {
+        TreeViewChildrenEditScope editScope;
+        children->RemoveAt(childIndex);
+        children->InsertAt(childIndex + positionModifier, targetNode);
+        editScope.Complete();
+    }
     listControl.UpdateLayout();
 
     const auto treeView = AncestorTreeView();
