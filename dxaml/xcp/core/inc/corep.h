@@ -2327,7 +2327,7 @@ private:
 
 public:
     void TrackActualTheme(_In_ CDependencyObject* element);
-    void UntrackActualTheme(_In_ CDependencyObject* element);
+    void UntrackActualTheme(_In_ CDependencyObject* element, bool removeAll = false);
     void QueueActualThemeChange(_In_ CDependencyObject* element);
     _Check_return_ HRESULT FlushActualThemeChanges(bool globalChange = false);
 
@@ -2353,6 +2353,7 @@ private:
     {
         xref::weakref_ptr<CDependencyObject> element;
         Theming::Theme lastTheme;
+        unsigned int subscriptions;
     };
     std::map<CDependencyObject*, ActualThemeListener> m_actualThemeListeners;
     std::vector<xref::weakref_ptr<CDependencyObject>> m_pendingActualThemeChanges;

@@ -615,9 +615,9 @@ DependencyObject::DisconnectFrameworkPeerCore()
         // takes the GC lock.
         UnpegNoRef( /*suppressClearReferenceTrackerPeg*/ true);
 
-        if (m_pNotificationVector)
+        if (m_pNotificationVector || m_pDPChangedEventSource)
         {
-            pDO->GetContext()->UntrackActualTheme(pDO);
+            pDO->GetContext()->UntrackActualTheme(pDO, true /* removeAll */);
         }
         pDO->DisconnectManagedPeer();
         ReleaseInterface(pDO);
@@ -732,9 +732,9 @@ DependencyObject::BeginShutdown()
         // Disconnect from the core object, so that it won't think it has a peer that needs
         // to be updated during tree teardown.
 
-        if (m_pNotificationVector)
+        if (m_pNotificationVector || m_pDPChangedEventSource)
         {
-            cDO->GetContext()->UntrackActualTheme(cDO.get());
+            cDO->GetContext()->UntrackActualTheme(cDO.get(), true /* removeAll */);
         }
         cDO->DisconnectManagedPeer();
     }
@@ -3053,6 +3053,30 @@ DependencyObject::SetPeerReferenceToPropertyCallback(
 
 Cleanup:
     return hr;
+}
+
+// DPChanged is shared by all properties. Only subscribe to theme walks when
+// the binding actually reads ActualTheme.
+void DependencyObject::TrackActualThemeBinding(_In_ const CDependencyProperty* property)
+{
+    if (property->GetIndex() == KnownPropertyIndex::FrameworkElement_ActualTheme)
+    {
+        if (auto element = GetHandle())
+        {
+            element->GetContext()->TrackActualTheme(element);
+        }
+    }
+}
+
+void DependencyObject::UntrackActualThemeBinding(_In_ const CDependencyProperty* property)
+{
+    if (property->GetIndex() == KnownPropertyIndex::FrameworkElement_ActualTheme)
+    {
+        if (auto element = GetHandle())
+        {
+            element->GetContext()->UntrackActualTheme(element);
+        }
+    }
 }
 
 _Check_return_ HRESULT

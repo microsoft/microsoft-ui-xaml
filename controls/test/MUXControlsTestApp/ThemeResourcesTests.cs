@@ -37,6 +37,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public static void Setup(TestContext context) { }
 
         [TestMethod]
+        public void VerifyActualThemeTemplateBinding()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var control = new Button { RequestedTheme = ElementTheme.Light };
+                control.Template = (ControlTemplate)XamlReader.Load(
+                    "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
+                    "<Border RequestedTheme='{TemplateBinding ActualTheme}' />" +
+                    "</ControlTemplate>");
+                control.ApplyTemplate();
+                var target = (Border)VisualTreeHelper.GetChild(control, 0);
+                Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                control.RequestedTheme = ElementTheme.Dark;
+                Verify.AreEqual(ElementTheme.Dark, target.RequestedTheme);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyActualThemeBindingWithoutPropertyCallback()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new Grid { RequestedTheme = ElementTheme.Light };
+                var first = new Border();
+                var second = new Border();
+                foreach (var target in new[] { first, second })
+                {
+                    target.SetBinding(FrameworkElement.RequestedThemeProperty, new Microsoft.UI.Xaml.Data.Binding
+                    {
+                        Source = source,
+                        Path = new PropertyPath(nameof(FrameworkElement.ActualTheme)),
+                        Mode = Microsoft.UI.Xaml.Data.BindingMode.OneWay
+                    });
+                    Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                }
+
+                source.RequestedTheme = ElementTheme.Dark;
+                Verify.AreEqual(ElementTheme.Dark, first.RequestedTheme);
+                Verify.AreEqual(ElementTheme.Dark, second.RequestedTheme);
+
+                first.ClearValue(FrameworkElement.RequestedThemeProperty);
+                var token = source.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) => { });
+                source.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token);
+                source.RequestedTheme = ElementTheme.Light;
+                Verify.AreEqual(ElementTheme.Default, first.RequestedTheme);
+                Verify.AreEqual(ElementTheme.Light, second.RequestedTheme);
+            });
+        }
+
+        [TestMethod]
         public void VerifyActualThemeCallbackAfterSubtreeEnter()
         {
             try

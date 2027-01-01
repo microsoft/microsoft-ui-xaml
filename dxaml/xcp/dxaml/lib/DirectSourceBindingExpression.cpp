@@ -73,6 +73,7 @@ _Check_return_ HRESULT DirectSourceBindingExpression::OnAttach(
         ctl::ComPtr<IDPChangedEventSource> spEventSource;
         IFC_RETURN(spSource->GetDPChangedEventSource(&spEventSource));
         IFC_RETURN(spEventSource->AddHandler(this));
+        spSource->TrackActualThemeBinding(m_pSourceProperty);
         m_bRegisteredForSourceChanges = true;
     }
 
@@ -103,6 +104,7 @@ _Check_return_ HRESULT DirectSourceBindingExpression::OnDetach()
             if (spEventSource)
             {
                 IFC_RETURN(spEventSource->RemoveHandler(this));
+                spSource->UntrackActualThemeBinding(m_pSourceProperty);
             }
         }
         m_bRegisteredForSourceChanges = false;

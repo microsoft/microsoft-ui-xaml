@@ -186,13 +186,24 @@ static Theme ReadActualTheme(_In_ CDependencyObject* element)
 
 void CCoreServices::TrackActualTheme(_In_ CDependencyObject* element)
 {
-    // A new element registered during a system switch already sees the new base.
-    m_actualThemeListeners[element] = ActualThemeListener{ xref::get_weakref(element), ReadActualTheme(element) };
+    // Keep the original baseline when another binding subscribes mid-walk.
+    auto it = m_actualThemeListeners.find(element);
+    if (it != m_actualThemeListeners.end())
+    {
+        ++it->second.subscriptions;
+        return;
+    }
+
+    m_actualThemeListeners.emplace(element, ActualThemeListener{ xref::get_weakref(element), ReadActualTheme(element), 1 });
 }
 
-void CCoreServices::UntrackActualTheme(_In_ CDependencyObject* element)
+void CCoreServices::UntrackActualTheme(_In_ CDependencyObject* element, bool removeAll)
 {
-    m_actualThemeListeners.erase(element);
+    const auto it = m_actualThemeListeners.find(element);
+    if (it != m_actualThemeListeners.end() && (removeAll || --it->second.subscriptions == 0))
+    {
+        m_actualThemeListeners.erase(it);
+    }
 }
 
 void CCoreServices::QueueActualThemeChange(_In_ CDependencyObject* element)

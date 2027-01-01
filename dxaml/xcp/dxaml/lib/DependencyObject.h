@@ -451,6 +451,9 @@ namespace DirectUI
         // Check to see if the property is set locally
         _Check_return_ HRESULT IsPropertyLocal(_In_ const CDependencyProperty* pDP, _Out_ BOOLEAN* pfIsLocal);
 
+        void TrackActualThemeBinding(_In_ const CDependencyProperty* property);
+        void UntrackActualThemeBinding(_In_ const CDependencyProperty* property);
+
         // Property changed event
         // NOTE: This is the sync event raised from calling SetValue on the DP
         _Check_return_ HRESULT GetDPChangedEventSource(_Out_ IDPChangedEventSource** ppEventSource);
