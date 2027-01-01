@@ -107,6 +107,11 @@ TimePickerFlyout::OnConfirmedImpl()
     wrl::ComPtr<IInspectable> spBoxedTimeSpan;
     wrl::ComPtr<wf::IReference<wf::TimeSpan>> spBoxedTsAsReference;
 
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
+
     IFC(get_Time(&oldTimeSpan));
     IFC(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->GetTime(&newTimeSpan));
 
@@ -171,7 +176,10 @@ TimePickerFlyout::OnOpening(
     wrl::ComPtr<xaml_input::IInputManagerStatics> inputManagerStatics;
     xaml_input::LastInputDeviceType lastInputDeviceType;
 
-    ASSERT(_tpPresenter, "Expected non-null presenter");
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Input_InputManager).Get(),
@@ -222,6 +230,11 @@ TimePickerFlyout::OnOpened(
     wrl_wrappers::HString strAutomationName;
 
     IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_AutomationProperties).Get(), &spAutomationPropertiesStatics));
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
@@ -299,6 +312,11 @@ _Check_return_ HRESULT TimePickerFlyout::OnClosed(
     wrl::ComPtr<xaml::IUIElement> spFlyoutPresenterAsUIE;
     UNREFERENCED_PARAMETER(pSender);
     UNREFERENCED_PARAMETER(pArgs);
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
 
