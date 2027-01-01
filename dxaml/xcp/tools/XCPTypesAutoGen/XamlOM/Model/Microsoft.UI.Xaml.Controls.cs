@@ -4719,7 +4719,9 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "6546b3de-b086-4913-af0b-d70231a8a826")]
-    public sealed class VirtualizingStackPanel
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class VirtualizingStackPanel
      : Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel
     {
         public Windows.Foundation.Boolean AreScrollSnapPointsRegular
@@ -4758,6 +4760,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         public event Microsoft.UI.Xaml.Controls.CleanUpVirtualizedItemEventHandler CleanUpVirtualizedItemEvent;
 
+        [Version(2)]
         public VirtualizingStackPanel() { }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
