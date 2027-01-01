@@ -3319,6 +3319,7 @@ _Check_return_ HRESULT CDependencyObject::ValidateSignedValue(_In_ KnownProperty
         // Values <= 0 are invalid
     case KnownPropertyIndex::Grid_RowSpan:
     case KnownPropertyIndex::Grid_ColumnSpan:
+    case KnownPropertyIndex::ComboBox_TextSearchTimeout:
         if (value <= 0)
         {
             IFC_RETURN(E_INVALIDARG);

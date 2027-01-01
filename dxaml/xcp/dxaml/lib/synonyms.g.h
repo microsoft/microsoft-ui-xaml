@@ -291,6 +291,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IColumnDefinition IColumnDefinition;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBox IComboBox;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxOverrides IComboBoxOverrides;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi IComboBoxFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_HeaderPlacement IComboBoxFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxItem IComboBoxItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxTextSubmittedEventArgs IComboBoxTextSubmittedEventArgs;

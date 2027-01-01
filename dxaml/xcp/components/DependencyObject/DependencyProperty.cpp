@@ -748,6 +748,10 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->SetSigned(33);
         return S_OK;
 
+    case KnownPropertyIndex::ComboBox_TextSearchTimeout:
+        defaultValue->SetSigned(1000);
+        return S_OK;
+
     case KnownPropertyIndex::Shape_StrokeMiterLimit:
     case KnownPropertyIndex::SwipeHintThemeAnimation_ToVerticalOffset:
     case KnownPropertyIndex::SwipeBackThemeAnimation_FromVerticalOffset:

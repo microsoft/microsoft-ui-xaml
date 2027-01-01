@@ -2451,6 +2451,17 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnDropDownClosed(Object e);
         overridable void OnDropDownOpened(Object e);
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IComboBoxStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IComboBoxFeature_ExperimentalApi")]
+        {
+            Int32 TextSearchTimeout;
+            Boolean IsFirstLetterCyclingEnabled;
+            static Microsoft.UI.Xaml.DependencyProperty TextSearchTimeoutProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsFirstLetterCyclingEnabledProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.IComboBoxStaticsFeature_HeaderPlacement")]
