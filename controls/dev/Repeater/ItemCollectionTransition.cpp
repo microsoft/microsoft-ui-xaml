@@ -19,7 +19,10 @@ ItemCollectionTransition::ItemCollectionTransition(
         winrt::Rect{},
         winrt::Rect{})
 {
-    MUX_ASSERT(operation != winrt::ItemCollectionTransitionOperation::Move);
+    if (operation != winrt::ItemCollectionTransitionOperation::Add && operation != winrt::ItemCollectionTransitionOperation::Remove)
+    {
+        throw winrt::hresult_invalid_argument();
+    }
 }
 
 ItemCollectionTransition::ItemCollectionTransition(
@@ -50,6 +53,10 @@ ItemCollectionTransition::ItemCollectionTransition(
     , m_oldBounds(oldBounds)
     , m_newBounds(newBounds)
 {
+    if (!owningProvider || !element)
+    {
+        throw winrt::hresult_invalid_argument();
+    }
     m_owningProvider = owningProvider;
     m_element.set(element);
 }
@@ -63,3 +70,12 @@ winrt::ItemCollectionTransitionProgress ItemCollectionTransition::Start()
 
     return m_progress.safe_get();
 }
+
+#ifdef MUX_PRERELEASE
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    CppWinRTActivatableClassWithBasicFactory(ItemCollectionTransition)
+}
+
+#include "ItemCollectionTransition.g.cpp"
+#endif

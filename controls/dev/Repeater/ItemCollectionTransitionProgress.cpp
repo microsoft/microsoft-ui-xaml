@@ -29,7 +29,9 @@ void ItemCollectionTransitionProgress::Complete()
     if (auto transition = m_transition.get())
     {
         auto transitionImpl = winrt::get_self<ItemCollectionTransition>(transition);
-        auto transitionProvider = winrt::get_self<ItemCollectionTransitionProvider>(transitionImpl->OwningProvider());
-        transitionProvider->NotifyTransitionCompleted(transition);
+        if (auto provider = transitionImpl->OwningProvider())
+        {
+            winrt::get_self<ItemCollectionTransitionProvider>(provider)->NotifyTransitionCompleted(transition);
+        }
     }
 }
