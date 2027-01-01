@@ -2517,9 +2517,14 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [ControlPattern]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IOrientedPanel))]
     [Guids(ClassGuid = "b6927e47-7e23-4d44-a729-1517febe8049")]
-    public sealed class CalendarPanel
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class CalendarPanel
         : Microsoft.UI.Xaml.Controls.ModernCollectionBasePanel
     {
+        [Version(2)]
+        public CalendarPanel() { }
+
 
         [TypeTable(IsExcludedFromCore = true)]
         [Comment("The dimension in which the items are arranged.")]
