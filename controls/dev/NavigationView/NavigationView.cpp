@@ -3696,9 +3696,11 @@ void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, c
                 if (newRootItemsRepeater == rootRepeaterForSelectedItem && isFocusOutsideCurrentRootRepeater)
                 {
                     auto const selectedContainer = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), true /* lastVisible */);
+                    // A redirect to a container that is not focusable moves focus to one of its focusable
+                    // descendants, and cancels the Tab when it has none.
                     if (selectedContainer &&
-                        SharedHelpers::IsFocusableElement(selectedContainer) &&
                         SharedHelpers::IsAncestor(selectedContainer, newRootItemsRepeater, true /* checkVisibility */) &&
+                        (SharedHelpers::IsFocusableElement(selectedContainer) || winrt::FocusManager::FindFirstFocusableElement(selectedContainer)) &&
                         args.TrySetNewFocusedElement(selectedContainer))
                     {
                         args.Handled(true);

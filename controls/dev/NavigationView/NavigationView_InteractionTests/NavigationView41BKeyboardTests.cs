@@ -171,6 +171,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
             }
         }
 
+        [TestMethod]
+        public void TabAndShiftTabFocusTheChildOfASelectedItemThatIsNotATabStop()
+        {
+            using (var setup = new TestSetupHelper(TestPageAutomationName))
+            {
+                var togglePaneButton = new Button(FindElement.ById("TogglePaneButton"));
+                var firstEnabled = FindElement.ById("NV41BParent");
+                var middle = FindElement.ById("NV41BSelected");
+                var afterMenuButton = new Button(FindElement.ById("NV41BSelectDisabledButton"));
+                var selected = UIProperty.Get("SelectionItem.IsSelected");
+
+                new Button(FindElement.ById("NV41BNonTabStopWithChildButton")).Invoke();
+                Wait.ForIdle();
+                var selectedAction = FindElement.ById("NV41BSelectedAction");
+                Verify.IsNotNull(selectedAction, "The selected item must contain a button.");
+
+                togglePaneButton.SetFocus();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(selectedAction.HasKeyboardFocus, "Tab into the menu must focus the button inside the selected item.");
+                Verify.AreEqual(true, Convert.ToBoolean(middle.GetProperty(selected)));
+                Verify.AreEqual(false, Convert.ToBoolean(firstEnabled.GetProperty(selected)), "Entering the menu must not select another item.");
+
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(afterMenuButton.HasKeyboardFocus, "Tab from the button must leave the menu.");
+
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                Wait.ForIdle();
+                Verify.IsTrue(selectedAction.HasKeyboardFocus, "Shift+Tab into the menu must focus the button inside the selected item.");
+                Verify.AreEqual(true, Convert.ToBoolean(middle.GetProperty(selected)), "Entering the menu must not select another item.");
+
+                // With nothing focusable inside, Tab must still enter the menu.
+                new Button(FindElement.ById("NV41BNonTabStopWithoutChildButton")).Invoke();
+                Wait.ForIdle();
+                togglePaneButton.SetFocus();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+                Verify.IsTrue(firstEnabled.HasKeyboardFocus, "Tab into the menu must land on the first enabled item when the selected item cannot take focus.");
+            }
+        }
+
         private static void VerifyArranged(UIObject item, string description)
         {
             Verify.IsNotNull(item, "The test page must expose the " + description + " through UI Automation.");
