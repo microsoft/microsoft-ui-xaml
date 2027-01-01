@@ -387,20 +387,45 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
             TestServices.WindowHelper.WaitForIdle();
 
+            double secondItemMiddle = 0;
             UIExecutor.Execute(() =>
             {
                 dragContainer = (ListViewItem)lv.ContainerFromIndex(0);
+                var secondContainer = (ListViewItem)lv.ContainerFromIndex(1);
+                secondItemMiddle = secondContainer.TransformToVisual(lv).TransformPoint(new Point(0, secondContainer.ActualHeight / 2)).Y;
             });
 
             TestServices.WindowHelper.WaitForIdle();
 
-            // The drop is handled after the injected input ends, and WaitForIdle doesn't wait for that. Without this event, the test
-            // could end while the drag is still in progress.
-            using (var dragCompleted = new EventTester<ListView, DragItemsCompletedEventArgs>(lv, "DragItemsCompleted"))
+            // XAML starts the drag some time after the finger has moved. If the finger is lifted before that, the drag ends without
+            // a drop and the item stays where it is. So hold the finger until XAML has raised Holding, because touch can't start a
+            // drag earlier, and then keep it moving over the lower half of the second item until the list accepts a drop there.
+            bool canDrop = false;
+            var dropResult = DataPackageOperation.None;
+            using (var holding = EventTester<UIElement, HoldingRoutedEventArgs>.FromRoutedEvent(lv, "Holding", (s, e) => { }))
+            using (var dragOver = EventTester<UIElement, DragEventArgs>.FromRoutedEvent(lv, "DragOver", (s, e) =>
+                canDrop = e.AcceptedOperation == DataPackageOperation.Move && e.GetPosition(lv).Y > secondItemMiddle))
+            using (var dragCompleted = new EventTester<ListView, DragItemsCompletedEventArgs>(lv, "DragItemsCompleted", (s, e) => dropResult = e.DropResult))
             {
-                // Touch starts a drag only if the finger moves after XAML has raised Holding, which takes almost 500 ms. Hold much
-                // longer than that, like the other tests that drag with touch.
-                PressHoldAndDragFromCenter(dragContainer, 20, 50, .1, 3000);
+                TestServices.InputHelper.DynamicPressCenter(dragContainer, 0, 0, PointerFinger.Finger1);
+                try
+                {
+                    holding.Wait(TimeSpan.FromSeconds(10));
+
+                    // A finger that doesn't move raises no DragOver.
+                    for (int i = 0; i < 200 && !canDrop; i++)
+                    {
+                        TestServices.InputHelper.DynamicPressCenter(dragContainer, 20 + i % 2, 50, PointerFinger.Finger1);
+                        dragOver.WaitForNoThrow(TimeSpan.FromMilliseconds(50));
+                    }
+                    Verify.IsTrue(canDrop, "The list accepts a drop on the lower half of the second item");
+                }
+                finally
+                {
+                    TestServices.InputHelper.DynamicRelease(PointerFinger.Finger1);
+                }
+
+                // The drop is handled after the injected input ends, and WaitForIdle doesn't wait for that.
                 dragCompleted.Wait(TimeSpan.FromSeconds(10));
             }
 
@@ -410,6 +435,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
             UIExecutor.Execute(() =>
             {
+                Verify.AreEqual(DataPackageOperation.Move, dropResult);
                 int index = lv.IndexFromContainer(dragContainer);
                 Verify.AreNotEqual(0, index);
             });
