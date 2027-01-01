@@ -17,6 +17,13 @@
 
 #define __VariableSizedWrapGrid_GUID "285d58ab-d64c-49f4-9740-060a0aabecb7"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class VariableSizedWrapGrid;
@@ -94,15 +101,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) VariableSizedWrapGridFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory2
     {
-        BEGIN_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(VariableSizedWrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridStatics)
-        END_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(VariableSizedWrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGridFactory2)
+        END_INTERFACE_MAP(VariableSizedWrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGrid** ppInstance);
 
         // Static properties.
 
