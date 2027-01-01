@@ -889,6 +889,303 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the loaded ScrollPresenter.Content and verifies it succeeds and the content still scrolls (GH #10974).")]
+        public void GetElementVisualOnContentAfterLoaded()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+            using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    rectangleScrollPresenterContent = new Rectangle();
+                    scrollPresenter = new ScrollPresenter();
+
+                    SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Visual contentVisual = null;
+                    string error = null;
+
+                    try
+                    {
+                        contentVisual = ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                    }
+
+                    Verify.IsNull(error, "ElementCompositionPreview.GetElementVisual(ScrollPresenter.Content) succeeds after Loaded. Error: " + error);
+                    Verify.IsNotNull(contentVisual);
+                });
+
+                ScrollToWithoutAnimationAndVerify(scrollPresenter, 100.0);
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the ScrollPresenter.Content before it is loaded and verifies the ScrollPresenter loads and scrolls without error (GH #10974).")]
+        public void GetElementVisualOnContentBeforeLoaded()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+            using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    rectangleScrollPresenterContent = new Rectangle();
+                    scrollPresenter = new ScrollPresenter();
+
+                    Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent));
+
+                    SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                });
+
+                // The ScrollPresenter's own Loaded handler runs before the test's handler. When it throws, the test's handler is
+                // not invoked, so the unhandled error is verified before the Loaded event.
+                bool loaded = WaitForEventWithoutFailing("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                IdleSynchronizer.Wait();
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter loads.");
+                Verify.IsTrue(loaded, "The Loaded event is raised.");
+
+                ScrollToWithoutAnimationAndVerify(scrollPresenter, 100.0);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // The Content is still not locked into strict mode by the ScrollPresenter.
+                    Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent));
+                });
+
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter scrolls.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the Scale animation is started on the ScrollPresenter.Content once the zoom factor can differ from 1: ZoomMode set to Enabled before or after loading, MaxZoomFactor below 1 or MinZoomFactor above 1 after loading (GH #10974).")]
+        public void ScaleAnimationStartsWhenZoomBecomesPossible()
+        {
+            if (!PlatformConfiguration.IsDebugBuildConfiguration())
+            {
+                Log.Comment("Skipping test: the expression animation status notifications are only raised by DBG builds.");
+                return;
+            }
+
+            foreach (string zoomChange in new string[] { "ZoomMode=Enabled before load", "ZoomMode=Enabled", "MaxZoomFactor=0.5", "MinZoomFactor=2" })
+            {
+                Log.Comment("Zoom change: " + zoomChange);
+
+                ScrollPresenter scrollPresenter = null;
+                Rectangle rectangleScrollPresenterContent = null;
+                AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+                using (ScrollPresenterTestHooksHelper scrollPresenterTestHooksHelper = new ScrollPresenterTestHooksHelper(
+                    enableAnchorNotifications: false,
+                    enableInteractionSourcesNotifications: false,
+                    enableExpressionAnimationStatusNotifications: true))
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        rectangleScrollPresenterContent = new Rectangle();
+                        scrollPresenter = new ScrollPresenter();
+
+                        SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent, setAsContentRoot: false);
+                        if (zoomChange == "ZoomMode=Enabled before load")
+                        {
+                            scrollPresenter.ZoomMode = ScrollingZoomMode.Enabled;
+                        }
+                        scrollPresenterTestHooksHelper.ResetExpressionAnimationStatusChanges(scrollPresenter);
+                        Content = scrollPresenter;
+                    });
+
+                    WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        switch (zoomChange)
+                        {
+                            case "ZoomMode=Enabled before load":
+                                break;
+                            case "ZoomMode=Enabled":
+                                scrollPresenter.ZoomMode = ScrollingZoomMode.Enabled;
+                                break;
+                            case "MaxZoomFactor=0.5":
+                                scrollPresenter.MaxZoomFactor = 0.5;
+                                break;
+                            default:
+                                scrollPresenter.MinZoomFactor = 2.0;
+                                break;
+                        }
+                    });
+
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        List<ExpressionAnimationStatusChange> statusChanges = scrollPresenterTestHooksHelper.GetExpressionAnimationStatusChanges(scrollPresenter);
+                        ScrollPresenterTestHooksHelper.LogExpressionAnimationStatusChanges(statusChanges);
+                        Log.Comment($"ZoomFactor={scrollPresenter.ZoomFactor}");
+
+                        Verify.IsGreaterThanOrEqual(CountScaleAnimationStarts(statusChanges), 1, "The Scale animation is started on the Content after " + zoomChange + ".");
+                    });
+                }
+
+                RunOnUIThread.Execute(() => { Content = null; });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private bool WaitForEventWithoutFailing(string logComment, EventWaitHandle eventWaitHandle)
+        {
+            Log.Comment(logComment);
+            return eventWaitHandle.WaitOne(TimeSpan.FromMilliseconds(c_MaxWaitDuration));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Sets the Scale of a non-zooming ScrollPresenter's Content before loading and verifies it is rendered with the ScrollPresenter's zoom factor 1, as before GH #10974 (the app-set Scale makes the Content strict, so the Scale animation runs).")]
+        public void AppSetContentScaleBeforeLoadIsOverriddenByZoomFactor()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            Compositor compositor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent = new Rectangle();
+                rectangleScrollPresenterContent.Scale = new Vector3(2.0f, 2.0f, 1.0f);
+                scrollPresenter = new ScrollPresenter();
+
+                SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                compositor = CompositionTarget.GetCompositorForCurrentThread();
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            float horizontalOffset, verticalOffset, zoomFactor;
+            SpyTranslationAndScale(scrollPresenter, compositor, out horizontalOffset, out verticalOffset, out zoomFactor);
+
+            Verify.AreEqual(1.0f, zoomFactor, "The Content is rendered with the ScrollPresenter's zoom factor 1, not the app-set Scale 2.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Sets the Scale of a loaded non-zooming ScrollPresenter's Content and verifies the rendered Scale. Before GH #10974 the ScrollPresenter's Scale animation kept it at 1; now the app-set Scale is rendered (documented behavior change).")]
+        public void AppSetContentScaleAfterLoadIsRendered()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            Compositor compositor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent = new Rectangle();
+                scrollPresenter = new ScrollPresenter();
+
+                SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                compositor = CompositionTarget.GetCompositorForCurrentThread();
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent.Scale = new Vector3(2.0f, 2.0f, 1.0f);
+            });
+
+            IdleSynchronizer.Wait();
+
+            float horizontalOffset, verticalOffset, zoomFactor;
+            SpyTranslationAndScale(scrollPresenter, compositor, out horizontalOffset, out verticalOffset, out zoomFactor);
+
+            Verify.AreEqual(2.0f, zoomFactor, "The app-set Scale 2 is rendered: no Scale animation runs on the Content while zooming is impossible.");
+        }
+
+        private static int CountScaleAnimationStarts(List<ExpressionAnimationStatusChange> statusChanges)
+        {
+            int scaleStartedCount = 0;
+
+            if (statusChanges != null)
+            {
+                foreach (ExpressionAnimationStatusChange statusChange in statusChanges)
+                {
+                    if (statusChange.IsExpressionAnimationStarted && statusChange.PropertyName == "Scale")
+                    {
+                        scaleStartedCount++;
+                    }
+                }
+            }
+
+            return scaleStartedCount;
+        }
+
+        private void ScrollToWithoutAnimationAndVerify(ScrollPresenter scrollPresenter, double verticalOffset)
+        {
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollPresenter.ScrollCompleted += (sender, args) => scrollCompletedEvent.Set();
+                scrollPresenter.ScrollTo(0.0, verticalOffset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+            });
+
+            WaitForEvent("Waiting for ScrollCompleted event", scrollCompletedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(verticalOffset, scrollPresenter.VerticalOffset);
+            });
+        }
+
+        // Errors raised by product code from XAML callbacks (Loaded, layout) are reported through Application.UnhandledException.
+        // They are recorded and marked handled so that the test fails on them instead of the test host terminating.
+        private sealed class UnhandledErrorRecorder : IDisposable
+        {
+            private readonly Microsoft.UI.Xaml.UnhandledExceptionEventHandler handler;
+            private readonly List<string> errors = new List<string>();
+
+            public UnhandledErrorRecorder()
+            {
+                handler = (s, e) =>
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Message);
+                    }
+                    e.Handled = true;
+                };
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException += handler);
+            }
+
+            public void VerifyNone(string message)
+            {
+                lock (errors)
+                {
+                    Verify.AreEqual(0, errors.Count, message + (errors.Count == 0 ? "" : " Errors: " + string.Join(" | ", errors)));
+                }
+            }
+
+            public void Dispose()
+            {
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException -= handler);
+            }
+        }
+
         private void SetupDefaultUI(
             ScrollPresenter scrollPresenter,
             Rectangle rectangleScrollPresenterContent,

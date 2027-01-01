@@ -1185,13 +1185,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     if (AreDbgNotificationsRaised())
                     {
-                        // Synchronously, before any layout pass: the Translation and Scale animations move from the old to the new content.
+                        // Synchronously, before any layout pass: the Translation animation moves from the old to the new content.
                         var statusChanges = scrollPresenterTestHooksHelper.GetExpressionAnimationStatusChanges(scrollPresenter);
                         ScrollPresenterTestHooksHelper.LogExpressionAnimationStatusChanges(statusChanges);
                         Verify.AreEqual(1, CountStatusChanges(statusChanges, false /*isStarted*/, c_translationPropertyName), "Translation animation stopped on the old content.");
-                        Verify.AreEqual(1, CountStatusChanges(statusChanges, false /*isStarted*/, c_scalePropertyName), "Scale animation stopped on the old content.");
+                        Verify.AreEqual(0, CountStatusChanges(statusChanges, false /*isStarted*/, c_scalePropertyName), "No Scale animation runs on the old content while the zoom factor cannot change.");
                         Verify.AreEqual(1, CountStatusChanges(statusChanges, true /*isStarted*/, c_translationPropertyName), "Translation animation started on the new content.");
-                        Verify.AreEqual(1, CountStatusChanges(statusChanges, true /*isStarted*/, c_scalePropertyName), "Scale animation started on the new content.");
+                        Verify.AreEqual(0, CountStatusChanges(statusChanges, true /*isStarted*/, c_scalePropertyName), "No Scale animation is started on the new content while the zoom factor cannot change.");
                     }
                 });
             }
