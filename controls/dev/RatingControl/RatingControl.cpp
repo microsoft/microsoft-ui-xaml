@@ -578,8 +578,8 @@ void RatingControl::ChangeRatingBy(double change, bool originatedFromMouse)
         }
         else
         {
-            // 0 or a negative InitialSetValue is not a rating, so start from 1 star.
-            ratingValue = std::max(1, InitialSetValue());
+            // 0 or a negative InitialSetValue is not a rating. Only an increase starts from 1 star then.
+            ratingValue = change > 0.0 ? std::max(1, InitialSetValue()) : InitialSetValue();
         }
 
         SetRatingTo(ratingValue, originatedFromMouse);
