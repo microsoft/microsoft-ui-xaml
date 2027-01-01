@@ -17,6 +17,13 @@
 
 #define __Border_GUID "112ecdb8-acd6-4fb5-b8c8-f223d7cd94bf"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Border;
@@ -99,15 +106,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) BorderFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IBorderStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IBorderFactory2
     {
-        BEGIN_INTERFACE_MAP(BorderFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(BorderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(BorderFactory, ABI::Microsoft::UI::Xaml::Controls::IBorderStatics)
-        END_INTERFACE_MAP(BorderFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(BorderFactory, ABI::Microsoft::UI::Xaml::Controls::IBorderFactory2)
+        END_INTERFACE_MAP(BorderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IBorder** ppInstance);
 
         // Static properties.
 
