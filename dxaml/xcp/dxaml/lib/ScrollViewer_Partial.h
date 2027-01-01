@@ -99,6 +99,10 @@ namespace DirectUI
         friend class OrientedVirtualizingPanel;
         friend class CalendarView;
 
+        // Grant friend access to ListViewBaseItem so it can call MakeVisible synchronously
+        // on ancestor ScrollViewers.
+        friend class ListViewBaseItem;
+
         // Grant friend access to TextBoxView so it can set
         // m_handleScrollInfoWheelEvent.
         // NOTE: This should be removed once there is a better mechanism
