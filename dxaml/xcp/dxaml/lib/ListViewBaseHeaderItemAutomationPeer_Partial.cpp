@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AutomationProperties.h"
 #include "ListViewBaseHeaderItemAutomationPeer.g.h"
 #include "ListViewBase.g.h"
 #include "ModernCollectionBasePanel.g.h"
@@ -61,20 +62,27 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
     ctl::ComPtr<xaml::IUIElement> owner;
     ctl::ComPtr<IDependencyObject> ownerAsDO;
     ctl::ComPtr<xaml_controls::IListViewBase> parentListViewBase;
+    ctl::ComPtr<xaml_controls::IItemsControl> parentItemsControl;
     IFC_RETURN(get_Owner(&owner));
     IFCPTR_RETURN(owner.Get());
     IFC_RETURN(owner.As(&ownerAsDO));
     IFC_RETURN(owner.Cast<ListViewBaseHeaderItem>()->GetParent(&parentListViewBase));
 
-    if (parentListViewBase)
+    parentItemsControl = parentListViewBase.AsOrNull<xaml_controls::IItemsControl>();
+    if (!parentItemsControl)
+    {
+        IFC_RETURN(ItemsControl::ItemsControlFromItemContainer(owner.Cast<UIElement>(), &parentItemsControl));
+    }
+
+    if (parentItemsControl)
     {
         ctl::ComPtr<xaml_automation_peers::IAutomationPeer> itemsControlAutomationPeerAsAP;
         ctl::ComPtr<xaml_automation_peers::IItemsControlAutomationPeer> itemsControlAutomationPeer;
         ctl::ComPtr<xaml_controls::IPanel> itemsHostPanel;
         ctl::ComPtr<IModernCollectionBasePanel> itemsHostPanelModernCollection;
 
-        IFC_RETURN(parentListViewBase.Cast<ListViewBase>()->GetOrCreateAutomationPeer(&itemsControlAutomationPeerAsAP));
-        IFC_RETURN(parentListViewBase.Cast<ListViewBase>()->get_ItemsHost(&itemsHostPanel));
+        IFC_RETURN(parentItemsControl.Cast<ItemsControl>()->GetOrCreateAutomationPeer(&itemsControlAutomationPeerAsAP));
+        IFC_RETURN(parentItemsControl.Cast<ItemsControl>()->get_ItemsHost(&itemsHostPanel));
         if (itemsControlAutomationPeerAsAP && itemsHostPanel)
         {
             // Add the children of the header to the automation tree
@@ -84,7 +92,12 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
 
             // This is a group, add the group items to the automation tree
             IFC_RETURN(itemsControlAutomationPeerAsAP.As(&itemsControlAutomationPeer));
-            IFC_RETURN(itemsHostPanel.As(&itemsHostPanelModernCollection));
+            itemsHostPanelModernCollection = itemsHostPanel.AsOrNull<IModernCollectionBasePanel>();
+            if (!itemsHostPanelModernCollection)
+            {
+                IFC_RETURN(aPChildren.CopyTo(returnValue));
+                return S_OK;
+            }
 
             INT indexHeader = 0;
             INT32 indexCacheStart = 0;
@@ -92,9 +105,13 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
             INT32 indexStartItem = 0;
             INT32 countItemInGroup = 0;
             IFC_RETURN(itemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->IndexFromHeader(ownerAsDO.Get(), FALSE /*excludeHiddenEmptyGroups*/, &indexHeader));
+            if (indexHeader < 0)
+            {
+                IFC_RETURN(aPChildren.CopyTo(returnValue));
+                return S_OK;
+            }
             IFC_RETURN(itemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->GetGroupInformationFromGroupIndex(indexHeader, &indexStartItem, &countItemInGroup));
             IFC_RETURN(itemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->get_FirstCacheIndexBase(&indexCacheStart));
-            IFC_RETURN(itemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->get_LastCacheIndexBase(&indexCacheEnd));
             IFC_RETURN(itemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->get_LastCacheIndexBase(&indexCacheEnd));
 
             INT32 indexRealizedStart = (indexCacheStart > indexStartItem) ? indexCacheStart : indexStartItem;
@@ -108,7 +125,7 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
                 if (itemContainerAsDO)
                 {
                     ctl::ComPtr<IInspectable> itemAsInspectable;
-                    IFC_RETURN(parentListViewBase.Cast<ListViewBase>()->GetItemOrContainerFromContainer(itemContainerAsDO.Get(), &itemAsInspectable));
+                    IFC_RETURN(parentItemsControl.Cast<ItemsControl>()->GetItemOrContainerFromContainer(itemContainerAsDO.Get(), &itemAsInspectable));
                     if (itemAsInspectable)
                     {
                         ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> itemPeer;
@@ -155,6 +172,53 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
     }
 
     IFC_RETURN(aPChildren.CopyTo(returnValue));
+    return S_OK;
+}
+
+IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
+{
+    IFCPTR_RETURN(returnValue);
+    *returnValue = nullptr;
+
+    ctl::ComPtr<xaml::IUIElement> owner;
+    IFC_RETURN(get_Owner(&owner));
+    if (owner)
+    {
+        ctl::ComPtr<xaml_controls::IListViewBase> parentListViewBase;
+        IFC_RETURN(owner.Cast<ListViewBaseHeaderItem>()->GetParent(&parentListViewBase));
+        if (!parentListViewBase)
+        {
+            IFC_RETURN(AutomationProperties::GetNameStatic(owner.Cast<UIElement>(), returnValue));
+            if (WindowsGetStringLen(*returnValue) > 0) return S_OK;
+
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spLabeledByAP;
+            IFC_RETURN(GetLabeledBy(&spLabeledByAP));
+            if (spLabeledByAP)
+            {
+                IFC_RETURN(spLabeledByAP->GetName(returnValue));
+                if (WindowsGetStringLen(*returnValue) > 0) return S_OK;
+            }
+
+            ctl::ComPtr<TrackerCollection<xaml_automation_peers::AutomationPeer*>> headerChildren;
+            IFC_RETURN(ctl::make<TrackerCollection<xaml_automation_peers::AutomationPeer*>>(&headerChildren));
+            IFC_RETURN(FrameworkElementAutomationPeer::GetAutomationPeerChildren(owner.Get(), headerChildren.Get()));
+            UINT childCount = 0;
+            IFC_RETURN(headerChildren->get_Size(&childCount));
+            for (UINT i = 0; i < childCount; ++i)
+            {
+                ctl::ComPtr<xaml_automation_peers::IAutomationPeer> childPeer;
+                IFC_RETURN(headerChildren->GetAt(i, &childPeer));
+                if (childPeer)
+                {
+                    wrl_wrappers::HString childName;
+                    IFC_RETURN(childPeer->GetName(childName.GetAddressOf()));
+                    if (!childName.IsEmpty()) { IFC_RETURN(childName.CopyTo(returnValue)); return S_OK; }
+                }
+            }
+        }
+    }
+
+    IFC_RETURN(ListViewBaseHeaderItemAutomationPeerGenerated::GetNameCore(returnValue));
     return S_OK;
 }
 

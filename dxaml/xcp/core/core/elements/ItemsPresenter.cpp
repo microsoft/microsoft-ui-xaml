@@ -59,17 +59,25 @@ Cleanup:
 //
 //-------------------------------------------------------------------------
 _Check_return_ HRESULT
+CItemsPresenter::ResetItemsHost()
+{
+    if (GetChildren())
+    {
+        IFC_RETURN(GetChildren()->Clear());
+        InvalidateMeasure();
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
 CItemsPresenter::SetValue(_In_ const SetValueParams& args)
 {
     if (args.m_pDP->GetIndex() == KnownPropertyIndex::ItemsPresenter_ItemsPanel)
     {
         // we force the ApplyTemplate to run again, which has the logic necessary to
         // register this new panel and invalidates the itemshost.
-        if (GetChildren())
-        {
-            IFC_RETURN(GetChildren()->Clear());
-            InvalidateMeasure();
-        }
+        IFC_RETURN(ResetItemsHost());
     }
 
     IFC_RETURN(CFrameworkElement::SetValue(args));
@@ -169,15 +177,23 @@ CItemsPresenter::AddItemsHost(_In_ CItemsControl* pItemsControl)
     HRESULT hr = S_OK;
     CPanel* pPanel = NULL;
     CREATEPARAMETERS cp(GetContext());
+    xref_ptr<CItemsPanelTemplate> spOverrideTemplate;
+    CItemsPanelTemplate* pItemsPanelTemplate = nullptr;
 
     IFCEXPECT(pItemsControl);
 
     IFC(pItemsControl->InvalidateItemsHost(/*bHostIsReplaced*/ TRUE));
 
-    if (m_pItemsPanelTemplate)
+    if (pItemsControl->OfTypeByIndex<KnownTypeIndex::ComboBox>())
     {
-        // Create the user defined panel.
-        IFC( m_pItemsPanelTemplate->LoadContent((CDependencyObject**)&pPanel, this) );
+        IFC(FxCallbacks::ItemsControl_GetEffectiveItemsPanelTemplate(pItemsControl, spOverrideTemplate.ReleaseAndGetAddressOf()));
+    }
+
+    pItemsPanelTemplate = spOverrideTemplate ? spOverrideTemplate.get() : m_pItemsPanelTemplate;
+    if (pItemsPanelTemplate)
+    {
+        // Create the user defined (or effective fallback) panel.
+        IFC( pItemsPanelTemplate->LoadContent((CDependencyObject**)&pPanel, this) );
     }
     else
     {

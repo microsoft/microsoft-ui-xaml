@@ -263,6 +263,8 @@ _Check_return_
     IFC_RETURN(spItems.Cast<ItemCollection>()->UpdateItemsSourceList(spSource.Get()));
 
     IFC_RETURN(AttachCollectionViewGroupingHandler(pNewValue));
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
     return S_OK;
 }
 
@@ -330,6 +332,8 @@ _Check_return_ HRESULT ItemsControl::OnCollectionViewPropertyChanged(_In_ xaml_d
             }
         }
         IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+        bool panelChanged = false;
+        IFC_RETURN(OnGroupingStateChanged(&panelChanged));
     }
     return S_OK;
 }
@@ -645,6 +649,26 @@ _Check_return_
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT
+ItemsControl::GetEffectiveItemsPanelTemplate(
+    _In_ CItemsControl* pNativeItemsControl,
+    _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate)
+{
+    IFCPTR_RETURN(ppTemplate);
+    *ppTemplate = nullptr;
+
+    IFCPTR_RETURN(pNativeItemsControl);
+
+    ctl::ComPtr<DependencyObject> spTemp;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(pNativeItemsControl, &spTemp));
+    if (spTemp)
+    {
+        IFC_RETURN(spTemp.Cast<ItemsControl>()->GetEffectiveItemsPanelTemplateImpl(ppTemplate));
+    }
+
+    return S_OK;
 }
 
 _Check_return_
@@ -1409,7 +1433,13 @@ _Check_return_ HRESULT ItemsControl::OnGroupStyleSelectorChangedImpl(
     _In_ IGroupStyleSelector* oldGroupStyleSelector,
     _In_ IGroupStyleSelector* newGroupStyleSelector)
 {
-    RRETURN(RefreshContainers());
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
+    if (!panelChanged)
+    {
+        IFC_RETURN(RefreshContainers());
+    }
+    return S_OK;
 }
 
 _Check_return_
@@ -1509,7 +1539,13 @@ _Check_return_
     _In_ wfc::IObservableVector<xaml_controls::GroupStyle*>* pSender,
     _In_ wfc::IVectorChangedEventArgs* e)
 {
-    RRETURN(RefreshContainers());
+    bool panelChanged = false;
+    IFC_RETURN(OnGroupingStateChanged(&panelChanged));
+    if (!panelChanged)
+    {
+        IFC_RETURN(RefreshContainers());
+    }
+    return S_OK;
 }
 
 _Check_return_

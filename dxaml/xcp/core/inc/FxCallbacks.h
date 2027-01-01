@@ -24,6 +24,7 @@ class CFlyoutBase;
 class CFrameworkElement;
 class CItemCollection;
 class CItemsControl;
+class CItemsPanelTemplate;
 class CItemsPresenter;
 class CKeyboardAccelerator;
 class CMenuFlyout;
@@ -240,6 +241,8 @@ namespace FxCallbacks
     _Check_return_ HRESULT ItemsControl_RecreateVisualChildren(_In_ CItemsControl* nativeItemsControl);
 
     _Check_return_ HRESULT ItemsControl_NotifyAllItemsAdded(_In_ CItemsControl* nativeItemsControl);
+
+    _Check_return_ HRESULT ItemsControl_GetEffectiveItemsPanelTemplate(_In_ CItemsControl* nativeItemsControl, _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate);
 
     _Check_return_ HRESULT ItemsPresenter_Dispose(_In_ CItemsPresenter* pNativeItemsPresenter);
 
