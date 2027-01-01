@@ -1338,6 +1338,8 @@ public:
     virtual void PropagateLayoutDirty(bool affectsMeasure, bool affectsArrange);
 private:
 
+    _Check_return_ HRESULT EnterCore(_In_ CDependencyObject* namescopeOwner, _In_ EnterParams params);
+
     // Create a peer for this object (if it doesn't already have one), and give the requested peg.
     // This is the main ensure-and-peg method that the other methods call.
     _Check_return_ HRESULT PrivateEnsurePeerAndTryPeg(

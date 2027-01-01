@@ -93,6 +93,7 @@ _Check_return_ HRESULT TemplateBindingExpression::OnAttach(
     IFC(get_Source(&pSource));
     IFC(pSource->GetDPChangedEventSource(&pCustomEventSource));
     IFC(pCustomEventSource->AddHandler(this));
+    pSource->TrackActualThemeBinding(m_pSourceProperty);
     m_bRegisteredForPropertyChanges = true;
 
 Cleanup:
@@ -154,6 +155,7 @@ _Check_return_ HRESULT TemplateBindingExpression::OnDetach()
             if (pCustomEventSource != NULL)
             {
                 IFC(pCustomEventSource->RemoveHandler(this));
+                pSource->UntrackActualThemeBinding(m_pSourceProperty);
             }
         }
         m_bRegisteredForPropertyChanges = false;

@@ -23,6 +23,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_SETUP(TestSetup)
             TEST_METHOD_CLEANUP(TestCleanup)
 
+            TEST_METHOD(OffTreeActualThemePropertyChanges)
+
             BEGIN_TEST_METHOD(LightDarkThemeChangeDetected)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that Xaml detects light/dark theme changes.")
             END_TEST_METHOD()

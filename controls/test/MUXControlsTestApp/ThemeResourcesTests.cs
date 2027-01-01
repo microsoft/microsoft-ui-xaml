@@ -37,6 +37,297 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public static void Setup(TestContext context) { }
 
         [TestMethod]
+        public void VerifyActualThemeTemplateBinding()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var control = new Button { RequestedTheme = ElementTheme.Light };
+                control.Template = (ControlTemplate)XamlReader.Load(
+                    "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>" +
+                    "<Border RequestedTheme='{TemplateBinding ActualTheme}' />" +
+                    "</ControlTemplate>");
+                control.ApplyTemplate();
+                var target = (Border)VisualTreeHelper.GetChild(control, 0);
+                Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                control.RequestedTheme = ElementTheme.Dark;
+                Verify.AreEqual(ElementTheme.Dark, target.RequestedTheme);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyActualThemeBindingWithoutPropertyCallback()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new Grid { RequestedTheme = ElementTheme.Light };
+                var first = new Border();
+                var second = new Border();
+                foreach (var target in new[] { first, second })
+                {
+                    target.SetBinding(FrameworkElement.RequestedThemeProperty, new Microsoft.UI.Xaml.Data.Binding
+                    {
+                        Source = source,
+                        Path = new PropertyPath(nameof(FrameworkElement.ActualTheme)),
+                        Mode = Microsoft.UI.Xaml.Data.BindingMode.OneWay
+                    });
+                    Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                }
+
+                source.RequestedTheme = ElementTheme.Dark;
+                Verify.AreEqual(ElementTheme.Dark, first.RequestedTheme);
+                Verify.AreEqual(ElementTheme.Dark, second.RequestedTheme);
+
+                first.ClearValue(FrameworkElement.RequestedThemeProperty);
+                var token = source.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) => { });
+                source.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token);
+                source.RequestedTheme = ElementTheme.Light;
+                Verify.AreEqual(ElementTheme.Default, first.RequestedTheme);
+                Verify.AreEqual(ElementTheme.Light, second.RequestedTheme);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyActualThemeCallbackAfterSubtreeEnter()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var root = new Grid();
+                    MUXControlsTestApp.App.TestContentRoot = root;
+                    var child = new Grid();
+                    var descendant = new Border();
+                    child.Children.Add(descendant);
+                    Verify.IsFalse(descendant.IsLoaded);
+                    var expected = child.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                    root.RequestedTheme = expected;
+                    var notified = false;
+                    var token = child.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) =>
+                    {
+                        notified = true;
+                        // No Loaded handler is attached, so IsLoaded tracks entry into the live tree here.
+                        Verify.IsTrue(descendant.IsLoaded);
+                        Verify.AreEqual(expected, descendant.ActualTheme);
+                        child.Children.Remove(descendant);
+                        Verify.IsFalse(descendant.IsLoaded);
+                        Verify.IsNull(VisualTreeHelper.GetParent(descendant));
+                    });
+                    try
+                    {
+                        root.Children.Add(child);
+                        Verify.IsTrue(notified);
+                    }
+                    finally
+                    {
+                        child.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token);
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => MUXControlsTestApp.App.TestContentRoot = null);
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyActualThemeOneWayXBindUpdates()
+        {
+            MUXControlsTestApp.ActualThemeBindingPage page = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    page = new MUXControlsTestApp.ActualThemeBindingPage();
+                    MUXControlsTestApp.App.TestContentRoot = page;
+                });
+                IdleSynchronizer.TryWait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var source = (Grid)page.FindName("ThemeSource");
+                    var target = (Grid)page.FindName("BoundTheme");
+                    Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                    source.RequestedTheme = ElementTheme.Dark;
+                    Verify.AreEqual(ElementTheme.Dark, target.RequestedTheme,
+                        "OneWay x:Bind must observe a change to ActualTheme");
+                    source.RequestedTheme = ElementTheme.Light;
+                    Verify.AreEqual(ElementTheme.Light, target.RequestedTheme);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => MUXControlsTestApp.App.TestContentRoot = null);
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyActualThemePropertyChangedCallback()
+        {
+            Grid root = null;
+            Grid inheritingChild = null;
+            Grid overridingChild = null;
+            long inheritedToken = 0;
+            long overriddenToken = 0;
+            var observedThemes = new List<ElementTheme>();
+            int overriddenNotifications = 0;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root = new Grid { RequestedTheme = ElementTheme.Light };
+                    inheritingChild = new Grid();
+                    overridingChild = new Grid { RequestedTheme = ElementTheme.Dark };
+                    root.Children.Add(inheritingChild);
+                    root.Children.Add(overridingChild);
+                    MUXControlsTestApp.App.TestContentRoot = root;
+                });
+                IdleSynchronizer.TryWait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    inheritedToken = inheritingChild.RegisterPropertyChangedCallback(
+                        FrameworkElement.ActualThemeProperty,
+                        (sender, property) => observedThemes.Add(((FrameworkElement)sender).ActualTheme));
+                    overriddenToken = overridingChild.RegisterPropertyChangedCallback(
+                        FrameworkElement.ActualThemeProperty,
+                        (sender, property) => overriddenNotifications++);
+
+                    root.RequestedTheme = ElementTheme.Dark;
+                    root.RequestedTheme = ElementTheme.Light;
+                    inheritingChild.RequestedTheme = ElementTheme.Dark;
+                    inheritingChild.RequestedTheme = ElementTheme.Default;
+                    root.RequestedTheme = ElementTheme.Light;
+
+                    Verify.AreEqual(4, observedThemes.Count,
+                        "Notify once per effective base-theme change, including clearing an override");
+                    Verify.AreEqual(ElementTheme.Dark, observedThemes[0], "The getter must return the new theme inside the callback");
+                    Verify.AreEqual(ElementTheme.Light, observedThemes[1]);
+                    Verify.AreEqual(ElementTheme.Dark, observedThemes[2]);
+                    Verify.AreEqual(ElementTheme.Light, observedThemes[3]);
+                    Verify.AreEqual(0, overriddenNotifications, "An unchanged effective theme must not notify");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    inheritingChild?.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, inheritedToken);
+                    overridingChild?.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, overriddenToken);
+                    MUXControlsTestApp.App.TestContentRoot = null;
+                });
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyActualThemeCallbackCanChangeRequestedTheme()
+        {
+            Grid root = null;
+            long token = 0;
+            var observedThemes = new List<ElementTheme>();
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root = new Grid { RequestedTheme = ElementTheme.Light };
+                    MUXControlsTestApp.App.TestContentRoot = root;
+                });
+                IdleSynchronizer.TryWait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    token = root.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) =>
+                    {
+                        observedThemes.Add(root.ActualTheme);
+                        if (root.ActualTheme == ElementTheme.Dark)
+                        {
+                            root.RequestedTheme = ElementTheme.Light;
+                        }
+                    });
+
+                    root.RequestedTheme = ElementTheme.Dark;
+                    Verify.AreEqual(ElementTheme.Light, root.ActualTheme,
+                        "The callback's theme change must not be suppressed by the previous theme walk");
+                    Verify.AreEqual(2, observedThemes.Count);
+                    Verify.AreEqual(ElementTheme.Dark, observedThemes[0]);
+                    Verify.AreEqual(ElementTheme.Light, observedThemes[1]);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root?.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token);
+                    MUXControlsTestApp.App.TestContentRoot = null;
+                });
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyChildActualThemeCallbackRunsAfterParentWalk()
+        {
+            Grid root = null;
+            Grid child = null;
+            Grid sibling = null;
+            long? token = null;
+            var observedThemes = new List<ElementTheme>();
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root = new Grid { RequestedTheme = ElementTheme.Light };
+                    child = new Grid();
+                    sibling = new Grid();
+                    root.Children.Add(child);
+                    root.Children.Add(sibling);
+                    MUXControlsTestApp.App.TestContentRoot = root;
+                });
+                IdleSynchronizer.TryWait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    token = child.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) =>
+                    {
+                        observedThemes.Add(child.ActualTheme);
+                        Verify.AreEqual(child.ActualTheme, root.ActualTheme);
+                        Verify.AreEqual(child.ActualTheme, sibling.ActualTheme);
+                        if (child.ActualTheme == ElementTheme.Dark)
+                        {
+                            root.RequestedTheme = ElementTheme.Light;
+                        }
+                        else
+                        {
+                            root.Children.Clear();
+                        }
+                    });
+
+                    root.RequestedTheme = ElementTheme.Dark;
+                    Verify.AreEqual(ElementTheme.Light, root.ActualTheme);
+                    Verify.AreEqual(2, observedThemes.Count);
+                    Verify.AreEqual(ElementTheme.Dark, observedThemes[0]);
+                    Verify.AreEqual(ElementTheme.Light, observedThemes[1]);
+                    Verify.AreEqual(0, root.Children.Count);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (token.HasValue)
+                    {
+                        child.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token.Value);
+                    }
+                    MUXControlsTestApp.App.TestContentRoot = null;
+                });
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
         public void VerifyTemplateFlyoutResourcesWithCyclicOwner()
         {
             VerifyFlyoutResourcesWithCyclicOwner(true);

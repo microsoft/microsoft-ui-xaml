@@ -133,8 +133,7 @@ DependencyObjectPropertyAccess::AddPropertyChangedHandler()
             return this->PropertyAccessPathStepDPChanged(pDP);
         }));
 
-    // Only FrameworkElement(s) have the ability of raising
-    // core property events
+    spSource->TrackActualThemeBinding(m_pProperty);
 
 Cleanup:
 
@@ -172,6 +171,7 @@ DependencyObjectPropertyAccess::SafeRemovePropertyChangedHandler()
         if (spSource)
         {
             IFC(m_epSyncHandler.DetachEventHandler(ctl::iinspectable_cast(spSource.Get())));
+            spSource->UntrackActualThemeBinding(m_pProperty);
         }
     }
 
@@ -304,6 +304,7 @@ DependencyObjectPropertyAccess::DisconnectEventHandlers()
         if (m_epSyncHandler)
         {
             IFC(m_epSyncHandler.DetachEventHandler(ctl::iinspectable_cast(spSource.Get())));
+            spSource->UntrackActualThemeBinding(m_pProperty);
         }
     }
 
