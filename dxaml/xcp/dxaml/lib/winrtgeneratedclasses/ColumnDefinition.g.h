@@ -15,6 +15,13 @@
 
 #define __ColumnDefinition_GUID "21210372-dbf3-4f19-91ba-ee08043b5de8"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ColumnDefinition;
@@ -82,15 +89,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ColumnDefinitionFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory2
     {
-        BEGIN_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ColumnDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics)
-        END_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ColumnDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory2)
+        END_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IColumnDefinition** ppInstance);
 
         // Static properties.
 
