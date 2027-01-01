@@ -220,7 +220,7 @@ namespace winrt::StaticControlsLib::implementation
 
     bool XamlSystemBaseType::IsConstructible() const
     {
-        throw ::winrt::hresult_not_implemented {};
+        return false;
     }
 
     bool XamlSystemBaseType::IsDictionary() const
