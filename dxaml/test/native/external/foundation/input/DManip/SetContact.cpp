@@ -321,7 +321,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             ::Windows::Foundation::Size size(400, 400);
             TestServices::WindowHelper->SetWindowSizeOverride(size);
 
-            auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
             std::shared_ptr<Event> pointerPressedEvent = std::make_shared<Event>();
 
             Platform::String^ filename = GetResourcesPath() + L"SetContact.xaml";
@@ -337,6 +336,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 scrollViewer = safe_cast<ScrollViewer^>(root->FindName(L"myScrollViewer"));
             });
 
+            // Declared after everything that the handler uses by reference, so that a failed wait detaches the handler first.
+            auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
             pointerPressedRegistration.Attach(
                 rectangle,
                 ref new xaml_input::PointerEventHandler(
