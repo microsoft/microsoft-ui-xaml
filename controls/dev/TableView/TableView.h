@@ -644,6 +644,10 @@ public:
     void CollapseAllGroups();
     void ExpandGroup(winrt::IInspectable const& groupKey);
     void CollapseGroup(winrt::IInspectable const& groupKey);
+    // Experimental, startup-only: the expansion a group takes when it first appears in the rows of an ItemsSource.
+    // Kept until ClearInitialGroupExpansion; synchronous, silent, never posted.
+    void SetInitialGroupExpansionByKey(winrt::IInspectable const& groupKey, bool isExpanded);
+    void ClearInitialGroupExpansion();
 
     // Displayed-row index space, the one Select/SelectedIndex use: group headers take slots.
     int32_t IndexOf(winrt::IInspectable const& item);
@@ -1112,6 +1116,33 @@ private:
     // Presents the view's items as rows (flat or grouped). Never sorts, filters or groups.
     // Reassigned only by AdoptItemsSource.
     std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
+    // The flattener AdoptItemsSource is building (not published yet) while it runs app code, so a bulk request made then
+    // reaches its rows. Restored when that adoption installs it or returns, so a nested adoption does not keep it.
+    std::shared_ptr<TableViewRowFlattener> m_adoptingRowFlattener{};
+
+    // SetInitialGroupExpansionByKey's keys, one per key identity. Key is the object the identity's address is taken
+    // from (the key, or the value of its Key property; null for a scalar key), kept through a tracker reference so the
+    // identity stays valid.
+    struct InitialGroupExpansionKey
+    {
+        InitialGroupExpansionKey(ITrackerHandleManager const* owner, winrt::hstring const& keyIdentity, winrt::IInspectable const& key) :
+            KeyIdentity(keyIdentity), Key(owner, key)
+        {
+        }
+
+        winrt::hstring KeyIdentity;
+        tracker_ref<winrt::IInspectable> Key;
+    };
+    std::vector<InitialGroupExpansionKey> m_initialGroupExpansionKeys;
+    // The entries by key identity. Shared with every flattener and edited in place (Version bumped on every change), so a
+    // build in progress (while app code runs during an ItemsSource adoption) reads the current entries, and an adoption
+    // can tell they changed after its rows were built.
+    std::shared_ptr<TableViewRowFlattener::InitialGroupExpansionEntries> m_initialGroupExpansion{ std::make_shared<TableViewRowFlattener::InitialGroupExpansionEntries>() };
+    // ExpandGroup/CollapseGroup and ExpandAllGroups/CollapseAllGroups requests posted to a later turn that have not run
+    // yet (see TableViewRowFlattener::PendingGroupRequest). Shared with every flattener, also one adopting a new
+    // ItemsSource: a request runs against the rows current when it runs.
+    std::shared_ptr<TableViewRowFlattener::PendingGroupRequests> m_pendingGroupRequests{ std::make_shared<TableViewRowFlattener::PendingGroupRequests>() };
+    uint64_t m_nextPendingGroupRequestId{ 0 };
 
     // The view's shaping, when it has any; a header sort writes to it (SortDescriptions, or CustomSort for a
     // CustomSortComparer column). Null for a view that cannot be sorted this way (an app's own ICollectionView,
@@ -1176,6 +1207,14 @@ private:
     void ApplyBulkExpansion(bool expand);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand);
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
+    // Registers a request posted to a later turn in m_pendingGroupRequests: a per-group request, naming its group as
+    // ResolveGroupArgument does when it runs, or a bulk request. Runs no app code. Returns the id to remove it with when it
+    // runs.
+    uint64_t AddPendingGroupRequest(winrt::IInspectable const& argument, bool expand);
+    uint64_t AddPendingBulkRequest(bool expand);
+    uint64_t AddPendingRequest(TableViewRowFlattener::PendingGroupRequest::Target names, winrt::IInspectable const& object,
+        winrt::hstring identity, bool identityFromKeyProperty, bool expand);
+    void RemovePendingGroupRequest(uint64_t id);
     static std::optional<winrt::hstring> ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument);
     // Never raised inside measure or arrange: every caller runs on a later turn or is posted out of layout.
     void RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);

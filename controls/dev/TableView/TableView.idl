@@ -366,6 +366,11 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     [overload("StartBringItemIntoView")]
     void StartBringItemIntoViewByItem(Object item, Microsoft.UI.Xaml.BringIntoViewOptions options);
 
+    // Experimental, startup-only: the expansion a group takes when it first appears in the rows of an ItemsSource,
+    // applied silently while the rows are built. Appended after the existing members, so their slots do not move.
+    void SetInitialGroupExpansionByKey(Object groupKey, Boolean isExpanded);
+    void ClearInitialGroupExpansion();
+
     static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty ColumnsProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty HeadersVisibilityProperty { get; };

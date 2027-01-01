@@ -60,6 +60,8 @@ namespace ShapingHelpers
         // resolve to `isExpanded`. This is "expand all" as an intent, not as a loop over the
         // groups that happen to be live.
         void SetAllExpanded(bool isExpanded);
+        // As SetAllExpanded, without raising Changed, for a caller that builds its structure from the intent next.
+        void SetAllExpandedSilently(bool isExpanded);
 
         // Drops intent for keys that no longer exist. Without this, an intent for a group that
         // vanished (a filter removed its last row, the source was reassigned) lingers forever and
