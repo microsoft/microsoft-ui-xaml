@@ -94,7 +94,10 @@ PickerFlyout::OnOpening(
     wrl::ComPtr<xaml::IUIElement> spContent;
     wrl_wrappers::HString title;
 
-    ASSERT(_tpFlyoutPresenter, "Expected non-null presenter");
+    if (!_tpFlyoutPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
