@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -343,11 +344,23 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
     runtimeclass TimePickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.Control
     {
         Boolean IsDefaultShadowEnabled;
         static Microsoft.UI.Xaml.DependencyProperty IsDefaultShadowEnabledProperty{ get; };
+    
+    #ifdef MUX_PRERELEASE
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ITimePickerFlyoutPresenterFactoryFeature_ExperimentalApi")]
+        {
+            [method_name("CreateInstance")] TimePickerFlyoutPresenter();
+        }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
