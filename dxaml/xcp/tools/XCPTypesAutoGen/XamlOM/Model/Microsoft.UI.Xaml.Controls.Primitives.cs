@@ -785,7 +785,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), 2)]
     [Platform(3, typeof(Microsoft.UI.Xaml.WinUIContract), 5)]
     [Guids(ClassGuid = "ab84a122-f289-4c08-9c1b-6589d5189a29")]
-    public sealed class Popup
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(4, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class Popup
      : Microsoft.UI.Xaml.FrameworkElement
     {
         [RequiresMultipleAssociationCheck]
@@ -885,6 +887,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         [EventFlags(UseEventManager = true)]
         public event Microsoft.UI.Xaml.EventHandler ActualPlacementChanged;
 
+        [Version(4)]
         public Popup() { }
     }
 
