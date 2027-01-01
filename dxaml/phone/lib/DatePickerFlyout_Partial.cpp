@@ -108,6 +108,11 @@ DatePickerFlyout::OnConfirmedImpl()
     wrl::ComPtr<IInspectable> spBoxedDateTime;
     wrl::ComPtr<wf::IReference<wf::DateTime>> spBoxedDtAsReference;
 
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
+
     IFC(get_Date(&oldDateTime));
     IFC(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->GetDate(&newDateTime));
     IFC(put_Date(newDateTime));
@@ -177,7 +182,10 @@ DatePickerFlyout::OnOpening(
     wrl::ComPtr<xaml_input::IInputManagerStatics> inputManagerStatics;
     xaml_input::LastInputDeviceType lastInputDeviceType;
 
-    ASSERT(_tpPresenter, "Expected non-null presenter");
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Input_InputManager).Get(),
@@ -228,6 +236,11 @@ DatePickerFlyout::OnOpened(
     wrl_wrappers::HString strAutomationName;
 
     IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_AutomationProperties).Get(), &spAutomationPropertiesStatics));
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
@@ -307,6 +320,11 @@ _Check_return_ HRESULT DatePickerFlyout::OnClosed(
     wrl::ComPtr<xaml::IUIElement> spFlyoutPresenterAsUIE;
     UNREFERENCED_PARAMETER(pSender);
     UNREFERENCED_PARAMETER(pArgs);
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
 
