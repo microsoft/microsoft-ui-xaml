@@ -317,8 +317,7 @@ if "%EnvOnly%"=="" (
     rem For pipeline builds, submodules are checked out with authentication elsewhere
     rem For dev builds, ensure that submodules are populated with latest commits
     git submodule update --init --recursive
-    powershell -ExecutionPolicy Bypass -NoProfile -File %RepoRoot%\scripts\init\Initialize-Restore.ps1 -RepoRoot %RepoRoot% %Verbose%
-    if errorlevel 1 (
+    powershell -ExecutionPolicy Bypass -NoProfile -File "%RepoRoot%\scripts\init\Initialize-Restore.ps1" -RepoRoot "%RepoRoot%" %Verbose% || (
         echo Dependency restore failed during Initialize-Restore.ps1.
         exit /b 1
     )

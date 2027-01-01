@@ -56,19 +56,15 @@ foreach ($path in @($netfxSource, $netcoreSource))
 New-Item -ItemType Directory -Force -Path (Split-Path $netfxDestination -Parent) | Out-Null
 New-Item -ItemType Directory -Force -Path (Split-Path $netcoreDestination -Parent) | Out-Null
 
-if (Test-Path $netfxDestination)
+# NuGet may be using either shared provider during a concurrent restore.
+if (!(Test-Path -LiteralPath $netfxDestination))
 {
-    Remove-Item $netfxDestination -Force -Recurse
+    Copy-Item -LiteralPath $netfxSource -Destination $netfxDestination -Recurse -ErrorAction Stop
 }
-if (Test-Path $netcoreDestination)
+if (!(Test-Path -LiteralPath $netcoreDestination))
 {
-    Remove-Item $netcoreDestination -Force -Recurse
+    Copy-Item -LiteralPath $netcoreSource -Destination $netcoreDestination -Recurse -ErrorAction Stop
 }
-
-Copy-Item $netfxSource -Destination $netfxDestination -Force -Recurse
-Copy-Item $netcoreSource -Destination $netcoreDestination -Force -Recurse
-
-Write-Host "Credential Provider installed successfully"
 # Add the tools dir to the path which directly contains NuGet.exe and VSS.NuGet.AuthHelper.exe
 if (!($env:Path -like "*$toolsDir;*"))
 {
