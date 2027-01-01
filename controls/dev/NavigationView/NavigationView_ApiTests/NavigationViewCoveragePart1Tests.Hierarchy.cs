@@ -945,6 +945,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void SelectionFollowsFocusIgnoresItemRemovedBeforeGotFocus()
+        {
+            NavigationView nav = null;
+            NavigationViewItem home = null;
+            NavigationViewItem folders = null;
+            NavigationViewItem work = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    home = Item("Home");
+                    folders = Item("Folders");
+                    work = Item("Work");
+                    folders.MenuItems.Add(work);
+                    folders.IsExpanded = true;
+                    nav = CreateNavigationView();
+                    nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                    nav.MenuItems.Add(home);
+                    nav.MenuItems.Add(folders);
+                    nav.SelectedItem = home;
+                    Show(nav);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.IsTrue(home.Focus(FocusState.Keyboard)));
+                IdleSynchronizer.Wait();
+
+                var workGotFocus = new global::System.Threading.AutoResetEvent(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    work.GotFocus += (s, e) => workGotFocus.Set();
+                    Verify.IsTrue(work.Focus(FocusState.Keyboard));
+                    // GotFocus is raised after the item has left the tree.
+                    Content = null;
+                });
+                Verify.IsTrue(workGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Focusing Work must raise GotFocus.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.AreSame(home, nav.SelectedItem,
+                    "Focus on an item removed from the tree must not select it."));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         public void SelectionFollowsFocusKeepsExpansionSetByCallback()
         {
             foreach (var expandInCallback in new[] { true, false })

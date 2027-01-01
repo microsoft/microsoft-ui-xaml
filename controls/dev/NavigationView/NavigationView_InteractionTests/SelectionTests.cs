@@ -16,6 +16,7 @@ using WEX.Logging.Interop;
 using Microsoft.Windows.Apps.Test.Automation;
 using Microsoft.Windows.Apps.Test.Foundation;
 using Microsoft.Windows.Apps.Test.Foundation.Controls;
+using Microsoft.Windows.Apps.Test.Foundation.Patterns;
 using Microsoft.Windows.Apps.Test.Foundation.Waiters;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTests
@@ -613,6 +614,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                 Log.Comment("Verifying children are shown.");
                 var secondItem = FindElement.ById("MI2");
                 Verify.IsNotNull(secondItem, "Second item should be visible after expanding parent item.");
+            }
+        }
+
+        [TestMethod]
+        public void SelectionFollowsFocusOnExpandedParentRaisesElementSelected()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                Log.Comment("Expand the parent, then move selection to another item.");
+                var parentItem = FindElement.ByName("Menu Item 6 (Selectable)");
+                InputHelper.LeftClick(parentItem);
+                Wait.ForIdle();
+                InputHelper.LeftClick(FindElement.ByName("Menu Item 10"));
+                Wait.ForIdle();
+                var parentExpandCollapse = new ExpandCollapseImplementation(parentItem);
+                Verify.AreEqual(ExpandCollapseState.Expanded, parentExpandCollapse.ExpandCollapseState);
+
+                new Button(FindElement.ByName("EnableSelectionFollowsFocusButton")).Invoke();
+                Wait.ForIdle();
+
+                // Subscribe only to ElementSelected: the parent stays expanded, so there is no other selection signal.
+                using (var waiter = new AutomationEventWaiter(SelectionItemPattern.ElementSelectedEvent, parentItem, Scope.Element))
+                {
+                    parentItem.SetFocus();
+                    Verify.IsTrue(waiter.TryWait(TimeSpan.FromSeconds(5)), "Selecting the expanded parent should raise ElementSelected.");
+                }
+                Wait.ForIdle();
+                Verify.IsTrue(Convert.ToBoolean(parentItem.GetProperty(UIProperty.Get("SelectionItem.IsSelected"))));
+                Verify.AreEqual(ExpandCollapseState.Expanded, parentExpandCollapse.ExpandCollapseState);
             }
         }
     }

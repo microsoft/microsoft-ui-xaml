@@ -3823,6 +3823,13 @@ void NavigationView::OnNavigationViewItemOnGotFocus(const winrt::IInspectable& s
             // or fired when window gets focus
             if (nvi.SelectsOnInvoked() && !nvi.IsSelected())
             {
+                // GotFocus is raised asynchronously, so the item may have left the tree by now, for example when
+                // navigating away from the page moves focus from an expanded parent into one of its children.
+                if (!GetParentItemsRepeaterForContainer(nvi))
+                {
+                    return;
+                }
+
                 // Items inside a parent item's ChildrenFlyout behave like Top overflow items:
                 // opening the flyout automatically focuses its first child, so focus alone
                 // must not auto-invoke and dismiss the flyout.

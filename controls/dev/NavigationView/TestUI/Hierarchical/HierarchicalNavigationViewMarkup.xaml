@@ -158,6 +158,7 @@
                 </ComboBox>
 
                 <TextBlock x:Name="PaneOpenedOrClosedEvent" AutomationProperties.Name="PaneOpenedOrClosedEvent" Text="Unknown" />
+                <Button Content="Enable SelectionFollowsFocus" AutomationProperties.Name="EnableSelectionFollowsFocusButton" Click="EnableSelectionFollowsFocus"/>
             </StackPanel>
         </muxcontrols:NavigationView>
 
