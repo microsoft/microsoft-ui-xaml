@@ -3,6 +3,7 @@
 
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
 using MUXControlsTestApp.Utilities;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -34,6 +35,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 : base(owningProvider, element, operation, triggers)
             {
             }
+
+            public DerivedItemCollectionTransition(ItemCollectionTransitionProvider owningProvider, UIElement element, ItemCollectionTransitionTriggers triggers, Rect oldBounds, Rect newBounds)
+                : base(owningProvider, element, triggers, oldBounds, newBounds)
+            {
+            }
         }
 
         [TestMethod]
@@ -51,6 +57,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 Verify.AreEqual(ItemCollectionTransitionOperation.Add, transition.Operation);
                 Verify.AreEqual(ItemCollectionTransitionTriggers.CollectionChangeAdd, transition.Triggers);
+
+                var oldBounds = new Rect(1, 2, 3, 4);
+                var newBounds = new Rect(5, 6, 7, 8);
+                var move = new DerivedItemCollectionTransition(provider, element, transition.Triggers, oldBounds, newBounds);
+                Verify.AreEqual(ItemCollectionTransitionOperation.Move, move.Operation);
+                Verify.AreEqual(oldBounds, move.OldBounds);
+                Verify.AreEqual(newBounds, move.NewBounds);
+            });
+        }
+
+        private static void VerifyInvalidArgument(Action construct)
+        {
+            try
+            {
+                construct();
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+
+            Verify.Fail("Expected construction to throw ArgumentException.");
+        }
+
+        [TestMethod]
+        public void InvalidTransitionArgumentsFailAtConstruction()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var provider = new ItemCollectionTransitionProviderDerived();
+                var element = new Border();
+                var triggers = ItemCollectionTransitionTriggers.CollectionChangeAdd;
+                VerifyInvalidArgument(() => new DerivedItemCollectionTransition(null, element, ItemCollectionTransitionOperation.Add, triggers));
+                VerifyInvalidArgument(() => new DerivedItemCollectionTransition(provider, null, ItemCollectionTransitionOperation.Add, triggers));
+                VerifyInvalidArgument(() => new DerivedItemCollectionTransition(provider, element, ItemCollectionTransitionOperation.Move, triggers));
+                VerifyInvalidArgument(() => new DerivedItemCollectionTransition(null, element, triggers, new Rect(), new Rect()));
+                VerifyInvalidArgument(() => new DerivedItemCollectionTransition(provider, null, triggers, new Rect(), new Rect()));
             });
         }
 #endif
