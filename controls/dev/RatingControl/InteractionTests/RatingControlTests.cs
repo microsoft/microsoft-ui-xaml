@@ -152,6 +152,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Wait.ForIdle();
                 Verify.AreEqual(3.0, rangeValue.Value);
                 Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("Left press and release while the right button is held does not change the rating");
+                PointerInput.Move(rating, fifthStar, RATING_ITEM_HEIGHT / 2);
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Neither does releasing the right button first");
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                PointerInput.Release(PointerButtons.Primary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Left-first chord (left down, right down, left up, right up) also does not change the rating");
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Release(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("A plain left press and release at the same pointer position still changes the rating");
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Primary);
+                Wait.ForIdle();
+                Verify.AreEqual("5", textBlock.DocumentText);
             }
         }
 

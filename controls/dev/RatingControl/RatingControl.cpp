@@ -25,14 +25,23 @@ const wchar_t c_fontSizeForRenderingKey[] = L"RatingControlFontSizeForRendering"
 const wchar_t c_itemSpacingKey[] = L"RatingControlItemSpacing";
 const wchar_t c_captionTopMarginKey[] = L"RatingControlCaptionTopMargin";
 
-// Mouse input sets or clears the rating only with the primary button. Touch and pen input is not filtered.
+// Mouse input sets or clears the rating only with the primary button, with no other button held. Touch and pen input is not filtered.
 static bool IsPrimaryPointerAction(const winrt::PointerRoutedEventArgs& args, winrt::PointerUpdateKind primaryButtonKind)
 {
     const auto deviceType = args.Pointer().PointerDeviceType();
 
-    return deviceType == winrt::PointerDeviceType::Touch ||
-        deviceType == winrt::PointerDeviceType::Pen ||
-        args.GetCurrentPoint(nullptr).Properties().PointerUpdateKind() == primaryButtonKind;
+    if (deviceType == winrt::PointerDeviceType::Touch || deviceType == winrt::PointerDeviceType::Pen)
+    {
+        return true;
+    }
+
+    const auto properties = args.GetCurrentPoint(nullptr).Properties();
+
+    return properties.PointerUpdateKind() == primaryButtonKind &&
+        !properties.IsRightButtonPressed() &&
+        !properties.IsMiddleButtonPressed() &&
+        !properties.IsXButton1Pressed() &&
+        !properties.IsXButton2Pressed();
 }
 
 
@@ -835,6 +844,7 @@ void RatingControl::OnCaptionSizeChanged(const winrt::IInspectable& /*sender*/, 
 
 void RatingControl::OnPointerCancelledBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
+    m_isPointerDown = false;
     PointerExitedImpl(args);
 }
 
@@ -844,6 +854,7 @@ void RatingControl::OnPointerCaptureLostBackgroundStackPanel(const winrt::IInspe
     // left side to clear the rating scenario. However, this means that
     // when we simply click to set values - we get here, but we don't want
     // to reset the scaling on the stars underneath the pointer.
+    m_isPointerDown = false;
     PointerExitedImpl(args, false /* resetScaleAnimation */);
     m_hasPointerCapture = false;
 }
@@ -931,7 +942,9 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
 
 void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly() && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonReleased))
+    // Require both an active primary press (m_isPointerDown) and a primary release so chorded
+    // non-primary clicks (even starting outside or drifting off) cannot commit a rating.
+    if (!IsReadOnly() && m_isPointerDown && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonReleased))
     {
         const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
         const auto xPosition = point.Position().X;
@@ -1185,6 +1198,7 @@ void RatingControl::ExitGamepadEngagementMode()
 
 void RatingControl::RecycleEvents(bool useSafeGet)
 {
+    m_isPointerDown = false;
     if (auto backgroundStackPanel = m_backgroundStackPanel.safe_get(useSafeGet))
     {
         if (m_pointerCancelledToken.value)
