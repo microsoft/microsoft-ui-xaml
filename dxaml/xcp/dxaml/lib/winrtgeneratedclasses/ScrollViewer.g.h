@@ -15,6 +15,13 @@
 
 #define __ScrollViewer_GUID "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ScrollViewer;
@@ -198,15 +205,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ScrollViewerFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2
     {
-        BEGIN_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ScrollViewerFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerStatics)
-        END_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ScrollViewerFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollViewerFactory2)
+        END_INTERFACE_MAP(ScrollViewerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IScrollViewer** ppInstance);
 
         // Static properties.
 
