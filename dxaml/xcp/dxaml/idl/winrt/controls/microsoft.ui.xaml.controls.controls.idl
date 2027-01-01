@@ -1219,11 +1219,16 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass SemanticZoomLocation
+    unsealed runtimeclass SemanticZoomLocation
     {
-        SemanticZoomLocation();
         Object Item;
         Windows.Foundation.Rect Bounds;
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ISemanticZoomLocationFactory2")]
+        {
+            [method_name("CreateInstance")] SemanticZoomLocation();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
