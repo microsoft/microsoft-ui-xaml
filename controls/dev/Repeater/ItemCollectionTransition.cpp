@@ -53,7 +53,7 @@ ItemCollectionTransition::ItemCollectionTransition(
     , m_oldBounds(oldBounds)
     , m_newBounds(newBounds)
 {
-    if (!owningProvider)
+    if (!owningProvider || !element)
     {
         throw winrt::hresult_invalid_argument();
     }
