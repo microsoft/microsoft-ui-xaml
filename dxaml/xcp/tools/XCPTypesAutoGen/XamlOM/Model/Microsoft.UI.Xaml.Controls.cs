@@ -5618,7 +5618,9 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CViewbox")]
     [ContentProperty("Child")]
     [Guids(ClassGuid = "d3e3f989-57ae-43d0-a6e6-6e789d188657")]
-    public sealed class Viewbox
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class Viewbox
      : Microsoft.UI.Xaml.FrameworkElement
     {
         [RequiresMultipleAssociationCheck]
@@ -5649,6 +5651,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public Viewbox() { }
     }
 

@@ -15,6 +15,13 @@
 
 #define __Viewbox_GUID "d3e3f989-57ae-43d0-a6e6-6e789d188657"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Viewbox;
@@ -82,15 +89,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ViewboxFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IViewboxStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory2
     {
-        BEGIN_INTERFACE_MAP(ViewboxFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ViewboxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ViewboxFactory, ABI::Microsoft::UI::Xaml::Controls::IViewboxStatics)
-        END_INTERFACE_MAP(ViewboxFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ViewboxFactory, ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory2)
+        END_INTERFACE_MAP(ViewboxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IViewbox** ppInstance);
 
         // Static properties.
 
