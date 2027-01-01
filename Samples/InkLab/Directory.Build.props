@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!--
+    API gating. The apps compile against main's ink API and against the newer UWP-parity APIs that land
+    separately. Each define is detected from the IDL in this repo, so the apps follow whatever the local
+    product (and therefore the local WinUI package) was built from:
+      INK_CONTAINER_PARITY: InkStrokeContainer default ctor, settable InkPresenter.StrokeContainer,
+                            SaveAsync/LoadAsync with progress, Get/UpdateRecognitionResults,
+                            InkInputConfiguration.IsPenHapticFeedbackEnabled.
+      INK_STENCIL_PARITY:   IInkPresenterStencil, InkPresenterRuler/InkPresenterProtractor(InkPresenter),
+                            InkToolbarRulerButton.Ruler, InkToolbar.IsRulerButtonCheckedChanged and the public
+                            InkToolbarIsStencilButtonCheckedChangedEventArgs ctor.
+    Override with /p:InkLabParity=on|off (both defines), or /p:InkContainerParity=true|false and
+    /p:InkStencilParity=true|false individually.
+  -->
+  <PropertyGroup>
+    <InkLabRepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..\'))</InkLabRepoRoot>
+    <InkLabInkCanvasIdl>$(InkLabRepoRoot)controls\dev\InkCanvas\InkCanvas.idl</InkLabInkCanvasIdl>
+    <InkLabInkToolbarIdl>$(InkLabRepoRoot)controls\dev\InkToolbar\InkToolbar.idl</InkLabInkToolbarIdl>
+    <InkLabParity Condition="'$(InkLabParity)' == ''">auto</InkLabParity>
+
+    <InkContainerParity Condition="'$(InkContainerParity)' == '' and '$(InkLabParity)' == 'on'">true</InkContainerParity>
+    <InkStencilParity Condition="'$(InkStencilParity)' == '' and '$(InkLabParity)' == 'on'">true</InkStencilParity>
+    <InkContainerParity Condition="'$(InkContainerParity)' == '' and '$(InkLabParity)' == 'off'">false</InkContainerParity>
+    <InkStencilParity Condition="'$(InkStencilParity)' == '' and '$(InkLabParity)' == 'off'">false</InkStencilParity>
+
+    <_InkLabCanvasIdlText Condition="Exists('$(InkLabInkCanvasIdl)')">$([System.IO.File]::ReadAllText('$(InkLabInkCanvasIdl)'))</_InkLabCanvasIdlText>
+    <_InkLabToolbarIdlText Condition="Exists('$(InkLabInkToolbarIdl)')">$([System.IO.File]::ReadAllText('$(InkLabInkToolbarIdl)'))</_InkLabToolbarIdlText>
+    <InkContainerParity Condition="'$(InkContainerParity)' == '' and $(_InkLabCanvasIdlText.Contains('InkStrokeContainer()'))">true</InkContainerParity>
+    <InkStencilParity Condition="'$(InkStencilParity)' == '' and $(_InkLabCanvasIdlText.Contains('IInkPresenterStencil')) and $(_InkLabToolbarIdlText.Contains('IsRulerButtonCheckedChanged'))">true</InkStencilParity>
+    <InkContainerParity Condition="'$(InkContainerParity)' == ''">false</InkContainerParity>
+    <InkStencilParity Condition="'$(InkStencilParity)' == ''">false</InkStencilParity>
+
+    <InkLabDefines Condition="'$(InkContainerParity)' == 'true'">$(InkLabDefines);INK_CONTAINER_PARITY</InkLabDefines>
+    <InkLabDefines Condition="'$(InkStencilParity)' == 'true'">$(InkLabDefines);INK_STENCIL_PARITY</InkLabDefines>
+  </PropertyGroup>
+
+</Project>
