@@ -15,6 +15,13 @@
 
 #define __RepeatButton_GUID "bf6b7629-ce9e-436c-a3c5-7b39c238ca46"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RepeatButton;
@@ -78,15 +85,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) RepeatButtonFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory2
     {
-        BEGIN_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RepeatButtonFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonStatics)
-        END_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(RepeatButtonFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory2)
+        END_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButton** ppInstance);
 
         // Static properties.
 

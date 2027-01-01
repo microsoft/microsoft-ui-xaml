@@ -3004,14 +3004,19 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass RepeatButton
+    unsealed runtimeclass RepeatButton
         : Microsoft.UI.Xaml.Controls.Primitives.ButtonBase
     {
-        RepeatButton();
         Int32 Delay;
         Int32 Interval;
         static Microsoft.UI.Xaml.DependencyProperty DelayProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IntervalProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IRepeatButtonFactory2")]
+        {
+            [method_name("CreateInstance")] RepeatButton();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
