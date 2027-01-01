@@ -16,6 +16,13 @@
 
 #define __RichTextBlock_GUID "8f1f4005-7e25-4daa-b0d2-e0508079f130"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RichTextBlock;
@@ -160,15 +167,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) RichTextBlockFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory2
     {
-        BEGIN_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RichTextBlockFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockStatics)
-        END_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(RichTextBlockFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory2)
+        END_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock** ppInstance);
 
         // Static properties.
 
