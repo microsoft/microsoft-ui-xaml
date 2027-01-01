@@ -31,9 +31,8 @@ public:
 
     XUINT32 ParticipatesInManagedTreeInternal() override
     {
-        // UIElementCollection's state is always stored in native, so it
-        // doesn't need to particpate in the managed tree.
-        return DOESNT_PARTICIPATE_IN_MANAGED_TREE;
+        // Derived collections can hold managed state in addition to the native collection.
+        return IsCustomType() ? PARTICIPATES_IN_MANAGED_TREE : DOESNT_PARTICIPATE_IN_MANAGED_TREE;
     }
 
     // CCollection overrides...
@@ -131,6 +130,10 @@ private:
     CUIElement**                            m_ppSortedUIElements    = nullptr;
 
     bool m_fSortedElementsDirty = false;
+
+    // A directly constructed collection has no visual owner. Distinguish that from an owned
+    // collection temporarily disconnected from its owner during teardown.
+    bool m_hasHadOwner = false;
 
     std::weak_ptr<ICollectionChangeCallback> m_wrChangeCallback;
     std::function<HRESULT(CUIElement*)> m_toolbarAddedCallback;
