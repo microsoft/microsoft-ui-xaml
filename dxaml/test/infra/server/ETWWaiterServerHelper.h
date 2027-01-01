@@ -69,9 +69,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             static void GetActiveWaiterCount(unsigned int *waiterCount);
 
         private:
-            static std::map<ETWWaiterKey, std::unique_ptr<Etw::Processor::EtwWaiter>> s_WaiterMap;
+            static std::map<ETWWaiterKey, std::unique_ptr<Etw::Processor::Waiter>> s_WaiterMap;
 
-            static bool AddKeyValue(ETWWaiterKey* key, Etw::Processor::EtwWaiter* waiter);
+            static bool AddKeyValue(ETWWaiterKey* key, Etw::Processor::Waiter* waiter);
             static void WaitForKey(ETWWaiterKey* key, unsigned int timeoutMs);
             static bool StopForKey(ETWWaiterKey* key);
         };

@@ -3275,6 +3275,15 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         }
         break;
 
+    case KnownPropertyIndex::TextBlock_LineHeight:
+    case KnownPropertyIndex::RichTextBlock_LineHeight:
+        // Infinite values, NaN and negative values are not allowed.
+        if (IsInfiniteF(value) || IsNanF(value) || value < 0)
+        {
+            IFC_RETURN(E_INVALIDARG);
+        }
+        break;
+
     default:
         // Infinite values are not allowed.
         if (IsInfiniteF(value))
@@ -3296,6 +3305,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateSignedValue(_In_ KnownProperty
     switch (ePropertyIndex)
     {
         // Values < 0 are invalid.
+    case KnownPropertyIndex::TextBlock_MaxLines:
+    case KnownPropertyIndex::RichTextBlock_MaxLines:
+    case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
     case KnownPropertyIndex::Grid_Row:
     case KnownPropertyIndex::Grid_Column:
         if (value < 0)
@@ -3312,6 +3324,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateSignedValue(_In_ KnownProperty
         {
             IFC_RETURN(E_INVALIDARG);
         }
+        break;
+
+    default:
         break;
     }
 
@@ -3366,6 +3381,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateThicknessValue(
                 IFC_RETURN(E_INVALIDARG);
             }
             break;
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -3395,6 +3413,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateCornerRadiusValue(
                 // Negative values are not valid for Border.CornerRadius
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+
+        default:
             break;
     }
 

@@ -8,7 +8,7 @@ com_ptr<AnimatedIconTestHooks> AnimatedIconTestHooks::s_testHooks{};
 
 com_ptr<AnimatedIconTestHooks> AnimatedIconTestHooks::EnsureGlobalTestHooks()
 {
-    static bool s_initialized = []() {
+    [[maybe_unused]] static bool s_initialized = []() {
         s_testHooks = winrt::make_self<AnimatedIconTestHooks>();
         return true;
     }();

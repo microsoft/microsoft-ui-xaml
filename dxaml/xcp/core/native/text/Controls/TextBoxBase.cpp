@@ -3002,6 +3002,9 @@ _Check_return_ HRESULT CTextBoxBase::SetValue(_In_ const SetValueParams& args)
             OnGotFocus(nullptr); // call OnGotFocus, this step was skipped earlier due to disabled and AllowFocusWhenDisabled was true
         }
         break;
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -4635,6 +4638,9 @@ _Check_return_ HRESULT CTextBoxBase::OnPropertyChanged(_In_ const PropertyChange
             }
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -4955,9 +4961,9 @@ _Check_return_ HRESULT CTextBoxBase::EnableCandidateWindowBoundsTracking(EventHa
 
             // Get the TSF (Cicero) Context object for the control; does AddRef, we need to Release.
             Microsoft::WRL::ComPtr<ITfContext> tfContext;
-            BOOL success = FALSE;
+            LRESULT success = 0;
             IFC_RETURN(GetTextServices()->TxSendMessage(EM_GETOLEINTERFACE, RICHEDIT_GETOLEINTERFACE_CTF,
-                (LPARAM)tfContext.ReleaseAndGetAddressOf(), (LRESULT*)&success));
+                (LPARAM)tfContext.ReleaseAndGetAddressOf(), &success));
             IFCCHECK_RETURN(tfContext && success);
 
             Microsoft::WRL::ComPtr<ITfDocumentMgr> editDocMgr;

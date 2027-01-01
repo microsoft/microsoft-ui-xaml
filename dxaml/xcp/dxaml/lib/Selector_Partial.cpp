@@ -177,6 +177,8 @@ _Check_return_ HRESULT Selector::OnPropertyChanged2(_In_ const PropertyChangedPa
                 &Selector::OnItemsHostChanged)));
         }
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -1187,6 +1189,8 @@ _Check_return_
                 // existing selection properties.
                 if (itemIndex < (nSize - 1))
                 {
+                    IFC(UpdateSelectedRanges());
+
                     IFC(get_SelectedIndex(&oldSelectedIndex));
                     if ((INT) itemIndex <= oldSelectedIndex && !IsInit())
                     {
@@ -1245,6 +1249,9 @@ _Check_return_
             }
             pSelectionChanger = NULL;
         }
+        break;
+
+    case wfc::CollectionChange_ItemRemoved:
         break;
     }
 
@@ -1306,6 +1313,9 @@ _Check_return_ HRESULT
             else if (pSelectionChanger != NULL && !IsSelectionReentrancyAllowed())
             {
                 INT oldSelectedIndex = -1;
+
+                IFC(UpdateSelectedRanges());
+
                 IFC(get_SelectedIndex(&oldSelectedIndex));
                 if (itemIndex <= oldSelectedIndex && !IsInit())
                 {
@@ -1391,12 +1401,17 @@ _Check_return_ HRESULT
             // If focus moved outside the selector, m_focusedIndex will be -1 and will not match the removed item index.
             // However, m_lastFocusedIndex could end up going outside the data range now - so make sure that we clamp it back.
             // This can happen if there is a context menu on the item, that deletes the item.
-            else if (focusedIndex == -1 && itemsCount > 0 && GetLastFocusedIndex() >= static_cast<int>(itemsCount))
+            else if (focusedIndex == -1 && itemsCount != 0 && GetLastFocusedIndex() >= itemsCount)
             {
                 SetLastFocusedIndex(0);
             }
         }
         break;
+
+        case wfc::CollectionChange_Reset:
+        case wfc::CollectionChange_ItemInserted:
+        case wfc::CollectionChange_ItemChanged:
+            break;
     }
 
     if (m_selectedIndexValueSetBeforeItemsAvailable >= 0)
@@ -1901,15 +1916,12 @@ _Check_return_
     std::vector<unsigned int> selectedIndexes;
     ctl::ComPtr<TrackerCollection<xaml_data::ItemIndexRange*>> spSelectedRanges;
 
-    // prevent reentrancy or
-    // other properties from being updated.
-    PreventSelectionReentrancy();
-
+    // This collection raises no events, so it needs no reentrancy lock. The caller can hold that lock already.
     spSelectedRanges = m_tpSelectedRangesImpl.Cast<TrackerCollection<xaml_data::ItemIndexRange*>>();
 
     IFC(spSelectedRanges->Clear());
 
-    selectedIndexes = std::move(m_selection.GetSelectedIndexes());
+    selectedIndexes = m_selection.GetSelectedIndexes();
 
     // make sure indexes are sorted
     std::sort(selectedIndexes.begin(), selectedIndexes.end());
@@ -1917,7 +1929,6 @@ _Check_return_
     IFC(ItemIndexRange::AppendItemIndexRangesFromSortedVectorToItemIndexRangeCollection(selectedIndexes, spSelectedRanges.Get()));
 
 Cleanup:
-    AllowSelectionReentrancy();
     return hr;
 }
 
@@ -2844,7 +2855,7 @@ _Check_return_
     IFC(pContainer->get_ActualHeight(&actualHeight));
 
     if (static_cast<CUIElement*>(pContainer->GetHandle())->GetIsMeasureDirty() ||
-        actualWidth == 0 && actualHeight == 0)
+        (actualWidth == 0 && actualHeight == 0))
     {
         // container has not been measured or was measured while outside the visible area, this can lead us to believe the container
         // is on current page when it is not. Set isOnCurrentPage to false to ensure we try to scroll if necessary.
@@ -3213,6 +3224,8 @@ _Check_return_
     BOOLEAN isThinkingInLogicalUnits = FALSE;
     xaml_controls::Orientation physicalOrientation = xaml_controls::Orientation_Vertical;
     BOOLEAN isVertical = FALSE;
+    bool reevaluateContainerRect = false;
+    bool canReevaluateContainerRect = true;
 
     if (!m_tpScrollViewer)
     {
@@ -3261,9 +3274,6 @@ _Check_return_
         }
         goto Cleanup;
     }
-
-    bool reevaluateContainerRect;
-    bool canReevaluateContainerRect = true;
 
     do
     {
@@ -3800,6 +3810,8 @@ _Check_return_
         {
             IFC(NavigateByPage(/*forward*/TRUE, newFocusedIndex));
         }
+        break;
+    default:
         break;
     }
     newFocusedIndex = static_cast<INT>(MIN(newFocusedIndex, static_cast<INT>(nCount) - 1));

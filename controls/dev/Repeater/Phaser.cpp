@@ -108,7 +108,6 @@ void Phaser::DoPhasedWorkCallback()
             const auto info = m_pendingElements[currentIndex];
             const auto element = info.Element();
             const auto virtInfo = info.VirtInfo();
-            const auto dataIndex = virtInfo->Index();
 
             const int currentPhase = virtInfo->Phase();
             if (currentPhase > 0)
@@ -179,9 +178,13 @@ void Phaser::RegisterForCallback()
         m_registeredForCallback = true;
         BuildTreeScheduler::RegisterWork(
             m_pendingElements[m_pendingElements.size() - 1].VirtInfo()->Phase(), // Use the phase of the last one in the sorted list
-            [this]()
+            [this, weakOwner = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*m_owner))]()
         {
-            DoPhasedWorkCallback();
+            // The owner can be destroyed before this runs.
+            if (auto const strongOwner = weakOwner.get())
+            {
+                DoPhasedWorkCallback();
+            }
         });
     }
 }

@@ -25,6 +25,10 @@ private:
     /// </summary>
     void UpdateIfReady();
 
+    void UpdateInitialsVisibility();
+    void RevokeImageSourceEventHandlers();
+    static bool IsImageSourceLoaded(winrt::ImageSource const& imageSource);
+
     /// <summary>
     /// Updates the state of the Badging element.
     /// </summary>
@@ -75,13 +79,16 @@ private:
     // Event handlers
     void OnSizeChanged(const winrt::IInspectable &sender, const winrt::SizeChangedEventArgs &e);
     void OnUnloaded(const winrt::IInspectable &sender, const winrt::RoutedEventArgs &e);
+    void OnImageOpened(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnImageFailed(const winrt::IInspectable& sender, const winrt::ExceptionRoutedEventArgs& args);
+    void OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
 
     // Helper functions
     void LoadImageAsync(
         std::shared_ptr<winrt::IRandomAccessStreamReference> thumbStreamReference,
         std::function<void(winrt::BitmapImage)> completedFunction);
 
-    winrt::hstring PersonPicture::GetLocalizedPluralBadgeItemStringResource(unsigned int numericValue);
+    winrt::hstring GetLocalizedPluralBadgeItemStringResource(unsigned int numericValue);
 
     /// <summary>
     /// XAML Element for the first TextBlock matching x:Name of InitialsTextBlock.
@@ -119,6 +126,12 @@ private:
     tracker_ref<winrt::IAsyncOperation<winrt::IRandomAccessStreamWithContentType>> m_profilePictureReadAsync{ this };
 
     /// <summary>
+    /// Goes up with every change of the Contact property. A picture that began to load with
+    /// a lower one belongs to an earlier contact.
+    /// </summary>
+    uint32_t m_profilePictureVersion{ 0 };
+
+    /// <summary>
     /// The initials from the DisplayName property.
     /// </summary>
     tracker_ref<winrt::hstring> m_displayNameInitials{ this };
@@ -132,5 +145,10 @@ private:
     /// The ImageSource from the Contact property.
     /// </summary>
     tracker_ref<winrt::ImageSource> m_contactImageSource{ this };
+
+    winrt::BitmapImage::ImageOpened_revoker m_bitmapImageOpenedRevoker{};
+    winrt::BitmapImage::ImageFailed_revoker m_bitmapImageFailedRevoker{};
+    PropertyChanged_revoker m_bitmapImageUriSourceChangedRevoker{};
+    bool m_isImageLoaded{ false };
 
 };

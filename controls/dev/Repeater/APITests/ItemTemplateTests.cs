@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -1498,6 +1499,490 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return new WeakReference(factory);
         }
 
+        // The tests below check that an ItemsRepeater is destroyed once it is removed and dropped, also when some of its
+        // elements were recycled. A recycled element stays a child of its repeater, so the pool that holds the element must
+        // not keep the repeater alive.
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemsRepeater with recycled elements is destroyed when only the repeater uses its DataTemplate.")]
+        public void VerifyRepeaterWithDataTemplateIsDestroyed()
+        {
+            VerifyRepeaterIsDestroyed(repeater => CreateItemTemplate());
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemsRepeater with recycled elements is destroyed when its item template is a DataTemplateSelector that keeps its templates.")]
+        public void VerifyRepeaterWithDataTemplateSelectorIsDestroyed()
+        {
+            VerifyRepeaterIsDestroyed(repeater => CreateSelector());
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemsRepeater is destroyed when its DataTemplateSelector references it.")]
+        public void VerifyRepeaterReferencedByItsDataTemplateSelectorIsDestroyed()
+        {
+            VerifyRepeaterIsDestroyed(repeater =>
+            {
+                var selector = CreateSelector();
+                selector.Owner = repeater;
+                return selector;
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemsRepeater is destroyed when its custom element factory recycles elements into its own RecyclePool.")]
+        public void VerifyRepeaterWithPoolingElementFactoryIsDestroyed()
+        {
+            VerifyRepeaterIsDestroyed(repeater => new PoolingElementFactory());
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemsRepeater is destroyed when its custom element factory references it.")]
+        public void VerifyRepeaterReferencedByItsElementFactoryIsDestroyed()
+        {
+            VerifyRepeaterIsDestroyed(repeater => new ParentCachingElementFactory());
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a DataTemplate that outlives an ItemsRepeater, for example an application resource, doesn't keep it alive.")]
+        public void VerifyRepeaterIsDestroyedWhenItsDataTemplateLivesOn()
+        {
+            VerifyRepeaterIsDestroyedWhenItsItemTemplateLivesOn(CreateItemTemplate);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a DataTemplateSelector that outlives an ItemsRepeater doesn't keep it alive.")]
+        public void VerifyRepeaterIsDestroyedWhenItsDataTemplateSelectorLivesOn()
+        {
+            VerifyRepeaterIsDestroyedWhenItsItemTemplateLivesOn(CreateSelector);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a RecyclingElementFactory with several templates that outlives an ItemsRepeater doesn't keep it alive.")]
+        public void VerifyRepeaterIsDestroyedWhenItsRecyclingElementFactoryLivesOn()
+        {
+            VerifyRepeaterIsDestroyedWhenItsItemTemplateLivesOn(() =>
+            {
+                var factory = new RecyclingElementFactory() { RecyclePool = new RecyclePool() };
+                factory.Templates["even"] = CreateItemTemplate();
+                factory.Templates["odd"] = CreateItemTemplate();
+                factory.SelectTemplateKey += (sender, args) => args.TemplateKey = (int)args.DataContext % 2 == 0 ? "even" : "odd";
+                return factory;
+            });
+        }
+
+        // Scenario: the app holds on to a recycled element, but not to the repeater it belongs to. Then another repeater uses
+        //           the same template.
+        // Expected: the first repeater is destroyed, and the second one shows its items.
+        // A failure means: the pool handed out an element that can't be added to the second repeater.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a DataTemplate can be used again after an ItemsRepeater was destroyed while the app holds one of its recycled elements.")]
+        public void VerifyDataTemplateIsUsableWhenRecycledElementOutlivesItsRepeater()
+        {
+            DataTemplate template = null;
+            UIElement recycledElement = null;
+            RunOnUIThread.Execute(() => template = CreateItemTemplate());
+
+            VerifyRepeaterIsDestroyed(repeater => template, repeater => recycledElement = repeater.TryGetElement(4));
+            Verify.IsNotNull(recycledElement);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(RecyclePool.GetPoolInstance(template).TryGetElement(string.Empty), "The pool must not hand out elements of a destroyed repeater.");
+            });
+            VerifyItemsAreShownAndRecycled(template);
+
+            GC.KeepAlive(recycledElement);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a recycled element that references its ItemsRepeater doesn't keep it alive through a DataTemplate that lives on.")]
+        public void VerifyRepeaterReferencedByItsRecycledElementIsDestroyed()
+        {
+            DataTemplate template = null;
+            RunOnUIThread.Execute(() => template = CreateItemTemplate());
+
+            VerifyRepeaterIsDestroyed(repeater => template, repeater => ((FrameworkElement)repeater.TryGetElement(4)).Tag = repeater);
+            VerifyItemsAreShownAndRecycled(template);
+
+            GC.KeepAlive(template);
+        }
+
+        // Scenario: an ItemCollectionTransitionProvider outlives the repeater that used it. Then another repeater uses it to
+        //           remove an item.
+        // Expected: the provider notifies the second repeater, which recycles the element.
+        // A failure means: the provider still notifies the destroyed repeater. That can crash.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an ItemCollectionTransitionProvider can be used again after an ItemsRepeater that used it was destroyed.")]
+        public void VerifyTransitionProviderIsUsableAfterItsRepeaterIsDestroyed()
+        {
+            ItemCollectionTransitionProviderDerived provider = null;
+            ObservableCollection<int> items = null;
+            ItemsRepeater secondRepeater = null;
+            UIElement removedElement = null;
+            var removed = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() => provider = new ItemCollectionTransitionProviderDerived());
+            VerifyRepeaterIsDestroyed(repeater =>
+            {
+                repeater.ItemTransitionProvider = provider;
+                return CreateItemTemplate();
+            });
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<int>(Enumerable.Range(0, 5));
+                secondRepeater = new ItemsRepeater() { ItemsSource = items, ItemTemplate = CreateItemTemplate(), ItemTransitionProvider = provider };
+                Content = secondRepeater;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                provider.ShouldAnimateFunc = transition => transition.Operation == ItemCollectionTransitionOperation.Remove;
+                provider.TransitionCompleted += (sender, args) =>
+                {
+                    if (args.Transition.Operation == ItemCollectionTransitionOperation.Remove)
+                    {
+                        removed.Set();
+                    }
+                };
+                removedElement = secondRepeater.TryGetElement(4);
+                items.RemoveAt(4);
+            });
+            Verify.IsTrue(removed.WaitOne(DefaultWaitTimeInMS), "The removal should complete.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                provider.ShouldAnimateFunc = null;
+                items.Add(6);
+                Content.UpdateLayout();
+                Verify.AreSame(removedElement, secondRepeater.TryGetElement(4), "The removed element should be recycled and reused.");
+                Content = null;
+            });
+        }
+
+        // Scenario: a custom element factory puts an element in a pool that isn't a child of the repeater, for example only
+        //           the content of the recycled element.
+        // Expected: the pool keeps the element alive, because nothing else does.
+        // A failure means: custom element factories that pool such elements would have to create them again.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclePool keeps an element alive when it isn't a child of the ItemsRepeater that owns it.")]
+        public void VerifyRecyclePoolKeepsElementThatIsNotInItsRepeater()
+        {
+            RecyclePool pool = null;
+            ItemsRepeater repeater = null;
+            RunOnUIThread.Execute(() =>
+            {
+                pool = new RecyclePool();
+                repeater = new ItemsRepeater();
+                Content = repeater;
+                pool.PutElement(new TextBlock() { Text = "Pooled" }, string.Empty, repeater);
+            });
+            CollectGarbage();
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Pooled", ((TextBlock)pool.TryGetElement(string.Empty, repeater))?.Text);
+                Content = null;
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RadioButtons is destroyed when elements of its ItemTemplate were recycled.")]
+        public void VerifyRadioButtonsWithItemTemplateIsDestroyed()
+        {
+            // See VerifyRepeaterIsDestroyed for why this checks the items source.
+            WeakReference source = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new KeyedItems(Enumerable.Range(0, 5));
+                source = new WeakReference(items);
+                Content = new RadioButtons()
+                {
+                    ItemsSource = items,
+                    ItemTemplate = XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><RadioButton Content='{Binding}'/></DataTemplate>")
+                };
+            });
+            IdleSynchronizer.Wait();
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(source.IsAlive, "The items source must live as long as RadioButtons.");
+                ((KeyedItems)source.Target).RemoveAt(4);
+                Content.UpdateLayout();
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && source.IsAlive; i++)
+            {
+                CollectGarbage();
+            }
+
+            Verify.IsFalse(source.IsAlive, "The native repeater should be destroyed and release its items source.");
+        }
+
+        // Scenario: two repeaters share a DataTemplate. The first one loses its items, then the second one gets items. Only
+        //           the repeaters keep the recycled elements alive in between, during a garbage collection. The first repeater
+        //           is in the live tree in one case, and outside of it in the other. The elements are a native type in one
+        //           case, and a managed type in the other.
+        // Expected: the second repeater reuses the elements of the first one, and becomes their parent.
+        // A failure means: elements are no longer reused across repeaters, or are reused while they still have another parent.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that repeaters that share a DataTemplate reuse each other's recycled elements, also after a garbage collection.")]
+        public void VerifyRepeatersThatShareDataTemplateReuseElements()
+        {
+            VerifyRepeatersThatShareDataTemplateReuseElements(() => new TextBlock(), isFirstRepeaterInTree: true);
+            VerifyRepeatersThatShareDataTemplateReuseElements(() => new TextBlock(), isFirstRepeaterInTree: false);
+            VerifyRepeatersThatShareDataTemplateReuseElements(() => new ManagedElement(), isFirstRepeaterInTree: true);
+            VerifyRepeatersThatShareDataTemplateReuseElements(() => new ManagedElement(), isFirstRepeaterInTree: false);
+        }
+
+        private void VerifyRepeatersThatShareDataTemplateReuseElements(Func<FrameworkElement> createElement, bool isFirstRepeaterInTree)
+        {
+            const int numItems = 5;
+            var firstItems = new ObservableCollection<int>(Enumerable.Range(0, numItems));
+            var secondItems = new ObservableCollection<int>();
+            ItemsRepeater firstRepeater = null;
+            ItemsRepeater secondRepeater = null;
+            int createdElements = 0;
+            int createdElementsBeforeReuse = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var template = new DataTemplate(() =>
+                {
+                    var element = createElement();
+                    element.Height = 20;
+                    createdElements++;
+                    return element;
+                });
+                firstRepeater = new ItemsRepeater() { ItemsSource = firstItems, ItemTemplate = template };
+                secondRepeater = new ItemsRepeater() { ItemsSource = secondItems, ItemTemplate = template };
+                var panel = new StackPanel();
+                panel.Children.Add(firstRepeater);
+                panel.Children.Add(secondRepeater);
+                Content = panel;
+                Content.UpdateLayout();
+                Verify.AreEqual(numItems, VisualTreeHelper.GetChildrenCount(firstRepeater));
+
+                if (!isFirstRepeaterInTree)
+                {
+                    panel.Children.Remove(firstRepeater);
+                }
+
+                firstItems.Clear();
+                Content.UpdateLayout();
+                createdElementsBeforeReuse = createdElements;
+            });
+
+            CollectGarbage();
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (int i in Enumerable.Range(0, numItems))
+                {
+                    secondItems.Add(i);
+                }
+                Content.UpdateLayout();
+
+                Verify.AreEqual(createdElementsBeforeReuse, createdElements, "All the elements should come from the first repeater.");
+                Verify.AreEqual(numItems, VisualTreeHelper.GetChildrenCount(secondRepeater));
+                for (int i = 0; i < numItems; i++)
+                {
+                    var element = (FrameworkElement)secondRepeater.TryGetElement(i);
+                    Verify.AreSame(secondRepeater, element.Parent);
+                    Verify.AreEqual(i, element.DataContext);
+                }
+                Content = null;
+            });
+
+            GC.KeepAlive(firstRepeater);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that SelectTemplateKey handlers can keep their arguments, and can make the same factory select another template.")]
+        public void VerifySelectTemplateKeyArgsBelongToOneRequest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new RecyclingElementFactory() { RecyclePool = new RecyclePool() };
+                factory.Templates["even"] = CreateItemTemplate();
+                factory.Templates["odd"] = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Button/></DataTemplate>");
+                var owner = new StackPanel();
+                SelectTemplateEventArgs firstArgs = null;
+                factory.SelectTemplateKey += (sender, args) =>
+                {
+                    int data = (int)args.DataContext;
+                    firstArgs ??= args;
+                    if (data == 0)
+                    {
+                        sender.GetElement(new ElementFactoryGetArgs() { Data = 1, Parent = new StackPanel() });
+                    }
+
+                    Verify.AreEqual(data, args.DataContext);
+                    args.TemplateKey = data % 2 == 0 ? "even" : "odd";
+                };
+
+                var element = factory.GetElement(new ElementFactoryGetArgs() { Data = 0, Parent = owner });
+                Verify.IsTrue(element is TextBlock);
+                Verify.AreEqual(0, firstArgs.DataContext);
+                Verify.AreSame(owner, firstArgs.Owner);
+            });
+        }
+
+        private void VerifyRepeaterIsDestroyedWhenItsItemTemplateLivesOn(Func<object> createItemTemplate)
+        {
+            object itemTemplate = null;
+            RunOnUIThread.Execute(() => itemTemplate = createItemTemplate());
+
+            VerifyRepeaterIsDestroyed(repeater => itemTemplate);
+            VerifyItemsAreShownAndRecycled(itemTemplate);
+
+            // Without this, the item template could be collected before the repeater, and the test would prove nothing.
+            GC.KeepAlive(itemTemplate);
+        }
+
+        // Shows a repeater, recycles some of its elements, removes it, and checks that the native object is destroyed.
+        // onShown can look at the repeater before that, but must not keep it alive.
+        private void VerifyRepeaterIsDestroyed(Func<ItemsRepeater, object> getItemTemplate, Action<ItemsRepeater> onShown = null)
+        {
+            // A weak reference to the repeater isn't enough. It only tells whether the managed wrapper was collected, and
+            // that happens even when the native repeater leaks. But the native repeater owns the ItemsSourceView it creates
+            // for its items source, and that one holds a source with an IKeyIndexMapping with a plain COM reference until it
+            // is destroyed. So the source can only be collected once the native repeater is gone.
+            WeakReference source = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new KeyedItems(Enumerable.Range(0, 5));
+                source = new WeakReference(items);
+                var repeater = new ItemsRepeater() { ItemsSource = items };
+                repeater.ItemTemplate = getItemTemplate(repeater);
+                Content = repeater;
+            });
+            IdleSynchronizer.Wait();
+            CollectGarbage();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(source.IsAlive, "The items source must live as long as the repeater.");
+
+                var repeater = (ItemsRepeater)Content;
+                Verify.IsNotNull(repeater.TryGetElement(4));
+                onShown?.Invoke(repeater);
+
+                int childrenCount = VisualTreeHelper.GetChildrenCount(repeater);
+                var items = (KeyedItems)source.Target;
+                items.RemoveAt(4);
+                items.RemoveAt(3);
+                Content.UpdateLayout();
+                Verify.IsNull(repeater.TryGetElement(3));
+                Verify.AreEqual(childrenCount, VisualTreeHelper.GetChildrenCount(repeater), "Recycled elements stay in their repeater.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && source.IsAlive; i++)
+            {
+                CollectGarbage();
+            }
+
+            Verify.IsFalse(source.IsAlive, "The native repeater should be destroyed and release its items source.");
+        }
+
+        private void VerifyItemsAreShownAndRecycled(object itemTemplate)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new ObservableCollection<int>(Enumerable.Range(0, 5));
+                var repeater = new ItemsRepeater() { ItemsSource = items, ItemTemplate = itemTemplate };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                var recycledElement = repeater.TryGetElement(4);
+                items.RemoveAt(4);
+                Content.UpdateLayout();
+                items.Add(6);
+                Content.UpdateLayout();
+                Verify.AreSame(recycledElement, repeater.TryGetElement(4), "The recycled element should be reused.");
+
+                for (int i = 0; i < items.Count; i++)
+                {
+                    var element = (TextBlock)repeater.TryGetElement(i);
+                    Verify.AreSame(repeater, element.Parent);
+                    Verify.AreEqual(items[i].ToString(), element.Text);
+                }
+                Content = null;
+            });
+        }
+
+        private static void CollectGarbage()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            IdleSynchronizer.Wait();
+        }
+
+        private static DataTemplate CreateItemTemplate()
+        {
+            return (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>");
+        }
+
+        private static SelectorWithOwner CreateSelector()
+        {
+            return new SelectorWithOwner() { TemplateEven = CreateItemTemplate(), TemplateOdd = CreateItemTemplate() };
+        }
+
+        private sealed partial class SelectorWithOwner : MySelector
+        {
+            public ItemsRepeater Owner { get; set; }
+        }
+
+        private sealed partial class ManagedElement : ContentControl
+        {
+        }
+
+        private sealed partial class PoolingElementFactory : IElementFactory
+        {
+            private readonly RecyclePool _pool = new RecyclePool();
+            private readonly DataTemplate _template = CreateItemTemplate();
+
+            public UIElement GetElement(ElementFactoryGetArgs args)
+            {
+                return _pool.TryGetElement(string.Empty, args.Parent) ?? (UIElement)_template.LoadContent();
+            }
+
+            public void RecycleElement(ElementFactoryRecycleArgs args)
+            {
+                _pool.PutElement(args.Element, string.Empty, args.Parent);
+            }
+        }
+
+        private sealed partial class ParentCachingElementFactory : IElementFactory
+        {
+            private readonly DataTemplate _template = CreateItemTemplate();
+            private UIElement _parent;
+
+            public UIElement GetElement(ElementFactoryGetArgs args)
+            {
+                _parent ??= args.Parent;
+                Verify.AreSame(_parent, args.Parent);
+                return (UIElement)_template.LoadContent();
+            }
+
+            public void RecycleElement(ElementFactoryRecycleArgs args)
+            {
+            }
+        }
+
         private partial class ThrowingContainerSelector : DataTemplateSelector
         {
             protected override DataTemplate SelectTemplateCore(object item)
@@ -1567,6 +2052,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return (((int)item) % 2 == 0) ? TemplateEven : TemplateOdd;
         }
 
+    }
+
+    // A native ItemsRepeater keeps an items source of this type alive until it is destroyed. See
+    // ItemTemplateTests.VerifyRepeaterIsDestroyed.
+    public partial class KeyedItems : ObservableCollection<int>, IKeyIndexMapping
+    {
+        public KeyedItems(IEnumerable<int> items) : base(items)
+        {
+        }
+
+        public string KeyFromIndex(int index) => this[index].ToString();
+
+        public int IndexFromKey(string key) => IndexOf(int.Parse(key));
     }
 
     // An app-style ItemsRepeater subclass created only from code (not referenced from XAML). ElementName lookup

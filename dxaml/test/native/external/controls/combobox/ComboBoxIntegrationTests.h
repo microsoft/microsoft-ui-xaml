@@ -127,8 +127,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathRefreshesRealizedContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that changing DisplayMemberPath updates a realized ItemsControl and the closed ComboBox selection box without changing selection.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathKeepsOtherItemContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that changing DisplayMemberPath doesn't affect items that have an ItemTemplate or are their own containers, and that other containers are updated in place.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathChangedBeforeFirstOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that all items in the drop-down show the new DisplayMemberPath when it changes before the drop-down is opened for the first time.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSelectedValuePathProperty)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectedValuePath property behaves as expected")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextShowsDisplayMemberOfClickedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking an item of an Editable ComboBox whose items do not implement ICustomPropertyProvider shows the item's DisplayMemberPath value in the TextBox right away.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxCommitsTypedDisplayMemberText)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that typing the DisplayMemberPath value of an item that does not implement ICustomPropertyProvider and pressing Enter selects that item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextShowsDisplayMemberOfCustomPropertyProviderItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking an item of an Editable ComboBox whose items implement ICustomPropertyProvider shows the item's DisplayMemberPath value in the TextBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextIgnoresDisplayMemberPathOfComboBoxItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking a ComboBoxItem item of an Editable ComboBox with DisplayMemberPath set shows the item's content in the TextBox, as the drop-down does.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateCustomizedPaddingWithTouch)
@@ -417,6 +445,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate clicking the DropDown arrow while Editable ComboBox is open closes the popup and selects the current value.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxKeepsClickedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that clicking an item after typing its text in an Editable ComboBox with IsTextSearchEnabled=False selects that item instead of the first item that starts with the text.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxCommitsExactMatch)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=False selects the item whose text equals the typed text, without auto-completing it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxCommitsPartialTextAsCustomValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=False after typing text that only starts an item's text raises TextSubmitted and keeps the text as a custom value.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxExactMatchIgnoresLinguisticCase)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that the exact match in an Editable ComboBox with IsTextSearchEnabled=False ignores linguistic case and width differences but not accents.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchEnabledEditableComboBoxCommitsAutoCompletedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=True still selects the auto-completed item.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateDropDownOverlayVisuals)
             TEST_METHOD_PROPERTY(L"Description", L"Validates DropDown overlay visuals for Editable ComboBox.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
@@ -461,6 +509,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::ComboBox^ SetupComboBoxCustomizedPaddingTest();
 
+        void ClickItemAndVerifyEditableText(xaml_controls::ComboBox^ comboBox, int index, Platform::String^ expectedText, Platform::String^ expectedValue);
+
         void ValidateComboBoxItemPadding(xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);
 
         void CanCloseComboBoxWithKeySequence(Platform::String^ keySequence);
@@ -485,6 +535,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         static void VerifyFocusedElement(Platform::Object^ expectedFocusedElement);
 
         void EnsureEditableTextBoxHasFocus(xaml_controls::ComboBox^ comboBox);
+
+        xaml_controls::ComboBox^ SetupTextSearchEditableComboBoxTest(bool isTextSearchEnabled);
 
         void CanExpandAndClose();
     };

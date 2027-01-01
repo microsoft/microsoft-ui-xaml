@@ -357,7 +357,9 @@ CDependencyProperty::GetDefaultValue(
         return S_OK;
 
     case KnownPropertyIndex::UIElement_IsTabStop:
-        if (type->m_nIndex == KnownTypeIndex::UserControl)
+        // Matches the m_isTabStop values set by the CControl and CUserControl constructors. Page and
+        // custom types derived from UserControl create a CUserControl-based core object.
+        if (DirectUI::MetadataAPI::IsAssignableFrom(KnownTypeIndex::UserControl, type->m_nIndex))
         {
             defaultValue->SetBool(FALSE);
         }
@@ -457,6 +459,21 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::CalendarView_DisplayMode:
     case KnownPropertyIndex::CalendarDatePicker_DisplayMode:
         defaultValue->Set(xaml_controls::CalendarViewDisplayMode_Month, typeIndex);
+        return S_OK;
+
+    // The CCalendarView constructor gives the fields of these properties the same values.
+    case KnownPropertyIndex::CalendarView_DayItemFontSize:
+    case KnownPropertyIndex::CalendarView_MonthYearItemFontSize:
+        defaultValue->SetFloat(20.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_FirstOfMonthLabelFontSize:
+    case KnownPropertyIndex::CalendarView_FirstOfYearDecadeLabelFontSize:
+        defaultValue->SetFloat(12.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_TodayFontWeight:
+        defaultValue->Set(DirectUI::CoreFontWeight::SemiBold, typeIndex);
         return S_OK;
 
     case KnownPropertyIndex::AppBar_ClosedDisplayMode:
@@ -1029,6 +1046,8 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
         defaultValue->SetBool(TRUE);
         return S_OK;
+    default:
+        break;
     }
 
     if (GetPropertyType()->IsEnum())

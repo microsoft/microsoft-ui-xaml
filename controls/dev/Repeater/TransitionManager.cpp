@@ -20,17 +20,24 @@ void TransitionManager::OnTransitionProviderChanged(const winrt::ItemCollectionT
     // While an element is hiding, we have ownership of it. We need
     // to know when its animation completes so that we give it back
     // to the view generator.
-    if (m_transitionProvider)
-    {
-        MUX_ASSERT(m_transitionCompleted.value);
-        m_transitionProvider.get().TransitionCompleted(m_transitionCompleted);
-    }
+    m_transitionCompleted.revoke();
 
     m_transitionProvider.set(newTransitionProvider);
 
     if (newTransitionProvider)
     {
-        m_transitionCompleted = newTransitionProvider.TransitionCompleted({ this, &TransitionManager::OnTransitionProviderTransitionCompleted });
+        // The transition provider can be shared, and can outlive the owner.
+        m_transitionCompleted = newTransitionProvider.TransitionCompleted(
+            winrt::auto_revoke,
+            [this, weakOwner = winrt::make_weak(static_cast<winrt::ItemsRepeater>(*m_owner))](
+                const winrt::ItemCollectionTransitionProvider& sender,
+                const winrt::ItemCollectionTransitionCompletedEventArgs& args)
+            {
+                if (auto const strongOwner = weakOwner.get())
+                {
+                    OnTransitionProviderTransitionCompleted(sender, args);
+                }
+            });
     }
 }
 
@@ -55,6 +62,8 @@ void TransitionManager::OnItemsSourceChanged(const winrt::IInspectable&, const w
         break;
     case winrt::NotifyCollectionChangedAction::Reset:
         m_hasRecordedResets = true;
+        break;
+    case winrt::NotifyCollectionChangedAction::Move:
         break;
     }
 }

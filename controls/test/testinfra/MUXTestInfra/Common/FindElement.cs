@@ -389,7 +389,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             objectFromClassNameCache.Clear();
         }
 
+        private const int MaxSnapshotAttempts = 5;
+        private const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);
+
         public static void Refresh()
+        {
+            // The walk can fail because an element isn't available. That happens when the app changes its tree meanwhile (the
+            // home page, for example, goes on creating items after it has become idle), and when its UI thread is too busy to
+            // answer UI Automation. So wait for the UI thread, and read the tree from the start.
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    TakeSnapshot();
+                    return;
+                }
+                catch (Exception e) when (e.HResult == UIA_E_ELEMENTNOTAVAILABLE && attempt < MaxSnapshotAttempts)
+                {
+                    Log.Comment("An element wasn't available while the UI tree was read. Reading it again.");
+                    Wait.ForUIThread();
+                }
+            }
+        }
+
+        private static void TakeSnapshot()
         {
             Clear();
             Wait.ForIdle(findElementsIfNull: false); // false because otherwise Wait.ForIdle() might call Refresh(), and then we have an infinite loop.
@@ -414,19 +437,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                     break;
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.AutomationId) && !objectFromIdCache.ContainsKey(obj.AutomationId))
+                // Read each property only once. Every read asks the app, and the answer changes to null when the element goes away.
+                string automationId = obj.AutomationId;
+                if (!string.IsNullOrWhiteSpace(automationId) && !objectFromIdCache.ContainsKey(automationId))
                 {
-                    objectFromIdCache.Add(obj.AutomationId, obj);
+                    objectFromIdCache.Add(automationId, obj);
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.Name) && !objectFromNameCache.ContainsKey(obj.Name))
+                string name = obj.Name;
+                if (!string.IsNullOrWhiteSpace(name) && !objectFromNameCache.ContainsKey(name))
                 {
-                    objectFromNameCache.Add(obj.Name, obj);
+                    objectFromNameCache.Add(name, obj);
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.ClassName) && !objectFromClassNameCache.ContainsKey(obj.ClassName))
+                string className = obj.ClassName;
+                if (!string.IsNullOrWhiteSpace(className) && !objectFromClassNameCache.ContainsKey(className))
                 {
-                    objectFromClassNameCache.Add(obj.ClassName, obj);
+                    objectFromClassNameCache.Add(className, obj);
                 }
             }
         }

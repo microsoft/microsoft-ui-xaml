@@ -384,7 +384,7 @@ namespace UnitTests
         private static readonly Dictionary<SchemaMode, UniverseEntry> s_universeCache =
             new Dictionary<SchemaMode, UniverseEntry>();
 
-        public DirectUISchemaContext LoadSchema(SchemaMode schemaMode)
+        public DirectUISchemaContext LoadSchema(SchemaMode schemaMode, bool isStringNullable = true)
         {
             // Clear process-wide per-compilation caches before building each schema. The universe is
             // cached because it is immutable and expensive; assembly-classification caches must not
@@ -400,7 +400,7 @@ namespace UnitTests
 
             // Create a fresh schema context and assembly-list copy so schema state and downstream
             // mutations remain isolated per test.
-            var schema = new DirectUISchemaContext(new List<Assembly>(entry.Assemblies), null, null, null, true);
+            var schema = new DirectUISchemaContext(new List<Assembly>(entry.Assemblies), null, null, null, isStringNullable);
 
             if (isNewUniverse)
             {
@@ -569,7 +569,7 @@ namespace UnitTests
             return xamlEditor;
         }
 
-        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null)
+        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null, Action<XamlFileCodeInfo> configureFileInfo = null)
         {
             XamlProjectInfo projectInfo = cpx.ProjectInfo;
             XamlClassCodeInfo sharedCodeInfo = null;
@@ -600,6 +600,7 @@ namespace UnitTests
                 fileInfo.FullPathToXamlFile = dummyFilePath;
                 fileInfo.RelativePathFromGeneratedCodeToXamlFile = dummyFileName;
                 fileInfo.SourceXamlGivenPath = dummyFilePath;
+                configureFileInfo?.Invoke(fileInfo);
                 sharedCodeInfo.AddXamlFileInfo(fileInfo);
                 fileInfos.Add(fileInfo);
             }

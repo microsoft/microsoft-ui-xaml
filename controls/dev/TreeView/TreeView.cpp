@@ -280,8 +280,19 @@ void TreeView::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs
 
 void TreeView::OnListControlDragItemsStarting(const winrt::IInspectable& sender, const winrt::DragItemsStartingEventArgs& args)
 {
+    // The app's handler can tear down this TreeView, so keep the originating list alive and don't touch the TreeView
+    // after raising the event.
+    const auto listControl = sender.try_as<winrt::TreeViewList>();
+
     const auto treeViewArgs = winrt::make_self<TreeViewDragItemsStartingEventArgs>(args);
     m_dragItemsStartingEventSource(*this, *treeViewArgs);
+
+    // TreeViewList::OnDragItemsStarting already recorded the dragged node. A canceled drag never raises
+    // DragItemsCompleted, which clears it, so clear it here; otherwise later drags would count as this TreeView's own.
+    if (listControl && args.Cancel())
+    {
+        winrt::get_self<TreeViewList>(listControl)->DraggedTreeViewNode(nullptr);
+    }
 }
 
 void TreeView::OnListControlDragItemsCompleted(const winrt::IInspectable& sender, const winrt::DragItemsCompletedEventArgs& args)

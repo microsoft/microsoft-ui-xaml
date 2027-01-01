@@ -11,7 +11,10 @@ from agentstaging.promotion import (  # noqa: E402
     classify_promotion_failure,
     ejected_in_window,
     on_promotion_failure,
+    promoted_commits,
     render_pr_body,
+    revert_targets,
+    reverted_in_window,
     should_cut,
     working_days_since,
 )
@@ -85,6 +88,61 @@ class ShouldCutTests(unittest.TestCase):
         self.assertEqual(ejected_in_window(window + [c(21, 'Revert "Other (#12)" (#21)', "revert")], {10}), [10])
         self.assertEqual(ejected_in_window(window + [c(22, "Revert #101 (staging-break) (#22)", "revert")], {10}), [10])
 
+    def test_promoted_commits_drop_syncs_reverted_pairs_and_ejected_prs(self):
+        def c(pr, title, kind="agent"):
+            return StagingCommit(sha=f"s{pr}", pr=pr, title=title, kind=kind)
+
+        window = [c(10, "Fix (#10)"), c(0, "Merge main into staging", "sync"), c(11, "Other (#11)"),
+                  c(12, "Ejected (#12)"), c(13, "Kept (#13)"),
+                  c(20, "Revert #10, #12 (staging-break) (#20)", "revert"),
+                  # Reverts a PR promoted earlier: it changes main, so it is promoted.
+                  c(21, 'Revert "Old (#5)" (#21)', "revert"),
+                  # Names an in-window PR and one already on main: kept, only #11 is dropped.
+                  c(22, "Revert #11, #6 (staging-break) (#22)", "revert")]
+        self.assertEqual(reverted_in_window(window), [10, 11, 12])
+        self.assertEqual([x.pr for x in promoted_commits(window, {12, 13})], [21, 22])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [13, 21, 22])
+
+    def test_a_reverted_revert_restores_its_target(self):
+        def c(pr, title, kind="agent"):
+            return StagingCommit(sha=f"s{pr}", pr=pr, title=title, kind=kind)
+
+        restored = [c(10, "Fix (#10)"), c(12, 'Revert "Fix (#10)" (#12)', "revert"),
+                    c(15, 'Revert "Revert "Fix (#10)" (#12)" (#15)', "revert")]
+        # #12 and #15 cancel out; #10's change is promoted and listed as #10.
+        self.assertEqual([x.pr for x in promoted_commits(restored)], [10])
+        self.assertEqual(reverted_in_window(restored), [12])
+        self.assertEqual(ejected_in_window(restored, {10}), [10])
+        # Reverting it a third time removes everything again.
+        again = restored + [c(18, 'Revert "Revert "Revert "Fix (#10)" (#12)" (#15)" (#18)', "revert")]
+        self.assertEqual(promoted_commits(again), [])
+        self.assertEqual(ejected_in_window(again, {10}), [])
+
+    def test_a_revert_targets_only_what_it_names_not_every_mentioned_pr(self):
+        def c(pr, title, kind="agent", sha=None, reverts=()):
+            return StagingCommit(sha=f"s{pr}" if sha is None else sha, pr=pr, title=title, kind=kind,
+                                 reverts=list(reverts))
+
+        self.assertEqual(revert_targets('Revert "Follow up #10 (#11)" (#12)'), {11})
+        self.assertEqual(revert_targets("Revert #10, #11 (staging-break) (#20)"), {10, 11})
+        self.assertEqual(revert_targets("Revert staging incident INC-1 (#30)"), set())
+        # #10 is only mentioned by #11's title; reverting #11 must not drop #10 from the manifest.
+        window = [c(10, "Fix (#10)"), c(11, "Follow up #10 (#11)"),
+                  c(12, 'Revert "Follow up #10 (#11)" (#12)', "revert")]
+        self.assertEqual(reverted_in_window(window), [11])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [10])
+        self.assertEqual(ejected_in_window(window, {10}), [10])
+        # A revert found by sha ("This reverts commit ..."), with no target in its title.
+        window = [c(10, "Fix (#10)", sha="abc1234def"), c(30, "Revert staging incident INC-1 (#30)", "revert",
+                                                            reverts=["abc1234"])]
+        self.assertEqual(reverted_in_window(window), [10])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [])
+        # It also reverts a commit outside the window, so it changes main and is promoted.
+        window[1] = c(30, "Revert staging incident INC-1 (#30)", "revert", reverts=["abc1234", "fff9999"])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [30])
+        # A commit without a sha never matches a sha-based revert.
+        self.assertEqual(reverted_in_window([c(10, "Fix (#10)", sha=""), window[1]]), [])
+
 
 class StaleTests(unittest.TestCase):
     def test_working_days_skip_weekends(self):
@@ -111,13 +169,53 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m["prs"][0]["owner"], "alice")
         self.assertEqual(m["prs"][1]["owner"], "carol")
         self.assertEqual(m["revertedOnMain"], [11])
-        self.assertEqual(m["title"], "[Agent batch] 2026-12-11 (2 PRs)")
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: 2 PRs")
+
+    def test_title_names_the_areas_by_pr_count(self):
+        area_owners = {"areas": [
+            {"id": "P5", "name": "XAML Compiler", "paths": ["src/XamlCompiler/**"]},
+            {"id": "C1", "name": "Lists & Repeater", "paths": ["controls/dev/Repeater/**"]},
+            {"id": "C9", "name": "TreeView", "paths": ["controls/dev/TreeView/**"]}]}
+        commits = [StagingCommit(sha="1", pr=1, title="One (#1)", files=["src/XamlCompiler/a.cs"]),
+                   StagingCommit(sha="2", pr=2, title="Two (#2)", files=["src/XamlCompiler/b.cs"]),
+                   StagingCommit(sha="3", pr=3, title="Three (#3)", files=["controls/dev/TreeView/c.cpp"]),
+                   StagingCommit(sha="4", pr=4, title="Four (#4)", files=["docs/readme.md"]),
+                   StagingCommit(sha="5", pr=5, title='Revert "Two (#2)" (#5)', kind="revert",
+                                 files=["src/XamlCompiler/b.cs"])]
+        m = build_manifest(LKG, commits, [], now=utc("2026-12-11T02:30"), area_owners=area_owners)
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: XAML Compiler (2), TreeView (1), Other (1) - 4 PRs, 1 revert")
+        self.assertEqual(m["areaNames"], {"P5": "XAML Compiler", "C9": "TreeView"})
+        self.assertIn("| #1 | One (#1) |  |  |  | XAML Compiler |", render_pr_body(m))
+
+        wide = {"areas": [{"id": f"A{i}", "name": f"Area number {i} with a long name", "paths": [f"a{i}/**"]}
+                          for i in range(6)]}
+        many = [StagingCommit(sha=str(i), pr=i, title=f"T{i}", files=[f"a{i}/x"]) for i in range(6)]
+        title = build_manifest(LKG, many, [], now=utc("2026-12-11T02:30"), area_owners=wide)["title"]
+        self.assertLessEqual(len(title), 120)
+        self.assertRegex(title, r"^\[Agent batch\] 2026-12-11: Area number 0 with a long name \(1\), .* \+\d more areas - 6 PRs$")
+
+    def test_single_pr_batch_uses_the_pr_title(self):
+        m = build_manifest(LKG, [StagingCommit(sha="1", pr=7, title="TreeView: raise DragOver (#7)")], [],
+                           now=utc("2026-12-11T02:30"))
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: TreeView: raise DragOver (#7)")
+
+    def test_authors_are_listed_and_named_owner_when_there_is_no_trailer(self):
+        m = build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30"), authors={11: ["dev-a"], 13: ["carol", "dev-b"]})
+        self.assertEqual([p["owner"] for p in m["prs"]], ["dev-a", "carol"])
+        self.assertEqual(m["authors"], ["carol", "dev-a", "dev-b"])
+        self.assertIn("their approvals do not count toward the 2 required approvals", render_pr_body(m))
 
     def test_render_body(self):
         body = render_pr_body(build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30")))
         self.assertIn("| #11 | Fix A | alice | copilot | m1 |", body)
-        self.assertIn("Merge method: true merge (do not squash)", body)
         self.assertIn("abc123", body)
+
+    def test_body_starts_with_the_merge_method_warning(self):
+        body = render_pr_body(build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30")))
+        warning = body[:body.index("| PR |")]
+        for text in ('"Create a merge commit"', "merges it automatically once", "Never squash or rebase",
+                     "every sync from main conflicts"):
+            self.assertIn(text, warning)
 
 
 class ClassifyTests(unittest.TestCase):

@@ -674,18 +674,28 @@ bool TrackerTargetReference::TryGetSafeReferenceNullValueReturnsTrue(_In_ REFIID
 
     if (m_isTrackerInternal)
     {
-        DirectUI::AutoReentrantReferenceLock lock(DXamlServices::GetDXamlCore());
-        if (!DXamlServices::IsDXamlCoreShutdown())
+        // An object written in C# can answer QI and Release in managed code, which waits for a running GC, and the GC waits
+        // for the lock. So only take a reference to it under the lock, and call them after the lock is free. AddRef doesn't
+        // wait: .NET answers it in native code, also under Native AOT.
+        ctl::ComPtr<xaml_hosting::IReferenceTrackerInternal> referenceTracker;
         {
-            if (GetReferenceTracker()->IsReachable())
+            AutoReentrantReferenceLock lock(DXamlServices::GetDXamlCore());
+            if (!DXamlServices::IsDXamlCoreShutdown() && GetReferenceTracker()->IsReachable())
             {
-                // At this point the object is reachable so we can just use this interface
-                // to QI and therefore get a safe reference out of it
-                if (FAILED(GetReferenceTracker()->QueryInterface(riid, &pResult)))
+                if (m_isManagedReference)
+                {
+                    referenceTracker = GetReferenceTracker();
+                }
+                else if (FAILED(GetReferenceTracker()->QueryInterface(riid, &pResult)))
                 {
                     pResult = nullptr;
                 }
             }
+        }
+
+        if (referenceTracker && FAILED(referenceTracker.Get()->QueryInterface(riid, &pResult)))
+        {
+            pResult = nullptr;
         }
     }
     

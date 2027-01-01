@@ -6,6 +6,37 @@
 #include "ItemsRepeater.common.h"
 #include "RecyclePool.h"
 
+RecyclePool::ElementInfo::ElementInfo(
+    const ITrackerHandleManager* refManager,
+    const winrt::UIElement& element,
+    const winrt::Panel& owner) :
+    m_element(refManager),
+    m_owner(refManager)
+{
+    if (owner.try_as<winrt::ItemsRepeater>())
+    {
+        m_weakOwner = winrt::make_weak(owner);
+
+        // A custom element factory can put any element in the pool, for example the content of the recycled element. The
+        // repeater doesn't necessarily keep that one alive. GetParent avoids a search through all the children, but it
+        // returns null outside of the live tree.
+        unsigned int childIndex = 0;
+        if (element &&
+            (CachedVisualTreeHelpers::GetParent(element) == static_cast<winrt::DependencyObject>(owner) ||
+                owner.Children().IndexOf(element, childIndex)))
+        {
+            m_weakElement = winrt::make_weak(element);
+            return;
+        }
+    }
+    else
+    {
+        m_owner.set(owner);
+    }
+
+    m_element.set(element);
+}
+
 #pragma region IRecyclePool
 
 void RecyclePool::PutElement(
@@ -73,48 +104,65 @@ winrt::UIElement RecyclePool::TryGetElementCore(
     if (iterator != m_elements.end())
     {
         auto& elements = iterator->second;
-        if (elements.size() > 0)
+        winrt::UIElement element{ nullptr };
+        winrt::Panel elementOwner{ nullptr };
+        auto selected = elements.end();
+        bool hasExpiredElements = false;
+
+        // Prefer an element from the same owner or with no owner so that we don't incur
+        // the enter/leave cost during recycling. Otherwise use the last element.
+        // TODO: prioritize elements with the same owner to those without an owner.
+        for (auto iter = elements.begin(); iter != elements.end(); ++iter)
         {
-            ElementInfo elementInfo{ this /* refManager */, nullptr, nullptr };
-            // Prefer an element from the same owner or with no owner so that we don't incur
-            // the enter/leave cost during recycling.
-            // TODO: prioritize elements with the same owner to those without an owner.
-            const auto& winrtOwner = owner;
-            auto iter = std::find_if(
-                elements.begin(),
-                elements.end(),
-                [&winrtOwner](const ElementInfo& elemInfo) { return elemInfo.Owner() == winrtOwner || !elemInfo.Owner(); });
+            auto const candidate = iter->Element();
+            auto const candidateOwner = iter->Owner();
 
-            if (iter != elements.end())
+            // This is the same check as IsExpired, but on the resolved references. Nothing can release those any more.
+            if (!candidate || (iter->HasOwner() && !candidateOwner))
             {
-                elementInfo = *iter;
-                elements.erase(iter);
-            }
-            else
-            {
-                elementInfo = elements.back();
-                elements.pop_back();
+                hasExpiredElements = true;
+                continue;
             }
 
-            auto ownerAsPanel = EnsureOwnerIsPanelOrNull(winrtOwner);
-            if (elementInfo.Owner() && elementInfo.Owner() != ownerAsPanel)
+            element = candidate;
+            elementOwner = candidateOwner;
+            selected = iter;
+
+            if (!candidateOwner || candidateOwner == owner)
+            {
+                break;
+            }
+        }
+
+        if (element)
+        {
+            elements.erase(selected);
+        }
+
+        if (hasExpiredElements)
+        {
+            elements.erase(
+                std::remove_if(elements.begin(), elements.end(), [](const ElementInfo& elementInfo) { return elementInfo.IsExpired(); }),
+                elements.end());
+        }
+
+        if (element)
+        {
+            auto const ownerAsPanel = EnsureOwnerIsPanelOrNull(owner);
+            if (elementOwner && elementOwner != ownerAsPanel)
             {
                 // Element is still under its parent. remove it from its parent.
-                auto panel = elementInfo.Owner();
-                if (panel)
+                auto const children = elementOwner.Children();
+                unsigned int childIndex = 0;
+                if (!children.IndexOf(element, childIndex))
                 {
-                    unsigned int childIndex = 0;
-                    bool found = panel.Children().IndexOf(elementInfo.Element(), childIndex);
-                    if (!found)
-                    {
-                        throw winrt::hresult_error(E_FAIL, L"ItemsRepeater's child not found in its Children collection.");
-                    }
-
-                    panel.Children().RemoveAt(childIndex);
+                    throw winrt::hresult_error(E_FAIL, L"ItemsRepeater's child not found in its Children collection.");
                 }
+
+                children.RemoveAt(childIndex);
             }
 
-            return elementInfo.Element();
+            return element;
         }
     }
 

@@ -29,11 +29,11 @@ private:
     template <typename T>
     class ChildrenCollection :
         public ReferenceTracker<ChildrenCollection<T>,
-        typename reference_tracker_implements_t<typename winrt::IVectorView<T>>::type,
+        reference_tracker_implements_t<typename winrt::IVectorView<T>>::template type,
         typename winrt::IIterable<T>>
     {
     public:
-        ChildrenCollection(winrt::VirtualizingLayoutContext const& context)
+        ChildrenCollection(winrt::weak_ref<winrt::VirtualizingLayoutContext> const& context)
         {
             m_context = context;
         }
@@ -41,12 +41,20 @@ private:
 #pragma region IVectorView<T>
         uint32_t Size()
         {
-            return m_context.ItemCount();
+            if (auto context = m_context.get())
+            {
+                return context.ItemCount();
+            }
+            return 0;
         }
 
         T GetAt(uint32_t index)
         {
-            return m_context.GetOrCreateElementAt(index, winrt::ElementRealizationOptions::None);
+            if (auto context = m_context.get())
+            {
+                return context.GetOrCreateElementAt(index, winrt::ElementRealizationOptions::None);
+            }
+            throw winrt::hresult_out_of_bounds();
         }
 
         bool IndexOf(T const& value, uint32_t &index) noexcept
@@ -70,7 +78,7 @@ private:
 
     private:
         class Iterator :
-            public ReferenceTracker<Iterator, typename reference_tracker_implements_t<winrt::IIterator<T>>::type>
+            public ReferenceTracker<Iterator, reference_tracker_implements_t<winrt::IIterator<T>>::template type>
         {
         public:
             Iterator(const winrt::IVectorView<T>& childCollection)
@@ -134,6 +142,8 @@ private:
             unsigned int m_currentIndex = 0;
         };
 
-        winrt::VirtualizingLayoutContext m_context;
+        // Weak, because the context owns the adapter, which owns this collection. The collection is empty once the
+        // context is gone.
+        winrt::weak_ref<winrt::VirtualizingLayoutContext> m_context{ nullptr };
     };
 };

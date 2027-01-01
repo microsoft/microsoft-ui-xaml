@@ -580,6 +580,7 @@ namespace DirectUI
 
         // TypeAhead methods and members
         wrl_wrappers::HString m_searchString;
+        WCHAR m_highSurrogate = L'\0'; // First half of a surrogate pair, waiting for the second.
         Jupiter::HighResolutionClock::time_point m_timeSinceLastCharacterReceived;
         ctl::ComPtr<PropertyPathListener> m_spPropertyPathListener;
         // Keeps track of the item's index that matched the last search.
@@ -612,6 +613,7 @@ namespace DirectUI
 
         static bool StartsWithIgnoreLinguisticSemantics(const wrl_wrappers::HString& strSource, const wrl_wrappers::HString& strPrefix);
         static bool AreStringsEqual(const wrl_wrappers::HString& strSource, const wrl_wrappers::HString& strPrefix);
+        static bool AreStringsEqualIgnoreLinguisticCase(const wrl_wrappers::HString& str1, const wrl_wrappers::HString& str2);
         static bool IsSearchStringValid(const wrl_wrappers::HString& str);
         static _Check_return_ HRESULT FindParentComboBoxFromDO(_In_ CDependencyObject* pSender, _Out_ ComboBox** parentComboBox);
 

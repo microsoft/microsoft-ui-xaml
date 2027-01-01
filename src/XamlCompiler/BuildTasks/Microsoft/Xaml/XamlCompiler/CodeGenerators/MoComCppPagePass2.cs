@@ -896,7 +896,7 @@ this.Write(");\r\n            }\r\n");
          } 
      } 
      if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
+this.Write("                this->UpdateUnloadableBindingSource(__target, [this]()\r\n      " +
         "          {\r\n");
 
          PushIndent(Indent.TwoTabs); 
@@ -1081,7 +1081,11 @@ this.Write(" != nullptr)\r\n                {\r\n");
 
                  foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))
                  {
-this.Write("                    this->");
+this.Write("                    if (this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(")\r\n                    {\r\n                        this->");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
@@ -1089,7 +1093,7 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(bindAssignment)));
 
-this.Write(";\r\n");
+this.Write(";\r\n                    }\r\n");
 
                  }
 this.Write("                    this->");
@@ -1539,6 +1543,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferred
 
 this.Write(";\r\n");
 
+                         if (bindAssignment.HasDeferredValueProxy)
+                         {
+this.Write("    bool ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = false;\r\n");
+
+                         }
                      }
                  }
              }
@@ -3038,24 +3051,13 @@ this.Write(");\r\n");
          }
 this.Write("        }\r\n");
 
-     } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("        {\r\n            auto targetObj = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(";\r\n            if (targetObj != nullptr)\r\n            {\r\n                this->");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
-
-this.Write("(targetObj, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write(");\r\n            }\r\n");
-
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                this->");
+     } else { 
+     // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
+     // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
+     bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; 
+     string setterValue = value; 
+     if (storesDeferredValue) { 
+this.Write("        this->");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
@@ -3063,38 +3065,57 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
-this.Write(";\r\n            }\r\n");
+this.Write(";\r\n        this->");
 
-             }
-this.Write("        }\r\n");
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
 
-         } else { 
+this.Write(" = true;\r\n");
+
+         setterValue = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName(); 
+     } 
+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+         bool usesTargetVariable = bindAssignment.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; 
+         var guards = new List<string>(); 
+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add((usesTargetVariable ? "targetObj" : "this->" + element.ObjectCodeName) + " != nullptr"); } 
+         if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this->" + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CppCXName()); } 
+         if (usesTargetVariable) {
+this.Write("        {\r\n");
+
+             PushIndent();
+this.Write("        auto targetObj = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n");
+
+         }
+         if (guards.Count > 0) {
+this.Write("        if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(" && ", guards)));
+
+this.Write(")\r\n        {\r\n");
+
+             PushIndent();
+         }
+         if (bindAssignment.NeedsTwoWayReentrancyGuard)
+         {
 this.Write("        this->");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
 
 this.Write("(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+this.Write(this.ToStringHelper.ToStringWithCulture(usesTargetVariable ? "targetObj" : element.ReferenceExpression.CppCXName()));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(");\r\n");
 
          }
-     } else { 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("        if (this->");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
-
-this.Write(" != nullptr)\r\n        {\r\n");
-
-             PushIndent();
-         }
-         if (bindAssignment.MemberType.IsNullable)
+         else if (bindAssignment.MemberType.IsNullable)
          {
 this.Write("        Set_");
 
@@ -3110,7 +3131,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(", ");
 
@@ -3133,27 +3154,20 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(");\r\n");
 
          }
-         if (element.NeedsNullCheckBeforeSetValue) {
+         if (guards.Count > 0) {
              PopIndent();
 this.Write("        }\r\n");
 
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("        else\r\n        {\r\n            this->");
+         }
+         if (usesTargetVariable) {
+             PopIndent();
+this.Write("        }\r\n");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write(";\r\n        }\r\n");
-
-             }
          }
      }
      Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
@@ -3358,16 +3372,24 @@ this.Write(@"        auto copiedBindings = std::move(this->PendingFunctionBindin
          conditions.Add("!this->PendingFunctionBindings.empty()"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
-this.Write("        while (!this->UnloadableBindingSourcesToUpdate.empty())\r\n        {\r\n     " +
-        "       this->UnloadableBindingSourcesToUpdate.front()();\r\n            this->Unlo" +
-        "adableBindingSourcesToUpdate.pop_front();\r\n        }\r\n");
+this.Write(@"        while (!this->UnloadableBindingSourcesToUpdate.empty())
+        {
+            auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
+            this->UnloadableBindingSourcesToUpdate.pop_front();
+            update();
+        }
+");
 
          conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write("        while (!this->UnloadedElementsToUpdate.empty())\r\n        {\r\n            t" +
-        "his->UpdateUnloadedElement(this->UnloadedElementsToUpdate.front());\r\n           " +
-        " this->UnloadedElementsToUpdate.pop_front();\r\n        }\r\n");
+this.Write(@"        while (!this->UnloadedElementsToUpdate.empty())
+        {
+            int connectionId = this->UnloadedElementsToUpdate.front();
+            this->UnloadedElementsToUpdate.pop_front();
+            this->UpdateUnloadedElement(connectionId);
+        }
+");
 
          conditions.Add("!this->UnloadedElementsToUpdate.empty()"); 
      } 
@@ -3382,6 +3404,53 @@ this.Write(");\r\n");
      } 
 this.Write("    }\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
+this.Write(@"
+    void UpdateUnloadableBindingSource(::Platform::Object^ target, std::function<void ()> update)
+    {
+        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        auto element = dynamic_cast<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement^>(target);
+        if (!this->_isInitialized || element == nullptr)
+        {
+            return;
+        }
+        ::Platform::WeakReference owner = this->owningXamlBindings;
+        auto token = std::make_shared<::Windows::Foundation::EventRegistrationToken>();
+        *token = element->Loaded += ref new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::RoutedEventHandler(
+            [this, owner, token](::Platform::Object^ sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::RoutedEventArgs^)
+            {
+                safe_cast<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement^>(sender)->Loaded -= *token;
+                // Keep the wrapper that owns these bindings alive for the whole update: updating can call back into the app.
+                ::XamlBindingInfo::XamlBindings^ owningBindings = owner.Resolve<::XamlBindingInfo::XamlBindings>();
+                if (owningBindings != nullptr && this->_isInitialized)
+                {
+                    this->CompleteUpdate(NOT_PHASED);
+                }
+            });
+    }
+");
+
+     } 
  }
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {

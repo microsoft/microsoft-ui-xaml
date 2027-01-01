@@ -17,7 +17,8 @@ import sys
 
 from . import STAGING_BRANCH, MAIN_BRANCH, LKG_POINTER_TAG
 from . import config
-from .models import (LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
+from .merge_queue import SYNC_BRANCH_PREFIX
+from .models import (PRODUCT_FAILURES, LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
                      RESULT_FAIL, RESULT_PASS, parse_iso, utc_iso)
 from .store import FileStore, open_store
 
@@ -132,11 +133,12 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
         resolved = sorted(f for f in ours & theirs if f)
     elif subject.startswith("Revert "):
         kind = "revert"
+    reverts = re.findall(r"(?im)^This reverts commit ([0-9a-f]{7,40})", body) if kind == "revert" else []
     return StagingCommit(
         sha=full, pr=int(pr_match.group(1)) if pr_match else 0, title=subject, author=author,
         owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
         model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
-        mergedAt=when.strip(), kind=kind, resolvedFiles=resolved)
+        mergedAt=when.strip(), kind=kind, resolvedFiles=resolved, reverts=reverts)
 
 
 def _upstream_main(sync_head: str, cwd=None) -> str:
@@ -165,6 +167,51 @@ def window(base: str, head: str, cwd=None) -> list:
     rev_range = f"{base}..{head}" if base else head
     shas = _git("rev-list", "--reverse", "--first-parent", rev_range, cwd=cwd).split()
     return [parse_commit(sha, cwd) for sha in shas]
+
+
+def _is_ancestor(ancestor: str, sha: str, cwd=None) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, sha], cwd=cwd or _git_dir(),
+                          env=_git_env(), capture_output=True).returncode == 0
+
+
+def _merge_tree(ours: str, theirs: str, cwd=None):
+    """Merge `theirs` into `ours` without a worktree (`git merge-tree --write-tree`, git >= 2.38), considering every
+    merge base. Returns ("clean", tree, []), ("conflict", tree, conflicting files) or ("unavailable", "", [why]) when
+    git is too old or the history the merge needs is missing (shallow checkout)."""
+    result = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs],
+                            cwd=cwd or _git_dir(), env=_git_env(), capture_output=True, text=True, encoding="utf-8",
+                            errors="replace")
+    lines = [line.strip() for line in (result.stdout or "").splitlines()]
+    if result.returncode in (0, 1) and lines and re.fullmatch(r"[0-9a-f]{40,64}", lines[0]):
+        if result.returncode == 0:
+            return "clean", lines[0], []
+        return "conflict", lines[0], sorted({line for line in lines[1:] if line})
+    return "unavailable", "", [((result.stderr or "").strip() or f"git merge-tree exited {result.returncode}")[:300]]
+
+
+def _adds_to_main(sha: str, main: str, cwd=None) -> bool:
+    """Whether merging `sha` into `main` changes main's tree. True (with a warning) when it can't be told."""
+    status, tree, info = _merge_tree(main, sha, cwd)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]cannot tell whether {sha} adds changes to {MAIN_BRANCH} "
+              f"(git merge-tree: {info[0]}); treating it as promotable")
+        return True
+    return status == "conflict" or tree != _git("rev-parse", f"{main}^{{tree}}", cwd=cwd).strip()
+
+
+SYNC_ONLY_REASON = "sync-only: no changes beyond main"
+
+
+def _sync_only(sha: str) -> bool:
+    """A green head that adds nothing to the current main (only syncs since the last promotion): its LKG still bounds
+    validation windows but is not promotable. False (with a warning) when main can't be fetched."""
+    try:
+        _git("fetch", "--quiet", "origin", MAIN_BRANCH)
+    except (subprocess.CalledProcessError, OSError) as error:
+        print(f"##vso[task.logissue type=warning]could not fetch {MAIN_BRANCH} to check whether {sha} adds changes "
+              f"({str(error)[:200]}); treating it as promotable")
+        return False
+    return not _adds_to_main(sha, f"origin/{MAIN_BRANCH}")
 
 
 # ---------------------------------------------------------------- actions
@@ -273,12 +320,30 @@ def cmd_intake(args):
         "authorAssociation": pr_event.get("author_association", ""),
         "repo": args.repo,
     }
+    if pr["headRef"].startswith(SYNC_BRANCH_PREFIX):
+        pr.update(_main_diff(github, pr["headSha"]))
     state = PipelineState(killSwitch=not _env_flag("STAGING_INTAKE_ENABLED", True),
                           frozen=_env_flag("STAGING_FROZEN", False))
     banned = [w.strip() for w in os.environ.get("STAGING_BANNED_WORDS", "").splitlines() if w.strip()]
     verdict = intake.evaluate_intake(pr, config.load_policy(), state, banned)
     _summary(f"### {verdict.name}: {verdict.conclusion}\n\n**{verdict.title}**\n\n{verdict.summary}")
     return 0 if verdict.conclusion == "success" else 1
+
+
+def _main_diff(github, head_sha):
+    """{mainDiffFiles} (files where a sync PR's head differs from main) or {mainDiffError}; never a partial list."""
+    from . import clients
+
+    try:
+        comparison = github.compare(MAIN_BRANCH, head_sha)
+    except (clients.ClientError, OSError, ValueError) as exc:
+        return {"mainDiffError": str(exc)}
+    files = comparison.get("files") if isinstance(comparison, dict) else None
+    if not isinstance(files, list) or not all(isinstance(f, dict) and f.get("filename") for f in files):
+        return {"mainDiffError": "unexpected response from the compare API"}
+    return {"mainDiffFiles": [{"path": f["filename"], "additions": f.get("additions", 0),
+                               "deletions": f.get("deletions", 0), "previousPath": f.get("previous_filename", "")}
+                              for f in files]}
 
 
 LOCK_KEY = "validation"
@@ -453,8 +518,41 @@ def _load_legs(results_dir):
     return legs, failures, build_errors, "; ".join(infra)
 
 
-def build_validation_run(plan, results_dir, run_id, url, now):
-    from . import ARCHITECTURES, TEST_ARCHITECTURES
+def _incomplete_jobs(results_dir):
+    """Test jobs that did not finish: per-leg markers and the summary's job-outcome check."""
+    out = []
+    for path in sorted(Path(results_dir).rglob("leg.json")):
+        marker = (_read_json(path).get("incomplete") or "").strip()
+        if marker and marker not in out:
+            out.append(marker)
+    for path in sorted(Path(results_dir).rglob("summary.json")):
+        try:
+            marker = (_read_json(path).get("incompleteJobs") or "").strip()
+        except (OSError, ValueError, AttributeError):
+            marker = ""
+        if marker and marker not in out:
+            out.append(marker)
+    return out
+
+
+def _change_tests_run(results_dir):
+    for path in sorted(Path(results_dir).rglob("summary.json")):
+        try:
+            return list(_read_json(path).get("changeTestsRun") or [])
+        except (OSError, ValueError, AttributeError):
+            continue
+    return []
+
+
+def _lkg_record(store, sha):
+    """The newest LKG record for `sha` (a dict), or None."""
+    records = [s.value for _, s in store.list("lkg") if s.value.get("sha") == sha] if sha else []
+    return max(records, key=lambda v: v.get("createdAt", ""), default=None)
+
+
+def build_validation_run(plan, results_dir, run_id, url, now, known=()):
+    """The run's result; change-test failures the LKG already has (`known`, see baseline.apply) do not fail it."""
+    from . import ARCHITECTURES, TEST_ARCHITECTURES, baseline
 
     legs, failures, build_errors, infra = _load_legs(results_dir)
     missing = [a for a in ARCHITECTURES if a not in legs]
@@ -464,11 +562,13 @@ def build_validation_run(plan, results_dir, run_id, url, now):
               and all(legs[a].get("build") == "pass" for a in ARCHITECTURES)
               and all(legs[a].get("bvt") == "pass" and legs[a].get("changeTests") in ("pass", "none")
                       for a in TEST_ARCHITECTURES))
-    return ValidationRun(
+    run = ValidationRun(
         runId=str(run_id), sha=plan["headSha"], lkgSha=plan.get("lkgSha", ""),
         result=RESULT_PASS if passed else RESULT_FAIL, window=plan.get("window", []), legs=legs,
         failures=failures, buildErrors=build_errors, infraReason=infra,
-        selectorsRun=plan.get("selectors", []), finishedAt=utc_iso(now), url=url)
+        selectorsRun=plan.get("selectors", []), changeTestsRun=_change_tests_run(results_dir),
+        incompleteJobs=_incomplete_jobs(results_dir), finishedAt=utc_iso(now), url=url)
+    return baseline.apply(run, known)
 
 
 def cmd_validation_finish(args):
@@ -485,7 +585,11 @@ def cmd_validation_finish(args):
             # the lock.
             print(f"##vso[task.logissue type=error]run {lease} no longer holds the validation lock; nothing recorded")
             return 1
-        run = build_validation_run(plan, args.results, args.run_id, args.url, now)
+        known = (_lkg_record(store, plan.get("lkgSha", "")) or {}).get("knownFailures") or []
+        run = build_validation_run(plan, args.results, args.run_id, args.url, now, known)
+        if run.baselinePending and _decided_regression(store, run):
+            # The LKG already passed these tests: a regression, so the usual ladder (revert proposal, stall) applies.
+            run.baselinePending = False
         owners = config.load_owners()
         state = load_state(store)
         saved = store.get("runs", run.runId)
@@ -525,10 +629,29 @@ def cmd_validation_finish(args):
     return 0 if run.result == RESULT_PASS else 1
 
 
+def _decided_regression(store, run):
+    """Whether an open incident already decided (LKG probe) that one of the run's failing tests is a regression."""
+    from . import incidents
+
+    failing = {(f.get("test"), f.get("arch")) for f in run.failures}
+    for _, stored in store.list("incidents"):
+        value = stored.value
+        if value.get("state") in incidents.TERMINAL or value.get("baselineDecided") != "regression":
+            continue
+        earlier = store.get("runs", value.get("runId", ""))
+        if failing & {(f.get("test"), f.get("arch")) for f in ((earlier.value if earlier else {}).get("failures") or [])}:
+            return True
+    return False
+
+
 def _results_key(run_dict):
     """What a run measured; equal keys mean a retry of the same Finish rather than new job results."""
-    return json.dumps({k: run_dict.get(k) for k in ("result", "legs", "failures", "buildErrors", "infraReason")},
-                      sort_keys=True)
+    # Failures and known LKG failures together: the split depends on the LKG's evidence, which a probe may extend
+    # between a Finish and its retry.
+    measured = sorted((run_dict.get("failures") or []) + (run_dict.get("knownFailures") or []),
+                      key=lambda f: json.dumps(f, sort_keys=True))
+    return json.dumps({"legs": run_dict.get("legs"), "failures": measured, "buildErrors": run_dict.get("buildErrors"),
+                       "infraReason": run_dict.get("infraReason")}, sort_keys=True)
 
 
 def _run_actions(store, executor, run_id, actions):
@@ -574,6 +697,12 @@ def _record_validation_run(store, run, state, owners, now):
     new_state, actions = controller.on_run_finished(state, run, owners)
     if run.result == RESULT_PASS and lkg.qualifies(run)[0]:
         record = lkg.make_record(run, parse_iso(run.finishedAt))
+        if _sync_only(record.sha):
+            # Still the LKG for validation windows and culprit search (state.lkgSha); only promotion skips it.
+            record.promotable, record.notPromotableReason = False, SYNC_ONLY_REASON
+        from . import baseline
+        previous = (_lkg_record(store, run.lkgSha) or {}).get("knownFailures") or []
+        record.knownFailures = baseline.inherit(previous, run.knownFailures, run.changeTestsRun)
         store.update("lkg", record.tag, lambda _: record.to_dict(), default={})
         actions = [a for a in actions if a.get("type") != "tag-lkg"] + [
             {"type": "tag-lkg", "tag": record.tag, "sha": record.sha}]
@@ -582,6 +711,13 @@ def _record_validation_run(store, run, state, owners, now):
         actions = [dict(a, incident=incident.id) for a in actions
                    if not (a["type"] == "create-ado-task"
                            or (a["type"] == "notify" and a.get("stage") in ("failure", "infra", "stalled")))]
+        if incident.runId == run.runId and len(incident.history) == 1 and run.failureType in PRODUCT_FAILURES \
+                and not any(a["type"] == "culprit-search" for a in actions):
+            # A new failure while frozen (a different cluster from the open incident) has no culprit to revert yet:
+            # search for its own culprit instead of asking to approve a revert of an incident that has none.
+            actions = [a for a in actions if a["type"] != "revert" and a.get("stage") != "revert"]
+            actions.append({"type": "culprit-search", "runId": run.runId, "sha": run.sha, "lkgSha": run.lkgSha,
+                            "incident": incident.id, "failureType": run.failureType})
         notes = notify.incident_notifications(incident, run, owners, config.load_area_tests(),
                                               area_owners=config.load_area_owners(), stalled=new_state.stalled, now=now)
         for note in notes:
@@ -652,7 +788,7 @@ def cmd_sync_main(args):
         print("main has no new commits for staging; skipping")
         return 0
     stamp = now_utc().strftime("%Y%m%d-%H%M")
-    _git("checkout", "--quiet", "-B", f"sync/main-{stamp}", f"origin/{STAGING_BRANCH}")
+    _git("checkout", "--quiet", "-B", f"{SYNC_BRANCH_PREFIX}{stamp}", f"origin/{STAGING_BRANCH}")
     merge = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m",
                             f"Merge main into {STAGING_BRANCH} ({behind} commits)", f"origin/{MAIN_BRANCH}"],
                            cwd=_git_dir(), env=_git_env(), capture_output=True, text=True, encoding="utf-8",
@@ -678,7 +814,7 @@ def cmd_sync_main(args):
         return 2
     print(output.strip())
     github, _, teams = _clients(args)
-    branch = f"sync/main-{stamp}"
+    branch = f"{SYNC_BRANCH_PREFIX}{stamp}"
     actions = [{"type": "open-sync-pr", "branch": branch, "behind": behind}]
     owners = config.load_owners()
     body = (f"Daily main -> {STAGING_BRANCH} sync has conflicts ({behind} commits). A pipeline owner must resolve "
@@ -715,6 +851,80 @@ def promotion_reviewers(commits, area_owners, exclude=()):
             if login.lower() not in excluded and login.lower() not in {o.lower() for o in out}:
                 out.append(login)
     return out[:MAX_PROMOTION_REVIEWERS]
+
+
+BOT_LOGINS = {"copilot", "github-actions"}
+MAX_AUTHOR_REVIEWERS = 10
+
+
+def _is_bot(login):
+    login = str(login or "").lower()
+    return login.endswith("[bot]") or login in BOT_LOGINS
+
+
+def promotion_authors(github, commits, exclude=()):
+    """{PR: GitHub logins that wrote it}: its `PR-Owner:` and the staging PR's author, without bots or the automation's
+    own account. Without GitHub (dry run, or the PR can't be read) only the trailer is used."""
+    excluded = {str(e).lower() for e in exclude if e}
+    out = {}
+    for c in commits:
+        if not c.pr:
+            continue
+        logins = [c.owner] if c.owner else []
+        if github is not None:
+            try:
+                logins.append(((github.get_pr(c.pr) or {}).get("user") or {}).get("login") or "")
+            except Exception as error:  # the trailer, if any, still names the author
+                print(f"##vso[task.logissue type=warning]could not read the author of #{c.pr}: {str(error)[:200]}")
+        kept = []
+        for login in logins:
+            if login and not _is_bot(login) and login.lower() not in excluded \
+                    and login.lower() not in {k.lower() for k in kept}:
+                kept.append(login)
+        if kept:
+            out[c.pr] = kept
+    return out
+
+
+def promotion_review_requests(authors, experts):
+    """Authors of the promoted PRs first (at most MAX_AUTHOR_REVIEWERS, so area experts, whose approvals are the ones
+    that count, always get slots), then the experts, within GitHub's reviewer limit."""
+    lowered = {a.lower() for a in authors}
+    picked = list(authors[:MAX_AUTHOR_REVIEWERS]) + [e for e in experts if e.lower() not in lowered]
+    return picked[:MAX_PROMOTION_REVIEWERS]
+
+
+def _request_promotion_reviewers(github, number, reviewers):
+    """Request all reviewers at once; when GitHub refuses the batch (e.g. an author without repository access),
+    request them one by one so everyone else is still requested."""
+    if not reviewers:
+        return
+    try:
+        github.request_reviewers(number, reviewers)
+        return
+    except Exception:
+        pass
+    for login in reviewers:
+        try:
+            github.request_reviewers(number, [login])
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]could not request @{login} on promotion PR #{number}: "
+                  f"{str(error)[:200]}")
+
+
+def _notify_promotion_authors(github, number, manifest):
+    """Tell each promoted PR's authors on their own PR (GitHub emails the mention) that it is in promotion PR #N."""
+    for p in manifest["prs"]:
+        if not p.get("pr") or not p.get("authors"):
+            continue
+        body = (" ".join("@" + a for a in p["authors"]) + f" your change #{p['pr']} is included in promotion PR "
+                f"#{number} ({manifest['title']}) to `{MAIN_BRANCH}`. You are requested as a reviewer there: please "
+                "check that your change looks right and comment on that PR if anything is wrong. Approvals from authors "
+                "of the promoted PRs do not count toward its 2 required approvals.")
+        try:
+            github.create_comment(p["pr"], body)
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]could not notify the authors of #{p['pr']}: {str(error)[:200]}")
 
 
 def github_login(github):
@@ -771,35 +981,88 @@ def cmd_promotion_cut(args):
         _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
-    base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
-    commits = [c for c in window(base, latest.sha) if c.kind != "sync"]
-    still_ejected = promotion.ejected_in_window(commits, {p for _, v in promotions for p in v.get("ejectedPrs") or []})
+    main_head = _git("rev-parse", f"origin/{MAIN_BRANCH}").strip()
+    # Merge main into the LKG once: it tells whether the LKG adds anything to main and gives the promotion branch.
+    status, tree, conflicts = _merge_tree(latest.sha, main_head)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]git merge-tree failed ({conflicts[0]}); the promotion branch is the "
+              f"LKG itself, without {MAIN_BRANCH} merged in")
+        conflicts = []
+    elif status == "clean" and tree == _git("rev-parse", f"{main_head}^{{tree}}").strip():
+        reason = f"nothing to promote: {latest.tag} adds no changes to {MAIN_BRANCH}"
+        print(f"promotion cut: False ({reason})")
+        if not args.dry_run:
+            store.update("lkg", latest.tag, lambda v: dict(v, promotable=False, notPromotableReason=reason))
+        _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
+        return 0
+    # The manifest starts at the last promoted LKG: after a sync and a true-merged promotion main and staging
+    # criss-cross, and merge-base may pick an older base whose window repeats already promoted PRs.
+    base = (last if last and _is_ancestor(last, latest.sha)
+            else _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip())
+    window_commits = window(base, latest.sha)
+    ejected = {p for _, v in promotions for p in v.get("ejectedPrs") or []}
+    still_ejected = promotion.ejected_in_window([c for c in window_commits if c.kind != "sync"], ejected)
     if still_ejected:
         reason = (f"LKG {latest.tag} still contains ejected PR(s) " + ", ".join(f"#{p}" for p in still_ejected)
                   + f"; revert them on {STAGING_BRANCH} first")
         print(f"promotion cut: False ({reason})")
         _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
-    manifest = promotion.build_manifest(latest, commits, [])
+    commits = promotion.promoted_commits(window_commits, ejected)
+    github = None if args.dry_run else _clients(args)[0]
+    me = github_login(github) if github is not None else ""
+    authors = promotion_authors(github, commits, exclude={me})
+    area_owners = config.load_area_owners()
+    manifest = promotion.build_manifest(latest, commits, [], area_owners=area_owners, authors=authors)
+    # The branch is the LKG with main merged in (first parent the LKG), so the PR diff is exactly what staging adds;
+    # on a conflict it is the LKG itself and the PR a draft until an owner resolves it.
+    head = latest.sha
+    if status == "conflict":
+        manifest["conflictsWithMain"] = conflicts
+    elif status == "clean" and not _is_ancestor(main_head, latest.sha):
+        head = _git("commit-tree", tree, "-p", latest.sha, "-p", main_head, "-m",
+                    f"Merge {MAIN_BRANCH} into promotion of {latest.tag}").strip()
     body = promotion.render_pr_body(manifest)
     record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
-              "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest}
+              "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest, "authors": manifest["authors"]}
+    if conflicts:
+        # The cut already reports these files; the monitor's refresh would only report them again.
+        record.update(conflictsWithMain=conflicts, refreshStopped=True)
     if args.dry_run:
+        print(f"[dry-run] push {head} to refs/heads/{manifest['branch']}")
+        print(manifest["title"])
         print(body)
         return 0
-    github, _, _ = _clients(args)
-    github.create_ref(f"refs/heads/{manifest['branch']}", latest.sha)
-    pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body)
+    _git("push", "origin", f"{head}:refs/heads/{manifest['branch']}")
+    pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body,
+                          draft=bool(conflicts))
     record["pr"] = pr["number"]
-    record["expectedHeadSha"] = latest.sha
+    record["expectedHeadSha"] = head
     store.create("promotions", manifest["branch"], record)
     github.add_labels(pr["number"], ["promotion"])
-    reviewers = promotion_reviewers(commits, config.load_area_owners(), exclude={github_login(github)})
-    if reviewers:
-        github.request_reviewers(pr["number"], reviewers)
+    experts = promotion_reviewers(commits, area_owners, exclude={me, *manifest["authors"]})
+    _request_promotion_reviewers(github, pr["number"], promotion_review_requests(manifest["authors"], experts))
+    _notify_promotion_authors(github, pr["number"], manifest)
     for key in recut_keys:
         store.update("promotions", key, lambda v: dict(v, recutDone=True))
     return 0
+
+
+def _deliver_merge_alerts(store, executor, key):
+    """Deliver a merged promotion's pending alerts one by one, dropping each only once it was sent. A failure (e.g.
+    Teams unavailable) leaves it and the rest pending for the next poll instead of losing them."""
+    while True:
+        pending = (store.get("promotions", key).value or {}).get("mergeAlertsPending") or []
+        if not pending:
+            return
+        try:
+            executor.run(pending[:1])
+        except Exception as error:  # retried on the next poll
+            print(f"##vso[task.logissue type=warning]promotion {key}: alert not delivered yet ({str(error)[:200]}); "
+                  "retrying on the next poll")
+            return
+        store.update("promotions", key,
+                     lambda v: dict(v, mergeAlertsPending=(v.get("mergeAlertsPending") or [])[1:]))
 
 
 def cmd_promotion_monitor(args):
@@ -815,15 +1078,23 @@ def cmd_promotion_monitor(args):
     executor = _executor(args, store, now=now)
     github, ado = executor.github, executor.ado
     main_status = _main_status(ado)
+    refreshed = False
     for key, stored in store.list("promotions"):
         record = stored.value
+        if record.get("mergeAlertsPending"):
+            # A merged promotion's alerts stay pending until delivered; retry the rest on every poll.
+            _deliver_merge_alerts(store, executor, key)
         if record.get("state") not in ("open", "stopped") or not record.get("pr"):
             continue
         pr = github.get_pr(record["pr"])
         if pr.get("merged"):
-            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now)))
+            fields, alerts = monitor.on_promotion_merged(record["pr"], pr.get("merge_commit_sha") or "",
+                                                         _commit_parents(github, pr.get("merge_commit_sha")))
+            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now),
+                                                           mergeAlertsPending=alerts, **fields))
             store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, promotionAttempts=0),
                          default=PipelineState().to_dict())
+            _deliver_merge_alerts(store, executor, key)
             continue
         if pr.get("state") == "closed":
             store.update("promotions", key, lambda v: dict(v, state="closed"))
@@ -831,8 +1102,18 @@ def cmd_promotion_monitor(args):
         if record.get("state") == "stopped":
             # Only closing it or `/promotion amend` (which reopens monitoring) moves a stopped promotion on.
             continue
+        if not refreshed and (pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty") \
+                and not record.get("refreshStopped"):
+            # At most one refresh per poll; the next poll monitors the refreshed head.
+            refreshed = True
+            if _refresh_promotion(store, executor, key, record, pr, now, args.dry_run):
+                continue
+            record = store.get("promotions", key).value
         pr_view = {"number": record["pr"], "approvals": github.list_approval_reviews(record["pr"]),
-                   "requiredApprovals": 2,
+                   "requiredApprovals": 2, "draft": bool(pr.get("draft")),
+                   "batchAuthors": record.get("authors") or (record.get("manifest") or {}).get("authors") or [],
+                   "requiredChecks": list(executor.owners.get("promotionRequiredChecks") or []),
+                   "unresolvedThreads": _unresolved_threads(github, record["pr"]),
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
                    "mergeCommitSha": pr.get("merge_commit_sha") or "",
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
@@ -855,6 +1136,84 @@ def cmd_promotion_monitor(args):
         executor.run(monitor.monitor_step(pr_view, runs, record, now))
         store.update("promotions", key, lambda v: dict(v, lastCheckedAt=utc_iso(now)))
     return 0
+
+
+def _commit_parents(github, sha):
+    """Parents of a commit from the GitHub API, or None when it can't be read (the caller alerts instead)."""
+    from . import clients
+
+    if not sha:
+        return None
+    try:
+        parents = (github.get_commit(sha) or {}).get("parents")
+    except (clients.ClientError, OSError, ValueError, AttributeError):
+        return None
+    return parents if isinstance(parents, list) else None
+
+
+def _unresolved_threads(github, number):
+    """Unresolved review threads on a PR, or None when they can't be read (the monitor then does not merge)."""
+    from . import clients
+
+    try:
+        count = github.unresolved_review_threads(number)
+    except (clients.ClientError, OSError, ValueError, AttributeError, TypeError) as error:
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: review threads unreadable ({str(error)[:200]})")
+        return None
+    return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+
+def _refresh_promotion(store, executor, key, record, pr, now, dry_run):
+    """Merge the current main into a promotion branch GitHub reports conflicting (a fast-forward push, never a force
+    push), recorded as an automatic amendment: earlier approvals and runs stop counting. On a real conflict the
+    pipeline owners are told and refreshing stops for the PR. Returns True when the branch moved."""
+    from . import promotion
+
+    number, branch, head = record["pr"], record.get("branch") or key, pr["head"]["sha"]
+    if head != record.get("expectedHeadSha", head):
+        return False  # monitor_step stops on the unexpected head
+    try:
+        if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+            # The monitor's checkout is shallow; the merge needs the merge bases.
+            _git("fetch", "--quiet", "--unshallow", "origin", MAIN_BRANCH)
+        _git("fetch", "--quiet", "origin", MAIN_BRANCH, f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        main_head = _git("rev-parse", f"origin/{MAIN_BRANCH}").strip()
+    except (subprocess.CalledProcessError, OSError) as error:
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: cannot fetch to refresh with "
+              f"{MAIN_BRANCH} ({str(error)[:200]})")
+        return False
+    if _is_ancestor(main_head, head):
+        return False
+    status, tree, conflicts = _merge_tree(head, main_head)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: cannot refresh with {MAIN_BRANCH} "
+              f"({conflicts[0]})")
+        return False
+    if status == "conflict":
+        files = "\n".join(f"- `{f}`" for f in conflicts)
+        executor.run([{"type": "notify", "pr": number, "recipients": ["pipeline-owner"], "severity": "high",
+                       "reason": "promotion-refresh-conflict", "title": "Promotion PR conflicts with main",
+                       "body": f"Promotion PR #{number} conflicts with {MAIN_BRANCH} ({main_head[:12]}) and merging "
+                               f"{MAIN_BRANCH} into `{branch}` conflicts in:\n{files}\n\nThe monitor stopped "
+                               f"refreshing this PR. Merge {MAIN_BRANCH} into `{branch}`, resolve and push (never "
+                               "force-push), then comment `/promotion amend <reason>` on the PR."}])
+        if not dry_run:
+            store.update("promotions", key, lambda v: dict(v, refreshStopped=True, conflictsWithMain=conflicts))
+        return False
+    title = f"Merge {MAIN_BRANCH} into {branch}"
+    new = _git("commit-tree", tree, "-p", head, "-p", main_head, "-m", title).strip()
+    if dry_run:
+        print(f"[dry-run] refresh promotion PR #{number}: push {new} to refs/heads/{branch}")
+        return False
+    _git("push", "origin", f"{new}:refs/heads/{branch}")
+    updated = store.update("promotions", key, lambda v: promotion.refresh(v, head, new, title, now)[0])
+    try:
+        executor.github.update_pr_body(number, promotion.with_amendments(pr.get("body"), updated.get("amendments")))
+    except Exception as error:  # the status comment still lists the amendments
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: could not update the description: "
+              f"{str(error)[:200]}")
+    print(f"promotion PR #{number} refreshed with {MAIN_BRANCH}: {head} -> {new}")
+    return True
 
 
 def _enrich_runs(ado, runs):
@@ -1136,7 +1495,12 @@ def cmd_probe_plan(args):
     results = store.get("probes", args.incident)
     results = results.value if results else {}
     by_pr = {c.pr: c for c in commits}
+    lkg_sha = (run.value.get("lkgSha") if run else "") or ""
+    per_test = _probe_tests(store, args.incident)
+    known = culprit.pre_existing(per_test.get(lkg_sha))
     failing = sorted({f["test"] for f in (run.value.get("failures", []) if run else [])})
+    # Tests already shown to fail the same way at the LKG are not probed again; the rest still are.
+    failing = [t for t in failing if t not in known] or failing
     archs = sorted({f.get("arch") for f in (run.value.get("failures", []) if run else []) if f.get("arch")}) \
         or ["x64fre"]
     first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
@@ -1161,10 +1525,12 @@ def cmd_probe_plan(args):
         print(json.dumps(plan, indent=2))
         return 0
     # Probe each top suspect and its parent: the culprit is confirmed only when it fails and its parent passes. The
-    # LKG is the implicit passing parent of the first window commit. The top suspect's later commits (newest first)
+    # LKG is the parent of the first window commit and must pass too. The top suspect's later commits (newest first)
     # come next: confirmation also needs them, since a later pass would move the latest pass -> fail transition.
     index = {c.sha: i for i, c in enumerate(commits)}
-    targets = []
+    # The LKG first: when it fails the same way, the failure is pre-existing (main or the environment) and no staging
+    # PR is blamed; the window's bisect otherwise assumes it passes.
+    targets = [lkg_sha] if lkg_sha and lkg_sha not in per_test and lkg_sha not in results else []
     for rank, n in enumerate(first[:3]):
         i = index[by_pr[n].sha]
         shas = [commits[i].sha] + ([commits[i - 1].sha] if i > 0 else [])
@@ -1176,6 +1542,7 @@ def cmd_probe_plan(args):
     if next_sha and next_sha not in targets and next_sha not in results:
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
+            "lkgSha": lkg_sha, "preExisting": sorted(known),
             "probes": [{"sha": sha, "tests": sorted({taef_test_name(t) for t in failing}), "archs": archs,
                         "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
                        for sha in targets]}
@@ -1192,16 +1559,42 @@ def cmd_probe_record(args):
     store = _store(args)
     now = now_utc()
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
-    if args.result == "pass":
-        run = store.get("runs", incident.runId)
-        missing = _tests_not_run(run.value if run else None, args.tests_run)
-        if missing:
-            # A pass only counts when every failing test ran in the host it failed in: a selector that matched
-            # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
-            print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
-                  f"{', '.join(missing)} in the host that failed; nothing recorded")
+    run = store.get("runs", incident.runId)
+    expected = [f for f in ((run.value.get("failures") if run else None) or []) if f.get("test")]
+    lkg_sha = (run.value.get("lkgSha") if run else "") or ""
+    summary = None
+    if args.tests_run:
+        try:
+            summary = _read_json(args.tests_run)
+        except (OSError, ValueError):
+            summary = None
+    if args.result in ("pass", "fail") and expected and isinstance(summary, dict) and "legs" in summary:
+        # Per test: the same failure (signature) as the run, a different failure, or a pass.
+        outcomes = culprit.classify_probe(expected, summary)
+        known = culprit.pre_existing(outcomes if args.sha == lkg_sha else _probe_tests(store, args.incident).get(lkg_sha))
+        missing = sorted(t for t, o in outcomes.items() if o == culprit.NOT_RUN and t not in known)
+        # A reproduced failure counts even when another test did not run (e.g. the host crashed); only a pass or a
+        # different failure needs every failing test to have run.
+        if args.sha != lkg_sha and missing and culprit.aggregate(outcomes, known) != culprit.FAIL:
+            # A pass only counts when every failing test ran in the host it failed in.
+            print(f"##vso[task.logissue type=error]the probe of {args.sha} did not run {', '.join(missing)} in the "
+                  "host that failed; nothing recorded")
             return 1
-    store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+        store.update("probe-tests", args.incident, lambda v: dict(v, **{args.sha: outcomes}), default={})
+        if args.sha == lkg_sha:
+            by_arch = culprit.classify_probe_by_arch(expected, summary)
+            store.update("probe-arch", args.incident, lambda v: dict(v, **{args.sha: by_arch}), default={})
+        _reaggregate_probes(store, args.incident, lkg_sha)
+    else:
+        if args.result == "pass":
+            missing = _tests_not_run(run.value if run else None, args.tests_run)
+            if missing:
+                # A pass only counts when every failing test ran in the host it failed in: a selector that matched
+                # nothing (or ran only in another host) next to a passing test would otherwise blame the wrong commit.
+                print(f"##vso[task.logissue type=error]the probe of {args.sha} passed without running "
+                      f"{', '.join(missing)} in the host that failed; nothing recorded")
+                return 1
+        store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
     outcome = {}
 
     def decide(value):
@@ -1216,12 +1609,29 @@ def cmd_probe_record(args):
         # The window of the run the incident tracks now: a newer failing run may have attached since it was read.
         run = store.get("runs", value.get("runId"))
         commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+        failing = {f["test"] for f in ((run.value.get("failures") if run else None) or []) if f.get("test")}
+        base = (run.value.get("lkgSha") if run else "") or ""
+        known = culprit.pre_existing(_probe_tests(store, args.incident).get(base))
+        if failing and failing <= known:
+            verdict = {"status": "pre-existing", "culprits": [], "preExisting": sorted(known), "lkgSha": base}
+            outcome.update(next=None, verdict=verdict)
+            return incidents.apply_verdict(
+                value, INCIDENT_UNCONFIRMED, [], "probe",
+                f"every failing test fails the same way at the LKG {base[:12]}: pre-existing on main or in the test "
+                "environment, not caused by a staging PR; quarantine or fix the tests, then unfreeze", now)
         next_sha = culprit.next_bisect(commits, results)
         # Every result re-evaluates the verdict until a revert starts: a later result can move the latest
         # pass -> fail transition, and an open search clears a verdict that is no longer supported.
         outcome["next"] = next_sha
         if next_sha is None:
-            verdict = culprit.confirm(results, commits)
+            lkg_outcomes = _probe_tests(store, args.incident).get(base)
+            if lkg_outcomes is not None:
+                lkg_result = culprit.aggregate(lkg_outcomes, known)
+            else:
+                # No per-test outcomes: the LKG is unbuildable or has no result yet, so it is not a passing parent.
+                # Only a run without an LKG, which has nothing to probe, keeps the implicit pass.
+                lkg_result = results.get(base, culprit.NOT_RUN) if base else culprit.PASS
+            verdict = culprit.confirm(results, commits, lkg_result)
             confirmed = verdict["status"] == "confirmed"
             state = INCIDENT_CULPRIT_CONFIRMED if confirmed else INCIDENT_UNCONFIRMED
             reason = "confirmed by probe" if confirmed else verdict["status"]
@@ -1234,6 +1644,7 @@ def cmd_probe_record(args):
         return incidents.apply_verdict(value, state, verdict["culprits"], "probe", reason, now)
 
     store.update("incidents", incident.id, decide)
+    _apply_lkg_baseline(args, store, incident.id, now)
     if "state" in outcome:
         print(f"{incident.id} is {outcome['state']}; probe result recorded, verdict unchanged")
         return 0
@@ -1242,6 +1653,148 @@ def cmd_probe_record(args):
               "queue WinUI-Staging-Culprit again to probe it")
     print(json.dumps(outcome["verdict"], indent=2))
     return 0
+
+
+def _apply_lkg_baseline(args, store, incident_id, now):
+    """Act on the LKG probe of an incident's change-test failures:
+    - failures reproduced with the same signature at the LKG become known LKG failures on its record, so later runs
+      decide them at Finish without a probe;
+    - when every failing test is pre-existing the incident is resolved and its provisional freeze lifted (no other
+      open incident), and the run no longer counts as a consecutive failure;
+    - when the LKG passes a failing test it is a regression: staging freezes if it is not frozen yet
+      (failurePolicy.holdWhileBaselinePending false) and the culprit search and revert flow continue."""
+    from . import baseline, culprit, incidents
+    from .models import INCIDENT_RESOLVED, INCIDENT_REVERT_PENDING, INCIDENT_REVERTING
+
+    value = store.get("incidents", incident_id)
+    value = value.value if value else {}
+    run = store.get("runs", value.get("runId", ""))
+    run = run.value if run else {}
+    lkg_sha = run.get("lkgSha") or ""
+    outcomes = (store.get("probe-arch", incident_id) or None)
+    outcomes = (outcomes.value if outcomes else {}).get(lkg_sha)
+    if not lkg_sha or outcomes is None or not run.get("baselinePending"):
+        return
+    failures = [f for f in run.get("failures") or [] if f.get("test")]
+
+    def outcome(f):
+        return outcomes.get(f"{f['test']}@{f.get('arch', '')}")
+
+    # Evidence: (test, arch, signature) triples the LKG reproduced. Merging is idempotent.
+    reproduced = [baseline.entry(f, f"LKG probe for {incident_id}", utc_iso(now))
+                  for f in failures if outcome(f) == culprit.FAIL]
+    record = _lkg_record(store, lkg_sha)
+    if reproduced and record:
+        store.update("lkg", record["tag"], lambda v: dict(v, knownFailures=baseline.merge(v.get("knownFailures"),
+                                                                                          reproduced)))
+    verdict = ("pre-existing" if failures and len(reproduced) == len(failures)
+               else "regression" if any(outcome(f) == culprit.PASS for f in failures) else "")
+    if not verdict:
+        return  # a different failure or a test the LKG did not run: the culprit search leaves it to a person
+    claimed = {}
+
+    def claim(v):
+        # Decided once per incident (`baselineDecided`) and applied until `baselineApplied`: a retry after a failed
+        # write finishes the remaining steps, which are idempotent. Never on an incident being reverted.
+        if v.get("baselineApplied") or v.get("state") in {INCIDENT_REVERT_PENDING, INCIDENT_REVERTING}:
+            return v
+        if v.get("state") in incidents.TERMINAL and not v.get("baselineDecided"):
+            return v
+        claimed["verdict"] = v.get("baselineDecided") or verdict
+        return v if v.get("baselineDecided") else dict(v, baselineDecided=verdict)
+
+    store.update("incidents", incident_id, claim)
+    if not claimed:
+        return
+    verdict, run_id, opened = claimed["verdict"], run.get("runId", ""), value.get("openedAt", "")
+    note = None
+    if verdict == "pre-existing":
+        if (store.get("incidents", incident_id).value or {}).get("state") not in incidents.TERMINAL:
+            incidents.transition(store, incident_id, INCIDENT_RESOLVED, "probe",
+                                 "every failing change test fails the same way at the LKG: pre-existing", now)
+        others = [k for k, s in store.list("incidents") if k != incident_id and _holds_freeze(store, s.value)]
+        lifted = {}
+
+        def lift(v):
+            done = list(v.get("baselineLiftedRuns") or [])
+            n = int(v.get("consecutiveFailures") or 0)
+            if run_id not in done:
+                n = max(0, n - (1 if v.get("lastRunId") == run_id else 0))
+                done = (done + [run_id])[-20:]
+            frozen, by = bool(v.get("frozen")), v.get("frozenBy") or ""
+            # Only the automatic hold is lifted: an operator's /staging freeze and other incidents' freezes stay.
+            if frozen and by == "baseline-hold" and not others:
+                frozen, by = False, ""
+                lifted["now"] = True
+            return dict(v, consecutiveFailures=n, frozen=frozen, frozenBy=by, baselineLiftedRuns=done)
+
+        state = store.update(STATE_TABLE, STATE_KEY, lift, default=PipelineState().to_dict())
+        note = (f"{incident_id}: the failing change tests fail the same way at the LKG {lkg_sha[:12]} (pre-existing "
+                "on main or in the test environment). No staging PR is blamed; "
+                + ("staging is unfrozen." if lifted or not state.get("frozen") else
+                   "staging stays frozen (another incident or an operator freeze)."))
+    else:
+        frozen = {}
+
+        def freeze(v):
+            # Never over an operator's /staging unfreeze made after this incident opened.
+            if v.get("frozen") or (v.get("operatorUnfrozenAt") and opened and v["operatorUnfrozenAt"] >= opened):
+                return v
+            frozen["now"] = True
+            return dict(v, frozen=True, frozenBy="controller")
+
+        store.update(STATE_TABLE, STATE_KEY, freeze, default=PipelineState().to_dict())
+        note = (f"{incident_id}: a failing change test passes at the LKG {lkg_sha[:12]}: a staging regression. "
+                + ("Staging is frozen; " if frozen else "")
+                + "the culprit search and revert flow continue.")
+    store.update("incidents", incident_id, lambda v: dict(v, baselineApplied=True))
+    if note:
+        print(note)
+        try:
+            _executor(args, store, now=now).run([{"type": "notify", "channel": "teams", "incident": incident_id,
+                                                  "title": "Staging LKG baseline", "body": note,
+                                                  "stage": "baseline"}])
+        except Exception as error:  # the state is recorded; the monitor syncs STAGING_FROZEN
+            print(f"##vso[task.logissue type=warning]baseline notification not sent: {str(error)[:200]}")
+
+
+def _holds_freeze(store, value):
+    """Whether an open incident keeps staging frozen: a product failure (not infra), not decided pre-existing, and not
+    a baseline still pending under a policy that does not hold intake for it."""
+    from . import incidents
+
+    if value.get("state") in incidents.TERMINAL or value.get("kind") == incidents.KIND_INFRA:
+        return False
+    decided = value.get("baselineDecided")
+    if decided == "pre-existing":
+        return False
+    run = store.get("runs", value.get("runId", ""))
+    pending = bool(run and run.value.get("baselinePending"))
+    hold = (config.load_owners().get("failurePolicy") or {}).get("holdWhileBaselinePending", True)
+    return not (pending and not hold and decided != "regression")
+
+
+def _probe_tests(store, incident_id):
+    """{sha: {test: outcome}} recorded by probe-record for an incident."""
+    stored = store.get("probe-tests", incident_id)
+    return dict(stored.value) if stored else {}
+
+
+def _reaggregate_probes(store, incident_id, lkg_sha):
+    """Rewrite every probed commit's result from its per-test outcomes without the pre-existing tests (those failing
+    the same way at the LKG), which may have changed with this result. Results recorded without per-test outcomes
+    (unbuildable) are kept."""
+    from . import culprit
+
+    per_test = _probe_tests(store, incident_id)
+    known = culprit.pre_existing(per_test.get(lkg_sha))
+    fresh = {sha: culprit.aggregate(o, known) for sha, o in per_test.items() if sha != lkg_sha}
+
+    def merge(value):
+        kept = {k: v for k, v in value.items() if k not in per_test}
+        return dict(kept, **{k: v for k, v in fresh.items() if v is not None})
+
+    store.update("probes", incident_id, merge, default={})
 
 
 def cmd_review_decide(args):
@@ -1436,13 +1989,18 @@ def _amend_promotion(store, github, request, now, dry_run):
         return "skipped: no GitHub client"
     pr = github.get_pr(number)
     lkg_sha = record.get("lkgSha") or record.get("expectedHeadSha", "")
-    comparison = github.compare(lkg_sha, (pr.get("head") or {}).get("sha", "")) if lkg_sha else {}
+    head_sha = (pr.get("head") or {}).get("sha", "")
+    comparison = github.compare(lkg_sha, head_sha) if lkg_sha else {}
+    accepted = record.get("expectedHeadSha", "")
+    since = (github.compare(accepted, head_sha)
+             if accepted and accepted not in (lkg_sha, head_sha) and head_sha else None)
     actor, reason = request.get("actor", ""), request.get("reason", "")
     try:
-        promotion.amend(record, pr, comparison, actor, reason, now)
+        promotion.amend(record, pr, comparison, actor, reason, now, since)
     except ValueError as error:
         return f"failed: {error}"
-    updated = store.update("promotions", key, lambda v: promotion.amend(v, pr, comparison, actor, reason, now)[0])
+    updated = store.update("promotions", key,
+                           lambda v: promotion.amend(v, pr, comparison, actor, reason, now, since)[0])
     amendment = updated["amendments"][-1]
     audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action="promotion.amend", target=f"#{number}",
                                    reason=reason, source="process-requests",

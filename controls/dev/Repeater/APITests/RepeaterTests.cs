@@ -773,8 +773,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Verifies that an ItemsRepeater using a DataTemplate can be garbage
         // collected after elements are recycled to the RecyclePool and the
         // repeater is removed from the tree. The recycling step is critical —
-        // it creates the RecyclePool on the DataTemplate and populates it,
-        // which forms the reference cycle that must be breakable by the tracker.
+        // it creates the RecyclePool on the DataTemplate and populates it.
+        // The pool must not keep the repeater alive.
         [TestMethod]
         public void VerifyRepeaterWithRecycledElementsDoesNotLeak()
         {
@@ -809,16 +809,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                // Remove from tree. The RecyclePool now holds recycled elements
-                // that reference the DataTemplate and the repeater (as owner).
+                // Remove from tree. The RecyclePool now has weak references to
+                // the recycled elements and to the repeater (as owner).
                 Content = null;
             });
 
             IdleSynchronizer.Wait();
 
-            // Force GC — the tracker_ref on ItemTemplateWrapper's DataTemplate
-            // makes the reference visible to the XAML reference tracker, which
-            // detects the RecyclePool cycle and breaks it during collection.
+            // Force GC.
             for (int i = 0; i < 5 && repeaterWeakRef.IsAlive; i++)
             {
                 GC.Collect();
@@ -927,12 +925,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             Log.Comment(description);
 
             // A weak reference to the repeater isn't enough: the managed object is collected even when the native one
-            // leaks. The same goes for anything the native repeater holds through the reference tracker. But it holds
-            // its element factory with a plain COM reference until it is destroyed (m_itemTemplateWrapper), and that
-            // roots a managed factory. So the factory can only be collected once the native repeater is gone.
+            // leaks. The same goes for any managed object the native repeater holds through the reference tracker. But it
+            // owns the native ItemsSourceView it creates for its items source, and that one holds a source with an
+            // IKeyIndexMapping with a plain COM reference until it is destroyed. So the source can only be collected once
+            // the native repeater is gone.
             ItemsRepeater repeater = null;
             WeakReference repeaterReference = null;
-            WeakReference factoryReference = null;
+            WeakReference sourceReference = null;
 
             void CollectGarbage()
             {
@@ -944,15 +943,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                var factory = new ButtonElementFactory();
+                var source = new KeyedItems(Enumerable.Range(0, 100));
                 repeater = useDerivedRepeater ? new DerivedItemsRepeater() : new ItemsRepeater();
-                repeater.ItemTemplate = factory;
+                repeater.ItemsSource = source;
                 repeaterReference = new WeakReference(repeater);
-                factoryReference = new WeakReference(factory);
+                sourceReference = new WeakReference(source);
 
                 if (show)
                 {
-                    repeater.ItemsSource = Enumerable.Range(0, 100).ToList();
                     Content = new ScrollViewer() { Height = 200, Content = repeater };
                 }
             });
@@ -961,7 +959,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             CollectGarbage();
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(factoryReference.IsAlive, $"{description}: the element factory must live as long as the repeater.");
+                Verify.IsTrue(sourceReference.IsAlive, $"{description}: the items source must live as long as the repeater.");
                 if (show)
                 {
                     Verify.IsNotNull(repeater.TryGetElement(0), $"{description}: element 0 should be realized.");
@@ -972,23 +970,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
             IdleSynchronizer.Wait();
 
-            for (int i = 0; i < 10 && (repeaterReference.IsAlive || factoryReference.IsAlive); i++)
+            for (int i = 0; i < 10 && (repeaterReference.IsAlive || sourceReference.IsAlive); i++)
             {
                 CollectGarbage();
             }
 
             Verify.IsFalse(repeaterReference.IsAlive, $"{description}: the managed repeater should be collected.");
-            Verify.IsFalse(factoryReference.IsAlive, $"{description}: the native repeater should be destroyed and release its element factory.");
-        }
-
-        // Implements IElementFactory directly and doesn't pool elements, so nothing but the repeater keeps it alive.
-        private sealed partial class ButtonElementFactory : IElementFactory
-        {
-            public UIElement GetElement(ElementFactoryGetArgs args) => new Button() { Content = args.Data };
-
-            public void RecycleElement(ElementFactoryRecycleArgs args)
-            {
-            }
+            Verify.IsFalse(sourceReference.IsAlive, $"{description}: the native repeater should be destroyed and release its items source.");
         }
 
         // Verifies a code-authored DataTemplate (constructed with an element-factory callback, not markup)

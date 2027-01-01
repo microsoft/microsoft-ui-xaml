@@ -14,7 +14,9 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
 ## Open the PR
 
 1. Branch from `staging/agentic_signoff` and open the PR **against `staging/agentic_signoff`**, not `main`.
-2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**.
+2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**. For a main sync conflict PR
+   (`sync/main-*`) the limits apply only to its files whose content differs from `main` (staging's own conflict
+   resolutions), not to main's content it brings in.
 3. Add these lines to the PR description where they apply (they end up in the squash commit and drive validation and
    culprit search):
 
@@ -66,9 +68,25 @@ date with the branch ("Update branch").
 
 ## When validation fails
 
-1. Intake freezes: only `staging-fix` and `revert` PRs can merge.
+1. Build and BVT failures always fail the run: intake freezes (only `staging-fix` and `revert` PRs can merge), then
+   the culprit search, revert and stall ladder follow. Change-specific test failures are checked against the LKG:
+   - A change test that fails the same way at the LKG (same test, architecture and failure signature) is a known LKG
+     failure: it does not fail the run, freeze staging or blame a PR. The evidence is kept on the LKG record and
+     carried to the next LKG until the test runs and passes; there is no quarantine list.
+   - A change test the LKG has no evidence for holds intake (`failurePolicy.holdWhileBaselinePending`, default true)
+     while the LKG probe runs. If it fails the same way at the LKG the incident is resolved and staging unfrozen; if
+     the LKG passes it, it is a regression and the culprit search and revert flow continue. Such a run never stalls
+     staging on its own, and once the LKG has shown a regression later runs with that failure take the usual ladder.
+   - Only a failure with the same signature counts as known; signatures keep HRESULTs and exception codes, and a
+     failure without a signature never matches. Known failures from a test job that did not finish (canceled or
+     abandoned) never pass a run: it is reported as an infrastructure failure.
+   - The automatic verdict only lifts its own hold and never refreezes over an operator's `/staging unfreeze`; an
+     operator's `/staging freeze` stays until `/staging unfreeze`.
 2. The suspects are ranked and probed; the culprit's `PR-Owner` and the pipeline owners are notified in the staging
-   Teams channel.
+   Teams channel. The LKG is probed first: a failing test that fails the same way there is pre-existing (on main or
+   in the test environment) and blames no staging PR; when the LKG fails differently or does not run a test, the first PR in the window is not blamed either. A probe only reproduces a failure when the test fails with the
+   same signature; a different failure is reported for a human, never blamed. A new failure while staging is already
+   frozen gets its own incident and culprit search.
 3. Fix forward with a `staging-fix` PR before the next run, or the culprit (and PRs that depend on it) is reverted. In
    the current phase a revert needs an operator's `/approve-revert`.
 4. Infrastructure failures only notify; they never freeze or blame.

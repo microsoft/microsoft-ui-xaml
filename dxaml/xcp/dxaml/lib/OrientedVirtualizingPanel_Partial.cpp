@@ -757,6 +757,9 @@ OrientedVirtualizingPanel::OnItemsChanged(
         case wfc::CollectionChange_ItemChanged:
             IFC_RETURN(OnItemsReplace(args));
             break;
+
+        case wfc::CollectionChange_Reset:
+            break;
     }
 
     IFC_RETURN(get_IsScrolling(&isScrolling));
@@ -2082,7 +2085,7 @@ OrientedVirtualizingPanel::CleanupContainers(
         performCleanup = TRUE;
 
         if (IsOutsideCacheWindow(itemIndex) &&
-            childIndex != focusedChild)
+            (focusedChild < 0 || childIndex != static_cast<UINT>(focusedChild)))
         {
             BOOLEAN isInsideViewWindow = FALSE;
             ctl::ComPtr<xaml::IUIElement> spChild = nullptr;
@@ -4616,7 +4619,7 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::ArrangeExtraContainers(
     wf::Size childDesiredSize = {};
     wf::Rect extraChild = {0,0,0,0};
 
-#if DBG
+#if OVP_DEBUG
     UINT extraContainerCount = 0;
 #endif
 
@@ -4673,7 +4676,7 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::ArrangeExtraContainers(
                     IFC(CoreImports::UIElement_SetIsEntering(pCUIElementNoRef, FALSE));
                     IFC(CoreImports::UIElement_SetCurrentTransitionLocation(pCUIElementNoRef, extraChild.X, extraChild.Y, extraChild.Width, extraChild.Height));
                     IFC(spVisualChild->Arrange(extraChild));
-    #if DBG
+    #if OVP_DEBUG
                     extraContainerCount++;
     #endif
                 }

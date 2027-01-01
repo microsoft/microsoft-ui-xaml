@@ -28,7 +28,11 @@ stages:
 - stage: RunTests
   displayName: Run Tests Stage
   dependsOn: Build
-  condition: not(failed())
+  # Run only when the upstream build succeeded, or when the build stage was intentionally skipped
+  # via useBuildOutputFromBuildId. Using not(failed()) launches this stage even when Build is
+  # canceled or skipped (e.g. concurrency-limit cancellations), wasting jobs that fail looking
+  # for missing build artifacts.
+  condition: or(succeeded(), and(not(failed()), not(canceled()), ne(variables['useBuildOutputFromBuildId'], '')))
   jobs:
   - template: WinUI-CreateTestPayload-Job.yml
     parameters:

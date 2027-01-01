@@ -21,6 +21,46 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ContentDialog {
 
+    namespace
+    {
+        // For UI Automation, the popup of an open dialog is a window. The dialog inside is a group with the same id.
+        void VerifyDialogWindowName(const wchar_t* automationId, const wchar_t* expectedName)
+        {
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto clientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+
+                wrl::ComPtr<IUIAutomation> automation;
+                clientManager->GetAutomation(&automation);
+                wrl::ComPtr<IUIAutomationElement> root;
+                clientManager->GetCurrentUIAutomationElement(&root);
+
+                Common::AutoVariant controlType;
+                controlType.SetInt(UIA_WindowControlTypeId);
+                wrl::ComPtr<IUIAutomationCondition> controlTypeCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, *(controlType.Storage()), &controlTypeCondition));
+
+                Common::AutoVariant id;
+                id.SetString(automationId);
+                wrl::ComPtr<IUIAutomationCondition> idCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, *(id.Storage()), &idCondition));
+
+                wrl::ComPtr<IUIAutomationCondition> condition;
+                LogThrow_IfFailed(automation->CreateAndCondition(controlTypeCondition.Get(), idCondition.Get(), &condition));
+
+                wrl::ComPtr<IUIAutomationElement> window;
+                LogThrow_IfFailed(root->FindFirst(TreeScope_Descendants, condition.Get(), &window));
+                VERIFY_IS_NOT_NULL(window.Get());
+                if (window)
+                {
+                    AutoBSTR name;
+                    LogThrow_IfFailed(window->get_CurrentName(name.ReleaseAndGetAddressOf()));
+                    AutoBSTR::VerifyAreEqual(expectedName, name);
+                }
+            });
+        }
+    }
+
     WCHAR ContentDialogAutomationIntegrationTests::s_contentDialogName[] = L"TestDialog";
 
     bool ContentDialogAutomationIntegrationTests::ClassSetup()
@@ -173,6 +213,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseContentDialog(contentDialog);
     }
 
+    // The dialog must have the title s_contentDialogName, and must not be in the page.
+    void ContentDialogAutomationIntegrationTests::VerifyPopupFollowsAutomationName(xaml_controls::ContentDialog^ contentDialog)
+    {
+        const wchar_t* automationId = L"RenameDialog";
+        auto setName = [&](const wchar_t* name)
+        {
+            xaml_automation::AutomationProperties::SetName(contentDialog, ref new Platform::String(name));
+        };
+
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetAutomationId(contentDialog, ref new Platform::String(automationId));
+        });
+
+        // An x:Bind in the markup of the dialog itself sets the name in the Loading event. For a dialog that isn't in the page,
+        // that is after ShowAsync has set up the popup.
+        auto loadingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Loading);
+        loadingRegistration.Attach(contentDialog, [&]()
+        {
+            setName(L"Rename report.docx");
+        });
+
+        LOG_OUTPUT(L"Open the dialog. Its window must have the name that the dialog got while it was loading.");
+        OpenContentDialog(contentDialog);
+        VerifyDialogWindowName(automationId, L"Rename report.docx");
+
+        LOG_OUTPUT(L"Change the name while the dialog is open.");
+        RunOnUIThread([&]()
+        {
+            setName(L"Rename budget.xlsx");
+        });
+        VerifyDialogWindowName(automationId, L"Rename budget.xlsx");
+
+        LOG_OUTPUT(L"Change the name while the dialog is closing, and cancel the closing.");
+        auto closingRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closing);
+        closingRegistration.Attach(contentDialog, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^>(
+            [&](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^ args)
+        {
+            setName(L"Rename notes.txt");
+            args->Cancel = true;
+        }));
+        RunOnUIThread([&]()
+        {
+            contentDialog->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        closingRegistration.Detach();
+        VerifyDialogWindowName(automationId, L"Rename notes.txt");
+
+        LOG_OUTPUT(L"Clear the name. The dialog's title must name the window again.");
+        RunOnUIThread([&]()
+        {
+            contentDialog->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+        });
+        VerifyDialogWindowName(automationId, s_contentDialogName);
+
+        CloseContentDialog(contentDialog);
+    }
+
     //
     // Test Cases
     //
@@ -301,6 +400,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseContentDialog(contentDialog);
     }
 
+    void ContentDialogAutomationIntegrationTests::DoesPopupFollowDialogsAutomationName()
+    {
+        TestCleanupWrapper cleanup;
+
+        VerifyPopupFollowsAutomationName(SetupContentDialog());
+    }
+
+    void ContentDialogAutomationIntegrationTests::DoesPopupFollowAutomationNameOfDialogFromCode()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // A dialog from code gets its style, and with it its template, later than one from markup.
+        xaml_controls::ContentDialog^ contentDialog = nullptr;
+        RunOnUIThread([&]()
+        {
+            contentDialog = ref new xaml_controls::ContentDialog();
+            contentDialog->Title = ref new Platform::String(s_contentDialogName);
+            contentDialog->CloseButtonText = L"Close";
+            contentDialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+        });
+
+        VerifyPopupFollowsAutomationName(contentDialog);
+    }
+
     void ContentDialogAutomationIntegrationTests::DoesAutomationNameUpdateWithInMarkupDialogs()
     {
         TestCleanupWrapper cleanup;
@@ -406,6 +535,210 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(element9->get_CurrentIsDialog(&isDialog));
             VERIFY_IS_TRUE(isDialog == TRUE);
         });
+
+        CloseContentDialog(contentDialog);
+    }
+
+    void ContentDialogAutomationIntegrationTests::IsTitleExposedAsHeading()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t* titleText = L"HeadingTitle";
+        const wchar_t* bodyText = L"BodyText";
+        xaml_controls::ContentDialog^ contentDialog = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            contentDialog = safe_cast<xaml_controls::ContentDialog^>(xaml_markup::XamlReader::Load(
+                LR"(<ContentDialog xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                        PrimaryButtonText="P"
+                        Title="HeadingTitle"
+                        Content="BodyText" />)"));
+
+            TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            contentDialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+        });
+
+        OpenContentDialog(contentDialog);
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            Automation::AutomationClient::UIAElementInfo uiaInfo;
+            uiaInfo.m_Name = titleText;
+
+            auto automationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+
+            wrl::ComPtr<IUIAutomation> automation;
+            automationClientManager->GetAutomation(&automation);
+
+            wrl::ComPtr<IUIAutomationElement> dialogElement;
+            automationClientManager->GetCurrentUIAutomationElement(&dialogElement);
+            VERIFY_IS_NOT_NULL(dialogElement.Get());
+
+            CONTROLTYPEID dialogControlType;
+            LogThrow_IfFailed(dialogElement->get_CurrentControlType(&dialogControlType));
+            VERIFY_ARE_EQUAL(UIA_WindowControlTypeId, dialogControlType);
+
+            auto findTextElement = [&](const wchar_t* name)
+            {
+                Common::AutoVariant nameVar;
+                nameVar.SetString(name);
+                wrl::ComPtr<IUIAutomationCondition> nameCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_NamePropertyId, *(nameVar.Storage()), &nameCondition));
+
+                Common::AutoVariant controlTypeVar;
+                controlTypeVar.SetInt(UIA_TextControlTypeId);
+                wrl::ComPtr<IUIAutomationCondition> controlTypeCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, *(controlTypeVar.Storage()), &controlTypeCondition));
+
+                wrl::ComPtr<IUIAutomationCondition> condition;
+                LogThrow_IfFailed(automation->CreateAndCondition(nameCondition.Get(), controlTypeCondition.Get(), &condition));
+
+                wrl::ComPtr<IUIAutomationElement> element;
+                LogThrow_IfFailed(dialogElement->FindFirst(TreeScope_Descendants, condition.Get(), &element));
+                VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return static_cast<HEADINGLEVELID>(0); }
+
+                wrl::ComPtr<IUIAutomationElement8> element8;
+                VERIFY_SUCCEEDED(element.As(&element8));
+
+                HEADINGLEVELID headingLevel = 0;
+                VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+                return headingLevel;
+            };
+
+            // Log both checks instead of stopping at the first failure, so a fix-revert run shows each one.
+            WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
+
+            LOG_OUTPUT(L"The title text must be exposed as a level 1 heading.");
+            VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), findTextElement(titleText));
+
+            LOG_OUTPUT(L"The body text must not be exposed as a heading.");
+            VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), findTextElement(bodyText));
+        });
+
+        CloseContentDialog(contentDialog);
+    }
+    void ContentDialogAutomationIntegrationTests::TitleHeadingSurvivesTemplateChangesAndReopen()
+    {
+        TestCleanupWrapper cleanup;
+        auto contentDialog = SetupContentDialog();
+
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = ref new Platform::String(L"LifecycleInitialTitle");
+            contentDialog->Content = ref new Platform::String(L"LifecycleBody");
+        });
+        OpenContentDialog(contentDialog);
+
+        auto getTextHeadingLevel = [](const wchar_t* name)
+        {
+            HEADINGLEVELID headingLevel = 0;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                // Match Name AND Text control type: the dialog's own window element has the title as its Name too.
+                wrl::ComPtr<IUIAutomation> automation;
+                LogThrow_IfFailed(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
+                wrl::ComPtr<IUIAutomationElement> root;
+                LogThrow_IfFailed(automation->ElementFromHandle(reinterpret_cast<UIA_HWND>(TestServices::WindowHelper->GetUIAWindowHandle()), &root));
+
+                Common::AutoVariant nameVar;
+                nameVar.SetString(name);
+                wrl::ComPtr<IUIAutomationCondition> nameCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_NamePropertyId, *(nameVar.Storage()), &nameCondition));
+                Common::AutoVariant controlTypeVar;
+                controlTypeVar.SetInt(UIA_TextControlTypeId);
+                wrl::ComPtr<IUIAutomationCondition> controlTypeCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, *(controlTypeVar.Storage()), &controlTypeCondition));
+                wrl::ComPtr<IUIAutomationCondition> condition;
+                LogThrow_IfFailed(automation->CreateAndCondition(nameCondition.Get(), controlTypeCondition.Get(), &condition));
+
+                wrl::ComPtr<IUIAutomationElement> element;
+                LogThrow_IfFailed(root->FindFirst(TreeScope_Descendants, condition.Get(), &element));
+                VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return; }
+
+                wrl::ComPtr<IUIAutomationElement8> element8;
+                VERIFY_SUCCEEDED(element.As(&element8));
+                if (!element8) { return; }
+                VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+            });
+            LOG_OUTPUT(L"'%s' HeadingLevel: %d", name, headingLevel);
+            return headingLevel;
+        };
+
+        WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
+
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), getTextHeadingLevel(L"LifecycleInitialTitle"));
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), getTextHeadingLevel(L"LifecycleBody"));
+
+        LOG_OUTPUT(L"An app TitleTemplate keeps its own heading level while the dialog is open.");
+        RunOnUIThread([&]()
+        {
+            contentDialog->TitleTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                        <TextBlock Text="{Binding}" AutomationProperties.HeadingLevel="Level3" />
+                    </DataTemplate>)"));
+            contentDialog->Title = ref new Platform::String(L"LifecycleTemplatedTitle");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel3), getTextHeadingLevel(L"LifecycleTemplatedTitle"));
+
+        LOG_OUTPUT(L"Clearing TitleTemplate while Title is null restores the built-in heading for the next string.");
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            contentDialog->TitleTemplate = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = ref new Platform::String(L"LifecycleRestoredTitle");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), getTextHeadingLevel(L"LifecycleRestoredTitle"));
+
+        LOG_OUTPUT(L"A UIElement Title is not overwritten, and switching back to a string restores Level1.");
+        RunOnUIThread([&]()
+        {
+            auto title = ref new xaml_controls::TextBlock();
+            title->Text = L"LifecycleElementTitle";
+            xaml_automation::AutomationProperties::SetHeadingLevel(title, xaml_automation_peers::AutomationHeadingLevel::Level2);
+            contentDialog->Title = title;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel2), getTextHeadingLevel(L"LifecycleElementTitle"));
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = ref new Platform::String(L"LifecycleAfterElementTitle");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), getTextHeadingLevel(L"LifecycleAfterElementTitle"));
+
+        LOG_OUTPUT(L"Reopening with no title and then supplying boxed content preserves title heading semantics.");
+        CloseContentDialog(contentDialog);
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        OpenContentDialog(contentDialog);
+        RunOnUIThread([&]()
+        {
+            contentDialog->Title = 424242;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), getTextHeadingLevel(L"424242"));
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), getTextHeadingLevel(L"LifecycleBody"));
 
         CloseContentDialog(contentDialog);
     }

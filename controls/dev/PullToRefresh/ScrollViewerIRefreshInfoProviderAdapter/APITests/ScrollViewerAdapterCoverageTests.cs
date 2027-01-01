@@ -900,6 +900,77 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "While a refresh runs, the content moves back up as the scroll range runs out, so that its end can be scrolled into view.")]
+        public void ScrollingDuringRefreshReachesTheEndOfTheContent()
+        {
+            var refresh = StartRefresh(RefreshPullDirection.TopToBottom);
+            Border content = null;
+            float shift = 0.0f;
+            RunOnUIThread.Execute(() =>
+            {
+                content = (Border)refresh.ScrollContent;
+                // The default adapter's execution ratio.
+                shift = (float)refresh.Visualizer.ActualHeight * 0.8f;
+            });
+
+            Vector3 visualizerPosition = Vector3.Zero;
+            float ScrollAndReadShift(double offset, double contentHeight)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    content.Height = contentHeight;
+                    refresh.ScrollViewer.UpdateLayout();
+                    refresh.ScrollViewer.ChangeView(null, offset, null, true);
+                });
+                IdleSynchronizer.Wait();
+                var translations = ReadAnimatedTranslations(refresh.Visualizer, content);
+                visualizerPosition = translations.Visualizer;
+                return translations.Content.Y;
+            }
+
+            // The viewport is 100 high, so the maximum offset is 900.
+            float atTop = ScrollAndReadShift(0, 1000);
+            var visualizerAtTop = visualizerPosition;
+            float inTheMiddle = ScrollAndReadShift(500, 1000);
+            float nearTheEnd = ScrollAndReadShift(870, 1000);
+            float nearTheEndOfLargerContent = ScrollAndReadShift(870, 1020);
+            float atTheEnd = ScrollAndReadShift(900, 1000);
+            var visualizerAtTheEnd = visualizerPosition;
+            float backAtTop = ScrollAndReadShift(0, 1000);
+
+            // The scroll range is shorter than the shift.
+            float shortContentAtTop = ScrollAndReadShift(0, 110);
+            float shortContentHalfway = ScrollAndReadShift(5, 110);
+            float shortContentAtTheEnd = ScrollAndReadShift(10, 110);
+
+            RunOnUIThread.Execute(() => refresh.Deferral.Complete());
+            WaitForAnimationBatch(refresh.Compositor);
+            var afterComplete = ReadAnimatedTranslations(refresh.Visualizer, content);
+
+            // Margins are part of the scroll range.
+            RunOnUIThread.Execute(() => content.Margin = new Thickness(0, 20, 0, 20));
+            StartRefresh(refresh);
+            float contentWithMarginsAtTop = ScrollAndReadShift(0, 90);
+            float contentWithMarginsAtTheEnd = ScrollAndReadShift(30, 90);
+            RunOnUIThread.Execute(() => refresh.Deferral.Complete());
+
+            void VerifyShift(float expected, float actual, string message) => VerifyAnimated(new Vector3(0.0f, expected, 0.0f), new Vector3(0.0f, actual, 0.0f), message);
+            VerifyShift(shift, atTop, "At the top the content makes room for the visualizer.");
+            VerifyShift(shift, inTheMiddle, "The content stays shifted while there is enough left to scroll.");
+            VerifyShift(30.0f, nearTheEnd, "Near the end the content is shifted by what is left to scroll.");
+            VerifyShift(50.0f, nearTheEndOfLargerContent, "The shift follows a content size change at the same offset.");
+            VerifyShift(0.0f, atTheEnd, "At the end the content is not shifted.");
+            VerifyShift(shift, backAtTop, "Back at the top the content makes room again.");
+            VerifyShift(shift, shortContentAtTop, "Short content makes room at the top.");
+            VerifyShift(shift / 2, shortContentHalfway, "Short content moves back gradually.");
+            VerifyShift(0.0f, shortContentAtTheEnd, "At the end short content is not shifted.");
+            VerifyShift(shift, contentWithMarginsAtTop, "Content with margins makes room at the top.");
+            VerifyShift(0.0f, contentWithMarginsAtTheEnd, "At the end content with margins is not shifted.");
+            VerifyAnimated(visualizerAtTop, visualizerAtTheEnd, "Scrolling does not move the visualizer.");
+            VerifyAnimated(Vector3.Zero, afterComplete.Content, "After the refresh the content is back in place.");
+        }
+
+        [TestMethod]
         [TestProperty("Description", "A refresh that starts while the previous refresh is still animating out keeps the Visualizer in view.")]
         public void RefreshRequestedWhilePreviousRefreshAnimatesOutKeepsVisualizerVisible()
         {

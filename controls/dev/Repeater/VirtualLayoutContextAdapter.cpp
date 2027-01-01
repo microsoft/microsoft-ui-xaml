@@ -39,7 +39,7 @@ winrt::IVectorView<winrt::UIElement> VirtualLayoutContextAdapter::ChildrenCore()
 {
     if (!m_children)
     {
-        m_children = winrt::make<ChildrenCollection<winrt::UIElement>>(m_virtualizingContext.get());
+        m_children = winrt::make<ChildrenCollection<winrt::UIElement>>(m_virtualizingContext);
     }
 
     return m_children;

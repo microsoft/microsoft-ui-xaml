@@ -349,8 +349,12 @@ winrt::UIElement ItemsRepeater::GetOrCreateElementImpl(int index)
 /*static*/
 winrt::com_ptr<VirtualizationInfo> ItemsRepeater::TryGetVirtualizationInfo(const winrt::UIElement& element)
 {
-    auto value = element.GetValue(GetVirtualizationInfoProperty());
-    return winrt::get_self<VirtualizationInfo>(value)->get_strong();
+    if (auto value = element.GetValue(GetVirtualizationInfoProperty()))
+    {
+        return winrt::get_self<VirtualizationInfo>(value)->get_strong();
+    }
+
+    return nullptr;
 }
 
 /*static*/
@@ -657,6 +661,15 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
     // Clear flag for bug #776
     m_isItemTemplateEmpty = false;
 
+    auto const setItemTemplateWrapper = [this](winrt::com_ptr<ItemTemplateWrapper> const& wrapper)
+    {
+        // An app's template or selector can reference this repeater, directly or through the page around it. A reference
+        // that isn't tracked would then keep all of them alive. See ItemTemplateWrapper::EnableTracking for details.
+        wrapper->EnableTracking(this);
+        m_itemTemplateWrapper = wrapper.as<winrt::IElementFactory>();
+        m_customElementFactory.set(nullptr);
+    };
+
     // DataTemplate and DataTemplateSelector implement IElementFactory so
     // the wrapper is likely not required but removing it now has some compat
     // implications, so keeping the logic as it is for now. For example, ownership
@@ -664,11 +677,7 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
     // recycling as opposed to the DataTemplate.
     if (auto dataTemplate = newValue.try_as<winrt::DataTemplate>())
     {
-        auto wrapper = winrt::make_self<ItemTemplateWrapper>(dataTemplate);
-        // Enable reference tracking so the XAML tracker can detect and break the
-        // RecyclePool cycle. See ItemTemplateWrapper::EnableTracking for details.
-        wrapper->EnableTracking(this);
-        m_itemTemplateWrapper = wrapper.as<winrt::IElementFactory>();
+        setItemTemplateWrapper(winrt::make_self<ItemTemplateWrapper>(dataTemplate));
         if (auto content = dataTemplate.LoadContent().as<winrt::FrameworkElement>())
         {
             // Due to bug https://github.com/microsoft/microsoft-ui-xaml/issues/3057, we need to get the framework
@@ -686,14 +695,12 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
     }
     else if (auto selector = newValue.try_as<winrt::DataTemplateSelector>())
     {
-        // No EnableTracking needed: the wrapper holds the selector, not individual
-        // DataTemplates. The RecyclePool cycle doesn't form because there's no
-        // persistent reference from the wrapper to any DataTemplate with a pool.
-        m_itemTemplateWrapper = winrt::make<ItemTemplateWrapper>(selector);
+        setItemTemplateWrapper(winrt::make_self<ItemTemplateWrapper>(selector));
     }
     else if (auto customElementFactory = newValue.try_as<winrt::IElementFactory>())
     {
-        m_itemTemplateWrapper = customElementFactory;
+        m_customElementFactory.set(customElementFactory);
+        m_itemTemplateWrapper = nullptr;
     }
     else
     {

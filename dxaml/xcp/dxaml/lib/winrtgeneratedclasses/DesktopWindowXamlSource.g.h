@@ -21,7 +21,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Content)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IUIElement** ppValue) override { return This()->get_Content(ppValue); }
         IFACEMETHOD(put_Content)(_In_opt_ ABI::Microsoft::UI::Xaml::IUIElement* pValue) override { return This()->put_Content(pValue); }
         IFACEMETHOD(get_HasFocus)(_Out_ BOOLEAN* pValue) override { return This()->get_HasFocus(pValue); }
@@ -39,7 +39,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IDesktopWindowXamlSource2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_ShouldConstrainPopupsToWorkArea)(_Out_ BOOLEAN* pValue) override { return This()->get_ShouldConstrainPopupsToWorkArea(pValue); }
         IFACEMETHOD(put_ShouldConstrainPopupsToWorkArea)(BOOLEAN value) override { return This()->put_ShouldConstrainPopupsToWorkArea(value); }
     };

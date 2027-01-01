@@ -69,6 +69,9 @@ RaiseDragDropEventAsyncOperation::OnRaiseDragDropCompleted(_In_opt_ wf::IAsyncAc
     {
         switch (status)
         {
+        case wf::AsyncStatus::Started:
+        case wf::AsyncStatus::Completed:
+            break;
         case wf::AsyncStatus::Canceled:
             Cancel();
             break;

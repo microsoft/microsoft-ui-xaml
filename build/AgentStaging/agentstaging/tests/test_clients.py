@@ -48,6 +48,28 @@ class GitHubTests(unittest.TestCase):
         client, _ = gh([reviews])
         self.assertEqual(client.list_approval_reviews(9), [{"login": "a", "submittedAt": "2026-12-11T03:00:00Z"}])
 
+    def test_unresolved_review_threads_pages_graphql_and_reads_in_dry_run(self):
+        def page(resolved, more, cursor=None):
+            return {"data": {"repository": {"pullRequest": {"reviewThreads": {
+                "pageInfo": {"hasNextPage": more, "endCursor": cursor},
+                "nodes": [{"isResolved": r} for r in resolved]}}}}}
+
+        client, opener = gh([page([True, False], True, "c1"), page([False], False)], dry_run=True)
+        self.assertEqual(client.unresolved_review_threads(9), 2)
+        first, second = opener.requests
+        self.assertEqual((first["method"], first["url"]), ("POST", "https://api.github.com/graphql"))
+        self.assertEqual(first["body"]["variables"], {"owner": "microsoft", "name": "microsoft-ui-xaml", "number": 9,
+                                                      "cursor": None})
+        self.assertEqual(second["body"]["variables"]["cursor"], "c1")
+
+    def test_unresolved_review_threads_fail_on_graphql_errors(self):
+        client, _ = gh([{"errors": [{"message": "Resource not accessible"}]}])
+        with self.assertRaises(ClientError):
+            client.unresolved_review_threads(9)
+        client, _ = gh([{"data": {"repository": {"pullRequest": None}}}])
+        with self.assertRaises(ClientError):
+            client.unresolved_review_threads(9)
+
     def test_get_pr_and_headers(self):
         client, opener = gh([{"number": 5}])
         self.assertEqual(client.get_pr(5), {"number": 5})
