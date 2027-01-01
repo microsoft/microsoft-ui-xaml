@@ -17,6 +17,13 @@
 
 #define __ItemsStackPanel_GUID "9a58eb99-67ae-4361-b09f-6901cb9da053"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsStackPanel;
@@ -95,15 +102,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ItemsStackPanelFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory2
     {
-        BEGIN_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ItemsStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelStatics)
-        END_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ItemsStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanelFactory2)
+        END_INTERFACE_MAP(ItemsStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsStackPanel** ppInstance);
 
         // Static properties.
 
