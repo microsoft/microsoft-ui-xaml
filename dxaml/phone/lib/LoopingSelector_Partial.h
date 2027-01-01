@@ -65,9 +65,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
             LostFocus
         };
 
+    protected:
         ~LoopingSelector() {}
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         // Template-part related state
         EventRegistrationToken _viewChangedToken;
