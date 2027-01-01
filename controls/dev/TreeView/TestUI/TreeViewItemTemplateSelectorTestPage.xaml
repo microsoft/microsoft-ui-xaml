@@ -36,6 +36,29 @@
             <local:TreeViewItemStyleSelector x:Key="TreeViewItemStyleSelector"
                 Style1="{StaticResource Style1}"
                 Style2="{StaticResource Style2}" />
+
+            <!-- Not used by this page. Gives DerivedContainerTreeViewList/Item XAML type info for the TreeView API tests. -->
+            <ControlTemplate x:Key="TreeViewWithDerivedContainersTemplate" TargetType="muxcontrols:TreeView">
+                <local:DerivedContainerTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+            </ControlTemplate>
+            <ControlTemplate x:Key="TreeViewWithNonContainerTemplateRootsTemplate" TargetType="muxcontrols:TreeView">
+                <local:NonContainerTemplateRootTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+            </ControlTemplate>
+            <Style x:Key="DerivedContainerTreeViewItemStyle" TargetType="local:DerivedContainerTreeViewItem"/>
+
+            <!-- Not used by this page. Compiled x:Bind templates with a TreeViewItem root for the TreeView API tests. -->
+            <DataTemplate x:Key="XBindNodeATemplate" x:DataType="local:XBindNodeA">
+                <muxcontrols:TreeViewItem Tag="A" ItemsSource="{x:Bind Children}" Content="{x:Bind NameA}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="XBindNodeBTemplate" x:DataType="local:XBindNodeB">
+                <muxcontrols:TreeViewItem Tag="B" ItemsSource="{x:Bind Children}" Content="{x:Bind NameB}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="XBindGroupTemplate" x:DataType="local:XBindGroup">
+                <muxcontrols:TreeViewItem Tag="Group" ItemsSource="{x:Bind Children}" Content="{x:Bind GroupName}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="XBindMemberTemplate" x:DataType="local:XBindMember">
+                <muxcontrols:TreeViewItem Tag="Member" Height="40" Content="{x:Bind MemberName}"/>
+            </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
 

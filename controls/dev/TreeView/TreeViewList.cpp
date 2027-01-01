@@ -17,6 +17,7 @@ TreeViewList::TreeViewList()
     DragItemsStarting({ this, &TreeViewList::OnDragItemsStarting });
     DragItemsCompleted({ this, &TreeViewList::OnDragItemsCompleted });
     ContainerContentChanging({ this, &TreeViewList::OnContainerContentChanging });
+    ChoosingItemContainer({ this, &TreeViewList::OnChoosingItemContainer });
 }
 
 com_ptr<ViewModel> TreeViewList::ListViewModel() const
@@ -94,10 +95,22 @@ void TreeViewList::OnDragItemsCompleted(const winrt::IInspectable& /*sender*/, c
 
 void TreeViewList::OnContainerContentChanging(const winrt::IInspectable& /*sender*/, const winrt::ContainerContentChangingEventArgs& args)
 {
+    if (args.InRecycleQueue())
+    {
+        if (m_hasTemplateRootContainerTemplate)
+        {
+            if (auto container = args.ItemContainer().try_as<winrt::TreeViewItem>())
+            {
+                ForgetRecycledContainer(container);
+                m_recycledContainers.push_back(winrt::make_weak(container));
+            }
+        }
+    }
     // Only need to update unrecycled on screen items.
-    if (!args.InRecycleQueue())
+    else
     {
         auto targetItem = args.ItemContainer().as<winrt::TreeViewItem>();
+        ForgetRecycledContainer(targetItem);
         auto targetNode = NodeFromContainer(targetItem);
 
         auto treeViewItem = winrt::get_self<TreeViewItem>(targetItem);
@@ -114,6 +127,193 @@ void TreeViewList::OnContainerContentChanging(const winrt::IInspectable& /*sende
         treeViewItem->UpdateIndentation(targetNode.Depth());
         treeViewItem->UpdateSelectionVisual(winrt::get_self<TreeViewNode>(targetNode)->SelectionState());
     }
+}
+
+// When ItemTemplateSelector returns a DataTemplate whose root is a TreeViewItem, that TreeViewItem becomes the
+// container and keeps the template's content and bindings, so it can only show items that select the same template.
+// The items panel can still suggest a recycled container that came from another template (it falls back to any
+// container when none in its recycle queue matches), and TreeView doesn't expose ChoosingItemContainer for apps to
+// fix that themselves. Replace such a container with one that matches the item's template.
+void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/, const winrt::ChoosingItemContainerEventArgs& args)
+{
+    // The panel prefers ItemTemplate over ItemTemplateSelector, and with a single template every container matches.
+    if (ItemTemplate())
+    {
+        return;
+    }
+
+    auto const selector = ItemTemplateSelector();
+    if (!selector)
+    {
+        return;
+    }
+
+    if (m_trackedTemplateSelector.get() != selector)
+    {
+        // A new selector returns new templates: start counting again.
+        m_trackedTemplateSelector = winrt::make_weak(selector);
+        m_isTemplateRootTrackingDisabled = false;
+        m_templateRootTemplateCount = 0;
+        m_selectedTemplateKinds.clear();
+    }
+
+    if (m_isTemplateRootTrackingDisabled)
+    {
+        return;
+    }
+
+    // Same overload as the panel uses to decide whether the template root is the container.
+    auto const selectedTemplate = selector.SelectTemplate(args.Item());
+    winrt::TreeViewItem loadedRoot{ nullptr };
+    const bool needsTemplateRoot = selectedTemplate && IsTemplateRootContainerTemplate(selectedTemplate, loadedRoot);
+    if (m_isTemplateRootTrackingDisabled)
+    {
+        return;
+    }
+
+    if (auto suggestedContainer = args.ItemContainer().try_as<winrt::TreeViewItem>())
+    {
+        auto const suggestedImpl = winrt::get_self<TreeViewItem>(suggestedContainer);
+        if (needsTemplateRoot ? suggestedImpl->IsTemplateRootOf(selectedTemplate) : !suggestedImpl->IsTemplateRoot())
+        {
+            ForgetRecycledContainer(suggestedContainer);
+            return;
+        }
+    }
+    else if (!needsTemplateRoot)
+    {
+        // The panel creates a new container through GetContainerForItemOverride.
+        return;
+    }
+
+    auto container = TakeRecycledContainer(needsTemplateRoot ? selectedTemplate : nullptr);
+    if (!container)
+    {
+        if (needsTemplateRoot)
+        {
+            // A code-authored template (element factory) may not return the same kind of root every time.
+            container = loadedRoot ? loadedRoot : selectedTemplate.LoadContent().try_as<winrt::TreeViewItem>();
+            if (!container)
+            {
+                return;
+            }
+            winrt::get_self<TreeViewItem>(container)->SetSourceTemplate(selectedTemplate);
+        }
+        else
+        {
+            // Go through the outer object so that a derived TreeViewList's GetContainerForItemOverride supplies the
+            // container type it expects, as it does when the panel creates containers.
+            if (auto const overrides = get_strong().try_as<winrt::Microsoft::UI::Xaml::Controls::IItemsControlOverrides>())
+            {
+                container = overrides.GetContainerForItemOverride().try_as<winrt::TreeViewItem>();
+            }
+            if (!container)
+            {
+                return;
+            }
+        }
+    }
+    args.ItemContainer(container);
+}
+
+bool TreeViewList::IsTemplateRootContainerTemplate(winrt::DataTemplate const& dataTemplate, winrt::TreeViewItem& loadedRoot)
+{
+    for (auto it = m_selectedTemplateKinds.begin(); it != m_selectedTemplateKinds.end();)
+    {
+        if (auto const knownTemplate = it->first.get())
+        {
+            if (knownTemplate == dataTemplate)
+            {
+                return it->second;
+            }
+            ++it;
+        }
+        else
+        {
+            it = m_selectedTemplateKinds.erase(it);
+        }
+    }
+
+    // Loaded once per template. When the root is a TreeViewItem that the list accepts as its own container (the same
+    // IsItemItsOwnContainer check the items panel makes, so a derived list can opt out), the caller can use it as the
+    // container.
+    auto const root = dataTemplate.LoadContent();
+    loadedRoot = root.try_as<winrt::TreeViewItem>();
+    if (loadedRoot)
+    {
+        auto const overrides = get_strong().try_as<winrt::Microsoft::UI::Xaml::Controls::IItemsControlOverrides>();
+        if (!overrides || !overrides.IsItemItsOwnContainerOverride(root))
+        {
+            loadedRoot = nullptr;
+        }
+    }
+    const bool isTemplateRoot = static_cast<bool>(loadedRoot);
+
+    // Matching containers by template only works when the selector returns a few shared templates. A selector that
+    // creates a new DataTemplate on each call would make every recycled container a mismatch, and each replacement
+    // would add a container that is never reused. Stop replacing containers then and keep the panel's behavior.
+    // TreeViewItem-rooted templates are counted even after they are released; the list of live templates is also
+    // capped so that looking up a template stays cheap.
+    if ((isTemplateRoot && ++m_templateRootTemplateCount > c_maxTemplateRootTemplates) ||
+        m_selectedTemplateKinds.size() >= c_maxTrackedSelectedTemplates)
+    {
+        m_isTemplateRootTrackingDisabled = true;
+        m_hasTemplateRootContainerTemplate = false;
+        m_selectedTemplateKinds.clear();
+        m_recycledContainers.clear();
+        loadedRoot = nullptr;
+        return false;
+    }
+
+    m_selectedTemplateKinds.emplace_back(winrt::make_weak(dataTemplate), isTemplateRoot);
+    m_hasTemplateRootContainerTemplate |= isTemplateRoot;
+    return isTemplateRoot;
+}
+
+// Returns the most recently recycled container that is still in the items panel and was built from
+// templateRootSource (or, when templateRootSource is null, is not the root of any template).
+winrt::TreeViewItem TreeViewList::TakeRecycledContainer(winrt::DataTemplate const& templateRootSource)
+{
+    auto const itemsPanelRoot = ItemsPanelRoot();
+    auto const isInItemsPanel = [&itemsPanelRoot](winrt::TreeViewItem const& container)
+    {
+        auto const parent = winrt::VisualTreeHelper::GetParent(container);
+        return itemsPanelRoot && parent &&
+            winrt::get_abi(parent.as<winrt::Windows::Foundation::IUnknown>()) == winrt::get_abi(itemsPanelRoot.as<winrt::Windows::Foundation::IUnknown>());
+    };
+
+    for (auto it = m_recycledContainers.rbegin(); it != m_recycledContainers.rend(); ++it)
+    {
+        if (auto container = it->get())
+        {
+            auto const containerImpl = winrt::get_self<TreeViewItem>(container);
+            const bool isMatch = templateRootSource ? containerImpl->IsTemplateRootOf(templateRootSource) : !containerImpl->IsTemplateRoot();
+            if (isMatch && isInItemsPanel(container))
+            {
+                m_recycledContainers.erase(std::next(it).base());
+                return container;
+            }
+        }
+    }
+    return nullptr;
+}
+
+void TreeViewList::ForgetRecycledContainer(winrt::TreeViewItem const& container)
+{
+    if (m_recycledContainers.empty())
+    {
+        return;
+    }
+
+    auto const containerImpl = winrt::get_self<TreeViewItem>(container);
+    m_recycledContainers.erase(
+        std::remove_if(m_recycledContainers.begin(), m_recycledContainers.end(),
+            [containerImpl](winrt::weak_ref<winrt::TreeViewItem> const& recycled)
+            {
+                auto const recycledContainer = recycled.get();
+                return !recycledContainer || winrt::get_self<TreeViewItem>(recycledContainer) == containerImpl;
+            }),
+        m_recycledContainers.end());
 }
 
 // IControlOverrides
