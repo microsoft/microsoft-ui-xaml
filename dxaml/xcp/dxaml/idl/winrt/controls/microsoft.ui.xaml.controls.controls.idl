@@ -1659,10 +1659,9 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass RichTextBlockOverflow
+    unsealed runtimeclass RichTextBlockOverflow
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        RichTextBlockOverflow();
         Microsoft.UI.Xaml.Controls.RichTextBlockOverflow OverflowContentTarget;
         Microsoft.UI.Xaml.Thickness Padding;
         Microsoft.UI.Xaml.Controls.RichTextBlock ContentSource{ get; };
@@ -1679,6 +1678,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HasOverflowContentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaxLinesProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsTextTrimmedProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IRichTextBlockOverflowFactory2")]
+        {
+            [method_name("CreateInstance")] RichTextBlockOverflow();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
