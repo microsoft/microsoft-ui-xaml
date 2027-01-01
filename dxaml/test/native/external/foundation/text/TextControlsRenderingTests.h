@@ -38,6 +38,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // WinUI 3: TextControlsRenderingTests::ValidateTextControlsWithLargeFontSize has an unreliable baseline file
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateLongTextBoxContentRemainsVisible)
+                TEST_METHOD_PROPERTY(L"Description", L"Verifies long unwrapped text remains visible at both horizontal scroll positions.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ValidateTextControlsWithAlgerianFont)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates simulated bold font weight for algerian font.")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
