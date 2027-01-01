@@ -45,6 +45,8 @@ public:
     // column-visibility updates and the column-header automation peer.
     static winrt::FrameworkElement CellForColumn(const winrt::Panel& host, winrt::TableViewColumn const& column);
 
+    void SetIsGridLineHostInternal() { m_isGridLineHost = true; }
+
     // Each cell is Tagged with its owning TableViewColumn; this reads it (or null).
     static winrt::TableViewColumn ColumnForCell(winrt::UIElement const& child);
 
@@ -82,4 +84,5 @@ private:
     // columns measured this pass, so entries for removed/collapsed columns are pruned automatically
     // (bounding growth and limiting the void*-reuse window the per-pass cache note describes).
     std::unordered_map<void*, double> m_lastMeasuredWidthsByColumn;
+    bool m_isGridLineHost{ false };
 };

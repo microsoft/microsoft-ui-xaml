@@ -209,7 +209,7 @@ TableView is a read-only table: it has no editing API, edit mode or edit gesture
 | `XamlControlsTabularXamlMetaDataProvider` (`IXamlMetadataProvider`, `static Initialize()`) | XAML type metadata for the Tabular DLL. |
 | `SortDirection` namespace | Declared into `Microsoft.UI.Xaml.Controls.Tabular`, not `Microsoft.UI.Xaml.Data` (C# consumers would hit `CS0234`). |
 | xmlns | `using:Microsoft.UI.Xaml.Controls.Tabular` |
-| Implicit surface | `TabularSurface*` and `TableView*` theme keys and template parts; which are contract is open (§6). |
+| Implicit surface | `TableView*` theme keys and template parts; which are contract is open (§6). |
 
 ## 3. Parity
 
@@ -346,6 +346,6 @@ Classification: **P** = parity, **I** = intentional difference (§4), **G** = ga
 | **`CollectionViewSource` interop** | `TableView.ItemsSource` accepts an `ICollectionView` such as `CollectionViewSource.View`; `CollectionGroups` become group header rows (§2.6), and a header sort writes `SortDescriptions` or `CustomSort` through `ICollectionViewShaping` (§2.3). `TableViewSource` is removed. Still open: the `CollectionViewSource` object itself is not a collection (bind its `View`); current-item sync. | Hierarchy (tree rows) is out of scope for this PR and future work; no API is committed (a CVS `HierarchyDescription` is only one direction). CVS shaping gaps are tracked in [CollectionViewSource shaping](../CollectionViewSourceShaping.md) ("Out of scope / future"). |
 | **Row identity selector** | Object-reference identity breaks for re-created items. | Optional `getRowId`-style selector. |
 | Peer `ClassName` | Mixed fully qualified vs short names. | Pick one before stabilizing. |
-| Theme keys / template parts | Which `TabularSurface*`/`TableView*` keys and parts are contract. | Publish the supported list. |
+| Theme keys / template parts | Which `TableView*` keys and parts are contract. | Publish the supported list. |
 | `TableViewRowTemplateSelector` | `[MUX_INTERNAL]` type in the public namespace. | Move to `Microsoft.UI.Private.Controls`. |
 | Tabular resource/provider names | `TabularControlsResources` vs `XamlControlsTabularXamlMetaDataProvider` vs MUXC names. | Settle before stabilizing. |

@@ -363,7 +363,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // A cell wrapper is a single-child Grid (TableViewCell): the Grid is the cell's focus and UIA
-        // target and draws its vertical separator; the column-generated element is its only child.
+        // target; the column-generated element is its only child.
         internal static Grid GetRowCell(TableViewRow row, int index)
         {
             var host = GetCellsHost(row);
@@ -372,6 +372,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var wrapper = host.Children[index] as Grid;
             Verify.IsNotNull(wrapper, "Every cell is hosted in a Grid cell wrapper.");
             return wrapper;
+        }
+
+        internal static Border GetVerticalGridLine(TableViewRow row, int index)
+        {
+            var host = row.FindVisualChildByName("PART_VerticalGridLinesHost") as Panel;
+            Verify.IsNotNull(host, "PART_VerticalGridLinesHost should exist on a realized row.");
+            Verify.IsGreaterThan(host.Children.Count, index, "The divider host should have a line for the requested cell.");
+            var line = host.Children[index] as Border;
+            Verify.IsNotNull(line, "Each vertical grid line should be a Border.");
+            Verify.AreEqual(GetRowCell(row, index).Tag, line.Tag, "The divider must track its cell's column.");
+            return line;
         }
 
         // The column-generated element a cell wrapper hosts, or null for an empty cell.
