@@ -1378,10 +1378,9 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [contentproperty("Height")]
-    runtimeclass RowDefinition
+    unsealed runtimeclass RowDefinition
         : Microsoft.UI.Xaml.DependencyObject
     {
-        RowDefinition();
         Microsoft.UI.Xaml.GridLength Height;
         Double MaxHeight;
         Double MinHeight;
@@ -1389,6 +1388,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaxHeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MinHeightProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IRowDefinitionFactory2")]
+        {
+            [method_name("CreateInstance")] RowDefinition();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

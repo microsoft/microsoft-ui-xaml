@@ -15,6 +15,13 @@
 
 #define __RowDefinition_GUID "e74b21a7-8081-4f19-bade-3fb9abda1ce5"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RowDefinition;
@@ -82,15 +89,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) RowDefinitionFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2
     {
-        BEGIN_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RowDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionStatics)
-        END_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(RowDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFactory2)
+        END_INTERFACE_MAP(RowDefinitionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRowDefinition** ppInstance);
 
         // Static properties.
 
