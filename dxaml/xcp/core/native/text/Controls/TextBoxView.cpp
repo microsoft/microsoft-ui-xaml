@@ -250,8 +250,24 @@ _Check_return_ HRESULT CTextBoxView::PullInheritedTextFormatting()
 
         if (m_pTextFormatting->m_pFontFamily != pParentTextFormatting->m_pFontFamily)
         {
+            bool sourceChanged = true;
+
+            if (m_pTextFormatting->m_pFontFamily && pParentTextFormatting->m_pFontFamily)
+            {
+                xstring_ptr oldSource;
+                xstring_ptr newSource;
+                IFC_RETURN(m_pTextFormatting->m_pFontFamily->get_Source(&oldSource));
+                IFC_RETURN(pParentTextFormatting->m_pFontFamily->get_Source(&newSource));
+                sourceChanged = !oldSource.Equals(newSource);
+            }
+
             IFC_RETURN(m_pTextFormatting->SetFontFamily(this, pParentTextFormatting->m_pFontFamily));
-            charFormatMask |= CFM_FACE;
+
+            // Equivalent themed font families must not reset RichEdit's document fonts.
+            if (sourceChanged)
+            {
+                charFormatMask |= CFM_FACE;
+            }
         }
 
         // If BackPlate is active override text foreground to ensure high contrast with BackPlate.
