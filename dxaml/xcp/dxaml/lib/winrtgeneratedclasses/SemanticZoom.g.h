@@ -15,6 +15,13 @@
 
 #define __SemanticZoom_GUID "ce486330-0cc2-400f-8a75-945c018a8506"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class SemanticZoom;
@@ -98,15 +105,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) SemanticZoomFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2
     {
-        BEGIN_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(SemanticZoomFactory, ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics)
-        END_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(SemanticZoomFactory, ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2)
+        END_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISemanticZoom** ppInstance);
 
         // Static properties.
 
