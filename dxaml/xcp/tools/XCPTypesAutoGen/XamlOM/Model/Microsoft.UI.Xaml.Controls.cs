@@ -1613,7 +1613,9 @@ namespace Microsoft.UI.Xaml.Controls
     [FrameworkTypePattern]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.Primitives.IScrollInfo))]
     [Guids(ClassGuid = "0d51bece-96e7-4469-bdfe-6fbe071c3d7c")]
-    public sealed class ScrollContentPresenter
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class ScrollContentPresenter
      : Microsoft.UI.Xaml.Controls.ContentPresenter
     {
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
@@ -1709,6 +1711,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public ScrollContentPresenter() { }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
