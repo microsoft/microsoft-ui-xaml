@@ -45,6 +45,8 @@
                 </VisualState>
                 <VisualState x:Name="ViewMode_TwoOnly">
                   <VisualState.Setters>
+                    <!-- Keep this first. Collapsing Pane1 moves focus right away, and a lower Pane2 TabIndex left from a swapped layout would send it outside the control. -->
+                    <Setter Target="PART_Pane2ScrollViewer.TabIndex" Value="2147483647" />
                     <Setter Target="PART_Pane1ScrollViewer.Visibility" Value="Collapsed" />
                     <Setter Target="PART_Pane2ScrollViewer.(Grid.Column)" Value="0" />
                   </VisualState.Setters>
