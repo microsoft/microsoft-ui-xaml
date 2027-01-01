@@ -35,7 +35,7 @@ Try this:
   There are also usually great opportunities to have feature-related impact in our [API specs](https://github.com/microsoft/microsoft-ui-xaml/tree/main/docs/api-specs). Here, you can give direct feedback and help shape the new features and APIs that we're currently building.
 
 - ### Future/Roadmap
-  - We strive to be transparent about our [product roadmap](https://aka.ms/winui3/feature-roadmap). Great examples of feedback to help us achieve this are:
+  - We strive to be transparent about our [product roadmap](https://github.com/microsoft/WindowsAppSDK/blob/main/docs/roadmap.md). Great examples of feedback to help us achieve this are:
     - "I'd like to know the roadmap through `<`timeframe`>`. Otherwise, I can't do `<`goal`>`. "
     - "The roadmap `<`certain aspect - e.g., changes too much, not detailed enough, etc.`>`prevents me from being able to do `<`goal`>`. If you would instead `<`proposed alternative`>`, that would result in `<`clear benefit`>`."
 
@@ -55,7 +55,7 @@ Try this:
    Many of the resources we provide are also open source themselves! It can sometimes be more effective to leave feedback on the more specific repo. This includes:
     - [documentation](https://github.com/MicrosoftDocs/windows-uwp)
     - [website (`gh-pages` branch of this repo)](https://github.com/microsoft/microsoft-ui-xaml/tree/gh-pages)
-    - [Xaml Controls Gallery (sample app)](https://github.com/microsoft/Xaml-Controls-Gallery/tree/master)
+    - [WinUI Gallery (sample app)](https://github.com/microsoft/WinUI-Gallery)
   
 
 - ### Team Process
