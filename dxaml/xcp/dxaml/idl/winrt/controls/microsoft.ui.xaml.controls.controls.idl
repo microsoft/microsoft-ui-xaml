@@ -2854,16 +2854,21 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass Thumb
+    unsealed runtimeclass Thumb
         : Microsoft.UI.Xaml.Controls.Control
     {
-        Thumb();
         Boolean IsDragging{ get; };
         event Microsoft.UI.Xaml.Controls.Primitives.DragStartedEventHandler DragStarted;
         event Microsoft.UI.Xaml.Controls.Primitives.DragDeltaEventHandler DragDelta;
         event Microsoft.UI.Xaml.Controls.Primitives.DragCompletedEventHandler DragCompleted;
         void CancelDrag();
         static Microsoft.UI.Xaml.DependencyProperty IsDraggingProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IThumbFactory2")]
+        {
+            [method_name("CreateInstance")] Thumb();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

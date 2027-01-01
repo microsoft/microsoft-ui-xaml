@@ -747,7 +747,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "dfe8786a-b69e-4138-9bc6-8cc643ba04b4")]
-    public sealed class Thumb
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class Thumb
      : Microsoft.UI.Xaml.Controls.Control
     {
         public Windows.Foundation.Boolean IsDragging
@@ -769,6 +771,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
         public event Microsoft.UI.Xaml.Controls.Primitives.DragCompletedEventHandler DragCompleted;
 
+        [Version(2)]
         public Thumb() { }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]

@@ -15,6 +15,13 @@
 
 #define __Thumb_GUID "dfe8786a-b69e-4138-9bc6-8cc643ba04b4"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Thumb;
@@ -94,15 +101,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ThumbFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory2
     {
-        BEGIN_INTERFACE_MAP(ThumbFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ThumbFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ThumbFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbStatics)
-        END_INTERFACE_MAP(ThumbFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ThumbFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumbFactory2)
+        END_INTERFACE_MAP(ThumbFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IThumb** ppInstance);
 
         // Static properties.
 
