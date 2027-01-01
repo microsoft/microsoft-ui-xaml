@@ -49,10 +49,24 @@ namespace XamlGen.Templates.Code
 
         protected string GetPhoneActivationFactoryTemplateParameters(ClassDefinition cls)
         {
+            var preview = GetPhoneActivationFactoryTemplateParameters(cls, includePreviewFactory: true);
+            if (!VelocityFeatures.IsVelocityVersion(cls.IdlClassInfo.ComposableActivationVersion) ||
+                VelocityFeatures.GetFeatureName(cls.IdlClassInfo.ComposableActivationVersion) != "Feature_ExperimentalApi")
+            {
+                return preview;
+            }
+
+            // The release IDL omits the composable factory but retains the existing static interfaces.
+            var release = GetPhoneActivationFactoryTemplateParameters(cls, includePreviewFactory: false);
+            return string.Join(System.Environment.NewLine, "", "#ifdef MUX_PRERELEASE", preview, "#else", release, "#endif", "");
+        }
+
+        private string GetPhoneActivationFactoryTemplateParameters(ClassDefinition cls, bool includePreviewFactory)
+        {
             List<string> implementedInterfaces = new List<string>();
             foreach (var version in cls.Versions.OrderBy(v => v.Version).Select(v => v.GetProjection()))
             {
-                if (version.IdlClassInfo.HasFactoryMethods)
+                if (version.IdlClassInfo.HasFactoryMethods && (includePreviewFactory || version.Version != cls.IdlClassInfo.ComposableActivationVersion))
                 {
                     implementedInterfaces.Add(AsCppType(version.IdlClassInfo.FullFactoryInterfaceName));
                 }
