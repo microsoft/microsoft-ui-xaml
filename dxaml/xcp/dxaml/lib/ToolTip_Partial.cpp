@@ -48,6 +48,7 @@ _Check_return_ HRESULT ToolTip::SetOwner(
     IFC_RETURN(UnhookOwnerLayoutChangedEvent());
 
     m_wrOwner = nullptr;
+    m_wrSliderHeader = nullptr;
 
     if (pNewOwner)
     {
@@ -1893,14 +1894,42 @@ _Check_return_ HRESULT ToolTip::AvoidSliderHeader(
         return S_OK;
     }
 
-    // A collapsed or empty Header has no width.
-    wf::Size headerSize = {};
-    IFC_RETURN(header->get_DesiredSize(&headerSize));
-    if (headerSize.Width > 0 && headerSize.Height > 0)
+    xaml::Visibility visibility = xaml::Visibility_Visible;
+    IFC_RETURN(header->get_Visibility(&visibility));
+    if (visibility != xaml::Visibility_Visible)
+    {
+        return S_OK;
+    }
+
+    // A ContentPresenter stretches and keeps its margins even when it shows nothing, so measure its content.
+    ctl::ComPtr<xaml::IDependencyObject> content;
+    IFC_RETURN(header.As(&content));
+    if (header.AsOrNull<xaml_controls::IContentPresenter>())
+    {
+        ctl::ComPtr<xaml::IDependencyObject> presenter = content;
+        INT childCount = 0;
+        IFC_RETURN(VisualTreeHelper::GetChildrenCountStatic(presenter.Get(), &childCount));
+        if (childCount == 0)
+        {
+            return S_OK;
+        }
+        IFC_RETURN(VisualTreeHelper::GetChildStatic(presenter.Get(), 0, content.ReleaseAndGetAddressOf()));
+    }
+
+    ctl::ComPtr<IFrameworkElement> contentElement;
+    IFC_RETURN(content.As(&contentElement));
+
+    // ActualWidth and ActualHeight leave out margins; an empty TextBlock has no ActualWidth.
+    DOUBLE width = 0;
+    DOUBLE height = 0;
+    IFC_RETURN(contentElement.Cast<FrameworkElement>()->get_Visibility(&visibility));
+    IFC_RETURN(contentElement->get_ActualWidth(&width));
+    IFC_RETURN(contentElement->get_ActualHeight(&height));
+    if (visibility == xaml::Visibility_Visible && width > 0 && height > 0)
     {
         ctl::ComPtr<IGeneralTransform> transformToRoot;
-        wf::Rect headerBounds = { 0, 0, headerSize.Width, headerSize.Height };
-        IFC_RETURN(header->TransformToVisual(nullptr, &transformToRoot));
+        wf::Rect headerBounds = { 0, 0, static_cast<FLOAT>(width), static_cast<FLOAT>(height) };
+        IFC_RETURN(contentElement.Cast<FrameworkElement>()->TransformToVisual(nullptr, &transformToRoot));
         IFC_RETURN(transformToRoot->TransformBounds(headerBounds, &headerBounds));
 
         if (headerBounds.Y + headerBounds.Height / 2 < rcDockTo.top)

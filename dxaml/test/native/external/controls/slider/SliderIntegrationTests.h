@@ -149,6 +149,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the thumb ToolTip of a keyboard focused horizontal Slider without a Header opens above the thumb, and moves below it once a Header is added.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipDoesNotCoverStretchedHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Header with no desired width that is stretched across the Slider still moves the keyboard thumb ToolTip below the thumb.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipDoesNotCoverHeaderWithLargeMargin)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a large SliderTopHeaderMargin does not keep the keyboard thumb ToolTip over the Header.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipStaysAboveThumbWithEmptyHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Header that only has margins, or is an empty string, keeps the keyboard thumb ToolTip above the thumb.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardThumbToolTipStaysAboveThumbWhenNoRoomBelow)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the keyboard thumb ToolTip stays above the thumb when it cannot fit below it, without changing ToolTip.Placement.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyReusedThumbToolTipIgnoresSliderHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a thumb ToolTip moved to a Button below the Slider opens above the Button, ignoring the Slider Header.")
+        END_TEST_METHOD()
+
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
     private:
@@ -169,6 +189,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         void DoVerifyToolTipShowAndHide(InputDevice inputDevice, bool isFocusEngagementEnabledOnSlider, bool toolTipShouldOnlyShowWhenEngaged);
         void VerifyKeyboardThumbToolTipAroundHeader(bool startWithHeader);
+        xaml_controls::Slider^ LoadKeyboardToolTipScene(Platform::String^ sliderMarkup);
+        void FocusByName(xaml_controls::Slider^ slider, Platform::String^ name);
+        void FocusSliderByKeyboard(xaml_controls::Slider^ slider);
+        void VerifyThumbToolTipSide(xaml_controls::Slider^ slider, bool expectBelow);
     };
 
 } } } } } }

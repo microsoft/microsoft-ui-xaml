@@ -1848,36 +1848,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
         TestServices::WindowHelper->WaitForIdle();
 
-        auto verifyToolTipPlacement = [&](bool hasHeader)
-        {
-            RunOnUIThread([&]()
-            {
-                auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
-                auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
-                VERIFY_IS_TRUE(toolTip->IsOpen);
-
-                const wf::Rect thumbBounds = ControlHelper::GetBounds(thumb);
-                const wf::Rect toolTipBounds = ControlHelper::GetBounds(toolTip);
-                LOG_OUTPUT(L"Has header %d, thumb (%f, %f, %f, %f), ToolTip (%f, %f, %f, %f)", hasHeader,
-                    thumbBounds.X, thumbBounds.Y, thumbBounds.Width, thumbBounds.Height,
-                    toolTipBounds.X, toolTipBounds.Y, toolTipBounds.Width, toolTipBounds.Height);
-
-                if (hasHeader)
-                {
-                    auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
-                    const wf::Rect headerBounds = ControlHelper::GetBounds(header);
-                    LOG_OUTPUT(L"Header (%f, %f, %f, %f)", headerBounds.X, headerBounds.Y, headerBounds.Width, headerBounds.Height);
-                    VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, headerBounds.Y + headerBounds.Height);
-                    VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, thumbBounds.Y + thumbBounds.Height);
-                }
-                else
-                {
-                    VERIFY_IS_LESS_THAN_OR_EQUAL(toolTipBounds.Y + toolTipBounds.Height, thumbBounds.Y);
-                }
-            });
-        };
-
-        verifyToolTipPlacement(startWithHeader);
+        VerifyThumbToolTipSide(slider, startWithHeader /* expectBelow */);
 
         LOG_OUTPUT(L"Change the Header while the ToolTip is open; the next value change repositions it.");
         RunOnUIThread([&]()
@@ -1893,10 +1864,231 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::KeyboardHelper->Right();
         TestServices::WindowHelper->WaitForIdle();
 
-        verifyToolTipPlacement(!startWithHeader);
+        VerifyThumbToolTipSide(slider, !startWithHeader /* expectBelow */);
 
         // Move focus away so that the thumb ToolTip does not stay open.
         ControlHelper::EnsureFocused(button);
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipDoesNotCoverStretchedHeader()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto slider = LoadKeyboardToolTipScene(
+            LR"(<Slider x:Name="slider" Value="50"><Slider.Header><Grid Height="20" Background="Red" /></Slider.Header></Slider>)");
+        FocusSliderByKeyboard(slider);
+        VerifyThumbToolTipSide(slider, true /* expectBelow */);
+
+        FocusByName(slider, L"button");
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipDoesNotCoverHeaderWithLargeMargin()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto slider = LoadKeyboardToolTipScene(
+            LR"(<Slider x:Name="slider" Header="Header" Value="50"><Slider.Resources><Thickness x:Key="SliderTopHeaderMargin">0,60,0,0</Thickness></Slider.Resources></Slider>)");
+        FocusSliderByKeyboard(slider);
+
+        RunOnUIThread([&]()
+        {
+            auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(ControlHelper::GetBounds(header).Y - ControlHelper::GetBounds(slider).Y, 60.0f);
+        });
+        VerifyThumbToolTipSide(slider, true /* expectBelow */);
+
+        FocusByName(slider, L"button");
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipStaysAboveThumbWithEmptyHeader()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto slider = LoadKeyboardToolTipScene(
+            LR"(<Slider x:Name="slider" Value="50"><Slider.Header><Border Margin="0,20,0,0" /></Slider.Header></Slider>)");
+        FocusSliderByKeyboard(slider);
+
+        RunOnUIThread([&]()
+        {
+            auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(header->ActualHeight, 20.0);
+        });
+        VerifyThumbToolTipSide(slider, false /* expectBelow */);
+
+        LOG_OUTPUT(L"An empty string Header shows nothing either.");
+        RunOnUIThread([&]() { slider->Header = wf::PropertyValue::CreateString(L""); });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
+            VERIFY_ARE_EQUAL(xaml::Visibility::Visible, header->Visibility);
+        });
+        VerifyThumbToolTipSide(slider, false /* expectBelow */);
+
+        FocusByName(slider, L"button");
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardThumbToolTipStaysAboveThumbWhenNoRoomBelow()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto slider = LoadKeyboardToolTipScene(LR"(<Slider x:Name="slider" Header="Header" Value="50" />)");
+        RunOnUIThread([&]()
+        {
+            safe_cast<xaml::FrameworkElement^>(slider->FindName(L"belowButton"))->Visibility = xaml::Visibility::Collapsed;
+            safe_cast<xaml::FrameworkElement^>(slider->Parent)->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Windowed ToolTips are constrained to the monitor, not the window, so also cover everything below the
+        // Slider with a simulated input pane.
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        wf::Rect sliderBounds = {};
+        float scale = 1.0f;
+        RunOnUIThread([&]()
+        {
+            xamlRoot = slider->XamlRoot;
+            scale = static_cast<float>(xamlRoot->RasterizationScale);
+            sliderBounds = ControlHelper::GetBounds(slider);
+        });
+        wf::Rect monitorBounds = {};
+        wf::Point screenOffset = {};
+        wf::Point targetPoint = {};
+        wf::Rect inputPaneRect = {};
+        TestServices::WindowHelper->GetAvailableMonitorBounds(slider, wf::Point(1, 1), &monitorBounds, &screenOffset, &targetPoint, &inputPaneRect);
+
+        auto resetInputPane = wil::scope_exit([xamlRoot]()
+        {
+            try { TestServices::WindowHelper->SimulateInputPaneOccludedRect(xamlRoot, wf::Rect(0, 0, 0, 0)); } catch (...) {}
+        });
+        const float paneTop = screenOffset.Y / scale + sliderBounds.Y + sliderBounds.Height;
+        TestServices::WindowHelper->SimulateInputPaneOccludedRect(xamlRoot, wf::Rect(-10000, paneTop, 20000, 20000));
+
+        FocusSliderByKeyboard(slider);
+        VerifyThumbToolTipSide(slider, false /* expectBelow */);
+        RunOnUIThread([&]()
+        {
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+            VERIFY_ARE_EQUAL(xaml_primitives::PlacementMode::Top, toolTip->Placement);
+        });
+
+        FocusByName(slider, L"button");
+    }
+
+    void SliderIntegrationTests::VerifyReusedThumbToolTipIgnoresSliderHeader()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto slider = LoadKeyboardToolTipScene(LR"(<Slider x:Name="slider" Header="Header" Value="50" />)");
+        FocusSliderByKeyboard(slider);
+        VerifyThumbToolTipSide(slider, true /* expectBelow */);
+        FocusByName(slider, L"button");
+
+        auto openedEvent = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ToolTip, Opened);
+        xaml_controls::ToolTip^ toolTip = nullptr;
+        xaml_controls::Button^ belowButton = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+            xaml_controls::ToolTipService::SetToolTip(thumb, nullptr);
+
+            belowButton = safe_cast<xaml_controls::Button^>(slider->FindName(L"belowButton"));
+            toolTip->Content = "Below";
+            openedRegistration.Attach(toolTip, [openedEvent]() { openedEvent->Set(); });
+            xaml_controls::ToolTipService::SetToolTip(belowButton, toolTip);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { belowButton->Focus(xaml::FocusState::Keyboard); });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(toolTip->IsOpen);
+            const wf::Rect buttonBounds = ControlHelper::GetBounds(belowButton);
+            const wf::Rect toolTipBounds = ControlHelper::GetBounds(toolTip);
+            LOG_OUTPUT(L"Button (%f, %f, %f, %f), ToolTip (%f, %f, %f, %f)",
+                buttonBounds.X, buttonBounds.Y, buttonBounds.Width, buttonBounds.Height,
+                toolTipBounds.X, toolTipBounds.Y, toolTipBounds.Width, toolTipBounds.Height);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(toolTipBounds.Y + toolTipBounds.Height, buttonBounds.Y);
+        });
+
+        FocusByName(slider, L"button");
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(belowButton, nullptr); });
+    }
+
+    // Shows a "button", the given Slider named "slider" and a "belowButton" in a centered panel.
+    xaml_controls::Slider^ SliderIntegrationTests::LoadKeyboardToolTipScene(Platform::String^ sliderMarkup)
+    {
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+        xaml_controls::Slider^ slider = nullptr;
+        RunOnUIThread([&]()
+        {
+            Platform::String^ prefix = LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    <StackPanel Width="300" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Button" />)";
+            Platform::String^ suffix = LR"(<Button x:Name="belowButton" Content="Below" Margin="0,40,0,0" />
+                    </StackPanel>
+                </Grid>)";
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                Platform::String::Concat(Platform::String::Concat(prefix, sliderMarkup), suffix)));
+            slider = safe_cast<xaml_controls::Slider^>(root->FindName(L"slider"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        return slider;
+    }
+
+    void SliderIntegrationTests::FocusByName(xaml_controls::Slider^ slider, Platform::String^ name)
+    {
+        xaml_controls::Control^ control = nullptr;
+        RunOnUIThread([&]() { control = safe_cast<xaml_controls::Control^>(slider->FindName(name)); });
+        ControlHelper::EnsureFocused(control);
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void SliderIntegrationTests::FocusSliderByKeyboard(xaml_controls::Slider^ slider)
+    {
+        FocusByName(slider, L"button");
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    // The open thumb ToolTip is either below both the Header and the thumb, or above the thumb.
+    void SliderIntegrationTests::VerifyThumbToolTipSide(xaml_controls::Slider^ slider, bool expectBelow)
+    {
+        RunOnUIThread([&]()
+        {
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+            VERIFY_IS_TRUE(toolTip->IsOpen);
+
+            const wf::Rect thumbBounds = ControlHelper::GetBounds(thumb);
+            const wf::Rect toolTipBounds = ControlHelper::GetBounds(toolTip);
+            LOG_OUTPUT(L"Expect below %d, thumb (%f, %f, %f, %f), ToolTip (%f, %f, %f, %f)", expectBelow,
+                thumbBounds.X, thumbBounds.Y, thumbBounds.Width, thumbBounds.Height,
+                toolTipBounds.X, toolTipBounds.Y, toolTipBounds.Width, toolTipBounds.Height);
+
+            if (expectBelow)
+            {
+                auto header = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(slider, L"HeaderContentPresenter"));
+                const wf::Rect headerBounds = ControlHelper::GetBounds(header);
+                LOG_OUTPUT(L"Header (%f, %f, %f, %f)", headerBounds.X, headerBounds.Y, headerBounds.Width, headerBounds.Height);
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, headerBounds.Y + headerBounds.Height);
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(toolTipBounds.Y, thumbBounds.Y + thumbBounds.Height);
+            }
+            else
+            {
+                VERIFY_IS_LESS_THAN_OR_EQUAL(toolTipBounds.Y + toolTipBounds.Height, thumbBounds.Y);
+            }
+        });
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

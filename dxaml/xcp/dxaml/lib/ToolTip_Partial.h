@@ -65,7 +65,7 @@ namespace DirectUI
             BOOLEAN m_bInputEventsHookedUp{};
             AutomaticToolTipInputMode m_inputMode{};
             BOOLEAN m_isSliderThumbToolTip{};
-            // Set by a horizontal Slider on its thumb ToolTip.
+            // Set by a horizontal Slider on its thumb ToolTip; cleared when the ToolTip gets a new owner.
             ctl::WeakRefPtr m_wrSliderHeader;
 
             // Top - Default PlacementMode for ToolTips in Jupiter.
