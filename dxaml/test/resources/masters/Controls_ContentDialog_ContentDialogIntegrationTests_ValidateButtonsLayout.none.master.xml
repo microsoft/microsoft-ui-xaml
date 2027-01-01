@@ -165,17 +165,6 @@
                             <Property Name="VerticalAlignment" Value="0" />
                             <Property Name="VerticalContentAlignment" Value="0" />
                             <Property Name="Visibility" Value="1" />
-                            <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
-                              <Property Name="ActualHeight" Value="0" />
-                              <Property Name="ActualWidth" Value="0" />
-                              <Property Name="ContentTransitions" Value="[NULL]" />
-                              <Property Name="HorizontalAlignment" Value="0" />
-                              <Property Name="Margin" Value="0,0,0,0" />
-                              <Property Name="MaxLines" Value="2" />
-                              <Property Name="RenderSize" Value="0x0" />
-                              <Property Name="TextWrapping" Value="2" />
-                              <Property Name="VerticalAlignment" Value="0" />
-                            </Element>
                           </Element>
                           <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                             <Property Name="ActualHeight" Value="133" />
