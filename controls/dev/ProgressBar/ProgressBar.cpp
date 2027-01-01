@@ -157,7 +157,15 @@ void ProgressBar::SetProgressBarIndicatorWidth()
                 (LayoutRound(borderThickness.Left, scaleFactor) + LayoutRound(borderThickness.Right, scaleFactor)) :
                 (borderThickness.Left + borderThickness.Right);
 
-            const double paddingAndBorderWidth = (padding.Left + padding.Right) + roundedBorderWidth;
+            // Layout rounds the template's horizontal Margin (the Padding) as one total. Reserve at least that much, or
+            // an auto-width bar at Maximum can grow by a pixel on each pass until layout reports a cycle.
+            double paddingWidth = padding.Left + padding.Right;
+            if (progressBar.UseLayoutRounding())
+            {
+                paddingWidth = std::max(paddingWidth, LayoutRound(static_cast<float>(paddingWidth), scaleFactor));
+            }
+
+            const double paddingAndBorderWidth = paddingWidth + roundedBorderWidth;
             const double maxIndicatorWidth = std::max(progressBarWidth - paddingAndBorderWidth, 0.0);
 
             // Adds "Updating" state in between to trigger RepositionThemeAnimation Visual Transition
