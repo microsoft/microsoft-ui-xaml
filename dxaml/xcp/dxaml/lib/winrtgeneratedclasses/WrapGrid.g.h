@@ -16,6 +16,13 @@
 
 #define __WrapGrid_GUID "7892a18c-f5ca-4485-8b11-a1cd6462aa5b"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class WrapGrid;
@@ -91,15 +98,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) WrapGridFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2
     {
-        BEGIN_INTERFACE_MAP(WrapGridFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(WrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(WrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics)
-        END_INTERFACE_MAP(WrapGridFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(WrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2)
+        END_INTERFACE_MAP(WrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IWrapGrid** ppInstance);
 
         // Static properties.
 
