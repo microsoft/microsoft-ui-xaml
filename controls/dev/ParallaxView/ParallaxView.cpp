@@ -125,10 +125,8 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
                 offset = finalSize.Width - finalRect.Width;
                 break;
             case winrt::HorizontalAlignment::Stretch:
-                if (finalRect.Width < finalSize.Width)
-                {
-                    offset = (finalSize.Width - finalRect.Width) / 2.0f;
-                }
+                // Offer the whole width. The layout system centers a child that Width or MaxWidth keeps narrower.
+                finalRect.Width = std::max(finalRect.Width, finalSize.Width);
                 break;
             }
             finalRect.X = offset;
@@ -146,10 +144,7 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
                 offset = finalSize.Height - finalRect.Height;
                 break;
             case winrt::VerticalAlignment::Stretch:
-                if (finalRect.Height < finalSize.Height)
-                {
-                    offset = (finalSize.Height - finalRect.Height) / 2.0f;
-                }
+                finalRect.Height = std::max(finalRect.Height, finalSize.Height);
                 break;
             }
             finalRect.Y = offset;
@@ -287,7 +282,7 @@ void ParallaxView::OnChildPropertyChanged(const winrt::DependencyObject& sender,
         (args == winrt::FrameworkElement::HorizontalAlignmentProperty() ||
          args == winrt::FrameworkElement::VerticalAlignmentProperty()))
     {
-        senderAsFrameworkElement.InvalidateArrange();
+        InvalidateArrange();
     }
 }
 
