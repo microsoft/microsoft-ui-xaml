@@ -1931,15 +1931,20 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [contentproperty("Items")]
-    runtimeclass MenuFlyoutSubItem
+    unsealed runtimeclass MenuFlyoutSubItem
         : Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase
     {
-        MenuFlyoutSubItem();
         Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase> Items{ get; };
         String Text;
         Microsoft.UI.Xaml.Controls.IconElement Icon;
         static Microsoft.UI.Xaml.DependencyProperty TextProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IconProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutSubItemFactory2")]
+        {
+            [method_name("CreateInstance")] MenuFlyoutSubItem();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
