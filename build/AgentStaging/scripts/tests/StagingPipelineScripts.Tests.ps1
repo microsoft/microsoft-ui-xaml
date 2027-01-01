@@ -130,6 +130,22 @@ Describe 'Write-LegResult merge' {
         @($json.failures)[0].signature | Should Not Be @($json.failures)[1].signature
     }
 
+    It 'signs a crashed test app by the crash, not by the follow-on UI Automation error' {
+        $results = Join-Path $TestDrive 'crash-results'
+        New-Item -ItemType Directory -Force -Path $results | Out-Null
+        $crash = '[Error]: Test app has crashed! This will likely be the root cause.&#xA;[Error]: Exception from app: Application Unhandled Exception. HRESULT: -2147221231&#xA;'
+        ('<assemblies><assembly><collection>' +
+            "<test name=`"T::a`" result=`"Fail`"><failure><message>$crash[Error]: System.NullReferenceException at TogglePattern.get_ToggleState()</message></failure></test>" +
+            "<test name=`"T::b`" result=`"Fail`"><failure><message>$crash[Error]: COMException (0x80040201) at IUIAutomationElement.GetCurrentPattern</message></failure></test>" +
+            "<test name=`"T::c`" result=`"Fail`"><failure><message>[Error]: Test app has crashed! x&#xA;[Error]: Exception from app: Application Unhandled Exception. HRESULT: -2147024809&#xA;[Error]: y</message></failure></test>" +
+            '</collection></assembly></assemblies>') | Set-Content (Join-Path $results 'testResults.xml')
+        $leg = Join-Path $TestDrive 'crash\leg.json'
+        & $writeLeg -Kind changeTests -Arch x64fre -JobStatus Failed -JobName RunDev_x64fre -ResultsDir $results -OutFile $leg 6>$null
+        $failures = @((Get-Content $leg -Raw | ConvertFrom-Json).failures)
+        $failures[0].signature | Should Be $failures[1].signature
+        $failures[2].signature | Should Not Be $failures[0].signature
+    }
+
     It 'expects no tests on any architecture when another architecture or a check failed the Build stage' {
         $in = Join-Path $TestDrive 'stage-in'
         New-Fragment $in 'x64fre' 'build' @{ build = 'pass' }
