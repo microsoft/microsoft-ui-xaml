@@ -104,6 +104,58 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a keyboard accelerator set on a XamlUICommand before assigning the command to a Button is propagated, but a later addition is not.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateChildCommandCanExecuteChangedIsRelayed)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlUICommand raises CanExecuteChanged when its child Command raises CanExecuteChanged or when the child Command is replaced, and stops listening to a child Command once it is replaced.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateChildCommandCanExecuteChangedOffThreadIsNotRelayed)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlUICommand does not raise CanExecuteChanged when its child Command raises CanExecuteChanged on a thread other than the UI thread, matching XamlUICommand.NotifyCanExecuteChanged().")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateChildCommandSubscriptionFollowsReentrantCommandChange)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a TwoWay binding converter replaces XamlUICommand.Command while the first change is being processed, XamlUICommand ends up listening only to its current child Command.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateReleasedXamlUICommandUnsubscribesFromChildCommand)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that released XamlUICommands remove their CanExecuteChanged handlers from a child Command they share with a live XamlUICommand, and that a later raise with a null sender notifies only the live one.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateChildCommandThatRejectsHandlerCanStillBeSet)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting XamlUICommand.Command to a command whose CanExecuteChanged add accessor throws still succeeds, as before the relay existed, and CanExecute still uses the child.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateChildCommandAddAccessorClearingCommand)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when the child Command's CanExecuteChanged add accessor clears XamlUICommand.Command, XamlUICommand does not stay subscribed to the child.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSelfOrCyclicChildCommandDoesNotRelayRecursively)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a XamlUICommand whose child Command is itself, or two XamlUICommands that are each other's child Command, do not relay CanExecuteChanged recursively.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateAppBarButtonFollowsChildCommandCanExecuteChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an AppBarButton whose Command is a XamlUICommand wrapping a child ICommand becomes enabled when the child command's CanExecute changes from false to true, including after the button is unloaded and reloaded (GitHub #8906).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateButtonFollowsChainedStandardUICommandChild)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Button whose Command is a XamlUICommand wrapping a StandardUICommand wrapping an app ICommand follows the app command's CanExecuteChanged.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateStandardUICommandKeepsChildSubscriptionWhenKindChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that StandardUICommand relays its child Command's CanExecuteChanged and keeps listening to the child after Kind changes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateButtonFollowsChildChangeMadeByCanExecuteChangedListener)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when an app listener of XamlUICommand.CanExecuteChanged changes the child Command's CanExecute once or twice while the event is being raised, a Button that already handled the event ends up with the final enabled state.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateCommandReplacedFromChildRemoveAccessorOrListener)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlUICommand listens only to its current child Command, and a Button follows it, when the old child's remove accessor or a CanExecuteChanged listener sets Command again.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateNotifyCanExecuteChangedWorkaroundStillWorks)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an app that calls XamlUICommand.NotifyCanExecuteChanged from its child command's CanExecuteChanged handler (the workaround before the relay) still gets a correct Button state.")
+        END_TEST_METHOD()
+
     private:
         void ValidateSelectionFlyoutDismissalOnPointerMove(bool shouldExpandBeforePointerMove);
 
