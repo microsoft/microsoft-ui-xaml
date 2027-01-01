@@ -54,6 +54,130 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LogWindow(L"Capture window of the UI thread", uiThread.hwndCapture);
         }
 
+        // Records what becomes of the mouse input: the events that the island gets, the events that XAML raises from them, and the
+        // mouse messages for other windows of the UI thread, such as the WPF window around the island. The records stay in memory
+        // until they are needed, because writing them to the log right away would slow down the UI thread.
+        class MouseInputRecorder
+        {
+        public:
+            explicit MouseInputRecorder(FrameworkElement^ root)
+            {
+                LOG_OUTPUT(L"Recording the mouse input. The times in the record count from now.");
+                RunOnUIThread([&]()
+                {
+                    s_records.clear();
+                    s_start = std::chrono::steady_clock::now();
+                    m_hook = ::SetWindowsHookExW(WH_GETMESSAGE, OnGetMessage, nullptr, ::GetCurrentThreadId());
+
+                    m_source = Microsoft::UI::Input::InputPointerSource::GetForIsland(root->XamlRoot->ContentIsland);
+                    m_entered = m_source->PointerEntered += MakeIslandHandler(L"island: entered");
+                    m_moved = m_source->PointerMoved += MakeIslandHandler(L"island: moved");
+                    m_pressed = m_source->PointerPressed += MakeIslandHandler(L"island: pressed");
+                    m_released = m_source->PointerReleased += MakeIslandHandler(L"island: released");
+                    m_exited = m_source->PointerExited += MakeIslandHandler(L"island: exited");
+
+                    AddXamlHandler(root, UIElement::PointerEnteredEvent, L"XAML: PointerEntered");
+                    AddXamlHandler(root, UIElement::PointerMovedEvent, L"XAML: PointerMoved");
+                    AddXamlHandler(root, UIElement::PointerPressedEvent, L"XAML: PointerPressed");
+                    AddXamlHandler(root, UIElement::PointerReleasedEvent, L"XAML: PointerReleased");
+                });
+            }
+
+            ~MouseInputRecorder()
+            {
+                RunOnUIThread([&]()
+                {
+                    m_source->PointerEntered -= m_entered;
+                    m_source->PointerMoved -= m_moved;
+                    m_source->PointerPressed -= m_pressed;
+                    m_source->PointerReleased -= m_released;
+                    m_source->PointerExited -= m_exited;
+                    ::UnhookWindowsHookEx(m_hook);
+                });
+            }
+
+            MouseInputRecorder(const MouseInputRecorder&) = delete;
+            MouseInputRecorder& operator=(const MouseInputRecorder&) = delete;
+
+            static void Log()
+            {
+                RunOnUIThread([]()
+                {
+                    LOG_OUTPUT(L"  Mouse input that the UI thread received:");
+                    for (const auto& record : s_records)
+                    {
+                        LOG_OUTPUT(L"    %s", record.c_str());
+                    }
+                });
+            }
+
+        private:
+            static void Add(const std::wstring& text)
+            {
+                const std::chrono::duration<double, std::milli> time = std::chrono::steady_clock::now() - s_start;
+                wchar_t timeText[32];
+                swprintf_s(timeText, L"%.1f ms, ", time.count());
+                s_records.push_back(timeText + text);
+            }
+
+            static LRESULT CALLBACK OnGetMessage(int code, WPARAM wParam, LPARAM lParam)
+            {
+                const MSG* message = reinterpret_cast<const MSG*>(lParam);
+                if (code == HC_ACTION && wParam == PM_REMOVE &&
+                    ((message->message >= WM_MOUSEFIRST && message->message <= WM_MOUSELAST) ||
+                     (message->message >= WM_NCMOUSEMOVE && message->message <= WM_NCXBUTTONDBLCLK) ||
+                     (message->message >= WM_NCPOINTERUPDATE && message->message <= WM_POINTERHWHEEL)))
+                {
+                    wchar_t className[128] = L"";
+                    ::GetClassNameW(message->hwnd, className, ARRAYSIZE(className));
+                    wchar_t text[256];
+                    swprintf_s(text, L"message 0x%04X, wParam 0x%IX, window 0x%p, class '%.100s'",
+                        message->message, message->wParam, message->hwnd, className);
+                    Add(text);
+                }
+                return ::CallNextHookEx(nullptr, code, wParam, lParam);
+            }
+
+            static void AddPointer(const wchar_t* name, Microsoft::UI::Input::PointerPoint^ point)
+            {
+                wchar_t text[256];
+                swprintf_s(text, L"%s, device type %d, position (%.0f, %.0f), update kind %d, left button %s",
+                    name, static_cast<int>(point->PointerDeviceType), point->Position.X, point->Position.Y,
+                    static_cast<int>(point->Properties->PointerUpdateKind), point->Properties->IsLeftButtonPressed ? L"down" : L"up");
+                Add(text);
+            }
+
+            static ::Windows::Foundation::TypedEventHandler<Microsoft::UI::Input::InputPointerSource^, Microsoft::UI::Input::PointerEventArgs^>^
+                MakeIslandHandler(const wchar_t* name)
+            {
+                return ref new ::Windows::Foundation::TypedEventHandler<Microsoft::UI::Input::InputPointerSource^, Microsoft::UI::Input::PointerEventArgs^>(
+                    [name](Microsoft::UI::Input::InputPointerSource^, Microsoft::UI::Input::PointerEventArgs^ args)
+                {
+                    AddPointer(name, args->CurrentPoint);
+                });
+            }
+
+            static void AddXamlHandler(FrameworkElement^ root, RoutedEvent^ routedEvent, const wchar_t* name)
+            {
+                root->AddHandler(routedEvent, ref new xaml_input::PointerEventHandler(
+                    [name](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    AddPointer(name, args->GetCurrentPoint(nullptr));
+                }), true /* handledEventsToo */);
+            }
+
+            // Only used on the UI thread.
+            static std::vector<std::wstring> s_records;
+            static std::chrono::steady_clock::time_point s_start;
+
+            HHOOK m_hook = nullptr;
+            Microsoft::UI::Input::InputPointerSource^ m_source;
+            ::Windows::Foundation::EventRegistrationToken m_entered, m_moved, m_pressed, m_released, m_exited;
+        };
+
+        std::vector<std::wstring> MouseInputRecorder::s_records;
+        std::chrono::steady_clock::time_point MouseInputRecorder::s_start;
+
         bool SetContactTest::ClassSetup()
         {
             CommonTestSetupHelper::CommonTestClassSetup();
@@ -228,31 +352,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 pointerPressedEvent->Set();
             }));
 
-            // On Windows 10 1809 this click, the first of the process, sometimes never arrives although the mouse moves do.
-            // Log what the content receives and, if the click is lost, what Windows knows about it and where it could have gone.
+            // On Windows 10 1809 this click, the first of the process, sometimes never arrives although Windows has seen it.
+            // Record how far it gets and, if it is lost, log that and what Windows knows about it.
             DWORD uiThreadId = 0;
             RunOnUIThread([&]()
             {
                 uiThreadId = ::GetCurrentThreadId();
-                for (auto routedEvent : { UIElement::PointerPressedEvent, UIElement::PointerMovedEvent, UIElement::PointerReleasedEvent })
-                {
-                    root->AddHandler(routedEvent, ref new xaml_input::PointerEventHandler(
-                        [](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
-                    {
-                        auto point = args->GetCurrentPoint(nullptr);
-                        LOG_OUTPUT(L"Pointer event: device type %d, position (%.0f, %.0f), update kind %d, left button %s",
-                            static_cast<int>(point->PointerDeviceType), point->Position.X, point->Position.Y,
-                            static_cast<int>(point->Properties->PointerUpdateKind),
-                            point->Properties->IsLeftButtonPressed ? L"down" : L"up");
-                    }), true /* handledEventsToo */);
-                }
             });
+            MouseInputRecorder recorder(root);
             ::GetAsyncKeyState(VK_LBUTTON); // Clears "pressed since the last call".
             auto logLostClick = wil::scope_exit([&]()
             {
                 if (!pointerPressedEvent->HasFired())
                 {
                     LogLostClick(uiThreadId);
+                    MouseInputRecorder::Log();
                 }
             });
 
