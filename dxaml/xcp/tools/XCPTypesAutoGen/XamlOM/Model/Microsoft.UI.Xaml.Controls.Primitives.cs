@@ -510,7 +510,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "463a80e0-2629-420c-a58b-ca2a049a669b")]
-    public sealed class ScrollBar
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class ScrollBar
      : Microsoft.UI.Xaml.Controls.Primitives.RangeBase
     {
         [FieldBacked]
@@ -539,6 +541,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
         internal event Microsoft.UI.Xaml.Controls.Primitives.DragCompletedEventHandler ThumbDragCompleted;
 
+        [Version(2)]
         public ScrollBar() { }
 
         protected override void OnMinimumChanged(Windows.Foundation.Double oldMinimum, Windows.Foundation.Double newMinimum)

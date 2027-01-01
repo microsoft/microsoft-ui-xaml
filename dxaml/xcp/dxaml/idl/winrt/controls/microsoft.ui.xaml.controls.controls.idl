@@ -2958,10 +2958,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass ScrollBar
+    unsealed runtimeclass ScrollBar
         : Microsoft.UI.Xaml.Controls.Primitives.RangeBase
     {
-        ScrollBar();
         Microsoft.UI.Xaml.Controls.Orientation Orientation;
         Double ViewportSize;
         Microsoft.UI.Xaml.Controls.Primitives.ScrollingIndicatorMode IndicatorMode;
@@ -2969,6 +2968,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ViewportSizeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IndicatorModeProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IScrollBarFactory2")]
+        {
+            [method_name("CreateInstance")] ScrollBar();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
