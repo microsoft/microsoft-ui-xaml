@@ -262,11 +262,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(member.GetReferenceTypeMemberName));
             this.Write("(");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
-            this.Write("::IInspectable const& instance)\r\n{\r\n    return ::winrt::box_value(instance.as<");
+            this.Write("::IInspectable const& instance)\r\n{\r\n");
+              if (member.IsSyntheticTemplate) { 
+            this.Write("    (void)instance;\r\n    return nullptr;\r\n");
+              } else { 
+            this.Write("    return ::winrt::box_value(instance.as<");
             this.Write(this.ToStringHelper.ToStringWithCulture(member.DeclaringType.FullName));
             this.Write(">().");
             this.Write(this.ToStringHelper.ToStringWithCulture(member.Name));
-            this.Write("());\r\n}\r\n");
+            this.Write("());\r\n");
+              } 
+            this.Write("}\r\n");
           } 
       } 
       if (member.HasSetReferenceTypeMember) { 
@@ -285,13 +291,19 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
             this.Write("::IInspectable const& instance, ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
-            this.Write("::IInspectable const& value)\r\n{\r\n    instance.as<");
+            this.Write("::IInspectable const& value)\r\n{\r\n");
+              if (member.IsSyntheticTemplate) { 
+            this.Write("    (void)instance;\r\n    (void)value;\r\n");
+              } else { 
+            this.Write("    instance.as<");
             this.Write(this.ToStringHelper.ToStringWithCulture(member.DeclaringType.FullName));
             this.Write(">().");
             this.Write(this.ToStringHelper.ToStringWithCulture(member.Name));
             this.Write("(::winrt::unbox_value<");
             this.Write(this.ToStringHelper.ToStringWithCulture(member.Type.FullName));
-            this.Write(">(value));\r\n}\r\n");
+            this.Write(">(value));\r\n");
+              } 
+            this.Write("}\r\n");
           } 
       } 
   } 

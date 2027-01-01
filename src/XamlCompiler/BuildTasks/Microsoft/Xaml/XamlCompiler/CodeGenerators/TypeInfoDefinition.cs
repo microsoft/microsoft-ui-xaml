@@ -230,11 +230,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             }
         }
 
+        public bool HasSyntheticTemplateMember => SchemaInfo.UserMemberInfo.Any(x => x.IsSyntheticTemplate);
+
         public IEnumerable<String> ReferenceTypeMemberGetterUniqueNamesNoStrings
         {
             get
             {
-                return SchemaInfo.UserMemberInfo.Where(x => x.HasPublicGetter && !x.IsAttachable && !x.IsValueType && !x.IsString).Select(x => x.Name).Distinct();
+                return SchemaInfo.UserMemberInfo.Where(x => x.HasPublicGetter && !x.IsAttachable && !x.IsValueType && !x.IsString && !x.IsSyntheticTemplate).Select(x => x.Name).Distinct();
             }
         }
 
@@ -290,7 +292,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         {
             get
             {
-                return SchemaInfo.UserMemberInfo.Where(x => x.HasPublicSetter && !x.IsAttachable && !x.IsValueType && !x.IsString).Select(x => x.Name).Distinct();
+                return SchemaInfo.UserMemberInfo.Where(x => x.HasPublicSetter && !x.IsAttachable && !x.IsValueType && !x.IsString && !x.IsSyntheticTemplate).Select(x => x.Name).Distinct();
             }
         }
 
