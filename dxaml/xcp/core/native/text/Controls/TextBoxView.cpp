@@ -1650,7 +1650,6 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
         m_isMeasuring = FALSE;
     });
 
-    bool isAutoGrowing = true;
     CValue highContrastAdjustment;
     bool isInitialLayout = (m_requestedSize.width == 0 && m_requestedSize.height == 0);
 
@@ -1661,18 +1660,16 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
     ASSERT(m_pTextControl);
 
     // Use the size passed to us by RichEdit via EN_REQUESTRESIZE message as
-    // the desired size unless we are in an auto-growing state where we need to grow
-    // the control extent upto the availableSize. In this case, we need to set the desired
-    // size to the natural size of text otherwise we will start to wrap before we have
-    // expanded the control to hit the availableSize.
+    // the desired size unless wrapping is enabled. Wrapped text must be measured
+    // against the current available width, since the cached resize request may
+    // reflect a previous width.
     // The natural size is also used when the text control is empty or the text box only contains
     // non-visible characters (measured width = 0) so that its height takes
     // the font size into account and the control does not grow when the first character is entered.
     // For the initial measure, XAML needs to provide RichEdit the available size for layout,
     // Otherwise, RichEdit will use the emtpy Rectangle provided by TxGetClientRect to incorrectly format text into many lines.
-    IFC_RETURN(m_pTextControl->IsAutoGrowing(isAutoGrowing));
     const bool requiresMeasureNaturalSize = isInitialLayout ||
-                           (isAutoGrowing && (m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::Wrap)) ||
+                            m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::Wrap ||
                             m_pTextControl->IsEmpty() ||
                             m_pTextControl->m_requestResize.right == m_pTextControl->m_requestResize.left;
 

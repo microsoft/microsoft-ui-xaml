@@ -38,8 +38,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Validates the auto grow textbox does not jump height in between two lines and one line for Measure.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateWrappingTextBoxResizesInStackPanel)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates wrapping height after ancestor width changes in a StackPanel.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ValidateWrappingTextBoxResizesInGrid)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates wrapping height after ancestor width changes in an auto-height Grid.")
+            END_TEST_METHOD()
+
         private:
             Platform::String^ GetPathToFiles() const;
+            void ValidateWrappingTextBoxResizes(bool useStackPanel);
         };
 
     } }
