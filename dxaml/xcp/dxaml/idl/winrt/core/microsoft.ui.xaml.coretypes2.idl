@@ -1908,14 +1908,19 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass Rectangle
+    unsealed runtimeclass Rectangle
         : Microsoft.UI.Xaml.Shapes.Shape
     {
-        Rectangle();
         Double RadiusX;
         Double RadiusY;
         static Microsoft.UI.Xaml.DependencyProperty RadiusXProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty RadiusYProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Shapes.IRectangleFactory2")]
+        {
+            [method_name("CreateInstance")] Rectangle();
+        }
     };
 
 }

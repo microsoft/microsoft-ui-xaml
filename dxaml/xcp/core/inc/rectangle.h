@@ -42,6 +42,9 @@ public:
         return DependencyObjectTraits<CRectangle>::Index;
     }
     
+    // CUIElement overrides
+    bool GetIsLayoutElement() const override { return IsCustomType(); }
+
     // CShape overrides
     _Check_return_ HRESULT UpdateRenderGeometry() final;
 

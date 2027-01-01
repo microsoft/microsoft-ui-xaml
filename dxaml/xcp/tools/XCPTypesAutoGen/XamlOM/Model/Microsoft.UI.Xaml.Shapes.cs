@@ -282,7 +282,9 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [NativeName("CRectangle")]
     [Guids(ClassGuid = "f08ddae9-8acc-4bf5-aa40-0e5431ec3409")]
-    public sealed class Rectangle
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class Rectangle
      : Microsoft.UI.Xaml.Shapes.Shape
     {
         [PropertyFlags(AffectsMeasure = true)]
@@ -307,6 +309,7 @@ namespace Microsoft.UI.Xaml.Shapes
             set;
         }
 
+        [Version(2)]
         public Rectangle() { }
     }
 

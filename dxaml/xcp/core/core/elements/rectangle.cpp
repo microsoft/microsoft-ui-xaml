@@ -256,8 +256,8 @@ _Check_return_ HRESULT CRectangle::MeasureOverride(_In_ XSIZEF availableSize, _O
 
         if (IsInfiniteF(width) && IsInfiniteF(height))
         {
-            desiredSize.width = m_eWidth;
-            desiredSize.height = m_eHeight;
+            desiredSize.width = IsCustomType() && IsNanF(m_eWidth) ? 0.0f : m_eWidth;
+            desiredSize.height = IsCustomType() && IsNanF(m_eHeight) ? 0.0f : m_eHeight;
             return S_OK;
         }
         else if (IsInfiniteF(width) || IsInfiniteF(height))
@@ -274,8 +274,8 @@ _Check_return_ HRESULT CRectangle::MeasureOverride(_In_ XSIZEF availableSize, _O
         return S_OK;
     }
 
-    desiredSize.width = m_eWidth;
-    desiredSize.height = m_eHeight;
+    desiredSize.width = IsCustomType() && IsNanF(m_eWidth) ? 0.0f : m_eWidth;
+    desiredSize.height = IsCustomType() && IsNanF(m_eHeight) ? 0.0f : m_eHeight;
 
     return S_OK;
 }
