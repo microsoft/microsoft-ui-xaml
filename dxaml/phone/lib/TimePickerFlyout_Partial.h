@@ -21,10 +21,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         static _Check_return_ HRESULT GetDefaultClockIdentifier(_Outptr_ IInspectable** clockIdentifier);
         static _Check_return_ HRESULT GetDefaultMinuteIncrement(_Outptr_ IInspectable** clockIdentifier);
 
-    private:
+    protected:
         ~TimePickerFlyout();
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+    private:
 
         _Check_return_ HRESULT OnOpening(_In_ IInspectable* pSender, _In_ IInspectable* pArgs);
 

@@ -23,7 +23,7 @@ TimePickerFlyout::~TimePickerFlyout()
 }
 
 _Check_return_ HRESULT
-TimePickerFlyout::InitializeImpl()
+TimePickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken openingToken = { };
@@ -34,13 +34,13 @@ TimePickerFlyout::InitializeImpl()
     wrl::ComPtr<IInspectable> spInnerInspectable;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
-    IFC(TimePickerFlyoutGenerated::InitializeImpl());
+    IFC(TimePickerFlyoutGenerated::InitializeImpl(pOuter));
 
    IFC(wf::GetActivationFactory(
             wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
             &spInnerFactory));
    IFC(spInnerFactory->CreateInstance(
-            static_cast<ITimePickerFlyout*>(this),
+            pOuter ? pOuter : static_cast<ITimePickerFlyout*>(this),
             &spInnerInspectable,
             &spInnerInstance));
 
@@ -48,9 +48,7 @@ TimePickerFlyout::InitializeImpl()
             spInnerInspectable.Get(),
             spInnerFactory.Get()));
 
-    IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+    IFC(spInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Opening(
         wrl::Callback<wf::IEventHandler<IInspectable*>>
@@ -108,6 +106,11 @@ TimePickerFlyout::OnConfirmedImpl()
     wrl::ComPtr<xaml_controls::TimePickedEventArgs> spArgs;
     wrl::ComPtr<IInspectable> spBoxedTimeSpan;
     wrl::ComPtr<wf::IReference<wf::TimeSpan>> spBoxedTsAsReference;
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(get_Time(&oldTimeSpan));
     IFC(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->GetTime(&newTimeSpan));
@@ -173,7 +176,10 @@ TimePickerFlyout::OnOpening(
     wrl::ComPtr<xaml_input::IInputManagerStatics> inputManagerStatics;
     xaml_input::LastInputDeviceType lastInputDeviceType;
 
-    ASSERT(_tpPresenter, "Expected non-null presenter");
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Input_InputManager).Get(),
@@ -224,6 +230,11 @@ TimePickerFlyout::OnOpened(
     wrl_wrappers::HString strAutomationName;
 
     IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_AutomationProperties).Get(), &spAutomationPropertiesStatics));
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
@@ -301,6 +312,11 @@ _Check_return_ HRESULT TimePickerFlyout::OnClosed(
     wrl::ComPtr<xaml::IUIElement> spFlyoutPresenterAsUIE;
     UNREFERENCED_PARAMETER(pSender);
     UNREFERENCED_PARAMETER(pArgs);
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
 
