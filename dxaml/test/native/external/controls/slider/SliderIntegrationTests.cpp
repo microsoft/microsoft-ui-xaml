@@ -1883,6 +1883,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { VERIFY_ARE_EQUAL(25.0, slider->Value); });
 
+        // SnapsTo=Ticks with LargeChange spanning several ticks snaps to TickFrequency, not to LargeChange.
+        RunOnUIThread([&]()
+        {
+            slider->TickFrequency = 10;
+            slider->LargeChange = 30;
+            slider->Value = 10;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(40.0, slider->Value); });
+
+        RunOnUIThread([&]() { slider->Value = 100; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(70.0, slider->Value); });
+
         // SnapsTo=Ticks with TickFrequency=0 must be a no-op (zero stepDelta).
         auto unhandledPageKeys = std::make_shared<std::atomic<int>>(0);
         RunOnUIThread([&]()

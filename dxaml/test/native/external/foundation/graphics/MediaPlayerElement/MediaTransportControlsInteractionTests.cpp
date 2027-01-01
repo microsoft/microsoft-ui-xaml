@@ -1162,6 +1162,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
                 L"playback rate to be restored after PageDown release on seek bar");
 
+                // An ignored Ctrl+PageUp during Right-arrow scrubbing must not end scrubbing on KeyUp,
+                // even when Ctrl is released before PageUp.
+                {
+                    auto releaseKeys = wil::scope_exit([]()
+                    {
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_right");
+                    });
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_right");
+                    WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                        L"scrubbing to pause playback while Right is held on seek bar");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                    TestServices::WindowHelper->WaitForIdle();
+                    VERIFY_ARE_EQUAL(0.0, player->PlaybackSession->PlaybackRate,
+                        L"Releasing an ignored Ctrl+PageUp must not end scrubbing while Right is held");
+                }
+                TestServices::WindowHelper->WaitForIdle();
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                    L"playback rate to be restored after Right release on seek bar");
+
             // Modified Ctrl+PageUp must NOT enter scrubbing mode or pause playback.
             {
                 auto releaseCtrlPageUp = wil::scope_exit([]()

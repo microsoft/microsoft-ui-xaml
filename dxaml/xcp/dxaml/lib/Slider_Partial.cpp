@@ -1735,6 +1735,7 @@ Slider::Step(
     HRESULT hr = S_OK;
     xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
     DOUBLE stepDelta = 0;
+    DOUBLE snapInterval = 0;
     DOUBLE value = 0;
     DOUBLE max = 0;
     DOUBLE newValue = 0;
@@ -1743,22 +1744,22 @@ Slider::Step(
     IFC(get_SnapsTo(&snapsTo));
     if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
     {
+        IFC(get_TickFrequency(&snapInterval));
         if (bUseSmallChange)
         {
-            IFC(get_TickFrequency(&stepDelta))
+            stepDelta = snapInterval;
         }
         else
         {
             // For SliderSnapsTo=Ticks, we ignore SmallChange and move the Thumb by TickFrequency for arrow key events.
             // However, we still want to honor LargeChange for larger increments while keeping the Thumb on tick mark intervals.
-            // To achieve this, we round LargeChange to the nearest multiple of TickFrequency.
+            // To achieve this, we move by LargeChange rounded to a multiple of TickFrequency (at least one tick),
+            // and snap the destination to TickFrequency.
             DOUBLE largeChange = 0;
-            DOUBLE tickFrequency = 0;
             IFC(get_LargeChange(&largeChange));
-            IFC(get_TickFrequency(&tickFrequency));
-            if (largeChange > 0 && tickFrequency > 0)
+            if (largeChange > 0 && snapInterval > 0)
             {
-                stepDelta = std::max(1.0, DoubleUtil::Floor(largeChange / tickFrequency + 0.5)) * tickFrequency;
+                stepDelta = std::max(1.0, DoubleUtil::Floor(largeChange / snapInterval + 0.5)) * snapInterval;
             }
             else
             {
@@ -1777,6 +1778,7 @@ Slider::Step(
         {
             IFC(get_LargeChange(&stepDelta))
         }
+        snapInterval = stepDelta;
     }
 
     // A step of 0 (the default TickFrequency), NaN or infinity leads to no next position, so Value stays.
@@ -1791,8 +1793,10 @@ Slider::Step(
     // last stepDelta multiple to be skipped.  For example, the last tick mark may be skipped if TickFrequency
     // is not a factor of Maximum - Minimum.  To avoid this, we detect the condition where we are at the end of
     // the Slider and then go to the last stepDelta multiple before the end of the Slider.
+    // Moves spanning several ticks don't need this: they snap to TickFrequency, not to stepDelta.
     IFC(get_Maximum(&max));
     if (!bForward &&
+        stepDelta == snapInterval &&
         std::isfinite(value / stepDelta) &&
         DoubleUtil::AreClose(value, max) &&
         !DoubleUtil::AreClose(DoubleUtil::Fractional(value / stepDelta), 0))
@@ -1802,7 +1806,7 @@ Slider::Step(
     else
     {
         newValue = bForward ? value + stepDelta : value - stepDelta;
-        IFC(GetClosestStep(stepDelta, newValue, &closestStep));
+        IFC(GetClosestStep(snapInterval, newValue, &closestStep));
     }
     IFC(put_Value(closestStep));
 
