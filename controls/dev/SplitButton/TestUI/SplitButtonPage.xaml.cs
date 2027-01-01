@@ -20,6 +20,7 @@ namespace MUXControlsTestApp
         private int _clickCount = 0;
         private int _flyoutOpenedCount = 0;
         private int _flyoutClosedCount = 0;
+        private int _listFlyoutOpenedCount = 0;
 
         public MyCommand TestExecuteCommand;
         private int _commandExecuteCount = 0;
@@ -78,6 +79,22 @@ namespace MUXControlsTestApp
         private void TestSplitButtonFlyout_Closed(object sender, object e)
         {
             FlyoutClosedCountTextBlock.Text = (++_flyoutClosedCount).ToString();
+        }
+
+        private void ListSplitButtonFlyout_Opened(object sender, object e)
+        {
+            ListFlyoutOpenedCountTextBlock.Text = (++_listFlyoutOpenedCount).ToString();
+        }
+
+        private void SplitButtonListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            ListSelectedIndexTextBlock.Text = SplitButtonListView.SelectedIndex.ToString();
+        }
+
+        private void SplitButtonListView_GotFocus(object sender, RoutedEventArgs e)
+        {
+            var element = e.OriginalSource as FrameworkElement;
+            ListFocusedElementTextBlock.Text = string.IsNullOrEmpty(element?.Name) ? e.OriginalSource?.GetType().Name : element.Name;
         }
 
         private void SimulateTouchCheckBox_Checked(object sender, RoutedEventArgs e)
