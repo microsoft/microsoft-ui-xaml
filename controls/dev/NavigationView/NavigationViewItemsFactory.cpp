@@ -34,8 +34,9 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
 {
     auto const newContent = [itemTemplateWrapper = m_itemTemplateWrapper, args]() {
         // The app's own items, and SettingsItem, are their own containers and are not templated.
-        if (args.Data().try_as<winrt::NavigationViewItemBase>())
+        if (auto const appItem = args.Data().try_as<winrt::NavigationViewItemBase>())
         {
+            winrt::get_self<NavigationViewItemBase>(appItem)->MarkAsAppItem();
             return args.Data();
         }
 
@@ -71,10 +72,15 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
 
     // Get or create a wrapping container for the data
     auto const nvi = [this]() {
-        if (navigationViewItemPool.size() > 0)
+        while (navigationViewItemPool.size() > 0)
         {
             auto nvi = navigationViewItemPool.back();
             navigationViewItemPool.pop_back();
+            // The app may have taken this container as its own item since it was pooled, also in another NavigationView.
+            if (winrt::get_self<NavigationViewItem>(nvi)->IsAppItem())
+            {
+                continue;
+            }
             if (nvi.IsSelected())
             {
                 nvi.IsSelected(false);
@@ -138,9 +144,11 @@ void NavigationViewItemsFactory::RecycleElementCore(winrt::ElementFactoryRecycle
 
         UnlinkElementFromParent(args);
 
-        // Only give the template back what it made. The app's own items and SettingsItem would otherwise be handed out
-        // again for other data. args.Element() is null when we kept our own wrapper above.
-        if (m_itemTemplateWrapper && args.Element() && RecyclePool::GetOriginTemplate(args.Element()))
+        // Only give the template back what it made and the app didn't take over. The app's own items and SettingsItem
+        // would otherwise be handed out again for other data. args.Element() is null when we kept our own wrapper above.
+        auto const item = args.Element().try_as<winrt::NavigationViewItemBase>();
+        const bool isAppItem = item && winrt::get_self<NavigationViewItemBase>(item)->IsAppItem();
+        if (m_itemTemplateWrapper && args.Element() && !isAppItem && RecyclePool::GetOriginTemplate(args.Element()))
         {
             m_itemTemplateWrapper.RecycleElement(args);
         }

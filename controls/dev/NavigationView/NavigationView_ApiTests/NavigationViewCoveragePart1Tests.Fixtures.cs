@@ -210,8 +210,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             public DataTemplate ItemRoot { get; set; }
             public DataTemplate TextRoot { get; set; }
+            public List<object> Requested { get; } = new List<object>();
 
-            protected override DataTemplate SelectTemplateCore(object item) => item is int ? ItemRoot : TextRoot;
+            protected override DataTemplate SelectTemplateCore(object item)
+            {
+                Requested.Add(item);
+                return item is int ? ItemRoot : TextRoot;
+            }
+
             protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) => SelectTemplateCore(item);
         }
     }

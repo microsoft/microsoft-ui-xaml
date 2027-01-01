@@ -6,6 +6,8 @@
 #include "NavigationViewItemBase.h"
 #include "NavigationView.h"
 #include "IndexPath.h"
+#include "ItemsRepeater.common.h"
+#include "RecyclePool.h"
 
 NavigationViewItemBase::NavigationViewItemBase()
 {
@@ -101,12 +103,33 @@ void NavigationViewItemBase::SetNavigationViewParentForItems(const winrt::IInspe
     {
         if (auto const item = menuItem.try_as<winrt::NavigationViewItemBase>())
         {
-            // An item that already has this owner has propagated it to its children, so only new items are walked.
             auto const itemImpl = winrt::get_self<NavigationViewItemBase>(item);
+            // Done here, before the repeaters realize these items, so other data can't take the container first.
+            itemImpl->MarkAsAppItem();
+            // An item that already has this owner has propagated it to its children, so only new items are walked.
             if (itemImpl->GetNavigationView() != navigationView)
             {
                 itemImpl->SetNavigationViewParent(navigationView);
             }
+        }
+    }
+}
+
+void NavigationViewItemBase::MarkAsAppItem()
+{
+    if (m_isAppItem)
+    {
+        return;
+    }
+    m_isAppItem = true;
+    m_createdByNavigationViewItemsFactory = false;
+
+    winrt::NavigationViewItemBase const thisAsItem = *this;
+    if (auto const originTemplate = RecyclePool::GetOriginTemplate(thisAsItem))
+    {
+        if (auto const recyclePool = RecyclePool::GetPoolInstance(originTemplate))
+        {
+            winrt::get_self<RecyclePool>(recyclePool)->RemoveElement(thisAsItem);
         }
     }
 }

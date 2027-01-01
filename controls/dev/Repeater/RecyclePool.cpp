@@ -124,6 +124,32 @@ winrt::UIElement RecyclePool::TryGetElementCore(
 
 #pragma endregion
 
+void RecyclePool::RemoveElement(winrt::UIElement const& element)
+{
+    for (auto& entry : m_elements)
+    {
+        auto& elements = entry.second;
+        for (auto iter = elements.begin(); iter != elements.end();)
+        {
+            if (iter->Element() != element)
+            {
+                ++iter;
+                continue;
+            }
+
+            if (auto const panel = iter->Owner())
+            {
+                unsigned int childIndex = 0;
+                if (panel.Children().IndexOf(element, childIndex))
+                {
+                    panel.Children().RemoveAt(childIndex);
+                }
+            }
+            iter = elements.erase(iter);
+        }
+    }
+}
+
 winrt::Panel RecyclePool::EnsureOwnerIsPanelOrNull(const winrt::UIElement& owner)
 {
     winrt::Panel ownerAsPanel = nullptr;

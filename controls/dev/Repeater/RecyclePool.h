@@ -72,6 +72,7 @@ public:
     /* internal */
     static winrt::DataTemplate GetOriginTemplate(winrt::UIElement const& element);
     static void SetOriginTemplate(winrt::UIElement const& element, winrt::DataTemplate const& value);
+    void RemoveElement(winrt::UIElement const& element);
 
 private:
 #ifndef MUX_PRERELEASE

@@ -6,6 +6,7 @@ using System.Linq;
 using System;
 using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Controls;
@@ -783,6 +784,189 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(text, container?.Content);
                 }
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a recycled container the app supplies in MenuItemsSource is not handed out for other data.")]
+        public void RecycledContainersSuppliedAsOwnItemsAreNotReused()
+        {
+            foreach (var (markup, recycleFirst) in new[]
+            {
+                ("<NavigationViewItem Content='{Binding}'/>", true),
+                ("<NavigationViewItem Content='{Binding}'/>", false),
+                (null, true),
+                (null, false),
+            })
+            {
+                Log.Comment($"Template {markup ?? "none"}, recycled before the source change {recycleFirst}.");
+                NavigationView nav = null;
+                NavigationViewItem own = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    nav = CreateNavigationView();
+                    if (markup != null)
+                    {
+                        nav.MenuItemTemplate = Template(markup);
+                    }
+                    nav.MenuItemsSource = new[] { "One", "Two" };
+                    Show(nav);
+                    own = nav.ContainerFromMenuItem("One") as NavigationViewItem;
+                    Verify.IsNotNull(own);
+                    if (recycleFirst)
+                    {
+                        nav.MenuItemsSource = null;
+                        nav.UpdateLayout();
+                    }
+                });
+                IdleSynchronizer.Wait();
+
+                // Data both before and after the item must not get its container.
+                RunOnUIThread.Execute(() =>
+                {
+                    own.Content = "Mine";
+                    nav.MenuItemsSource = new object[] { "Three", own, "Four" };
+                    nav.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyMenuContainers(nav, own, "Three", "Mine", "Four");
+
+                    // Removing the app's item must not put it back into a pool.
+                    nav.MenuItemsSource = new[] { "Five", "Six", "Seven", "Eight" };
+                    nav.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyMenuContainers(nav, own, "Five", "Six", "Seven", "Eight");
+                    Verify.AreEqual("Mine", own.Content);
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a parent item moved to another NavigationView uses that view's template and handlers for its data children.")]
+        public void MovedParentItemUsesTheNewNavigationViewForItsChildren()
+        {
+            var children = new[] { "Child", "Other" };
+            NavigationView first = null;
+            NavigationView second = null;
+            NavigationViewItem parent = null;
+            int firstInvoked = 0;
+            object secondInvoked = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                first = CreateNavigationView();
+                first.MenuItemTemplate = Template("<NavigationViewItem Tag='first' Content='{Binding}'/>");
+                first.ItemInvoked += (sender, args) => firstInvoked++;
+                second = CreateNavigationView();
+                second.MenuItemTemplate = Template("<NavigationViewItem Tag='second' Content='{Binding}'/>");
+                second.ItemInvoked += (sender, args) => secondInvoked = args.InvokedItem;
+                parent = Item("Parent");
+                parent.MenuItemsSource = children;
+                parent.IsExpanded = true;
+                first.MenuItems.Add(parent);
+                var panel = new StackPanel();
+                panel.Children.Add(first);
+                panel.Children.Add(second);
+                Content = panel;
+                panel.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var host = parent.FindVisualChildByName("NavigationViewItemMenuItemsHost") as ItemsRepeater;
+                Verify.AreEqual("first", (host.TryGetElement(0) as NavigationViewItem)?.Tag);
+
+                first.MenuItems.Remove(parent);
+                second.MenuItems.Add(parent);
+                second.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var host = parent.FindVisualChildByName("NavigationViewItemMenuItemsHost") as ItemsRepeater;
+                for (int i = 0; i < children.Length; i++)
+                {
+                    var container = host.TryGetElement(i) as NavigationViewItem;
+                    Verify.AreEqual("second", container?.Tag, $"{children[i]} uses the new view's template.");
+                    Verify.AreEqual(children[i], container?.Content);
+                }
+
+                var child = host.TryGetElement(0) as NavigationViewItem;
+                (FrameworkElementAutomationPeer.CreatePeerForElement(child) as IInvokeProvider).Invoke();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(children[0], secondInvoked);
+                Verify.AreEqual(children[0], second.SelectedItem);
+                Verify.AreEqual(0, firstInvoked);
+                Verify.IsNull(first.SelectedItem);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the app's own items in MenuItemsSource and FooterMenuItemsSource are not templated on first display.")]
+        public void OwnItemsInItemsSourcesAreNotTemplatedOnFirstDisplay()
+        {
+            foreach (var useSelector in new[] { false, true })
+            {
+                Log.Comment($"Selector {useSelector}.");
+                RunOnUIThread.Execute(() =>
+                {
+                    var selector = new MenuSelector { TextRoot = Template("<NavigationViewItem Content='{Binding}'/>") };
+                    var nav = CreateNavigationView();
+                    nav.IsSettingsVisible = true;
+                    if (useSelector)
+                    {
+                        nav.MenuItemTemplateSelector = selector;
+                    }
+                    else
+                    {
+                        nav.MenuItemTemplate = selector.TextRoot;
+                    }
+                    var menu = new object[] { new NavigationViewItemHeader { Content = "Header" }, Item("Inbox"), new NavigationViewItemSeparator(), "Fruit" };
+                    var footer = new object[] { new NavigationViewItemSeparator(), Item("Help"), new NavigationViewItemHeader { Content = "About" }, "Bread" };
+                    nav.MenuItemsSource = menu;
+                    nav.FooterMenuItemsSource = footer;
+                    Show(nav);
+
+                    foreach (var (hostName, source) in new[] { ("MenuItemsHost", menu), ("FooterMenuItemsHost", footer) })
+                    {
+                        var host = nav.FindVisualChildByName(hostName) as ItemsRepeater;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Verify.AreSame(source[i], host.TryGetElement(i), $"{hostName}: the app's own item at {i}.");
+                        }
+                        Verify.AreEqual(source[3], (host.TryGetElement(3) as NavigationViewItem)?.Content);
+                    }
+
+                    Verify.IsTrue(selector.Requested.All(item => item is string), "The selector must only be asked about data.");
+                    Verify.AreEqual(useSelector, selector.Requested.Contains("Fruit") && selector.Requested.Contains("Bread"));
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private static void VerifyMenuContainers(NavigationView nav, NavigationViewItem own, params string[] expected)
+        {
+            var host = nav.FindVisualChildByName("MenuItemsHost") as ItemsRepeater;
+            var containers = expected.Select((text, i) => host.TryGetElement(i) as NavigationViewItem).ToArray();
+            Verify.AreEqual(expected.Length, containers.Distinct().Count(), "Each item has its own container.");
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Verify.AreEqual(expected[i], containers[i]?.Content);
+                Verify.AreEqual(expected[i] == "Mine", ReferenceEquals(own, containers[i]), $"{expected[i]}: only the app's item uses its container.");
+            }
         }
     }
 }
