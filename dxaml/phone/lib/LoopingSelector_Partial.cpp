@@ -2344,6 +2344,11 @@ _Check_return_ HRESULT LoopingSelector::AutomationTryScrollItemIntoView(_In_ IIn
     wrl::ComPtr<wfc::IVector<IInspectable*>> spVector;
     IFC(get_Items(&spVector));
 
+    if (!spVector || _itemCount == 0)
+    {
+        return S_OK;
+    }
+
     IFC(spVector->IndexOf(pItem, &index, &found));
 
     if (found)
