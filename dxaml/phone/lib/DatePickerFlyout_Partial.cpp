@@ -24,7 +24,7 @@ DatePickerFlyout::~DatePickerFlyout()
 }
 
 _Check_return_ HRESULT
-DatePickerFlyout::InitializeImpl()
+DatePickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken openingToken = {};
@@ -35,13 +35,13 @@ DatePickerFlyout::InitializeImpl()
     wrl::ComPtr<IInspectable> spInnerInspectable;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
-    IFC(DatePickerFlyoutGenerated::InitializeImpl());
+    IFC(DatePickerFlyoutGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
         &spInnerFactory));
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IDatePickerFlyout*>(this),
+        pOuter ? pOuter : static_cast<IDatePickerFlyout*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
@@ -49,9 +49,7 @@ DatePickerFlyout::InitializeImpl()
         spInnerInspectable.Get(),
         spInnerFactory.Get()));
 
-    IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+    IFC(spInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Opening(
         wrl::Callback<wf::IEventHandler<IInspectable*>>
@@ -109,6 +107,11 @@ DatePickerFlyout::OnConfirmedImpl()
     wrl::ComPtr<xaml_controls::DatePickedEventArgs> spArgs;
     wrl::ComPtr<IInspectable> spBoxedDateTime;
     wrl::ComPtr<wf::IReference<wf::DateTime>> spBoxedDtAsReference;
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(get_Date(&oldDateTime));
     IFC(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->GetDate(&newDateTime));
@@ -179,7 +182,10 @@ DatePickerFlyout::OnOpening(
     wrl::ComPtr<xaml_input::IInputManagerStatics> inputManagerStatics;
     xaml_input::LastInputDeviceType lastInputDeviceType;
 
-    ASSERT(_tpPresenter, "Expected non-null presenter");
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC_RETURN(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Input_InputManager).Get(),
@@ -230,6 +236,11 @@ DatePickerFlyout::OnOpened(
     wrl_wrappers::HString strAutomationName;
 
     IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_AutomationProperties).Get(), &spAutomationPropertiesStatics));
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
@@ -309,6 +320,11 @@ _Check_return_ HRESULT DatePickerFlyout::OnClosed(
     wrl::ComPtr<xaml::IUIElement> spFlyoutPresenterAsUIE;
     UNREFERENCED_PARAMETER(pSender);
     UNREFERENCED_PARAMETER(pArgs);
+
+    if (!_tpPresenter)
+    {
+        return S_OK;
+    }
 
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
 

@@ -291,8 +291,13 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "a7b89128-9a9e-4918-8046-15a4f4a659f0")]
-    public sealed class DatePickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
+    public class DatePickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
+        [Version(2)]
+        public DatePickerFlyout() { }
+
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
         public Windows.Foundation.String CalendarIdentifier
         {
