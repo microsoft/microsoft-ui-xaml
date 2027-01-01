@@ -47,6 +47,12 @@ DatePickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
 
     IFC(DatePickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
 
+    // A standalone presenter has no flyout to supply these values before template application.
+    IFC(_calendarIdentifier.Set(L"GregorianCalendar"));
+    IFC(_dayFormat.Set(L"day"));
+    IFC(_monthFormat.Set(L"{month.full}"));
+    IFC(_yearFormat.Set(L"year.full"));
+
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
         &spInnerFactory));
