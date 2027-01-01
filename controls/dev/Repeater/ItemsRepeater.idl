@@ -335,8 +335,20 @@ runtimeclass ItemCollectionTransition
 
 [MUX_PUBLIC_V5]
 [webhosthidden]
+#ifdef MUX_PRERELEASE
+[MUX_HAS_CUSTOM_FACTORY]
+unsealed
+#endif
 runtimeclass ItemCollectionTransitionProgress
 {
+#ifdef MUX_PRERELEASE
+    [MUX_PREVIEW]
+    {
+        [method_name("CreateInstance")]
+        protected ItemCollectionTransitionProgress(ItemCollectionTransition transition);
+    }
+#endif
+
     ItemCollectionTransition Transition{ get; };
     Microsoft.UI.Xaml.UIElement Element{ get; };
 
