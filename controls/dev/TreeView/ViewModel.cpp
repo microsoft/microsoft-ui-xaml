@@ -11,6 +11,30 @@
 #include <HashMap.h>
 #include "TreeViewTrace.h"
 
+namespace
+{
+    bool NeedsSelectionUpdate(ViewModel& viewModel, winrt::TreeViewNode const& node, TreeNodeSelectionState state)
+    {
+        // A node can retain its selection state when retemplating gives the TreeView a new ViewModel.
+        // In Single mode, also reconcile membership in this model's own selection vector.
+        return viewModel.NodeSelectionState(node) != state ||
+            (viewModel.IsInSingleSelectionMode() &&
+                viewModel.IsNodeSelected(node) != (state == TreeNodeSelectionState::Selected));
+    }
+
+    bool CanUpdateSharedSelection(ViewModel const& viewModel, winrt::TreeView const& treeView)
+    {
+        if (!treeView)
+        {
+            return true;
+        }
+
+        // The old list may still be alive, but only the current model owns the shared selection state.
+        const auto listControl = winrt::get_self<TreeView>(treeView)->ListControl();
+        return listControl && listControl->ListViewModel().get() == &viewModel;
+    }
+}
+
 // Need to update node selection states on UI before vector changes.
 // Listen on vector change events don't solve the problem because the event already happened when the event handler gets called.
 // i.e. the node is already gone when we get to ItemRemoved callback.
@@ -23,9 +47,9 @@ bool SelectedTreeNodeVector::IndexOf_OptimizedForRemove(winrt::TreeViewNode cons
 
 void SelectedTreeNodeVector::UpdateSelection(winrt::TreeViewNode const& node, TreeNodeSelectionState state)
 {
-    if (winrt::get_self<TreeViewNode>(node)->SelectionState() != state)
+    if (auto viewModel = m_viewModel.get())
     {
-        if (auto viewModel = m_viewModel.get())
+        if (NeedsSelectionUpdate(*viewModel, node, state))
         {
             viewModel->UpdateSelection(node, state);
             viewModel->NotifyContainerOfSelectionChange(node, winrt::get_self<TreeViewNode>(node)->SelectionState());
@@ -1079,16 +1103,24 @@ TreeNodeSelectionState ViewModel::NodeSelectionState(winrt::TreeViewNode const& 
 void ViewModel::UpdateNodeSelection(winrt::TreeViewNode const& selectNode, TreeNodeSelectionState const& selectionState)
 {
     auto node = winrt::get_self<TreeViewNode>(selectNode);
-    if (selectionState != node->SelectionState())
+    const bool stateChanged = selectionState != node->SelectionState();
+    const bool isSingleSelection = IsInSingleSelectionMode();
+    if (stateChanged || isSingleSelection)
     {
-        node->SelectionState(selectionState);
+        if (stateChanged && (!isSingleSelection || CanUpdateSharedSelection(*this, m_TreeView.get())))
+        {
+            node->SelectionState(selectionState);
+        }
         auto selectedNodes = winrt::get_self<SelectedTreeNodeVector>(m_selectedNodes.get());
         switch (selectionState)
         {
         case TreeNodeSelectionState::Selected:
-            // Store the ChildrenChanged token before raising VectorChanged so a re-entrant removal finds its token.
-            m_selectedNodeChildrenChangedEventTokenVector.push_back(node->ChildrenChanged({ this, &ViewModel::SelectedNodeChildrenChanged }));
-            selectedNodes->InsertAtCore_NoContainsCheck(selectedNodes->Size(), selectNode);
+            if (!isSingleSelection || !selectedNodes->Contains(selectNode))
+            {
+                // Store the ChildrenChanged token before raising VectorChanged so a re-entrant removal finds its token.
+                m_selectedNodeChildrenChangedEventTokenVector.push_back(node->ChildrenChanged({ this, &ViewModel::SelectedNodeChildrenChanged }));
+                selectedNodes->InsertAtCore_NoContainsCheck(selectedNodes->Size(), selectNode);
+            }
             break;
 
         case TreeNodeSelectionState::PartialSelected:
@@ -1108,7 +1140,7 @@ void ViewModel::UpdateNodeSelection(winrt::TreeViewNode const& selectNode, TreeN
 
 void ViewModel::UpdateSelection(winrt::TreeViewNode const& selectNode, TreeNodeSelectionState const& selectionState)
 {
-    if(NodeSelectionState(selectNode) != selectionState)
+    if (NeedsSelectionUpdate(*this, selectNode, selectionState))
     {
         UpdateNodeSelection(selectNode, selectionState);
 
@@ -1196,6 +1228,12 @@ TreeNodeSelectionState ViewModel::SelectionStateBasedOnChildren(winrt::TreeViewN
 
 void ViewModel::NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState)
 {
+    // VectorChanged handlers can replace the template, so check ownership again before touching a container.
+    if (IsInSingleSelectionMode() && !CanUpdateSharedSelection(*this, m_TreeView.get()))
+    {
+        return;
+    }
+
     if (const auto listControl = m_TreeViewList.get())
     {
         auto container = winrt::get_self<TreeViewList>(listControl)->ContainerFromNode(targetNode);

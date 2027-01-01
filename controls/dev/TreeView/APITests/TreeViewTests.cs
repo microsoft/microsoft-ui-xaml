@@ -603,6 +603,301 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Content mode, Single selection; SelectedItem = items[1] set before the TreeView is templated, as
+        //   a binding initialized before the page loads does (issue #10120).
+        // Expected: After layout SelectedItem, SelectedNode and SelectedItems all refer to items[1] and its container
+        //   is selected.
+        // Failure means: A SelectedItem set before TreeView::OnApplyTemplate is no longer applied to the ViewModel
+        //   once the list control exists.
+        [TestMethod]
+        public void TreeViewPendingSelectedItemTest()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = CreateTreeViewItemsSource();
+                treeView.ItemsSource = items;
+                treeView.SelectedItem = items[1];
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(items[1], treeView.SelectedItem);
+                Verify.IsNotNull(treeView.SelectedNode);
+                Verify.AreEqual(items[1], treeView.SelectedNode.Content);
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(items[1], treeView.SelectedItems[0]);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromItem(items[1])).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromItem(items[0])).IsSelected);
+            });
+        }
+
+        // Scenario: Node mode, Single selection; both SelectedNodes (node1) and SelectedItem (node2) set before the
+        //   TreeView is templated.
+        // Expected: The pending SelectedNodes entry wins, as it did before pending SelectedItem was applied: node1 is
+        //   the only selected node and container.
+        // Failure means: TreeView::OnApplyTemplate now lets a pending SelectedItem replace pending SelectedNodes.
+        [TestMethod]
+        public void TreeViewPendingSelectedNodesTakePrecedenceOverSelectedItem()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var node1 = new TreeViewNode() { Content = "Node1" };
+                var node2 = new TreeViewNode() { Content = "Node2" };
+                treeView.RootNodes.Add(node1);
+                treeView.RootNodes.Add(node2);
+                treeView.SelectedNodes.Add(node1);
+                treeView.SelectedItem = node2;
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(node1, treeView.SelectedNode);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromNode(node1)).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromNode(node2)).IsSelected);
+            });
+        }
+
+        // Scenario: Content mode, Single selection; the root node of a null item added to SelectedNodes and
+        //   SelectedItem = items[1] set before the TreeView is templated. The null-content node adds nothing to
+        //   SelectedItems.
+        // Expected: The pending node stays the only selection and items[1] is not selected.
+        // Failure means: TreeView::OnApplyTemplate decides whether to apply a pending SelectedItem from SelectedItems
+        //   alone and replaces a pending node whose content is null.
+        [TestMethod]
+        public void TreeViewPendingNullContentNodeTakesPrecedenceOverSelectedItem()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = new ObservableCollection<object> { null, new TreeViewItemSource() { Content = "2" } };
+                treeView.ItemsSource = items;
+                var nullContentNode = treeView.RootNodes[0];
+                treeView.SelectedNodes.Add(nullContentNode);
+                treeView.SelectedItem = items[1];
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(nullContentNode, treeView.SelectedNode);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.IsTrue(((TreeViewItem)treeView.ContainerFromNode(nullContentNode)).IsSelected);
+                Verify.IsFalse(((TreeViewItem)treeView.ContainerFromItem(items[1])).IsSelected);
+            });
+        }
+
+        // Scenario: Content mode, Single selection; SelectedItem set before the TreeView is templated to an item that
+        //   is not in ItemsSource yet (e.g. data that loads later). Items are then added and a row is selected.
+        // Expected: The pending item is not applied, SelectedItems and SelectedNodes stay empty, and selecting a row
+        //   afterwards leaves exactly that item in SelectedItems.
+        // Failure means: TreeView::OnApplyTemplate applied a SelectedItem that has no node, putting it in SelectedItems
+        //   without a matching SelectedNodes entry, so later selections leave it there.
+        [TestMethod]
+        public void TreeViewPendingSelectedItemWithoutNodeIsNotApplied()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                var items = new ObservableCollection<TreeViewItemSource>();
+                treeView.ItemsSource = items;
+                treeView.SelectedItem = new TreeViewItemSource() { Content = "Not in ItemsSource" };
+
+                Content = treeView;
+                Content.UpdateLayout();
+
+                Verify.IsNull(treeView.SelectedNode);
+                Verify.AreEqual(0, treeView.SelectedNodes.Count);
+                Verify.AreEqual(0, treeView.SelectedItems.Count);
+
+                var item1 = new TreeViewItemSource() { Content = "1" };
+                var item2 = new TreeViewItemSource() { Content = "2" };
+                items.Add(item1);
+                items.Add(item2);
+                Content.UpdateLayout();
+                ((TreeViewItem)treeView.ContainerFromItem(item2)).IsSelected = true;
+
+                Verify.AreEqual(item2, treeView.SelectedNode.Content);
+                Verify.AreEqual(1, treeView.SelectedNodes.Count);
+                Verify.AreEqual(1, treeView.SelectedItems.Count);
+                Verify.AreEqual(item2, treeView.SelectedItems[0]);
+                Verify.AreEqual(item2, treeView.SelectedItem);
+            });
+        }
+
+        // Without the fix, the data item is restored into SelectedItems, but SelectedNode and SelectedNodes are empty.
+        [TestMethod]
+        public void TreeViewRetemplateRestoresSelectedItemBeforeLayoutInContentMode()
+        {
+            VerifySelectionAcrossTemplateReplacement(isContentMode: true);
+        }
+
+        // Without the fix, selecting the second row leaves two SelectedItems: the first item has no registered old
+        // SelectedNode for the list's SelectionChanged handler to remove.
+        [TestMethod]
+        public void TreeViewRetemplateKeepsSingleSelectionBeforeLayoutInNodeMode()
+        {
+            VerifySelectionAcrossTemplateReplacement(isContentMode: false);
+        }
+
+        // Without the fix, SelectedItems keeps the first item with no matching SelectedNodes entry.
+        [TestMethod]
+        public void TreeViewRetemplateDoesNotRestoreSelectedItemBeforeLayoutInMultipleMode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Multiple };
+                treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>
+                {
+                    new TreeViewItemSource { Content = "First" },
+                    new TreeViewItemSource { Content = "Second" }
+                };
+                var firstNode = treeView.RootNodes[0];
+                var secondNode = treeView.RootNodes[1];
+                var firstItem = firstNode.Content;
+                var secondItem = secondNode.Content;
+
+                treeView.Template = CreateSelectionTestTemplate();
+                Content = treeView;
+                treeView.ApplyTemplate();
+                var oldList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(oldList);
+
+                treeView.SelectedItem = firstItem;
+                var initialSelection = CaptureSelection(treeView);
+                Verify.AreEqual(1, initialSelection.Nodes.Length, "SelectedNodes count before replacing the template");
+                Verify.AreEqual(firstNode, initialSelection.Nodes[0]);
+                Verify.AreEqual(1, initialSelection.Items.Length, "SelectedItems count before replacing the template");
+                Verify.AreEqual(firstItem, initialSelection.Items[0]);
+
+                treeView.Template = CreateSelectionTestTemplate();
+                treeView.ApplyTemplate();
+                var replacementSelection = CaptureSelection(treeView);
+                Verify.AreEqual(0, replacementSelection.Nodes.Length, "SelectedNodes count immediately after replacing the template");
+                Verify.AreEqual(0, replacementSelection.Items.Length, "SelectedItems count immediately after replacing the template");
+
+                var newList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(newList);
+                Verify.AreNotSame(oldList, newList);
+
+                treeView.SelectedNodes.Add(secondNode);
+                var updatedSelection = CaptureSelection(treeView);
+                Verify.AreEqual(1, updatedSelection.Nodes.Length, "SelectedNodes count after adding the second node");
+                Verify.AreEqual(secondNode, updatedSelection.Nodes[0]);
+                Verify.AreEqual(1, updatedSelection.Items.Length, "SelectedItems count after adding the second node");
+                Verify.AreEqual(secondItem, updatedSelection.Items[0]);
+            });
+        }
+
+        private void VerifySelectionAcrossTemplateReplacement(bool isContentMode)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView { SelectionMode = TreeViewSelectionMode.Single };
+                if (isContentMode)
+                {
+                    treeView.ItemsSource = new ObservableCollection<TreeViewItemSource>
+                    {
+                        new TreeViewItemSource { Content = "First" },
+                        new TreeViewItemSource { Content = "Second" }
+                    };
+                }
+                else
+                {
+                    // A null Content value still represents a selectable node in node mode.
+                    treeView.RootNodes.Add(new TreeViewNode());
+                    treeView.RootNodes.Add(new TreeViewNode { Content = "Second" });
+                }
+
+                var firstNode = treeView.RootNodes[0];
+                var secondNode = treeView.RootNodes[1];
+                object firstItem = isContentMode ? firstNode.Content : firstNode;
+                object secondItem = isContentMode ? secondNode.Content : secondNode;
+
+                treeView.Template = CreateSelectionTestTemplate();
+                Content = treeView;
+                treeView.ApplyTemplate();
+                var oldList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(oldList);
+                treeView.SelectedItem = firstItem;
+                VerifySingleSelection(CaptureSelection(treeView), firstItem, firstNode, "Before replacing the template");
+                var oldSelectedItems = treeView.SelectedItems;
+                var oldSelectedNodes = treeView.SelectedNodes;
+
+                int selectionChangedCount = 0;
+                treeView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                treeView.Template = CreateSelectionTestTemplate();
+                treeView.ApplyTemplate();
+                var restoredSelection = CaptureSelection(treeView);
+                Verify.AreEqual(0, selectionChangedCount, "Restoring an unrealized selection must not raise SelectionChanged");
+
+                var newList = treeView.FindVisualChildByName("ListControl") as TreeViewList;
+                Verify.IsNotNull(newList);
+                Verify.AreNotSame(oldList, newList);
+
+                // Attach the new list's ItemsSource without running layout or realizing its rows.
+                newList.ApplyTemplate();
+                Verify.AreEqual(2, newList.Items.Count);
+                Verify.IsNull(newList.ContainerFromIndex(0));
+                Verify.IsNull(newList.ContainerFromIndex(1));
+
+                // Use the list's selection handler: setting TreeView.SelectedItem would clear SelectedItems and hide
+                // an item left behind without its corresponding SelectedNodes entry.
+                newList.SelectedIndex = 1;
+                var switchedSelection = CaptureSelection(treeView);
+
+                if (!isContentMode)
+                {
+                    // Surface the stale-item failure independently of the earlier missing-node failure.
+                    Verify.AreEqual(1, switchedSelection.Items.Length, "Single mode must not retain the old item");
+                }
+
+                VerifySingleSelection(restoredSelection, firstItem, firstNode, "Immediately after ApplyTemplate");
+                VerifySingleSelection(switchedSelection, secondItem, secondNode, "After changing selection before layout");
+                Verify.IsNull(newList.ContainerFromIndex(1));
+
+                // The old list still owns its vectors. Removing its now-unselected node must remove the paired item
+                // without affecting the selection in the replacement list.
+                Verify.AreEqual(1, oldSelectedNodes.Count);
+                Verify.AreEqual(firstNode, oldSelectedNodes[0]);
+                Verify.AreEqual(1, oldSelectedItems.Count);
+                Verify.AreEqual(firstItem, oldSelectedItems[0]);
+                oldSelectedNodes.RemoveAt(0);
+                Verify.AreEqual(0, oldSelectedNodes.Count);
+                Verify.AreEqual(0, oldSelectedItems.Count);
+                VerifySingleSelection(CaptureSelection(treeView), secondItem, secondNode, "After removing from the old list");
+                GC.KeepAlive(oldList);
+            });
+        }
+
+        private static ControlTemplate CreateSelectionTestTemplate()
+        {
+            return (ControlTemplate)XamlReader.Load(
+                @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                   xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                   TargetType='TreeView'>
+                      <TreeViewList x:Name='ListControl' IsTabStop='False' />
+                  </ControlTemplate>");
+        }
+
+        private static (object Item, TreeViewNode Node, object[] Items, TreeViewNode[] Nodes) CaptureSelection(TreeView treeView)
+        {
+            return (treeView.SelectedItem, treeView.SelectedNode, treeView.SelectedItems.ToArray(), treeView.SelectedNodes.ToArray());
+        }
+
+        private static void VerifySingleSelection(
+            (object Item, TreeViewNode Node, object[] Items, TreeViewNode[] Nodes) selection,
+            object expectedItem, TreeViewNode expectedNode, string stage)
+        {
+            Verify.AreEqual(expectedItem, selection.Item, stage + ": SelectedItem");
+            Verify.AreEqual(expectedNode, selection.Node, stage + ": SelectedNode");
+            Verify.AreEqual(1, selection.Items.Length, stage + ": SelectedItems count");
+            Verify.AreEqual(expectedItem, selection.Items[0], stage + ": SelectedItems entry");
+            Verify.AreEqual(1, selection.Nodes.Length, stage + ": SelectedNodes count");
+            Verify.AreEqual(expectedNode, selection.Nodes[0], stage + ": SelectedNodes entry");
+        }
+
         // Scenario: Node mode TreeView (400x400, one node) set as visual-tree root and compared against the stored
         //   "TreeView" visual-tree master; gated by TestPass:MaxOSVer 22H2.
         // Expected: The dumped visual tree (elements and properties) matches the master file.

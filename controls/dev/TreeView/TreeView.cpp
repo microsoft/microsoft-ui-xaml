@@ -595,6 +595,22 @@ void TreeView::OnApplyTemplate()
             }
             m_pendingSelectedNodes.get().Clear();
         }
+
+        // Give pending SelectedNodes precedence and only replay SelectedItem if its node exists.
+        // Outside Single mode, skip retained node selection (including partial selection) to keep both vectors in sync.
+        if (const auto selectedItem = SelectedItem())
+        {
+            if (viewModel->GetSelectedNodes().Size() == 0 &&
+                viewModel->GetSelectedItems().Size() == 0)
+            {
+                const auto node = viewModel->NodeFromItem(selectedItem);
+                if (node && (SelectionMode() == winrt::TreeViewSelectionMode::Single ||
+                    viewModel->NodeSelectionState(node) == TreeNodeSelectionState::UnSelected))
+                {
+                    viewModel->SelectSingleItem(selectedItem);
+                }
+            }
+        }
     }
 }
 
