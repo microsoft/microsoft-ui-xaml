@@ -268,10 +268,9 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass ListPickerFlyout
+    unsealed runtimeclass ListPickerFlyout
         : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
-        ListPickerFlyout();
         Object ItemsSource;
         Microsoft.UI.Xaml.DataTemplate ItemTemplate;
         String DisplayMemberPath;
@@ -291,6 +290,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty SelectedItemProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectedValueProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectedValuePathProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IListPickerFlyoutFactory2")]
+        {
+            [method_name("CreateInstance")] ListPickerFlyout();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

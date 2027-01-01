@@ -199,9 +199,10 @@ namespace OM
         {
             get
             {
-                return !IdlClassInfo.IsComposable &&
+                return IdlClassInfo.PreserveDefaultActivation ||
+                       (!IdlClassInfo.IsComposable &&
                         !HasCustomConstructors &&
-                        !Constructors.Any(c => c.Modifier == Modifier.Internal);
+                        !Constructors.Any(c => c.Modifier == Modifier.Internal));
             }
         }
 

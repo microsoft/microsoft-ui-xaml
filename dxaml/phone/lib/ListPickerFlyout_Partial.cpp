@@ -16,7 +16,7 @@ ListPickerFlyout::ListPickerFlyout() :
 }
 
 _Check_return_ HRESULT
-ListPickerFlyout::InitializeImpl()
+ListPickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken closedToken = { };
@@ -36,14 +36,14 @@ ListPickerFlyout::InitializeImpl()
     wrl::ComPtr<xaml_primitives::IPickerFlyoutBaseStatics> spPickerFlyoutBaseStatics;
     wrl_wrappers::HString defaultTitle;
 
-    IFC(ListPickerFlyoutGenerated::InitializeImpl());
+    IFC(ListPickerFlyoutGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IListPickerFlyout*>(this),
+        pOuter ? pOuter : static_cast<IListPickerFlyout*>(this),
         &spNonDelegatingInnerInspectable,
         &spDelegatingInner));
 
@@ -51,9 +51,7 @@ ListPickerFlyout::InitializeImpl()
         spNonDelegatingInnerInspectable.Get(),
         spInnerFactory.Get()));
 
-     IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+     IFC(spNonDelegatingInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Closed(
         wrl::Callback<wf::IEventHandler<IInspectable*>>(this, &ListPickerFlyout::OnClosed).Get(),
