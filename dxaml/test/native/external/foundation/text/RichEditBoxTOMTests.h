@@ -54,6 +54,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(RangeColorsSurviveThemeChanges)
+                TEST_METHOD_PROPERTY(L"Description", L"Verifies theme changes preserve explicitly formatted rich-text colors.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AutomaticForegroundFollowsChanges)
+                TEST_METHOD_PROPERTY(L"Description", L"Verifies automatic rich text follows the rendered foreground without replacing an authored document default.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(RangeFormatSizeAndSpacing)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates updating size and spacing for RichEdit's range objects.")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")

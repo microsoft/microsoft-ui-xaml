@@ -15,6 +15,7 @@
 #include "KeyboardInjectionOverride.h"
 #include <WUCRenderingScopeGuard.h>
 #include <FocusTestHelper.h>
+#include "..\graphics\GraphicsCoverageTestHelpers.h"
 
 using namespace concurrency;
 using namespace ::Windows::Storage;
@@ -773,6 +774,169 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 rebx->IsEnabled = false; // disable textbox in case SIP is opened.
             });
             TestServices::WindowHelper->WaitForIdle();
+        }
+
+        void RichEditBoxTOMTests::RangeColorsSurviveThemeChanges()
+        {
+            TestCleanupWrapper cleanup;
+            xaml_controls::StackPanel^ rootPanel = nullptr;
+            xaml_controls::RichEditBox^ rebx = nullptr;
+            ::Windows::UI::Color startingForeground{};
+            Platform::String^ startingRtf = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = ref new xaml_controls::StackPanel();
+                rootPanel->RequestedTheme = xaml::ElementTheme::Light;
+                rebx = ref new xaml_controls::RichEditBox();
+                rebx->IsSpellCheckEnabled = false;
+                rebx->PreventKeyboardDisplayOnProgrammaticFocus = true;
+                rootPanel->Children->Append(rebx);
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                startingForeground = safe_cast<Microsoft::UI::Xaml::Media::SolidColorBrush^>(rebx->Foreground)->Color;
+                // TOM character colors are RGB; brush opacity is applied separately by the host.
+                startingForeground.A = 255;
+                rebx->Document->SetText(TextSetOptions::FormatRtf,
+                    L"{\\rtf1{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;}\\cf1 red \\cf2 blue \\cf0 default}");
+                // An authored color equal to the old foreground must not be treated as automatic.
+                rebx->Document->GetRange(9, 16)->CharacterFormat->ForegroundColor = startingForeground;
+                rebx->Document->GetRange(0, 3)->CharacterFormat->Bold = FormatEffect::On;
+                rebx->Document->Selection->SetRange(1, 6);
+                rebx->TextDocument->ClearUndoRedoHistory();
+                rebx->Document->GetText(TextGetOptions::FormatRtf, &startingRtf);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto verifyFormatting = [&]()
+            {
+                RunOnUIThread([&]()
+                {
+                    auto verifyColor = [](::Windows::UI::Color expected, ::Windows::UI::Color actual)
+                    {
+                        VERIFY_ARE_EQUAL(expected.A, actual.A);
+                        VERIFY_ARE_EQUAL(expected.R, actual.R);
+                        VERIFY_ARE_EQUAL(expected.G, actual.G);
+                        VERIFY_ARE_EQUAL(expected.B, actual.B);
+                    };
+
+                    verifyColor(Microsoft::UI::Colors::Red, rebx->Document->GetRange(0, 3)->CharacterFormat->ForegroundColor);
+                    verifyColor(Microsoft::UI::Colors::Blue, rebx->Document->GetRange(4, 8)->CharacterFormat->ForegroundColor);
+                    verifyColor(startingForeground, rebx->Document->GetRange(9, 16)->CharacterFormat->ForegroundColor);
+                    VERIFY_ARE_EQUAL(FormatEffect::On, rebx->Document->GetRange(0, 3)->CharacterFormat->Bold);
+                    VERIFY_ARE_EQUAL(1, rebx->Document->Selection->StartPosition);
+                    VERIFY_ARE_EQUAL(6, rebx->Document->Selection->EndPosition);
+                    VERIFY_IS_FALSE(rebx->Document->CanUndo());
+                    VERIFY_IS_FALSE(rebx->Document->CanRedo());
+                    Platform::String^ rtf = nullptr;
+                    rebx->Document->GetText(TextGetOptions::FormatRtf, &rtf);
+                    VERIFY_ARE_EQUAL(startingRtf, rtf);
+                });
+            };
+
+            verifyFormatting();
+            for (auto theme : { xaml::ElementTheme::Dark, xaml::ElementTheme::Light })
+            {
+                RunOnUIThread([&]()
+                {
+                    rootPanel->RequestedTheme = theme;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyFormatting();
+            }
+        }
+
+        void RichEditBoxTOMTests::AutomaticForegroundFollowsChanges()
+        {
+            TestCleanupWrapper cleanup;
+            xaml_controls::StackPanel^ rootPanel = nullptr;
+            xaml_controls::RichEditBox^ rebx = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = ref new xaml_controls::StackPanel();
+                rootPanel->RequestedTheme = xaml::ElementTheme::Light;
+                rebx = ref new xaml_controls::RichEditBox();
+                rebx->Width = 300;
+                rebx->Height = 80;
+                rebx->FontSize = 36;
+                rebx->BorderThickness = xaml::Thickness{ 0, 0, 0, 0 };
+                rebx->Background = ref new Microsoft::UI::Xaml::Media::SolidColorBrush(Microsoft::UI::Colors::Transparent);
+                rebx->IsSpellCheckEnabled = false;
+                rebx->PreventKeyboardDisplayOnProgrammaticFocus = true;
+                rebx->Foreground = ref new Microsoft::UI::Xaml::Media::SolidColorBrush(Microsoft::UI::Colors::Red);
+                rebx->Document->SetText(TextSetOptions::None, L"MMMM");
+                rootPanel->Children->Append(rebx);
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto verifyRenderedColor = [&](::Windows::UI::Color expected)
+            {
+                Graphics::RenderCaptureResult capture;
+                VERIFY_IS_TRUE(Graphics::TryCaptureElement(rebx, &capture));
+                VERIFY_SUCCEEDED(capture.hr);
+                unsigned int matchingPixels = 0;
+                for (size_t i = 0; i + 3 < capture.bgra.size(); i += 4)
+                {
+                    const int alpha = capture.bgra[i + 3];
+                    if (alpha >= 80 &&
+                        abs(capture.bgra[i] * 255 / alpha - expected.B) <= 12 &&
+                        abs(capture.bgra[i + 1] * 255 / alpha - expected.G) <= 12 &&
+                        abs(capture.bgra[i + 2] * 255 / alpha - expected.R) <= 12)
+                    {
+                        ++matchingPixels;
+                    }
+                }
+                LOG_OUTPUT(L"Matching foreground pixels: %u", matchingPixels);
+                VERIFY_IS_TRUE(matchingPixels > 20);
+            };
+
+            verifyRenderedColor(Microsoft::UI::Colors::Red);
+            RunOnUIThread([&]()
+            {
+                rebx->Foreground = ref new Microsoft::UI::Xaml::Media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(Microsoft::UI::Colors::Blue);
+
+            for (auto theme : { xaml::ElementTheme::Dark, xaml::ElementTheme::Light })
+            {
+                ::Windows::UI::Color expected{};
+                RunOnUIThread([&]()
+                {
+                    rebx->ClearValue(xaml_controls::Control::ForegroundProperty);
+                    rootPanel->RequestedTheme = theme;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    expected = safe_cast<Microsoft::UI::Xaml::Media::SolidColorBrush^>(rebx->Foreground)->Color;
+                });
+                verifyRenderedColor(expected);
+            }
+
+            RunOnUIThread([&]()
+            {
+                auto format = rebx->Document->GetDefaultCharacterFormat();
+                format->ForegroundColor = Microsoft::UI::Colors::Green;
+                rebx->Document->SetDefaultCharacterFormat(format);
+                rebx->Document->SetText(TextSetOptions::None, L"MMMM");
+                rebx->Foreground = ref new Microsoft::UI::Xaml::Media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(Microsoft::UI::Colors::Green);
+            RunOnUIThread([&]()
+            {
+                auto color = rebx->Document->GetDefaultCharacterFormat()->ForegroundColor;
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Green.R, color.R);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Green.G, color.G);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Green.B, color.B);
+            });
         }
 
         void RichEditBoxTOMTests::RangeFormatSizeAndSpacing()

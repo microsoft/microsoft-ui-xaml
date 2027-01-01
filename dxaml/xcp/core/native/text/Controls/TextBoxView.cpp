@@ -620,6 +620,18 @@ _Check_return_ HRESULT CTextBoxView::UpdateDefaultCharFormat(
             }
         }
         m_charFormat.TextColor = color;
+
+        if (m_pTextControl->GetTypeIndex() == KnownTypeIndex::RichEditBox)
+        {
+            // Automatic runs resolve the XAML foreground through TxGetSysColor.
+            // Updating the story's color would also replace explicitly authored colors.
+            m_charFormat.Effects |= CFE_AUTOCOLOR;
+            if (m_pTextControl->GetTextServices() != nullptr)
+            {
+                m_charFormat.Mask &= ~CFM_COLOR;
+                m_pTextControl->InvalidateViewAndForceRedraw();
+            }
+        }
     }
 
     //
@@ -666,7 +678,7 @@ _Check_return_ HRESULT CTextBoxView::UpdateDefaultCharFormat(
     //
     // Notify RichEdit.
     //
-    if (m_pTextControl->GetTextServices() != NULL)
+    if (m_pTextControl->GetTextServices() != NULL && m_charFormat.Mask != 0)
     {
         IFC_RETURN(m_pTextControl->GetTextServices()->OnTxPropertyBitsChange(TXTBIT_CHARFORMATCHANGE, TXTBIT_CHARFORMATCHANGE));
     }
