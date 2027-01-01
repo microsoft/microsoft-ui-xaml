@@ -376,8 +376,10 @@ unsealed runtimeclass LinedFlowLayoutItemCollectionTransitionProvider : Microsof
 [MUX_PUBLIC]
 [webhosthidden]
 [contentproperty("ScrollViewer")]
-runtimeclass ItemsRepeaterScrollHost : Microsoft.UI.Xaml.FrameworkElement
+[MUX_HAS_CUSTOM_FACTORY]
+unsealed runtimeclass ItemsRepeaterScrollHost : Microsoft.UI.Xaml.FrameworkElement
 {
+    [MUX_PUBLIC_V12]
     ItemsRepeaterScrollHost();
 
     Microsoft.UI.Xaml.Controls.ScrollViewer ScrollViewer { get; set; };

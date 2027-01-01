@@ -2935,7 +2935,7 @@ Entry c_typeEntries[] =
                 /* Arg 2 - BaseTypeName */ 
                 (PCWSTR)L"Microsoft.UI.Xaml.FrameworkElement",
                 /* Arg 3 - Activator func */ 
-                (std::function<winrt::IInspectable()>)[](){ return ActivateInstance(L"Microsoft.UI.Xaml.Controls.ItemsRepeaterScrollHost"); },
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::IItemsRepeaterScrollHostFactory>(L"Microsoft.UI.Xaml.Controls.ItemsRepeaterScrollHost"); },
                 /* Arg 4 - Populate properties func */ 
                 (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
                 {
