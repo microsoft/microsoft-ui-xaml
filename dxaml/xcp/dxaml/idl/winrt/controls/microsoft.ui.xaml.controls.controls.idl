@@ -2821,12 +2821,17 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass TickBar
+    unsealed runtimeclass TickBar
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        TickBar();
         Microsoft.UI.Xaml.Media.Brush Fill;
         static Microsoft.UI.Xaml.DependencyProperty FillProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ITickBarFactory2")]
+        {
+            [method_name("CreateInstance")] TickBar();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
