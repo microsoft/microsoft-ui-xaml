@@ -65,7 +65,17 @@ TimePickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
     wrl::ComPtr<xaml_controls::IControl> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
+    wrl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatterFactory> spFormatterFactory;
+    wrl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
+
     IFC(TimePickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
+
+    // Match the flyout's default clock until an owner supplies an explicit clock.
+    IFC(wf::GetActivationFactory(
+        wrl_wrappers::HStringReference(RuntimeClass_Windows_Globalization_DateTimeFormatting_DateTimeFormatter).Get(),
+        &spFormatterFactory));
+    IFC(spFormatterFactory->CreateDateTimeFormatter(wrl_wrappers::HStringReference(_strHourFormat).Get(), &spFormatter));
+    IFC(spFormatter->get_Clock(_clockIdentifier.GetAddressOf()));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Control).Get(),
