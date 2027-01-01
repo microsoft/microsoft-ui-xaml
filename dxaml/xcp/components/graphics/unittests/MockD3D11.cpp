@@ -53,6 +53,30 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         Microsoft::WRL::ComPtr<ID3D11Device> m_device;
     };
 
+    // MockD3D11Query
+    class MockD3D11Query : public MockDXGIDeviceChildBase<ID3D11Query>
+    {
+    public:
+        MockD3D11Query(ID3D11Device* device, const D3D11_QUERY_DESC& desc) : MockDXGIDeviceChildBase<ID3D11Query>(device), m_desc(desc)
+        {
+        }
+
+        // ID3D11Asynchronous
+        virtual UINT STDMETHODCALLTYPE GetDataSize(void)
+        {
+            return sizeof(BOOL);
+        }
+
+        // ID3D11Query
+        virtual void STDMETHODCALLTYPE GetDesc(_Out_ D3D11_QUERY_DESC* pDesc)
+        {
+            *pDesc = m_desc;
+        }
+
+    private:
+        D3D11_QUERY_DESC m_desc;
+    };
+
     // MockD3D11DeviceContext
     class MockD3D11DeviceContext : public MockDXGIDeviceChildBase<IMockD3D11DeviceContext>
     {
@@ -69,6 +93,12 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         {
             if (iid == __uuidof(ID3D11DeviceContext)) return static_cast<ID3D11DeviceContext*>(this);
             return __super::CastTo(iid);
+        }
+
+        // IMockD3D11DeviceContext
+        virtual UINT GetFlushCount()
+        {
+            return m_flushCount;
         }
 
         //
@@ -243,8 +273,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
         virtual void STDMETHODCALLTYPE End(_In_ ID3D11Asynchronous *pAsync)
         {
-            UNREFERENCED_PARAMETER(pAsync);
-            VERIFY_FAIL();
+            D3D11_QUERY_DESC desc = {};
+            static_cast<ID3D11Query*>(pAsync)->GetDesc(&desc);
+            VERIFY_ARE_EQUAL(D3D11_QUERY_EVENT, desc.Query);
+            m_eventPending = true;
         }
 
         virtual HRESULT STDMETHODCALLTYPE GetData(_In_ ID3D11Asynchronous *pAsync, _Out_writes_bytes_opt_(DataSize) void *pData, _In_ UINT DataSize, _In_ UINT GetDataFlags)
@@ -892,7 +924,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
         virtual void STDMETHODCALLTYPE Flush(void)
         {
-            VERIFY_FAIL();
+            // Drivers can keep freed resources unless an event query ends before the flush.
+            VERIFY_IS_TRUE(m_eventPending);
+            m_eventPending = false;
+            ++m_flushCount;
         }
 
         virtual D3D11_DEVICE_CONTEXT_TYPE STDMETHODCALLTYPE GetType(void)
@@ -913,7 +948,17 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             UNREFERENCED_PARAMETER(ppCommandList);
             return E_NOTIMPL;
         }
+
+    private:
+        UINT m_flushCount = 0;
+        bool m_eventPending = false;
     };
+
+    HRESULT CreateMockD3D11Query(_In_ ID3D11Device* device, _In_ const D3D11_QUERY_DESC* desc, _Out_ ID3D11Query** query)
+    {
+        *query = new MockD3D11Query(device, *desc);
+        return S_OK;
+    }
 
     HRESULT CreateMockD3D11DeviceContext(_In_ ID3D11Device * device, _Out_ IMockD3D11DeviceContext ** context)
     {

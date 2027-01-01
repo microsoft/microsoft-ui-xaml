@@ -7,6 +7,8 @@
 #include <vector>
 #include <wil\resource.h>
 
+class CD3D11Device;
+class CD3D11SharedDeviceGuard;
 class HWTexture;
 class HWTextRealization;
 class SharedWicBitmap;
@@ -387,7 +389,10 @@ private:
     _Check_return_ HRESULT HWRenderGlyphTextures(_In_ IContentRenderer* pContentRenderer);
 
     _Check_return_ HRESULT GetGlyphRunTransformAndBounds(
+        _In_ CD3D11Device *pDeviceNoRef,
+        _In_ const CD3D11SharedDeviceGuard *pGuard,
         _In_ ID2D1DeviceContext *pSharedD2DDeviceContextNoRef,
+        _In_ ID2D1SolidColorBrush *pSharedD2DSolidColorBrushNoRef,
         _In_ const GlyphRunData *pGlyphRunDataNoRef,
         _In_ const CMILMatrix *pRealizationTransform,
         bool snapToPixel,

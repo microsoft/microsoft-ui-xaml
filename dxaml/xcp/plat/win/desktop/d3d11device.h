@@ -89,6 +89,7 @@ public:
     CD2DFactory* GetD2DFactory() const;
 
     ID2D1SolidColorBrush* GetD2DSolidColorBrush(_In_ const CD3D11SharedDeviceGuard* guard) const;
+    _Check_return_ HRESULT ReleaseColorGlyphResources(_In_ const CD3D11SharedDeviceGuard* guard);
 
     _Check_return_  HRESULT InitializeVideoDevice( );
 

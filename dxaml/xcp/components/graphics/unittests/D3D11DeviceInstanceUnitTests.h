@@ -24,6 +24,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         TEST_METHOD(EnsureResources)
         TEST_METHOD(InitializeVideoDevice)
         TEST_METHOD(EnsureD2DResources)
+        TEST_METHOD(FlushesColorGlyphResourcesInBatches)
 
     private:
         void CheckForStaleDeviceSubTest(_In_ CreateDXGIFactoryDetour & DXGIMock,

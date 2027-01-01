@@ -456,6 +456,33 @@ _Ret_maybenull_ ID2D1SolidColorBrush* CD3D11DeviceInstance::GetD2DSolidColorBrus
     return nullptr;
 }
 
+_Check_return_ HRESULT CD3D11DeviceInstance::ReleaseColorGlyphResources(_In_ const CD3D11SharedDeviceGuard* guard)
+{
+    // D2D makes a temporary texture for every gradient in a COLR v1 glyph. Drivers can keep the memory of released
+    // textures until the GPU passes a fence, which can add up to over 10 MB for each emoji. Flushing after every glyph
+    // frees the most, but also costs time for glyphs that D2D has already cached.
+    constexpr uint32_t c_colorGlyphsPerFlush = 4;
+
+    EnsureLockTaken(guard);
+
+    if (++m_colorGlyphsSinceFlush >= c_colorGlyphsPerFlush)
+    {
+        m_colorGlyphsSinceFlush = 0;
+
+        // A flush alone isn't enough: without the event query, the driver may not free anything.
+        // There's no need to wait for the query.
+        const D3D11_QUERY_DESC queryDesc = { D3D11_QUERY_EVENT, 0 };
+        Microsoft::WRL::ComPtr<ID3D11Query> eventQuery;
+        IFC_RETURN(m_pDevice->CreateQuery(&queryDesc, &eventQuery));
+
+        auto lockedContext = GetLockedDeviceContext(guard);
+        lockedContext->End(eventQuery.Get());
+        lockedContext->Flush();
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 CD3D11DeviceInstance::CreateGraphicsDeviceFromAdapter(_In_ IDXGIAdapter1* adapter, bool isWarpAdapter, bool isVideo, bool isDebugDevice)
 {
