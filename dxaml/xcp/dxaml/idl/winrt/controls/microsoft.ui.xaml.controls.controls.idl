@@ -1684,10 +1684,9 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [contentproperty("Inlines")]
-    runtimeclass TextBlock
+    unsealed runtimeclass TextBlock
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        TextBlock();
         Double FontSize;
         Microsoft.UI.Xaml.Media.FontFamily FontFamily;
         Windows.UI.Text.FontWeight FontWeight;
@@ -1756,6 +1755,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty IsTextTrimmedProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty HorizontalTextAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectionFlyoutProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ITextBlockFactory2")]
+        {
+            [method_name("CreateInstance")] TextBlock();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
