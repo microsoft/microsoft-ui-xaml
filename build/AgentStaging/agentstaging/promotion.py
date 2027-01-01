@@ -91,23 +91,128 @@ def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, 
     return True, f"daily promotion from {lkg.tag}"
 
 
+def revert_targets(title):
+    """PR numbers a revert's title explicitly reverts, never every `#N` it mentions:
+    `Revert #A, #B (staging-break)` (the pipeline's revert PRs) -> {A, B};
+    `Revert "Original title (#N)"` (GitHub's revert button) -> {N}, the original title's own trailing PR number.
+    The revert PR's own `(#M)` that a squash merge appends is never a target."""
+    title = title or ""
+    quoted = re.match(r'^Revert "(.*)"', title)
+    if quoted:
+        own = re.search(r"\(#(\d+)\)\s*$", quoted.group(1))
+        return {int(own.group(1))} if own else set()
+    listed = re.match(r"^Revert\s+((?:#\d+\s*,\s*)*#\d+)\b", title)
+    return {int(n) for n in re.findall(r"#(\d+)", listed.group(1))} if listed else set()
+
+
+def _sha_match(a, b):
+    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
+def _reverts(revert, commit):
+    """Whether `revert` reverts `commit`: by sha (`This reverts commit <sha>`) or by an explicit title target."""
+    if any(_sha_match(commit.sha, s) for s in revert.reverts or ()):
+        return True
+    return bool(commit.pr) and commit.pr in revert_targets(revert.title)
+
+
 def ejected_in_window(commits, ejected):
     """Ejected PRs (`/eject`) still in a promotion window: present and not reverted by a later window commit
-    (a revert names the PR in its title, e.g. `Revert #N (staging-break)` or `Revert "Title (#N)"`)."""
+    (see `revert_targets` for how a revert names what it reverts)."""
     ejected = set(ejected or ())
-    present = []
     commits = [_as(StagingCommit, c) for c in commits]
-    for i, c in enumerate(commits):
-        if c.pr in ejected and c.kind != "revert" and not any(
-                r.kind == "revert" and re.search(rf"#{c.pr}\b", r.title) for r in commits[i + 1:]):
-            present.append(c.pr)
-    return sorted(set(present))
+    pairs = _reverted_pairs(commits)
+    return sorted({c.pr for i, c in enumerate(commits) if c.pr in ejected and c.kind != "revert" and i not in pairs})
 
 
-def build_manifest(lkg, commits, main_reverts, now=None):
+def _reverted_pairs(commits):
+    """{index of a window commit reverted later in the window: index of its revert}. A revert names what it reverts
+    by sha in its message or explicitly in its title (`revert_targets`); a PR merely mentioned is not reverted.
+    Reverts are applied newest first, so a revert that is itself reverted later in the window no longer cancels its
+    target: #10, then #12 reverting #10, then #15 reverting #12 leaves #10's change in (#12 and #15 cancel out)."""
+    pairs = {}
+    for j in range(len(commits) - 1, -1, -1):
+        r = commits[j]
+        if r.kind != "revert" or j in pairs:
+            continue
+        for i, c in enumerate(commits[:j]):
+            if c.pr != r.pr and i not in pairs and _reverts(r, c):
+                pairs[i] = j
+    return pairs
+
+
+def reverted_in_window(commits):
+    """PRs whose commit is reverted by a later commit of the same window."""
+    commits = [_as(StagingCommit, c) for c in commits]
+    return sorted({commits[i].pr for i in _reverted_pairs(commits)})
+
+
+def promoted_commits(commits, ejected=()):
+    """The window commits a promotion carries: no sync merges (main's own changes), no ejected PR and no PR reverted
+    later in the window. A revert is dropped too when every PR it names was reverted in this window (net no change);
+    a revert of something already on main is promoted."""
+    commits = [_as(StagingCommit, c) for c in commits]
+    ejected = set(ejected or ())
+    pairs = _reverted_pairs(commits)
+    dropped = set(pairs)
+    for j in set(pairs.values()):
+        # Net zero only when everything the revert targets was reverted inside this window.
+        paired = [commits[i] for i, k in pairs.items() if k == j]
+        outside_shas = [s for s in commits[j].reverts or () if not any(_sha_match(c.sha, s) for c in paired)]
+        if not outside_shas and revert_targets(commits[j].title) <= {c.pr for c in paired}:
+            dropped.add(j)
+    return [c for i, c in enumerate(commits)
+            if c.kind != "sync" and i not in dropped and not (c.pr and c.pr in ejected)]
+
+
+MAX_TITLE_LENGTH = 120
+OTHER_AREA = "Other"
+
+
+def _plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def promotion_title(cut_at, prs, area_names=None):
+    """`[Agent batch] <date>: <areas by PR count> - <N PRs>`, or the PR's own title for a single-PR batch."""
+    prefix = f"[Agent batch] {cut_at.strftime('%Y-%m-%d')}"
+    changes = [p for p in prs if p.get("kind") != "revert"]
+    reverts = len(prs) - len(changes)
+    count = _plural(len(changes), "PR") + (f", {_plural(reverts, 'revert')}" if reverts else "")
+    if len(changes) == 1 and not reverts:
+        title = f"{prefix}: {changes[0]['title']}"
+        return title if len(title) <= MAX_TITLE_LENGTH else title[:MAX_TITLE_LENGTH - 1].rstrip() + "…"
+    if not changes:
+        return f"{prefix}: {count}"
+    names = area_names or {}
+    counts = {}
+    for p in changes:
+        for area in p.get("areas") or [OTHER_AREA]:
+            name = names.get(area, area)
+            counts[name] = counts.get(name, 0) + 1
+    ordered = sorted(counts, key=lambda n: (n == OTHER_AREA, -counts[n], n))
+    if ordered == [OTHER_AREA]:
+        return f"{prefix}: {count}"
+    title = ""
+    for shown in range(1, len(ordered) + 1):
+        rest = len(ordered) - shown
+        more = f" +{rest} more {'area' if rest == 1 else 'areas'}" if rest else ""
+        text = f"{prefix}: {', '.join(f'{n} ({counts[n]})' for n in ordered[:shown])}{more} - {count}"
+        if title and len(text) > MAX_TITLE_LENGTH:
+            break
+        title = text
+    return title
+
+
+def build_manifest(lkg, commits, main_reverts, now=None, area_owners=None, authors=None):
+    """`authors` maps a PR number to the GitHub logins that wrote it (PR author and `PR-Owner:`); `area_owners`
+    (.github/area-owners.yml) gives each PR's areas from its files."""
+    from . import area_tests
+
     lkg = _as(LkgRecord, lkg)
     cut_at = now or (_dt(lkg.createdAt) if lkg.createdAt else datetime.now(timezone.utc))
     cut_at = cut_at.astimezone(timezone.utc)
+    authors = authors or {}
 
     raw = list(commits)
     prs = []
@@ -117,11 +222,17 @@ def build_manifest(lkg, commits, main_reverts, now=None):
         by_sha[c.sha] = c.pr
         if c.kind == "sync":
             continue
-        entry = {"pr": c.pr, "title": c.title, "owner": c.owner or c.author, "agent": c.agent,
-                 "model": c.model, "tests": list(c.tests), "kind": c.kind}
+        logins = list(authors.get(c.pr) or [])
+        entry = {"pr": c.pr, "title": c.title, "owner": c.owner or (logins[0] if logins else c.author),
+                 "agent": c.agent, "model": c.model, "tests": list(c.tests), "kind": c.kind, "authors": logins}
         if isinstance(item, dict) and item.get("areas"):
             entry["areas"] = list(item["areas"])
+        elif area_owners and c.files:
+            entry["areas"] = area_tests.areas_for_files(c.files, area_owners)
         prs.append(entry)
+    area_names = {a["id"]: a.get("name") or a["id"] for a in (area_owners or {}).get("areas") or []
+                  if any(a["id"] in p.get("areas", []) for p in prs)}
+    batch_authors = sorted({login for p in prs for login in p["authors"]}, key=str.lower)
 
     reverted = set()
     for r in main_reverts or []:
@@ -139,7 +250,9 @@ def build_manifest(lkg, commits, main_reverts, now=None):
         "createdAt": utc_iso(cut_at),
         "prs": prs,
         "revertedOnMain": sorted(reverted),
-        "title": f"[Agent batch] {cut_at.strftime('%Y-%m-%d')} ({len(prs)} PRs)",
+        "areaNames": area_names,
+        "authors": batch_authors,
+        "title": promotion_title(cut_at, prs, area_names),
     }
 
 
@@ -167,13 +280,26 @@ def render_pr_body(manifest):
         "| PR | Title | Owner | Agent | Model | Areas | Tests |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
+    names = manifest.get("areaNames") or {}
     for p in manifest["prs"]:
+        areas = ", ".join(names.get(a, a) for a in p.get("areas", []))
         lines.append(
             f"| #{p['pr']} | {_cell(p['title'])} | {_cell(p['owner'])} | {_cell(p['agent'])} | {_cell(p['model'])} "
-            f"| {_cell(', '.join(p.get('areas', [])))} | {_cell(', '.join(p.get('tests', [])))} |"
+            f"| {_cell(areas)} | {_cell(', '.join(p.get('tests', [])))} |"
         )
+    if manifest.get("authors"):
+        lines += ["", "Authors of the included PRs are requested as reviewers to confirm their changes; their approvals "
+                      "do not count toward the 2 required approvals."]
     if manifest.get("revertedOnMain"):
         lines += ["", "Reverted on main and not re-landed: " + ", ".join(f"#{p}" for p in manifest["revertedOnMain"])]
+    if manifest.get("conflictsWithMain"):
+        lines += ["", "### Conflicts with main", "",
+                  f"Merging `{MAIN_BRANCH}` into this LKG conflicts, so this PR is a draft whose branch is the LKG "
+                  "itself and the Promotion Monitor will not merge it. Conflicting files:", ""]
+        lines += [f"- `{f}`" for f in manifest["conflictsWithMain"]]
+        lines += ["", f"A pipeline owner merges `{MAIN_BRANCH}` into this branch, resolves the conflicts and pushes "
+                      "(never force-push), then comments `/promotion amend <reason>` here and marks the PR ready for "
+                      "review. The amendment needs new approvals and a new validated run."]
     return "\n".join(lines) + "\n"
 
 
@@ -199,11 +325,13 @@ def with_amendments(body, amendments):
     return f"{base}\n\n{AMENDMENTS_MARKER}\n{render_amendments(amendments)}\n"
 
 
-def amend(record, pr, comparison, actor, reason, now):
+def amend(record, pr, comparison, actor, reason, now, since=None):
     """`/promotion amend`: accept the promotion PR's current head when it builds on the cut LKG.
 
-    `pr` is the GitHub pull request and `comparison` GitHub's compare of the LKG sha with that head. Returns the
-    updated promotion record and the new amendment; raises ValueError with the reason the head is refused.
+    `pr` is the GitHub pull request and `comparison` GitHub's compare of the LKG sha with that head. `since`, GitHub's
+    compare of the accepted head with the new one, lists the amendment's commits when the accepted head is not the
+    LKG (the cut or a refresh merged main into the branch, whose commits are not amendments). Returns the updated
+    promotion record and the new amendment; raises ValueError with the reason the head is refused.
     """
     number = record.get("pr")
     head = pr.get("head") or {}
@@ -224,7 +352,7 @@ def amend(record, pr, comparison, actor, reason, now):
                          "amendments must be new commits on top of the cut")
     accepted = {c.get("sha") for a in record.get("amendments") or [] for c in a.get("commits") or []}
     commits = []
-    for c in comparison.get("commits") or []:
+    for c in (since if since is not None else comparison).get("commits") or []:
         if c.get("sha") in accepted:
             continue
         detail = c.get("commit") or {}
@@ -233,14 +361,31 @@ def amend(record, pr, comparison, actor, reason, now):
     at = utc_iso(now)
     amendment = {"at": at, "actor": actor, "reason": reason, "fromSha": previous, "toSha": head_sha,
                  "commits": commits}
+    return _with_amendment(record, amendment), amendment
+
+
+def _with_amendment(record, amendment):
     rec = {k: v for k, v in record.items() if k not in ("stopReason", "reminded", "escalated", "validationRequestedFor",
                                                        "validationRequests", "validationRequestedAt",
-                                                       "validationEscalatedFor")}
+                                                       "validationEscalatedFor", "refreshStopped")}
     # A head-mismatch stop is what an amendment resolves, so monitoring resumes on the accepted head; the review and
-    # validation-request clocks restart with it.
-    rec.update(expectedHeadSha=head_sha, amendedAt=at, amendments=list(record.get("amendments") or []) + [amendment],
-               state="open")
-    return rec, amendment
+    # validation-request clocks restart with it, and so does the monitor's refresh with main (a stopped refresh waits
+    # for an owner's resolution).
+    rec.update(expectedHeadSha=amendment["toSha"], amendedAt=amendment["at"],
+               amendments=list(record.get("amendments") or []) + [amendment], state="open")
+    return rec
+
+
+REFRESH_ACTOR = "promotion-monitor"
+REFRESH_REASON = "refresh with main"
+
+
+def refresh(record, from_sha, to_sha, title, now):
+    """The monitor's automatic amendment after it merged main into the promotion branch: like `/promotion amend`,
+    approvals and runs from before it no longer count."""
+    amendment = {"at": utc_iso(now), "actor": REFRESH_ACTOR, "reason": REFRESH_REASON, "fromSha": from_sha,
+                 "toSha": to_sha, "commits": [{"sha": to_sha, "title": title, "author": REFRESH_ACTOR}]}
+    return _with_amendment(record, amendment), amendment
 
 
 def _test_names(job):

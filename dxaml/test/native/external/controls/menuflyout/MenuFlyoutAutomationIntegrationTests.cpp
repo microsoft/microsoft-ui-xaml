@@ -12,6 +12,8 @@
 #include <AutomationClient\AutomationEventHandler.h>
 #include "TestCleanupWrapper.h"
 #include <FlyoutHelper.h>
+#include <FocusTestHelper.h>
+#include <PopupsAndMenusTestHelpers.h>
 #include <TreeHelper.h>
 #include <UIAutomationHelper.h>
 #include <ControlHelper.h>
@@ -276,6 +278,186 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
+    namespace
+    {
+        // A UIA property changed handler that keeps apart which ExpandCollapseState the client was told. It listens to
+        // HelpText too, which only MenuItemClient::WaitForOneMoreEvent uses.
+        class ExpandCollapseStateHandler : public AutomationClient::AutomationPropertyChangedHandler<2>
+        {
+        public:
+            ExpandCollapseStateHandler(std::shared_ptr<AutomationClient::AutomationClientManager> clientManager)
+                : AutomationPropertyChangedHandler(clientManager, nullptr, TreeScope_Element, { UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_HelpTextPropertyId })
+            {
+            }
+
+            HRESULT STDMETHODCALLTYPE HandlePropertyChangedEvent(
+                __RPC__in_opt IUIAutomationElement* /*sender*/,
+                PROPERTYID propertyId,
+                VARIANT newValue) override
+            {
+                if (propertyId == UIA_HelpTextPropertyId)
+                {
+                    toldHelpText->Set();
+                }
+                else if (newValue.vt == VT_I4)
+                {
+                    (newValue.lVal == ExpandCollapseState_Expanded ? toldExpanded : toldCollapsed)->Set();
+                }
+                return S_OK;
+            }
+
+            std::shared_ptr<Event> toldExpanded = std::make_shared<Event>();
+            std::shared_ptr<Event> toldCollapsed = std::make_shared<Event>();
+            std::shared_ptr<Event> toldHelpText = std::make_shared<Event>();
+        };
+
+        // A UIA client that listens to one item of an open menu for as long as it exists.
+        class MenuItemClient
+        {
+        public:
+            MenuItemClient(xaml_controls::MenuFlyout^ openMenu, xaml::UIElement^ placementTarget, const WCHAR* itemName)
+            {
+                if (PopupHelper::AreWindowedPopupsEnabled())
+                {
+                    // Temporary fix for UiaEndpoint synchronization
+                    AutomationClient::AutomationClientInitializer::TEMP_WaitForOpenWindowedPopup(placementTarget);
+                }
+
+                AutomationClient::UIAElementInfo uiaInfo{};
+                uiaInfo.m_Name = itemName;
+                HWND handle = FlyoutHelper::GetUIAHandleToUseForWindowedFlyout(openMenu);
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                {
+                    auto clientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfoPopup(handle, uiaInfo);
+                    m_handler.Attach(new ExpandCollapseStateHandler(clientManager));
+                    m_handler->AttachEventHandler();
+                });
+                VERIFY_IS_NOT_NULL(m_handler.Get());
+            }
+
+            ~MenuItemClient()
+            {
+                try
+                {
+                    UIAutomationHelper::RunOnCorrectThreadForUIA([this]() { m_handler->RemoveEventHandler(); });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: removing the property changed handler failed.");
+                }
+            }
+
+            // Runs the action and verifies that the client is told the new state of the item.
+            void VerifyTold(ExpandCollapseState newState, const wchar_t* trigger, const std::function<void()>& action)
+            {
+                const bool isExpanded = newState == ExpandCollapseState_Expanded;
+                auto told = isExpanded ? m_handler->toldExpanded : m_handler->toldCollapsed;
+                told->Reset();
+                action();
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(told->WaitForNoThrow(std::chrono::milliseconds(5000)),
+                    WEX::Common::String().Format(L"After %s, UI Automation clients should be told that the submenu is %s.", trigger, isExpanded ? L"Expanded" : L"Collapsed"));
+            }
+
+            // Gives earlier events time to arrive: raises one more event and waits until the client has got that one.
+            void WaitForOneMoreEvent(xaml_automation_peers::AutomationPeer^ peer)
+            {
+                RunOnUIThread([&]()
+                {
+                    peer->RaisePropertyChangedEvent(xaml_automation::AutomationElementIdentifiers::HelpTextProperty, L"Before", L"After");
+                });
+                VERIFY_IS_TRUE(m_handler->toldHelpText->WaitForNoThrow(std::chrono::milliseconds(5000)), L"The client should get the event that the test raises.");
+            }
+
+            bool WasToldExpanded()
+            {
+                return m_handler->toldExpanded->HasFired();
+            }
+
+            bool WasToldCollapsed()
+            {
+                return m_handler->toldCollapsed->HasFired();
+            }
+
+        private:
+            wrl::ComPtr<ExpandCollapseStateHandler> m_handler;
+        };
+
+        // Opens the submenu of the focused item with Right and closes it in every way that a key can.
+        void VerifyClientIsToldAboutSubMenu(MenuItemClient& client)
+        {
+            client.VerifyTold(ExpandCollapseState_Expanded, L"Right", []() { TestServices::KeyboardHelper->Right(); });
+            client.VerifyTold(ExpandCollapseState_Collapsed, L"Left", []() { TestServices::KeyboardHelper->Left(); });
+            client.VerifyTold(ExpandCollapseState_Expanded, L"Right", []() { TestServices::KeyboardHelper->Right(); });
+            client.VerifyTold(ExpandCollapseState_Collapsed, L"Escape", []() { TestServices::KeyboardHelper->Escape(); });
+            client.VerifyTold(ExpandCollapseState_Expanded, L"Right", []() { TestServices::KeyboardHelper->Right(); });
+            client.VerifyTold(ExpandCollapseState_Collapsed, L"Enter on an item in it, which closes the whole menu", []() { TestServices::KeyboardHelper->Enter(); });
+        }
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyClientsAreToldWhenSubMenuOpensAndCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Canvas^ rootPanel = SetupRootPanelForSubMenuTest();
+        xaml_controls::MenuFlyout^ menuFlyout = CreateMenuFlyoutFromXaml();
+        xaml_controls::Button^ button1 = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            button1 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button1"));
+            subItem = safe_cast<xaml_controls::MenuFlyoutSubItem^>(menuFlyout->Items->GetAt(5));
+        });
+        ShowMenuFlyout(menuFlyout, button1, DefaultHorizontalOffset, DefaultVerticalOffset);
+        auto hideOnExit = wil::scope_exit([menuFlyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menuFlyout); });
+        FocusTestHelper::EnsureFocus(subItem, xaml::FocusState::Keyboard);
+
+        MenuItemClient client(menuFlyout, button1, L"Menu sub item 4");
+        VerifyClientIsToldAboutSubMenu(client);
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyClientsAreNotToldWhenClosedSubMenuIsCollapsed()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Canvas^ rootPanel = SetupRootPanelForSubMenuTest();
+        xaml_controls::MenuFlyout^ menuFlyout = CreateMenuFlyoutFromXaml();
+        xaml_controls::Button^ button1 = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            button1 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button1"));
+            subItem = safe_cast<xaml_controls::MenuFlyoutSubItem^>(menuFlyout->Items->GetAt(5));
+        });
+        ShowMenuFlyout(menuFlyout, button1, DefaultHorizontalOffset, DefaultVerticalOffset);
+        auto hideOnExit = wil::scope_exit([menuFlyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menuFlyout); });
+
+        LOG_OUTPUT(L"Open the submenu and close it again before the client listens.");
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(subItem);
+            expandCollapse = safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+            expandCollapse->Expand();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { expandCollapse->Collapse(); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        MenuItemClient client(menuFlyout, button1, L"Menu sub item 4");
+        client.VerifyTold(ExpandCollapseState_Expanded, L"Expand", [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                expandCollapse->Collapse();
+                expandCollapse->Expand();
+            });
+        });
+        VERIFY_IS_FALSE(client.WasToldCollapsed(), L"Collapse on a closed submenu changes nothing, so UI Automation clients should not be told that it is Collapsed.");
+
+        RunOnUIThread([&]() { expandCollapse = nullptr; });
     }
 
     //  Loads simple markup with MenuFlyout and verifies AutomationProperties are correct for Split Menu Items.
@@ -1318,6 +1500,118 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyClientsAreToldWhenSubMenuOfSplitItemOpensAndCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Canvas^ rootPanel = SetupRootPanelForSubMenuTest();
+        xaml_controls::MenuFlyout^ menuFlyout = CreateMenuFlyoutWithSplitItem();
+        xaml_controls::Button^ button1 = nullptr;
+        xaml_controls::SplitMenuFlyoutItem^ splitItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            button1 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button1"));
+            splitItem = safe_cast<xaml_controls::SplitMenuFlyoutItem^>(menuFlyout->Items->GetAt(1));
+        });
+        ShowMenuFlyout(menuFlyout, button1, DefaultHorizontalOffset, DefaultVerticalOffset);
+        auto hideOnExit = wil::scope_exit([menuFlyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menuFlyout); });
+        FocusTestHelper::EnsureFocus(splitItem, xaml::FocusState::Keyboard);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Move focus from the primary button to the secondary one, which has the submenu.");
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+
+        MenuItemClient client(menuFlyout, button1, L"Split item");
+        VerifyClientIsToldAboutSubMenu(client);
+    }
+
+    namespace
+    {
+        // Lets the app close the submenu of an item from inside its opening. The client must be told Collapsed then,
+        // and not Expanded.
+        void VerifyClientIsNotToldExpandedWhenAppClosesOpeningSubMenu(xaml_controls::MenuFlyout^ menuFlyout, unsigned int itemIndex, const WCHAR* itemName)
+        {
+            xaml_controls::Canvas^ rootPanel = SetupRootPanelForSubMenuTest();
+            xaml_controls::Button^ button1 = nullptr;
+            RunOnUIThread([&]() { button1 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button1")); });
+            ShowMenuFlyout(menuFlyout, button1, -50, 50);
+            auto hideOnExit = wil::scope_exit([menuFlyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menuFlyout); });
+
+            LOG_OUTPUT(L"Open the submenu once, because its presenter is created then.");
+            xaml_automation_peers::AutomationPeer^ peer = nullptr;
+            xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+            RunOnUIThread([&]()
+            {
+                peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(menuFlyout->Items->GetAt(itemIndex));
+                expandCollapse = safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+                expandCollapse->Expand();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Close it. From now on the app closes it whenever focus moves into it, which happens while it opens.");
+            xaml_controls::MenuFlyoutPresenter^ presenter = nullptr;
+            long long callbackToken = 0;
+            RunOnUIThread([&]()
+            {
+                // The popup that opened last comes first.
+                presenter = safe_cast<xaml_controls::MenuFlyoutPresenter^>(xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot)->GetAt(0)->Child);
+                expandCollapse->Collapse();
+
+                // GotFocus would be too late for this. It is raised after the submenu has opened.
+                callbackToken = presenter->RegisterPropertyChangedCallback(xaml::UIElement::FocusStateProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([expandCollapse](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                    {
+                        if (safe_cast<xaml::UIElement^>(sender)->FocusState != xaml::FocusState::Unfocused)
+                        {
+                            expandCollapse->Collapse();
+                        }
+                    }));
+            });
+            auto unregisterOnExit = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        presenter->UnregisterPropertyChangedCallback(xaml::UIElement::FocusStateProperty, callbackToken);
+                        expandCollapse = nullptr;
+                        peer = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: unregistering the callback failed.");
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            MenuItemClient client(menuFlyout, button1, itemName);
+            client.VerifyTold(ExpandCollapseState_Collapsed, L"the app closed the submenu while it opened", [&]()
+            {
+                RunOnUIThread([&]()
+                {
+                    expandCollapse->Expand();
+                    VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapse->ExpandCollapseState, L"Precondition: the app closed the submenu while it opened.");
+                });
+            });
+            client.WaitForOneMoreEvent(peer);
+            VERIFY_IS_FALSE(client.WasToldExpanded(), L"The app closed the submenu while it opened, so UI Automation clients should not be told that it is Expanded.");
+        }
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyClientsAreNotToldExpandedWhenAppClosesOpeningSubMenu()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyClientIsNotToldExpandedWhenAppClosesOpeningSubMenu(CreateMenuFlyoutFromXaml(), 5 /* subItem1 */, L"Menu sub item 4");
+    }
+
+    void MenuFlyoutAutomationIntegrationTests::VerifyClientsAreNotToldExpandedWhenAppClosesOpeningSubMenuOfSplitItem()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyClientIsNotToldExpandedWhenAppClosesOpeningSubMenu(CreateMenuFlyoutWithSplitItem(), 1 /* splitItem */, L"Split item");
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::MenuFlyout

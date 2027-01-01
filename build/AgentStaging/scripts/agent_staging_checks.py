@@ -142,6 +142,10 @@ def validate_pipeline_owners(owners):
     interval = schedules.get("validationIntervalHours")
     if not isinstance(interval, int) or isinstance(interval, bool) or interval not in (1, 2, 3, 4, 6):
         errors.append("schedules.validationIntervalHours must be 1, 2, 3, 4 or 6")
+    # Checks main requires; the Promotion Monitor merges through a ruleset bypass, so it enforces them itself.
+    required_checks = _require_str_list(owners, "promotionRequiredChecks", errors, "")
+    if len(set(required_checks)) != len(required_checks):
+        errors.append("promotionRequiredChecks must be distinct")
 
     starts = []
     for index, entry in enumerate(owners.get("rotation", [])):

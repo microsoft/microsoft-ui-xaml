@@ -33,6 +33,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyClientsAreToldWhenSubMenuOpensAndCloses)
+            TEST_METHOD_PROPERTY(L"Description", L"When a submenu opens with Right and closes with Left, with Escape or together with the whole menu, UI Automation clients are told the new ExpandCollapseState of its MenuFlyoutSubItem.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldWhenClosedSubMenuIsCollapsed)
+            TEST_METHOD_PROPERTY(L"Description", L"Collapse on a MenuFlyoutSubItem whose submenu is closed doesn't tell UI Automation clients that it collapsed.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyFlyoutMenuSplitItemAutomation)
             TEST_METHOD_PROPERTY(L"Description", L"Verify Automation of MenuFlyout Split Item.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -94,6 +104,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifySplitMenuItemPeerRaisesExpandCollapseStateChanged)
             TEST_METHOD_PROPERTY(L"Description", L"Verify that a UIA client listening for ExpandCollapseState changes on a SplitMenuFlyoutItem is notified when its sub menu is expanded and collapsed.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreToldWhenSubMenuOfSplitItemOpensAndCloses)
+            TEST_METHOD_PROPERTY(L"Description", L"When the submenu of a SplitMenuFlyoutItem opens with Right and closes with Left, with Escape or together with the whole menu, UI Automation clients are told the new ExpandCollapseState of the item.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldExpandedWhenAppClosesOpeningSubMenu)
+            TEST_METHOD_PROPERTY(L"Description", L"When the app closes the submenu of a MenuFlyoutSubItem while it opens, UI Automation clients are not told that it is Expanded.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyClientsAreNotToldExpandedWhenAppClosesOpeningSubMenuOfSplitItem)
+            TEST_METHOD_PROPERTY(L"Description", L"When the app closes the submenu of a SplitMenuFlyoutItem while it opens, UI Automation clients are not told that it is Expanded.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 

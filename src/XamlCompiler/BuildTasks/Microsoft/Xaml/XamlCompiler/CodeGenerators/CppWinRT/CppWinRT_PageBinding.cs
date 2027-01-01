@@ -102,11 +102,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
             this.Write(")\r\n                        {\r\n");
               foreach (var ba in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy)) { 
-            this.Write("                            ");
+            this.Write("                            if (");
+            this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
+            this.Write(")\r\n                            {\r\n                                ");
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
             this.Write(" = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(ba)));
-            this.Write(";\r\n");
+            this.Write(";\r\n                            }\r\n");
               }
             this.Write("                            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
@@ -289,6 +291,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(" ");
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsNullable ? "{nullptr}" : "{}"));
             this.Write(";\r\n");
+              if (ba.HasDeferredValueProxy) { 
+            this.Write("        bool ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
+            this.Write(" { false };\r\n");
+              } 
           } 
       } 
   } 
@@ -814,7 +821,7 @@ this.Write(");\r\n                }\r\n");
          } 
      } 
      if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                    this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n  " +
+this.Write("                    this->UpdateUnloadableBindingSource(target, [this]()\r\n  " +
         "                  {\r\n");
 
          PushIndent(Indent.TwoTabs); 
@@ -1621,25 +1628,14 @@ this.Write(");\r\n");
          }
 this.Write("            }\r\n");
 
-     } else if (ba.NeedsTwoWayReentrancyGuard) { 
+     } else { 
          var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("            if (auto targetObj = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(")\r\n            {\r\n                ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
-
-this.Write("(targetObj, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(");\r\n            }\r\n");
-
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                ");
+         // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
+         // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
+         bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && ba.HasDeferredValueProxy; 
+         string setterValue = potentiallyBoxedValue; 
+         if (storesDeferredValue) { 
+this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
 
@@ -1647,37 +1643,49 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
 
-this.Write(";\r\n            }\r\n");
+this.Write(";\r\n            ");
 
-             }
-         } else { 
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = true;\r\n");
+
+             string storedValue = ba.ObjectDeferredAssignmentCodeName.CppWinRTName(); 
+             setterValue = ba.NeedsBox ? $"::winrt::box_value({storedValue})" : storedValue; 
+         } 
+         // The setters of types that are not nullable take a reference. Setting the property can start another update, which stores a newer value, so they get a copy of the stored one. 
+         if (element.CanBeInstantiatedLater && !ba.MemberType.IsNullable && !ba.NeedsTwoWayReentrancyGuard) { setterValue = $"{ba.MemberType.CppWinRTName()}({setterValue})"; } 
+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+         bool usesTargetVariable = ba.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; 
+         string targetDeclaration = $"auto targetObj = {element.ReferenceExpression.CppWinRTName()}"; 
+         var guards = new List<string>(); 
+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add(usesTargetVariable ? targetDeclaration : element.ObjectCodeName); } 
+         if (!includeDeferredSet && ba.HasDeferredValueProxy) { guards.Add(ba.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName()); } 
+         if (usesTargetVariable && guards.Count > 1) { guards[0] = targetDeclaration + "; targetObj"; } 
+         if (guards.Count > 0) {
+this.Write("            if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(string.Join(" && ", guards)));
+
+this.Write(")\r\n            {\r\n");
+
+             PushIndent();
+         }
+         if (ba.NeedsTwoWayReentrancyGuard) { 
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
 
 this.Write("(");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+this.Write(this.ToStringHelper.ToStringWithCulture(usesTargetVariable ? "targetObj" : element.ReferenceExpression.CppWinRTName()));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(");\r\n");
 
-         }
-     } else { 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("            if (");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
-
-this.Write(")\r\n            {\r\n");
-
-             PushIndent();
-         }
-         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
-         if (ba.MemberType.IsNullable) { 
+         } else if (ba.MemberType.IsNullable) { 
 this.Write("            Set_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
@@ -1692,7 +1700,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(", ");
 
@@ -1715,27 +1723,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(");\r\n");
 
          }
-         if (element.NeedsNullCheckBeforeSetValue) {
+         if (guards.Count > 0) {
              PopIndent();
 this.Write("            }\r\n");
 
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(";\r\n            }\r\n");
-
-             }
          }
      }
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); 
@@ -1916,16 +1912,24 @@ this.Write(@"        auto copiedBindings = std::move(PendingFunctionBindings);
          conditions.Add("!this->PendingFunctionBindings.empty()"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
-this.Write("            while (!this->UnloadableBindingSourcesToUpdate.empty())\r\n            " +
-        "{\r\n                this->UnloadableBindingSourcesToUpdate.front()();\r\n          " +
-        "      this->UnloadableBindingSourcesToUpdate.pop_front();\r\n            }\r\n");
+this.Write(@"            while (!this->UnloadableBindingSourcesToUpdate.empty())
+            {
+                auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
+                this->UnloadableBindingSourcesToUpdate.pop_front();
+                update();
+            }
+");
 
          conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write("            while (!UnloadedElementsToUpdate.empty())\r\n            {\r\n           " +
-        "     UpdateUnloadedElement(UnloadedElementsToUpdate.front());\r\n                U" +
-        "nloadedElementsToUpdate.pop_front();\r\n            }\r\n");
+this.Write(@"            while (!UnloadedElementsToUpdate.empty())
+            {
+                int connectionId = UnloadedElementsToUpdate.front();
+                UnloadedElementsToUpdate.pop_front();
+                UpdateUnloadedElement(connectionId);
+            }
+");
 
          conditions.Add("!this->UnloadedElementsToUpdate.empty()"); 
      } 
@@ -1940,6 +1944,53 @@ this.Write(");\r\n");
      } 
 this.Write("        }\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
+this.Write(@"
+        void UpdateUnloadableBindingSource(IInspectable const& target, std::function<void ()> update)
+        {
+            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            auto element = target.try_as<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement>();
+            if (!this->_isInitialized || !element)
+            {
+                return;
+            }
+            std::weak_ptr<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@"> weakThis = this->shared_from_this();
+            auto token = std::make_shared<::winrt::event_token>();
+            *token = element.Loaded([weakThis, token](IInspectable const& sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::RoutedEventArgs const&)
+            {
+                sender.as<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement>().Loaded(*token);
+                if (auto owner = weakThis.lock())
+                {
+                    if (owner->_isInitialized)
+                    {
+                        owner->CompleteUpdate(NOT_PHASED);
+                    }
+                }
+            });
+        }
+");
+
+     } 
  }
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {

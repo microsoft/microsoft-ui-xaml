@@ -70,7 +70,7 @@ public:
 
 #pragma endregion
 
-    winrt::Microsoft::UI::Xaml::IElementFactory ItemTemplateShim() { return m_itemTemplateWrapper; };
+    winrt::Microsoft::UI::Xaml::IElementFactory ItemTemplateShim() { return m_itemTemplateWrapper ? m_itemTemplateWrapper : m_customElementFactory.get(); };
     ViewManager& ViewManager() { return m_viewManager; }
     TransitionManager& TransitionManager() { return m_transitionManager; }
 
@@ -156,7 +156,10 @@ private:
 
     tracker_ref<winrt::ItemsSourceView> m_itemsSourceView{ this };
 
+    // Only one of these is set. An ItemTemplate that is a DataTemplate or a DataTemplateSelector is wrapped. Any other
+    // element factory is used as is. It must be tracked, because it can reference this repeater.
     winrt::Microsoft::UI::Xaml::IElementFactory m_itemTemplateWrapper{ nullptr };
+    tracker_ref<winrt::Microsoft::UI::Xaml::IElementFactory> m_customElementFactory{ this };
 
     tracker_ref<winrt::VirtualizingLayoutContext> m_layoutContext{ this };
     tracker_ref<winrt::IInspectable> m_layoutState{ this };

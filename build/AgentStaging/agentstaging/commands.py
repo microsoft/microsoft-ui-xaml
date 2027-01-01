@@ -152,16 +152,16 @@ def authorize(cmd: Command, actor: str, teams: dict, owners: dict):
     return False, f"{actor} is not an operator or pipeline owner ({roles.get('operator')})"
 
 
-def _mutation(cmd: Command):
+def _mutation(cmd: Command, now=None):
     def mutate(state: dict) -> dict:
         if cmd.name == "staging.resume":
             state.update(stalled=False, consecutiveFailures=0)
         elif cmd.name == "staging.pause":
             state["stalled"] = True
         elif cmd.name == "staging.freeze":
-            state["frozen"] = True
+            state.update(frozen=True, frozenBy="operator")
         elif cmd.name == "staging.unfreeze":
-            state["frozen"] = False
+            state.update(frozen=False, frozenBy="", operatorUnfrozenAt=utc_iso(now) if now else "")
         elif cmd.name == "staging.interval":
             state["validationIntervalHours"] = int(cmd.args[0])
         elif cmd.name == "staging.kill-switch":
@@ -188,7 +188,7 @@ def apply_command(cmd: Command, actor: str, store, now) -> AuditEntry:
     at = utc_iso(now)
     details = {"args": list(cmd.args)}
     if cmd.name in STATE_COMMANDS:
-        details["state"] = store.update(STATE_TABLE, STATE_KEY, _mutation(cmd), default=PipelineState().to_dict())
+        details["state"] = store.update(STATE_TABLE, STATE_KEY, _mutation(cmd, now), default=PipelineState().to_dict())
     elif cmd.name in OPERATOR_COMMANDS:
         request = {"at": at, "command": cmd.name, "args": list(cmd.args), "reason": cmd.reason,
                    "actor": actor, "status": "pending"}
