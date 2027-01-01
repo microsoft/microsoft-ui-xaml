@@ -1016,18 +1016,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::InputHelper->MoveMouse(dummyButton);
         dummyEnteredEvent->WaitForDefault();
 
-        LOG_OUTPUT(L"Enabled partial template keeps Indeterminate on pointer over instead of falling back to PointerOver.");
+        // Start from Checked so that only the Indeterminate fallback can produce the expected state.
+        LOG_OUTPUT(L"Enabled partial template prefers Indeterminate over PointerOver and Pressed.");
         auto indetEnteredEvent = std::make_shared<Event>();
+        auto indetPressedEvent = std::make_shared<Event>();
         auto indetEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
-        RunOnUIThread([&]() { indetEnteredRegistration.Attach(indeterminateOnlyButton, [indetEnteredEvent]() { indetEnteredEvent->Set(); }); });
+        auto indetPressedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerPressedEvent);
+        RunOnUIThread([&]()
+        {
+            indeterminateOnlyButton->IsChecked = true;
+            indetEnteredRegistration.Attach(indeterminateOnlyButton, [indetEnteredEvent]() { indetEnteredEvent->Set(); });
+        });
+        indetPressedRegistration.Attach(
+            indeterminateOnlyButton,
+            ref new xaml_input::PointerEventHandler([indetPressedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { indetPressedEvent->Set(); }));
         TestServices::InputHelper->MoveMouse(indeterminateOnlyButton);
         indetEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
+            verifyState(indeterminateOnlyStates, L"Checked");
+            indeterminateOnlyButton->IsChecked = nullptr;
             verifyState(indeterminateOnlyStates, L"Indeterminate");
         });
+
+        // The template has no CheckedPointerOver state, so Checked is only reached again with the pointer away.
+        dummyEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { indeterminateOnlyButton->IsChecked = true; });
+        indetEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(indeterminateOnlyButton);
+        indetEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool indetButtonDown = true;
+        auto releaseIndetMouseOnExit = wil::scope_exit([&]()
+        {
+            if (indetButtonDown)
+            {
+                try { TestServices::InputHelper->MouseButtonUp(indeterminateOnlyButton, 0, 0, MouseButton::Left); } catch (...) {}
+            }
+        });
+        TestServices::InputHelper->MouseButtonDown(indeterminateOnlyButton, 0, 0, MouseButton::Left);
+        indetPressedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(indeterminateOnlyStates, L"Checked");
+            indeterminateOnlyButton->IsChecked = nullptr;
+            verifyState(indeterminateOnlyStates, L"Indeterminate");
+        });
+
+        TestServices::InputHelper->MouseButtonUp(indeterminateOnlyButton, 0, 0, MouseButton::Left);
+        indetButtonDown = false;
+        TestServices::WindowHelper->WaitForIdle();
 
         dummyEnteredEvent->Reset();
         TestServices::InputHelper->MoveMouse(dummyButton);
