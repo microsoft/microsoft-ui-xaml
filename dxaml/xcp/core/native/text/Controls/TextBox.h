@@ -19,6 +19,7 @@ public:
     xstring_ptr m_strText;
     xstring_ptr m_strSelectedText;
     bool m_isDesktopPopupMenuEnabled;
+    bool m_isCaretVisible = true;
 
     _Check_return_ static HRESULT Create(
         _Outptr_ CDependencyObject **ppObject,
@@ -57,6 +58,7 @@ public:
     // TextBoxBase overrides.
     _Check_return_ HRESULT GetAlignment(_Out_ DirectUI::TextAlignment *pAlignment) final;
     bool IsReadOnly() const final;
+    bool IsCaretVisible() const final { return m_isCaretVisible; }
 
     _Check_return_ HRESULT OnDeleteButtonClick();
 

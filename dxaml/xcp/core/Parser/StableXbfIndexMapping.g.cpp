@@ -4514,6 +4514,7 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::TextBox_IsCaretVisible,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6048,6 +6049,7 @@ namespace Parser
         StableXbfPropertyIndex::TextBox_InputScope,
         StableXbfPropertyIndex::TextBox_InputValidationKind,
         StableXbfPropertyIndex::TextBox_InputValidationMode,
+        StableXbfPropertyIndex::TextBox_IsCaretVisible,
         StableXbfPropertyIndex::TextBox_IsColorFontEnabled,
         StableXbfPropertyIndex::TextBox_IsCoreDesktopPopupMenuEnabled,
         StableXbfPropertyIndex::TextBox_IsReadOnly,
