@@ -1166,4 +1166,123 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void DatePickerIntegrationTests::DisablingClosesOpenFlyoutAndReenablingAllowsSelection()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto datePicker = SetupDatePickerTest();
+        auto initialDate = CreateDate(1, 1, 2018);
+        auto targetDate = CreateDate(2, 2, 2019);
+        auto minYear = CreateDate(1, 1, 2018);
+
+        RunOnUIThread([&]()
+        {
+            datePicker->MinYear = minYear->GetDateTime();
+            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(initialDate->GetDateTime());
+        });
+
+        int dateChangedCount = 0;
+        int selectedDateChangedCount = 0;
+        auto dateChangedRegistration = CreateSafeEventRegistration(xaml_controls::DatePicker, DateChanged);
+        auto selectedDateChangedRegistration = CreateSafeEventRegistration(xaml_controls::DatePicker, SelectedDateChanged);
+        dateChangedRegistration.Attach(datePicker, ref new wf::EventHandler<xaml_controls::DatePickerValueChangedEventArgs^>(
+            [&](Platform::Object^, xaml_controls::DatePickerValueChangedEventArgs^)
+        {
+            dateChangedCount++;
+        }));
+        selectedDateChangedRegistration.Attach(datePicker, ref new wf::TypedEventHandler<xaml_controls::DatePicker^, xaml_controls::DatePickerSelectedValueChangedEventArgs^>(
+            [&](xaml_controls::DatePicker^, xaml_controls::DatePickerSelectedValueChangedEventArgs^)
+        {
+            selectedDateChangedCount++;
+        }));
+
+        DateTimePickerHelper::OpenDateTimePicker(datePicker);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Disabling the DatePicker while its flyout is open.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(datePicker->XamlRoot)->Size);
+            datePicker->IsEnabled = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(datePicker->XamlRoot)->Size);
+            VERIFY_ARE_EQUAL(initialDate->GetDateTime(), datePicker->Date);
+            VERIFY_IS_NOT_NULL(datePicker->SelectedDate);
+            VERIFY_ARE_EQUAL(initialDate->GetDateTime(), datePicker->SelectedDate->Value);
+            VERIFY_ARE_EQUAL(0, dateChangedCount);
+            VERIFY_ARE_EQUAL(0, selectedDateChangedCount);
+
+            datePicker->IsEnabled = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Selecting a new date after re-enabling the DatePicker.");
+        DateTimePickerHelper::OpenDateTimePicker(datePicker);
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::SelectDateInOpenDatePickerFlyout(targetDate, minYear->Year, LoopingSelectorHelper::SelectionMode::Keyboard);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifyDatesAreEqual(targetDate, datePicker->Date);
+            VERIFY_IS_NOT_NULL(datePicker->SelectedDate);
+            VerifyDatesAreEqual(targetDate, datePicker->SelectedDate->Value);
+            VERIFY_ARE_EQUAL(1, dateChangedCount);
+            VERIFY_ARE_EQUAL(1, selectedDateChangedCount);
+        });
+    }
+
+    void DatePickerIntegrationTests::AcceptingAsDatePickerIsDisabledDoesNotChangeDate()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto datePicker = SetupDatePickerTest();
+
+        int dateChangedCount = 0;
+        int selectedDateChangedCount = 0;
+        auto dateChangedRegistration = CreateSafeEventRegistration(xaml_controls::DatePicker, DateChanged);
+        auto selectedDateChangedRegistration = CreateSafeEventRegistration(xaml_controls::DatePicker, SelectedDateChanged);
+        dateChangedRegistration.Attach(datePicker, ref new wf::EventHandler<xaml_controls::DatePickerValueChangedEventArgs^>(
+            [&](Platform::Object^, xaml_controls::DatePickerValueChangedEventArgs^)
+        {
+            dateChangedCount++;
+        }));
+        selectedDateChangedRegistration.Attach(datePicker, ref new wf::TypedEventHandler<xaml_controls::DatePicker^, xaml_controls::DatePickerSelectedValueChangedEventArgs^>(
+            [&](xaml_controls::DatePicker^, xaml_controls::DatePickerSelectedValueChangedEventArgs^)
+        {
+            selectedDateChangedCount++;
+        }));
+
+        DateTimePickerHelper::OpenDateTimePicker(datePicker);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // SelectedDate is null, so accepting would set it. Accept before IsEnabledChanged is delivered.
+        RunOnUIThread([&]()
+        {
+            auto acceptButton = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByNameFromOpenPopups(L"AcceptButton", datePicker));
+            VERIFY_IS_NOT_NULL(acceptButton);
+
+            datePicker->IsEnabled = false;
+
+            auto acceptButtonAP = safe_cast<xaml_automation_peers::ButtonAutomationPeer^>(
+                xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(acceptButton));
+            acceptButtonAP->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(datePicker->XamlRoot)->Size);
+            VERIFY_IS_NULL(datePicker->SelectedDate);
+            VERIFY_ARE_EQUAL(0, datePicker->Date.UniversalTime);
+            VERIFY_ARE_EQUAL(0, dateChangedCount);
+            VERIFY_ARE_EQUAL(0, selectedDateChangedCount);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::DatePicker
