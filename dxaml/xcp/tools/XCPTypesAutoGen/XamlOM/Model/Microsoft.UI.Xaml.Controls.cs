@@ -2369,6 +2369,7 @@ namespace Microsoft.UI.Xaml.Controls
     [ClassFlags(ForceCoreFieldInitializer = true)]
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "22d330ef-bfdf-41d7-ae0b-72d42784adf3")]
     public class Slider
      : Microsoft.UI.Xaml.Controls.Primitives.RangeBase
@@ -2382,6 +2383,9 @@ namespace Microsoft.UI.Xaml.Controls
         public Microsoft.UI.Xaml.Controls.Primitives.SliderSnapsTo SnapsTo { get; set; }
 
         public Windows.Foundation.Double TickFrequency { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.Media.DoubleCollection Ticks { get; set; }
 
         public Microsoft.UI.Xaml.Controls.Primitives.TickPlacement TickPlacement { get; set; }
 

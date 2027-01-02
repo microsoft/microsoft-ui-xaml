@@ -18,16 +18,39 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __Slider_GUID "22d330ef-bfdf-41d7-ae0b-72d42784adf3"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_Ticks)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue) override { return This()->get_Ticks(ppValue); }
+        IFACEMETHOD(put_Ticks)(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue) override { return This()->put_Ticks(pValue); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
     class Slider;
     class DataTemplate;
+    class DoubleCollection;
 
     class __declspec(novtable) SliderGenerated:
         public DirectUI::RangeBase
         , public ABI::Microsoft::UI::Xaml::Controls::ISlider
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi, SliderGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement
 #endif
@@ -38,6 +61,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(SliderGenerated, DirectUI::RangeBase)
             INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISlider)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(SliderGenerated, ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement)
 #endif
@@ -84,6 +110,8 @@ namespace DirectUI
         IFACEMETHOD(put_TickFrequency)(DOUBLE value) override;
         IFACEMETHOD(get_TickPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement* pValue) override;
         IFACEMETHOD(put_TickPlacement)(ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Ticks(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Ticks(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue);
 
         // Events.
 
@@ -113,6 +141,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement
 #endif
@@ -120,6 +151,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(SliderFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderFactory)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(SliderFactory, ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement)
 #endif
@@ -136,6 +170,7 @@ namespace DirectUI
         IFACEMETHOD(get_StepFrequencyProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_SnapsToProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_TickFrequencyProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_TicksProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_TickPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_OrientationProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_IsDirectionReversedProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

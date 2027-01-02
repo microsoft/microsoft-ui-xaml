@@ -19247,7 +19247,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        177, // Property slot count
+        178, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.SwapChainBackgroundPanel
     {
@@ -37357,6 +37357,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Slider, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Slider.Ticks
+    {
+        KnownPropertyIndex::Slider_Ticks, // Index name
+        KnownTypeIndex::DoubleCollection, // Property type
+        KnownTypeIndex::Slider, // Declaring type
+        KnownTypeIndex::Slider, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.SwapChainPanel.CompositionScaleX
     {
         KnownPropertyIndex::SwapChainPanel_CompositionScaleX, // Index name
@@ -40600,7 +40608,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Slider_ThumbToolTipValueConverter, // Slider_StepFrequency
     KnownPropertyIndex::Slider_TickFrequency, // Slider_ThumbToolTipValueConverter
     KnownPropertyIndex::Slider_TickPlacement, // Slider_TickFrequency
-    KnownPropertyIndex::RangeBase_LargeChange, // Slider_TickPlacement
+    KnownPropertyIndex::Slider_Ticks, // Slider_TickPlacement
+    KnownPropertyIndex::RangeBase_LargeChange, // Slider_Ticks
     KnownPropertyIndex::SwapChainPanel_CompositionScaleY, // SwapChainPanel_CompositionScaleX
     KnownPropertyIndex::Grid_BackgroundSizing, // SwapChainPanel_CompositionScaleY
     KnownPropertyIndex::ToolTip_IsOpen, // ToolTip_HorizontalOffset
@@ -42578,6 +42587,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     174, // Slider_ThumbToolTipValueConverter
     175, // Slider_TickFrequency
     176, // Slider_TickPlacement
+    177, // Slider_Ticks
     151, // SwapChainPanel_CompositionScaleX
     152, // SwapChainPanel_CompositionScaleY
     165, // ToolTip_HorizontalOffset
@@ -44555,6 +44565,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"ThumbToolTipValueConverter"),
     XSTRING_PTR_STORAGE(L"TickFrequency"),
     XSTRING_PTR_STORAGE(L"TickPlacement"),
+    XSTRING_PTR_STORAGE(L"Ticks"),
     XSTRING_PTR_STORAGE(L"CompositionScaleX"),
     XSTRING_PTR_STORAGE(L"CompositionScaleY"),
     XSTRING_PTR_STORAGE(L"HorizontalOffset"),
