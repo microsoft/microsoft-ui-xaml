@@ -35,6 +35,17 @@ winrt::AutomationControlType TabViewAutomationPeer::GetAutomationControlTypeCore
     return winrt::AutomationControlType::Tab;
 }
 
+winrt::AutomationOrientation TabViewAutomationPeer::GetOrientationCore()
+{
+    if (auto tabView = Owner().try_as<TabView>())
+    {
+        return tabView->IsVerticalTabStrip()
+            ? winrt::AutomationOrientation::Vertical
+            : winrt::AutomationOrientation::Horizontal;
+    }
+    return winrt::AutomationOrientation::Horizontal;
+}
+
 bool TabViewAutomationPeer::CanSelectMultiple()
 {
     return false;
