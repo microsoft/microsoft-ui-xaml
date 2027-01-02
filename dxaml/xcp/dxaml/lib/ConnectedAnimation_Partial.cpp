@@ -84,19 +84,27 @@ _Check_return_ HRESULT DirectUI::ConnectedAnimation::put_IsScaleAnimationEnabled
     return S_OK;
 }
 
-_Check_return_ HRESULT DirectUI::ConnectedAnimation::get_ConfigurationImpl(_Out_ xaml_animation::IConnectedAnimationConfiguration** config)
+_Check_return_ HRESULT DirectUI::ConnectedAnimation::get_ConfigurationImpl(_Outptr_result_maybenull_ xaml_animation::IConnectedAnimationConfiguration** config)
 {
+    *config = nullptr;
     CConnectedAnimation* coreAnimation = static_cast<CConnectedAnimation*>(this->GetHandle());
     wrl::ComPtr<IConnectedAnimationCoreConfiguration> coreConfig;
     coreAnimation->GetConfiguration(&coreConfig);
-    return coreConfig->QueryInterface(IID_PPV_ARGS(config));
+    if (coreConfig != nullptr)
+    {
+        IFC_RETURN(coreConfig->QueryInterface(IID_PPV_ARGS(config)));
+    }
+    return S_OK;
 }
 
-_Check_return_ HRESULT DirectUI::ConnectedAnimation::put_ConfigurationImpl(_In_ xaml_animation::IConnectedAnimationConfiguration* config)
+_Check_return_ HRESULT DirectUI::ConnectedAnimation::put_ConfigurationImpl(_In_opt_ xaml_animation::IConnectedAnimationConfiguration* config)
 {
     CConnectedAnimation* coreAnimation = static_cast<CConnectedAnimation*>(this->GetHandle());
     wrl::ComPtr<IConnectedAnimationCoreConfiguration> coreConfig;
-    IFC_RETURN(config->QueryInterface(IID_PPV_ARGS(&coreConfig)));
+    if (config != nullptr)
+    {
+        IFC_RETURN(config->QueryInterface(IID_PPV_ARGS(&coreConfig)));
+    }
     coreAnimation->PutConfiguration(coreConfig.Get());
     return S_OK;
 }

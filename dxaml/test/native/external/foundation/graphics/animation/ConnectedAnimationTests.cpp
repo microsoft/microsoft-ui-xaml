@@ -288,6 +288,45 @@ void ConnectedAnimationTests::BasicAPI()
     });
 }
 
+void ConnectedAnimationTests::ReadConfigurationBeforeSettingIt()
+{
+    TestCleanupWrapper cleanup;
+    ConnectedAnimationServiceDurationHelper durationHelper;
+
+    xaml_controls::Grid^ rootPanel = CreateTestPageContent();
+
+    RunOnUIThread([&]()
+    {
+        xaml_controls::TextBlock^ source = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"SourceElement"));
+        VERIFY_IS_NOT_NULL(source);
+        xaml_controls::TextBlock^ destination = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"DestinationElement"));
+        VERIFY_IS_NOT_NULL(destination);
+
+        xaml_animation::ConnectedAnimation^ animation = xaml_animation::ConnectedAnimationService::GetForCurrentView()->PrepareToAnimate(L"Test", source);
+        VERIFY_IS_NOT_NULL(animation);
+
+        LOG_OUTPUT(L"Read Configuration before one is set");
+        xaml_animation::ConnectedAnimationConfiguration^ configuration = animation->Configuration;
+        VERIFY_IS_NULL(configuration);
+
+        LOG_OUTPUT(L"Write back what was read");
+        animation->Configuration = configuration;
+        VERIFY_IS_NULL(animation->Configuration);
+
+        LOG_OUTPUT(L"Set a configuration and read it back");
+        configuration = ref new xaml_animation::DirectConnectedAnimationConfiguration();
+        animation->Configuration = configuration;
+        VERIFY_IS_TRUE(configuration->Equals(animation->Configuration));
+
+        LOG_OUTPUT(L"Clear the configuration");
+        animation->Configuration = nullptr;
+        VERIFY_IS_NULL(animation->Configuration);
+
+        VERIFY_IS_TRUE(animation->TryStart(destination));
+        animation->Cancel();
+    });
+}
+
 void ConnectedAnimationTests::SnapshotTransforms()
 {
     ConnectedAnimationServiceDurationHelper durationHelper;

@@ -16,8 +16,8 @@ namespace DirectUI
         _Check_return_ HRESULT SetAnimationComponentImpl(_In_ xaml_animation::ConnectedAnimationComponent component, _In_opt_ WUComp::ICompositionAnimationBase *animation);
         _Check_return_ HRESULT get_IsScaleAnimationEnabledImpl(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT put_IsScaleAnimationEnabledImpl(_In_ BOOLEAN pValue);
-        _Check_return_ HRESULT get_ConfigurationImpl(_Out_ xaml_animation::IConnectedAnimationConfiguration** value);
-        _Check_return_ HRESULT put_ConfigurationImpl(_In_ xaml_animation::IConnectedAnimationConfiguration* value);
+        _Check_return_ HRESULT get_ConfigurationImpl(_Outptr_result_maybenull_ xaml_animation::IConnectedAnimationConfiguration** value);
+        _Check_return_ HRESULT put_ConfigurationImpl(_In_opt_ xaml_animation::IConnectedAnimationConfiguration* value);
 
     private:
     };
