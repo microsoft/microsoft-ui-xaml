@@ -220,7 +220,7 @@ namespace winrt::CppWinRT::implementation
 
     bool XamlSystemBaseType::IsConstructible() const
     {
-        throw ::winrt::hresult_not_implemented {};
+        return false;
     }
 
     bool XamlSystemBaseType::IsDictionary() const
