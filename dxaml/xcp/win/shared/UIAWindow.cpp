@@ -1566,6 +1566,11 @@ HRESULT CUIAWindow::ReleaseInterfaceOffThread(_In_ IObject *pObject)
     return S_OK;
 }
 
+bool CUIAWindow::AnyUIAClientsAreListening()
+{
+    return !!UiaClientsAreListening();
+}
+
 //-------------------------------------------------------------------------
 //
 //  Function:   CUIAWindow::UIAClientsAreListening
