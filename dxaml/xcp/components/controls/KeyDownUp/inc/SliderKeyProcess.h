@@ -57,6 +57,16 @@ namespace KeyPress {
                 IFC_RETURN(control->Step(true, shouldReverse));
                 *pbHandled = true;
             }
+            else if (key == wsy::VirtualKey_PageUp)
+            {
+                IFC_RETURN(control->Step(false, !shouldReverse));
+                *pbHandled = true;
+            }
+            else if (key == wsy::VirtualKey_PageDown)
+            {
+                IFC_RETURN(control->Step(false, shouldReverse));
+                *pbHandled = true;
+            }
             else if (key == wsy::VirtualKey_Home || key == wsy::VirtualKey_GamepadLeftShoulder)
             {
                 IFC_RETURN(control->get_Minimum(&delta));

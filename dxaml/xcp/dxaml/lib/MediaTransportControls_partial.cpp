@@ -114,6 +114,8 @@ MediaTransportControls::MediaTransportControls() :
     , m_hasMultipleAudioStreams(FALSE)
     , m_hasCCTracks(FALSE)
     , m_isInScrubMode(FALSE)
+    , m_isPageUpScrubKeyDown(FALSE)
+    , m_isPageDownScrubKeyDown(FALSE)
     , m_dropOutLevel(-1)
     , m_AggTelemetry()
     , m_currentTrack(-1)
@@ -2842,6 +2844,18 @@ MediaTransportControls::OnControlPanelLostFocus(
             }
         }
 
+        if (m_tpMediaPositionSlider)
+        {
+            BOOLEAN isPositionSliderOriginalSource = FALSE;
+            IFC(CompareWithOriginalSource(pArgs, ctl::as_iinspectable(m_tpMediaPositionSlider.Cast<Slider>()), &isPositionSliderOriginalSource));
+            if (isPositionSliderOriginalSource && (m_isPageUpScrubKeyDown || m_isPageDownScrubKeyDown))
+            {
+                // The KeyUp of a held Page key goes to the newly focused element, so end its scrubbing here.
+                IFC(ShowHideThumbnail(FALSE));
+                IFC(ExitScrubbingMode());
+            }
+        }
+
         // We do not know if control panel as a whole lost focus until
         // the element receiving focus fires its GotFocus event. For now,
         // we set m_controlsHaveKeyOrProgFocus to FALSE and kick off
@@ -2989,14 +3003,28 @@ MediaTransportControls::OnPositionSliderKeyDown(
     IFC_RETURN(pArgs->get_Key(&key));
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
 
+    if (key == wsy::VirtualKey_PageUp || key == wsy::VirtualKey_PageDown)
+    {
+        wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers_None;
+        IFC_RETURN(GetKeyboardModifiers(&keyModifiers));
+        if ((keyModifiers & (wsy::VirtualKeyModifiers_Control | wsy::VirtualKeyModifiers_Menu)) != 0)
+        {
+            return S_OK;
+        }
+    }
+
     // ignore up & down xbox gamepad keys, those doesn't supports scrubbing on the xbox.
     if (key == wsy::VirtualKey_Left  ||
         (key == wsy::VirtualKey_Down && !XboxUtility::IsGamepadNavigationDown(originalKey)) ||
         key == wsy::VirtualKey_Right ||
         (key == wsy::VirtualKey_Up && !XboxUtility::IsGamepadNavigationUp(originalKey)) ||
+        key == wsy::VirtualKey_PageUp ||
+        key == wsy::VirtualKey_PageDown ||
         key == wsy::VirtualKey_Home  ||
         key == wsy::VirtualKey_End)
     {
+        m_isPageUpScrubKeyDown = m_isPageUpScrubKeyDown || key == wsy::VirtualKey_PageUp;
+        m_isPageDownScrubKeyDown = m_isPageDownScrubKeyDown || key == wsy::VirtualKey_PageDown;
         IFC_RETURN(ShowHideThumbnail(TRUE));
         IFC_RETURN(EnterScrubbingMode());
     }
@@ -3020,11 +3048,21 @@ MediaTransportControls::OnPositionSliderKeyUp(
     IFC_RETURN(pArgs->get_Key(&key));
     IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
 
+    // A Page key press that KeyDown ignored (e.g. Ctrl+PageUp) must not end another key's scrubbing on release,
+    // even if the modifier is released first.
+    if ((key == wsy::VirtualKey_PageUp && !m_isPageUpScrubKeyDown) ||
+        (key == wsy::VirtualKey_PageDown && !m_isPageDownScrubKeyDown))
+    {
+        return S_OK;
+    }
+
     // ignore up & down xbox gamepad keys, those doesn't supports scrubbing on the xbox.
     if (key == wsy::VirtualKey_Left  ||
         (key == wsy::VirtualKey_Down && !XboxUtility::IsGamepadNavigationDown(originalKey)) ||
         key == wsy::VirtualKey_Right ||
         (key == wsy::VirtualKey_Up && !XboxUtility::IsGamepadNavigationUp(originalKey)) ||
+        key == wsy::VirtualKey_PageUp ||
+        key == wsy::VirtualKey_PageDown ||
         key == wsy::VirtualKey_Home  ||
         key == wsy::VirtualKey_End)
     {
@@ -4685,6 +4723,9 @@ _Check_return_ HRESULT
 MediaTransportControls::ExitScrubbingMode()
 {
     HRESULT hr = S_OK;
+
+    m_isPageUpScrubKeyDown = FALSE;
+    m_isPageDownScrubKeyDown = FALSE;
 
     if (m_transportControlsEnabled && m_wrOwnerParent.Get())
     {

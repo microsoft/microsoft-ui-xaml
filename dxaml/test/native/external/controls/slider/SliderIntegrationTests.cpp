@@ -1807,4 +1807,214 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyPageUpAndPageDownStepByLargeChange()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ otherButton = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            root->Padding = xaml::ThicknessHelper::FromUniformLength(40);
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 0;
+            slider->Maximum = 100;
+            slider->Value = 40;
+            slider->SmallChange = 1;
+            slider->LargeChange = 10;
+            slider->Width = 200;
+
+            otherButton = ref new xaml_controls::Button();
+            otherButton->Content = L"Other";
+
+            root->Children->Append(slider);
+            root->Children->Append(otherButton);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Standard direction: PageUp +LargeChange (40 -> 50), PageDown -LargeChange (50 -> 40 -> 30).
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(50.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(40.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(30.0, slider->Value); });
+
+        // Reversed direction: PageUp decreases (30 -> 20), PageDown increases (20 -> 30).
+        RunOnUIThread([&]() { slider->IsDirectionReversed = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(20.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(30.0, slider->Value); });
+
+        // SnapsTo=Ticks with LargeChange (10) < 0.5 * TickFrequency (25): PageUp/PageDown must still step by at least one tick (25).
+        RunOnUIThread([&]()
+        {
+            slider->IsDirectionReversed = false;
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = 25;
+            slider->LargeChange = 10;
+            slider->Value = 25;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(50.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(25.0, slider->Value); });
+
+        // SnapsTo=Ticks with LargeChange spanning several ticks snaps to TickFrequency, not to LargeChange.
+        RunOnUIThread([&]()
+        {
+            slider->TickFrequency = 10;
+            slider->LargeChange = 30;
+            slider->Value = 10;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(40.0, slider->Value); });
+
+        RunOnUIThread([&]() { slider->Value = 100; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(70.0, slider->Value); });
+
+        // SnapsTo=Ticks with TickFrequency=0 must be a no-op (zero stepDelta).
+        auto unhandledPageKeys = std::make_shared<std::atomic<int>>(0);
+        RunOnUIThread([&]()
+        {
+            root->KeyDown += ref new xaml_input::KeyEventHandler([unhandledPageKeys](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+            {
+                if (!args->Handled && (args->Key == wsy::VirtualKey::PageUp || args->Key == wsy::VirtualKey::PageDown))
+                {
+                    ++(*unhandledPageKeys);
+                }
+            });
+            slider->TickFrequency = 0;
+            slider->Value = 25;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(25.0, slider->Value);
+            VERIFY_ARE_EQUAL(0, unhandledPageKeys->load());
+        });
+
+        // Modified Ctrl+PageUp must not be swallowed by Slider so app/host shortcuts keep working.
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::StepValues;
+            slider->LargeChange = 10;
+            slider->Value = 40;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+        {
+            auto releaseCtrl = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl"); });
+            TestServices::KeyboardHelper->PageUp();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(40.0, slider->Value);
+            VERIFY_IS_GREATER_THAN(unhandledPageKeys->load(), 0);
+        });
+
+        ControlHelper::EnsureFocused(otherButton);
+    }
+
+    void SliderIntegrationTests::VerifyPageUpAndPageDownSnapToTicksFromMinimum()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 5;
+            slider->Maximum = 100;
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = 10;
+            slider->LargeChange = 20;
+            slider->Value = 15;
+            slider->Width = 200;
+            TestServices::WindowHelper->WindowContent = slider;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto pressAndVerify = [&](bool pageUp, double expected)
+        {
+            if (pageUp)
+            {
+                TestServices::KeyboardHelper->PageUp();
+            }
+            else
+            {
+                TestServices::KeyboardHelper->PageDown();
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(expected, slider->Value); });
+        };
+
+        // Ticks are at 5, 15, 25, ..., 95.
+        pressAndVerify(true, 35.0);
+        pressAndVerify(false, 15.0);
+        pressAndVerify(false, 5.0);
+        pressAndVerify(false, 5.0);
+
+        RunOnUIThread([&]() { slider->Value = 95; });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(true, 100.0);
+
+        // A one-tick step down from the off-tick Maximum lands on the last tick.
+        RunOnUIThread([&]() { slider->LargeChange = 10; });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(false, 95.0);
+
+        RunOnUIThread([&]()
+        {
+            slider->Minimum = -5;
+            slider->LargeChange = 20;
+            slider->Value = 5;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(true, 25.0);
+        pressAndVerify(false, 5.0);
+        pressAndVerify(false, -5.0);
+        pressAndVerify(false, -5.0);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

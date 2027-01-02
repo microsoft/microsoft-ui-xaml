@@ -1109,5 +1109,211 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::PageUpAndPageDownOnSeekBarEndScrubbingAndRestorePlayback()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.player->IsLoopingEnabled = true;
+                s.mtc->ShowAndHideAutomatically = false;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+            PlayAndWait(scene);
+
+            xaml_controls::Slider^ seekBar = nullptr;
+            RunOnUIThread([&]()
+            {
+                seekBar = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                VERIFY_IS_NOT_NULL(seekBar);
+                VERIFY_ARE_EQUAL(1.0, scene.player->PlaybackSession->PlaybackRate, L"Precondition: normal playback rate");
+                VERIFY_IS_TRUE(seekBar->Focus(xaml::FocusState::Keyboard), L"Precondition: seek bar takes keyboard focus");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto player = scene.player;
+            auto getSeekValue = [&]()
+            {
+                double v = 0.0;
+                RunOnUIThread([&]() { v = seekBar->Value; });
+                return v;
+            };
+
+            // Hold PageUp while playing: scrubbing engages (PlaybackRate == 0.0) and releasing restores 1.0.
+            {
+                auto releasePageUp = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup"); });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                    L"scrubbing to pause playback while PageUp is held on seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                L"playback rate to be restored after PageUp release on seek bar");
+
+            // Hold PageDown while playing: scrubbing engages (PlaybackRate == 0.0) and releasing restores 1.0.
+            {
+                auto releasePageDown = wil::scope_exit([]() { TestServices::KeyboardHelper->PressKeySequence(L"$u$_pagedown"); });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pagedown");
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                    L"scrubbing to pause playback while PageDown is held on seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                L"playback rate to be restored after PageDown release on seek bar");
+
+                // An ignored Ctrl+PageUp during Right-arrow scrubbing must not end scrubbing on KeyUp,
+                // even when Ctrl is released before PageUp.
+                {
+                    auto releaseKeys = wil::scope_exit([]()
+                    {
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                        TestServices::KeyboardHelper->PressKeySequence(L"$u$_right");
+                    });
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_right");
+                    WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                        L"scrubbing to pause playback while Right is held on seek bar");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                    TestServices::WindowHelper->WaitForIdle();
+                    VERIFY_ARE_EQUAL(0.0, player->PlaybackSession->PlaybackRate,
+                        L"Releasing an ignored Ctrl+PageUp must not end scrubbing while Right is held");
+                }
+                TestServices::WindowHelper->WaitForIdle();
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                    L"playback rate to be restored after Right release on seek bar");
+
+            // Modified Ctrl+PageUp must NOT enter scrubbing mode or pause playback.
+            {
+                auto releaseCtrlPageUp = wil::scope_exit([]()
+                {
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_pageup");
+                    TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+                });
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_pageup");
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(1.0, player->PlaybackSession->PlaybackRate,
+                    L"Ctrl+PageUp must not enter scrubbing mode on the seek bar");
+            }
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Pause and seek to mid-clip without setting seekBar->Value directly (which would leave scrub mode active),
+            // then wait for idle before reading pausedStart so async PositionChanged cannot race the baseline.
+            DoAndWaitForPlaybackState(player, wmpb::MediaPlaybackState::Paused, [&]()
+            {
+                RunOnUIThread([&]() { player->Pause(); });
+            });
+            INT64 durationHns = 0;
+            RunOnUIThread([&]() { durationHns = player->PlaybackSession->NaturalDuration.Duration; });
+            VERIFY_IS_GREATER_THAN(durationHns, 0ll, L"Precondition: clip must have a positive duration");
+            SeekTo(player, durationHns / 2);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // ProgressSlider uses the default Slider range [0, 100] with LargeChange = 10.
+            constexpr double expectedLargeChange = 10.0;
+            const double pausedStart = getSeekValue();
+
+            TestServices::KeyboardHelper->PageUp();
+            TestServices::WindowHelper->WaitForIdle();
+            const double afterPausedPageUp = getSeekValue();
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(afterPausedPageUp - pausedStart, expectedLargeChange * 0.5,
+                L"PageUp while paused must step seek bar forward by at least half of LargeChange");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(afterPausedPageUp - pausedStart, expectedLargeChange * 1.5,
+                L"PageUp while paused must not jump far past LargeChange");
+
+            TestServices::KeyboardHelper->PageDown();
+            TestServices::WindowHelper->WaitForIdle();
+            const double afterPausedPageDown = getSeekValue();
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(afterPausedPageUp - afterPausedPageDown, expectedLargeChange * 0.5,
+                L"PageDown while paused must step seek bar backward by at least half of LargeChange");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(afterPausedPageUp - afterPausedPageDown, expectedLargeChange * 1.5,
+                L"PageDown while paused must not jump far past LargeChange");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: moving focus away while a Page key is held ends scrubbing
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::LosingSeekBarFocusWhileHoldingPageKeyEndsScrubbing()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 640, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.player->IsLoopingEnabled = true;
+                s.mtc->ShowAndHideAutomatically = false;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+            PlayAndWait(scene);
+
+            xaml_controls::Slider^ seekBar = nullptr;
+            xaml_controls::Button^ playPause = nullptr;
+            // A ThumbnailRequested handler makes keyboard scrubbing show the seek bar thumbnail tooltip.
+            auto thumbnailRegistration = CreateSafeEventRegistration(xaml_controls::MediaTransportControls, ThumbnailRequested);
+            RunOnUIThread([&]()
+            {
+                thumbnailRegistration.Attach(scene.mtc, ref new wf::TypedEventHandler<xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^>(
+                    [](xaml_controls::MediaTransportControls^, xaml_media::MediaTransportControlsThumbnailRequestedEventArgs^) {}));
+                seekBar = FindPart<xaml_controls::Slider>(scene.mpe, L"ProgressSlider");
+                playPause = FindPart<xaml_controls::Button>(scene.mpe, L"PlayPauseButton");
+                VERIFY_IS_NOT_NULL(seekBar);
+                VERIFY_IS_NOT_NULL(playPause);
+                VERIFY_ARE_EQUAL(1.0, scene.player->PlaybackSession->PlaybackRate, L"Precondition: normal playback rate");
+            });
+
+            auto player = scene.player;
+            auto verifyFocusLossEndsScrubbing = [&](bool engage, Platform::String^ keyDown, Platform::String^ keyUp, std::function<void()> moveFocusAway)
+            {
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(seekBar->Focus(xaml::FocusState::Keyboard), L"Precondition: seek bar takes keyboard focus");
+                    if (engage)
+                    {
+                        seekBar->IsFocusEngaged = true;
+                        VERIFY_IS_TRUE(seekBar->IsFocusEngaged, L"Precondition: seek bar is engaged");
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                auto releaseKey = wil::scope_exit([keyUp]() { TestServices::KeyboardHelper->PressKeySequence(keyUp); });
+                TestServices::KeyboardHelper->PressKeySequence(keyDown);
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 0.0; },
+                    L"scrubbing to pause playback while a Page key is held on seek bar");
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { VERIFY_IS_TRUE(seekBar->IsThumbToolTipEnabled, L"The thumbnail is shown while a Page key is held"); });
+
+                moveFocusAway();
+                TestServices::WindowHelper->WaitForIdle();
+                WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == 1.0; },
+                    L"playback rate to be restored when focus leaves the seek bar with a Page key held");
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_FALSE(IsSameObject(seekBar, xaml_input::FocusManager::GetFocusedElement(seekBar->XamlRoot)), L"Focus left the seek bar");
+                    VERIFY_IS_FALSE(seekBar->IsFocusEngaged);
+                    VERIFY_IS_FALSE(seekBar->IsThumbToolTipEnabled, L"The thumbnail is hidden after focus loss");
+                });
+
+                // The release goes back to the seek bar: it must not disturb playback.
+                RunOnUIThread([&]() { VERIFY_IS_TRUE(seekBar->Focus(xaml::FocusState::Keyboard)); });
+                TestServices::WindowHelper->WaitForIdle();
+                releaseKey.reset();
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(1.0, player->PlaybackSession->PlaybackRate, L"Releasing the Page key keeps normal playback");
+                RunOnUIThread([&]() { VERIFY_IS_FALSE(seekBar->IsThumbToolTipEnabled); });
+            };
+
+            LOG_OUTPUT(L"Tab away while PageUp is held on the non-engaged seek bar.");
+            verifyFocusLossEndsScrubbing(false, L"$d$_pageup", L"$u$_pageup", []() { TestServices::KeyboardHelper->Tab(); });
+
+            LOG_OUTPUT(L"Move focus away while PageDown is held on the engaged seek bar.");
+            verifyFocusLossEndsScrubbing(true, L"$d$_pagedown", L"$u$_pagedown", [&]()
+            {
+                RunOnUIThread([&]() { VERIFY_IS_TRUE(playPause->Focus(xaml::FocusState::Keyboard)); });
+            });
+        }
+
     } } }
 } } } }

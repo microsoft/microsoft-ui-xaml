@@ -143,6 +143,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifyPageUpAndPageDownStepByLargeChange)
+            TEST_METHOD_PROPERTY(L"Description", L"PageUp increases and PageDown decreases a focused Slider by LargeChange, respecting IsDirectionReversed and SnapsTo=Ticks.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPageUpAndPageDownSnapToTicksFromMinimum)
+            TEST_METHOD_PROPERTY(L"Description", L"With SnapsTo=Ticks, PageUp and PageDown land on tick marks counted from Minimum, including positive and negative Minimum values, and clamp to the range.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 

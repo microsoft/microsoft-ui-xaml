@@ -298,6 +298,17 @@ IFACEMETHODIMP Slider::OnKeyDown(
 
     IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&key));
 
+    // Do not intercept modified PageUp/PageDown (e.g. Ctrl+PageUp/PageDown tab shortcuts).
+    if (key == wsy::VirtualKey_PageUp || key == wsy::VirtualKey_PageDown)
+    {
+        wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers_None;
+        IFC(GetKeyboardModifiers(&keyModifiers));
+        if ((keyModifiers & (wsy::VirtualKeyModifiers_Control | wsy::VirtualKeyModifiers_Menu)) != 0)
+        {
+            goto Cleanup;
+        }
+    }
+
     IFC(KeyPress::Slider::KeyDown<Slider>(key, this, &keyPressHandled));
 
     if (keyPressHandled)
@@ -1724,6 +1735,9 @@ Slider::Step(
     HRESULT hr = S_OK;
     xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
     DOUBLE stepDelta = 0;
+    DOUBLE snapInterval = 0;
+    DOUBLE snapOrigin = 0;
+    DOUBLE stepsFromOrigin = 0;
     DOUBLE value = 0;
     DOUBLE max = 0;
     DOUBLE newValue = 0;
@@ -1732,20 +1746,28 @@ Slider::Step(
     IFC(get_SnapsTo(&snapsTo));
     if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
     {
+        IFC(get_TickFrequency(&snapInterval));
         if (bUseSmallChange)
         {
-            IFC(get_TickFrequency(&stepDelta))
+            stepDelta = snapInterval;
         }
         else
         {
             // For SliderSnapsTo=Ticks, we ignore SmallChange and move the Thumb by TickFrequency for arrow key events.
             // However, we still want to honor LargeChange for larger increments while keeping the Thumb on tick mark intervals.
-            // To achieve this, we round LargeChange to the nearest multiple of TickFrequency.
+            // To achieve this, we move by LargeChange rounded to a multiple of TickFrequency (at least one tick),
+            // and snap the destination to a tick mark. TickBar places tick marks from Minimum.
             DOUBLE largeChange = 0;
-            DOUBLE tickFrequency = 0;
             IFC(get_LargeChange(&largeChange));
-            IFC(get_TickFrequency(&tickFrequency));
-            stepDelta = DoubleUtil::Floor(largeChange / tickFrequency + 0.5) * tickFrequency;
+            IFC(get_Minimum(&snapOrigin));
+            if (largeChange > 0 && snapInterval > 0)
+            {
+                stepDelta = std::max(1.0, DoubleUtil::Floor(largeChange / snapInterval + 0.5)) * snapInterval;
+            }
+            else
+            {
+                stepDelta = 0.0;
+            }
         }
 
     }
@@ -1759,6 +1781,7 @@ Slider::Step(
         {
             IFC(get_LargeChange(&stepDelta))
         }
+        snapInterval = stepDelta;
     }
 
     // A step of 0 (the default TickFrequency), NaN or infinity leads to no next position, so Value stays.
@@ -1773,18 +1796,21 @@ Slider::Step(
     // last stepDelta multiple to be skipped.  For example, the last tick mark may be skipped if TickFrequency
     // is not a factor of Maximum - Minimum.  To avoid this, we detect the condition where we are at the end of
     // the Slider and then go to the last stepDelta multiple before the end of the Slider.
+    // Moves spanning several ticks don't need this: they snap to TickFrequency, not to stepDelta.
     IFC(get_Maximum(&max));
+    stepsFromOrigin = (value - snapOrigin) / stepDelta;
     if (!bForward &&
-        std::isfinite(value / stepDelta) &&
+        stepDelta == snapInterval &&
+        std::isfinite(stepsFromOrigin) &&
         DoubleUtil::AreClose(value, max) &&
-        !DoubleUtil::AreClose(DoubleUtil::Fractional(value / stepDelta), 0))
+        !DoubleUtil::AreClose(DoubleUtil::Fractional(stepsFromOrigin), 0))
     {
-        closestStep = DoubleUtil::Floor(value / stepDelta) * stepDelta;
+        closestStep = snapOrigin + DoubleUtil::Floor(stepsFromOrigin) * stepDelta;
     }
     else
     {
         newValue = bForward ? value + stepDelta : value - stepDelta;
-        IFC(GetClosestStep(stepDelta, newValue, &closestStep));
+        IFC(GetClosestStep(snapInterval, newValue, &closestStep, snapOrigin));
     }
     IFC(put_Value(closestStep));
 
@@ -1792,13 +1818,15 @@ Cleanup:
     RRETURN(hr);
 }
 
-// Find the closest step position from fromValue.  stepValue lets you specify the step interval.
+// Find the closest step position from fromValue.  stepValue lets you specify the step interval,
+// counted from origin.
 _Check_return_
 HRESULT
 Slider::GetClosestStep(
     _In_ DOUBLE stepDelta,
     _In_ DOUBLE fromValue,
-    _Out_ DOUBLE* pValue)
+    _Out_ DOUBLE* pValue,
+    _In_ DOUBLE origin)
 {
     HRESULT hr = S_OK;
     DOUBLE min = 0;
@@ -1812,7 +1840,7 @@ Slider::GetClosestStep(
     IFC(get_Minimum(&min));
     IFC(get_Maximum(&max));
 
-    numSteps = fromValue / stepDelta;
+    numSteps = (fromValue - origin) / stepDelta;
 
     // There is nothing to snap to if the step is 0, NaN or infinity, or so small that the number of steps overflows.
     if (!std::isfinite(stepDelta) || !std::isfinite(numSteps))
@@ -1821,8 +1849,8 @@ Slider::GetClosestStep(
         goto Cleanup;
     }
 
-    nextStep = DoubleUtil::Min(max, DoubleUtil::Ceil(numSteps) * stepDelta);
-    prevStep = DoubleUtil::Max(min, DoubleUtil::Floor(numSteps) * stepDelta);
+    nextStep = DoubleUtil::Min(max, origin + DoubleUtil::Ceil(numSteps) * stepDelta);
+    prevStep = DoubleUtil::Max(min, origin + DoubleUtil::Floor(numSteps) * stepDelta);
     if (DoubleUtil::LessThan(nextStep - fromValue, fromValue - prevStep))
     {
         *pValue = nextStep;
