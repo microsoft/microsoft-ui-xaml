@@ -222,7 +222,7 @@ void NumberBox::OnApplyTemplate()
 
     UpdateVisualStateForIsEnabledChange();
 
-    ReevaluateForwardedUIAProperties();
+    UpdateLimitTexts();
 
     if (ReadLocalValue(s_ValueProperty) == winrt::DependencyProperty::UnsetValue()
         && ReadLocalValue(s_TextProperty) != winrt::DependencyProperty::UnsetValue())
@@ -279,19 +279,19 @@ void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEve
 void NumberBox::OnMinimumPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
     CoerceMaximum();
+    UpdateLimitTexts();
     CoerceValue();
 
     UpdateSpinButtonEnabled();
-    ReevaluateForwardedUIAProperties();
 }
 
 void NumberBox::OnMaximumPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
     CoerceMinimum();
+    UpdateLimitTexts();
     CoerceValue();
 
     UpdateSpinButtonEnabled();
-    ReevaluateForwardedUIAProperties();
 }
 
 void NumberBox::OnSmallChangePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
@@ -306,6 +306,8 @@ void NumberBox::OnIsWrapEnabledPropertyChanged(const winrt::DependencyPropertyCh
 
 void NumberBox::OnNumberFormatterPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+    UpdateLimitTexts();
+
     // Update text with new formatting
     UpdateTextToValue();
 }
@@ -378,12 +380,12 @@ void NumberBox::ReevaluateForwardedUIAProperties()
     {
         // UIA Name
         const auto name = winrt::AutomationProperties::GetName(*this);
-        const auto minimum = Minimum() == -std::numeric_limits<double>::max() ?
+        const auto minimum = m_minimumText.empty() ?
             winrt::hstring{} :
-            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMinimumValueStatus) + winrt::to_hstring(Minimum()) };
-        const auto maximum = Maximum() == std::numeric_limits<double>::max() ?
+            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMinimumValueStatus) + m_minimumText };
+        const auto maximum = m_maximumText.empty() ?
             winrt::hstring{} :
-            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMaximumValueStatus) + winrt::to_hstring(Maximum()) };
+            winrt::hstring{ L" " + ResourceAccessor::GetLocalizedStringResource(SR_NumberBoxMaximumValueStatus) + m_maximumText };
 
         if (!name.empty())
         {
@@ -406,6 +408,102 @@ void NumberBox::ReevaluateForwardedUIAProperties()
             winrt::AutomationProperties::SetLabeledBy(textBox, labeledBy);
         }
     }
+}
+
+// Formats the limits for the UIA Name. A changed name must not run this: the app's formatter may be what changes it.
+// Runs before Value is formatted, so that a formatter that writes into the name leaves Value there.
+void NumberBox::UpdateLimitTexts()
+{
+    if (!m_textBox)
+    {
+        return;
+    }
+
+    // Coalesce re-entrant Minimum/Maximum/NumberFormatter changes from FormatLimit into a bounded
+    // loop on the outer call so we neither overflow the stack nor overwrite newer limit text.
+    if (m_updatingLimitTexts)
+    {
+        m_limitTextsDirty = true;
+        return;
+    }
+
+    auto guard = gsl::finally([this]()
+    {
+        m_updatingLimitTexts = false;
+        m_limitTextsDirty = false;
+    });
+    m_updatingLimitTexts = true;
+
+    auto formatPlainLimit = [](double limit) -> winrt::hstring
+    {
+        auto text = winrt::to_hstring(limit);
+        return (!text.empty() && ::IsCharAlphaW(text.front())) ? L" " + text : text;
+    };
+
+    constexpr int c_maxPasses = 4;
+    bool converged = false;
+    for (int pass = 0; pass < c_maxPasses; ++pass)
+    {
+        m_limitTextsDirty = false;
+
+        const double min = Minimum();
+        winrt::hstring minText = min == -std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(min);
+        if (m_limitTextsDirty)
+        {
+            continue;
+        }
+
+        const double max = Maximum();
+        winrt::hstring maxText = max == std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(max);
+        if (m_limitTextsDirty)
+        {
+            continue;
+        }
+
+        m_minimumText = std::move(minText);
+        m_maximumText = std::move(maxText);
+        ReevaluateForwardedUIAProperties();
+        if (!m_limitTextsDirty)
+        {
+            converged = true;
+            break;
+        }
+    }
+
+    if (!converged)
+    {
+        // Retries exhausted while formatting kept mutating limits; publish a formatter-free
+        // snapshot of the current limits rather than committing a superseded pass.
+        const double min = Minimum();
+        const double max = Maximum();
+        m_minimumText = min == -std::numeric_limits<double>::max() ? winrt::hstring{} : formatPlainLimit(min);
+        m_maximumText = max == std::numeric_limits<double>::max() ? winrt::hstring{} : formatPlainLimit(max);
+        ReevaluateForwardedUIAProperties();
+    }
+}
+
+// Returns Minimum or Maximum for the UIA Name, written like Value in the TextBox
+winrt::hstring NumberBox::FormatLimit(double limit)
+{
+    winrt::hstring text;
+
+    try
+    {
+        // The rounder turns infinity into NaN.
+        text = std::isinf(limit) ? NumberFormatter().FormatDouble(limit) : FormatValue(limit);
+    }
+    catch (winrt::hresult_error const&)
+    {
+        // An app's formatter may not support a limit that Value never reaches.
+    }
+
+    if (text.empty())
+    {
+        text = winrt::to_hstring(limit);
+    }
+
+    // Keep a text like "kr 5,00" apart from the word before it.
+    return ::IsCharAlphaW(text.front()) ? L" " + text : text;
 }
 
 void NumberBox::UpdateVisualStateForIsEnabledChange()
@@ -637,6 +735,14 @@ void NumberBox::StepValue(double change)
     }
 }
 
+// Formats a number the way the TextBox shows Value
+winrt::hstring NumberBox::FormatValue(double value)
+{
+    // Rounding the value here will prevent displaying digits caused by floating point imprecision.
+    const auto roundedValue = m_displayRounder.RoundDouble(value);
+    return NumberFormatter().FormatDouble(roundedValue);
+}
+
 // Updates TextBox.Text with the formatted Value
 void NumberBox::UpdateTextToValue()
 {
@@ -647,9 +753,7 @@ void NumberBox::UpdateTextToValue()
         const auto value = Value();
         if (!std::isnan(value))
         {
-            // Rounding the value here will prevent displaying digits caused by floating point imprecision.
-            const auto roundedValue = m_displayRounder.RoundDouble(value);
-            newText = NumberFormatter().FormatDouble(roundedValue);
+            newText = FormatValue(value);
         }
 
         textBox.Text(newText);

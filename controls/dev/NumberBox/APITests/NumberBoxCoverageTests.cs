@@ -8,6 +8,7 @@ using System.Threading;
 using Windows.Globalization.NumberFormatting;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -22,7 +23,8 @@ using WEX.Logging.Interop;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // Additional NumberBox coverage: the typed accessors of the TextBox-forwarded properties, the NumberFormatter
-    // validation, incomplete expressions, LabeledBy forwarding and the Compact spin-button popup.
+    // validation, incomplete expressions, LabeledBy forwarding, the range in the forwarded name and the Compact spin-button
+    // popup.
     [TestClass]
     public partial class NumberBoxCoverageTests : ApiTestBase
     {
@@ -270,6 +272,229 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: load a NumberBox with a header, Minimum 0.5, Maximum 9.5 and a German formatter; then change Maximum,
+        //     replace the formatter, and set Maximum to infinity.
+        // Expected: the name of the input TextBox gives Minimum and Maximum the way the box shows them as Value: "0,5" and
+        //     "9,5" with the German formatter. An infinite Maximum reads as the infinity sign.
+        // Failure means: NumberBox writes the range without its NumberFormatter, or keeps the old text when the formatter is
+        //     replaced, so a screen reader says other numbers than the box shows.
+        [TestMethod]
+        public void VerifyRangeInInputBoxNameReadsLikeValue()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox
+                {
+                    Header = "Weight",
+                    Minimum = 0.5,
+                    Maximum = 9.5,
+                    NumberFormatter = new DecimalFormatter(new[] { "de-DE" }, "DE") { IntegerDigits = 1, FractionDigits = 0 }
+                };
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                if (inputBox == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual("Weight Minimum0,5 Maximum9,5", GetPeerName(inputBox), "A German range has decimal commas.");
+
+                numberBox.Maximum = 3 * 1.1; // 3.3000000000000003
+                Verify.AreEqual("Weight Minimum0,5 Maximum3,3", GetPeerName(inputBox), "The range is rounded like the value in the box.");
+
+                numberBox.NumberFormatter = new PercentFormatter(new[] { "en-US" }, "US") { FractionDigits = 0 };
+                Verify.AreEqual("Weight Minimum50% Maximum330%", GetPeerName(inputBox), "The range follows a new formatter.");
+
+                numberBox.Maximum = double.PositiveInfinity;
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.Contains(" Maximum\u221E"), "An infinite Maximum reads as the infinity sign. Name: " + name);
+            });
+        }
+
+        // Scenario: load a NumberBox that keeps its default formatter, then give it a header and Maximum 1000000.
+        // Expected: the name of the input TextBox gives Maximum as 1000000, the way the box shows that number.
+        // Failure means: NumberBox writes the range without its formatter, so numbers from one million up read like 1e+06.
+        [TestMethod]
+        public void VerifyRangeInInputBoxNameWithDefaultFormatter()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.Header = "Weight";
+                numberBox.Maximum = 1000000;
+
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                if (inputBox == null)
+                {
+                    return;
+                }
+
+                string peerName = GetPeerName(inputBox);
+                Verify.IsTrue(peerName.StartsWith("Weight Maximum", StringComparison.Ordinal),
+                    "The input box name keeps the Header and Maximum prefix: " + peerName);
+                string formattedMaximum = peerName.Substring("Weight Maximum".Length);
+                Verify.IsFalse(formattedMaximum.Contains("e+") || formattedMaximum.Contains("E+"),
+                    "The default formatter writes one million without scientific notation: " + formattedMaximum);
+                string digitsOnly = new string(formattedMaximum.Where(char.IsDigit).ToArray());
+                Verify.AreEqual("1000000", digitsOnly,
+                    "The default formatter writes one million with all its digits: " + formattedMaximum);
+            });
+        }
+
+        // Scenario: an app's formatter writes nothing for 0 and throws for numbers that decimal can't hold. Load a NumberBox
+        //     with it, Minimum 0 and Maximum 1e29; then set limits that it can write.
+        // Expected: the control loads, and the name of the input TextBox gives the plain number for a limit that the formatter
+        //     can't write. A text that starts with letters ("kr 5") is kept apart from the word before it.
+        // Failure means: a limit that an app's formatter can't write breaks the control or is left out of the name.
+        [TestMethod]
+        public void VerifyRangeInInputBoxNameWhenFormatterCannotWriteIt()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox
+                {
+                    Header = "Price",
+                    Minimum = 0,
+                    Maximum = 1e29,
+                    NumberFormatter = new KronerFormatter()
+                };
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                if (inputBox == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual("Price Minimum0 Maximum1e+29", GetPeerName(inputBox), "A limit without a text reads as the plain number.");
+
+                numberBox.Minimum = 5;
+                numberBox.Maximum = 100;
+                Verify.AreEqual("Price Minimum kr 5 Maximum kr 100", GetPeerName(inputBox), "The formatter writes the limits it can write.");
+            });
+        }
+
+        // Scenario: an app's formatter writes every number that it formats into the name of its NumberBox. Load the NumberBox
+        //     with two different limits and a Value, then change Value, both limits and the formatter.
+        // Expected: the name of the input TextBox is Value followed by the range, because Value is formatted last. Only after a
+        //     limit that leaves Value alone, the limit is the last number, so just the range is checked there.
+        // Failure means: a changed name formats the limits again, so the formatter calls itself without an end and the process
+        //     dies with a stack overflow. Or the limits are formatted after Value, so a limit stays in the name.
+        [TestMethod]
+        public void VerifyRangeInInputBoxNameWhenFormatterWritesName()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox { Minimum = 5, Maximum = 20, Value = 7 };
+                numberBox.NumberFormatter = new NameWritingFormatter(numberBox);
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                if (inputBox == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual("7 kg Minimum5 kg Maximum20 kg", GetPeerName(inputBox), "Loading formats Value after the range.");
+
+                numberBox.Value = 8;
+                Verify.AreEqual("8 kg Minimum5 kg Maximum20 kg", GetPeerName(inputBox), "A new Value keeps the range.");
+
+                numberBox.Maximum = 30;
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(" Minimum5 kg Maximum30 kg", StringComparison.Ordinal), "A new limit changes the range. Name: " + name);
+
+                numberBox.Value = 9;
+                Verify.AreEqual("9 kg Minimum5 kg Maximum30 kg", GetPeerName(inputBox), "The next Value is in the name again.");
+
+                numberBox.Minimum = 10;
+                Verify.AreEqual("10 kg Minimum10 kg Maximum30 kg", GetPeerName(inputBox), "A limit that changes Value formats Value after the range.");
+
+                numberBox.NumberFormatter = new NameWritingFormatter(numberBox);
+                Verify.AreEqual("10 kg Minimum10 kg Maximum30 kg", GetPeerName(inputBox), "A new formatter formats Value after the range.");
+            });
+
+            // A formatter that mutates Minimum during FormatLimit must not have its newer limit text overwritten
+            // by the outer superseded result.
+            NumberBox mutatingMinBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                mutatingMinBox = new NumberBox { Minimum = 5, Maximum = 20, Value = 15 };
+                mutatingMinBox.NumberFormatter = new LimitMutatingFormatter(mutatingMinBox, bumpMaximum: false);
+                Content = mutatingMinBox;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(mutatingMinBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox);
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(" Minimum12 kg Maximum20 kg", StringComparison.Ordinal),
+                    "Re-entrant Minimum mutation during formatting must keep the newer limit text. Name: " + name);
+            });
+
+            // A formatter that keeps raising Maximum by 100 on every limit format must not stack overflow.
+            NumberBox bumpingMaxBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bumpingMaxBox = new NumberBox { Minimum = 0, Maximum = 200, Value = 150 };
+                bumpingMaxBox.NumberFormatter = new LimitMutatingFormatter(bumpingMaxBox, bumpMaximum: true, maxBumps: 4);
+                Content = bumpingMaxBox;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(bumpingMaxBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox);
+                Verify.AreEqual(600.0, bumpingMaxBox.Maximum, "A formatter that bumps Maximum by 100 four times should leave Maximum at 600.");
+                string expectedRange = " Minimum0 Maximum" + bumpingMaxBox.Maximum.ToString(CultureInfo.InvariantCulture);
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(expectedRange, StringComparison.Ordinal),
+                    "Exhausted retries must announce the authoritative Maximum rather than a stale pass. Name: " + name);
+
+                bumpingMaxBox.Value = 160;
+                string updatedName = GetPeerName(inputBox);
+                Verify.IsTrue(updatedName.EndsWith(expectedRange, StringComparison.Ordinal),
+                    "Subsequent value updates must keep the authoritative Maximum. Name: " + updatedName);
+            });
+        }
+
         // Scenario: select the Compact spin-button placement, focus the input box, move focus away, and repeat with the
         //     Inline and Hidden placements.
         // Expected: Compact selects the SpinButtonsPopup state on the NumberBox and on its TextBox and opens the up/down
@@ -369,6 +594,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             return false;
+        }
+
+        // The name that a screen reader gets.
+        private static string GetPeerName(UIElement element)
+        {
+            return FrameworkElementAutomationPeer.CreatePeerForElement(element).GetName();
         }
 
         // Moves focus in one UI-thread action and waits (off the UI thread) until the NumberBox has raised the matching
@@ -471,6 +702,94 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 text = text.Trim();
                 return text.StartsWith("<") && text.EndsWith(">") ? text.Substring(1, text.Length - 2) : text;
             }
+        }
+
+        // An app's formatter for kroner that shows no text for 0 and converts to decimal, which can't hold every double.
+        private sealed partial class KronerFormatter : INumberFormatter2, INumberParser
+        {
+            public string FormatInt(long value) => FormatDouble(value);
+
+            public string FormatUInt(ulong value) => FormatDouble(value);
+
+            public string FormatDouble(double value) => value == 0 ? "" : "kr " + ((decimal)value).ToString(CultureInfo.InvariantCulture);
+
+            public long? ParseInt(string text) => null;
+
+            public ulong? ParseUInt(string text) => null;
+
+            public double? ParseDouble(string text) => null;
+        }
+
+        // An app's formatter that writes every number it formats into the name of its NumberBox.
+        private sealed partial class NameWritingFormatter : INumberFormatter2, INumberParser
+        {
+            private readonly NumberBox _numberBox;
+
+            public NameWritingFormatter(NumberBox numberBox)
+            {
+                _numberBox = numberBox;
+            }
+
+            public string FormatInt(long value) => FormatDouble(value);
+
+            public string FormatUInt(ulong value) => FormatDouble(value);
+
+            public string FormatDouble(double value)
+            {
+                string text = value.ToString(CultureInfo.InvariantCulture) + " kg";
+                AutomationProperties.SetName(_numberBox, text);
+                return text;
+            }
+
+            public long? ParseInt(string text) => null;
+
+            public ulong? ParseUInt(string text) => null;
+
+            public double? ParseDouble(string text) => null;
+        }
+
+        private sealed partial class LimitMutatingFormatter : INumberFormatter2, INumberParser
+        {
+            private readonly NumberBox _numberBox;
+            private readonly bool _bumpMaximum;
+            private readonly int _maxBumps;
+            private int _bumpCount;
+            private bool _mutatedMinimum;
+
+            public LimitMutatingFormatter(NumberBox numberBox, bool bumpMaximum, int maxBumps = int.MaxValue)
+            {
+                _numberBox = numberBox;
+                _bumpMaximum = bumpMaximum;
+                _maxBumps = maxBumps;
+            }
+
+            public string FormatInt(long value) => FormatDouble(value);
+
+            public string FormatUInt(ulong value) => FormatDouble(value);
+
+            public string FormatDouble(double value)
+            {
+                if (!_bumpMaximum && !_mutatedMinimum && value == 5.0)
+                {
+                    _mutatedMinimum = true;
+                    _numberBox.Minimum = 12.0;
+                }
+                else if (_bumpMaximum && _bumpCount < _maxBumps && value == _numberBox.Maximum)
+                {
+                    _bumpCount++;
+                    _numberBox.Maximum = value + 100.0;
+                }
+
+                string text = value.ToString(CultureInfo.InvariantCulture) + " kg";
+                AutomationProperties.SetName(_numberBox, text);
+                return text;
+            }
+
+            public long? ParseInt(string text) => null;
+
+            public ulong? ParseUInt(string text) => null;
+
+            public double? ParseDouble(string text) => null;
         }
     }
 }
