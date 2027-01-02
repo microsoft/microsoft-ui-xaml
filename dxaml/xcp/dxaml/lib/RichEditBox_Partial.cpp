@@ -17,8 +17,20 @@
 #include "StaticStore.h"
 #include "TextBoxPlaceholderTextHelper.h"
 #include "TextControlHelper.h"
+#include "RichTextDocumentBridge.h"
 #include "Launcher.h"
 #include "TextBoxView.h"
+#include "RichTextBlock.g.h"
+#include "Paragraph.g.h"
+#include "Run.g.h"
+#include "Span.g.h"
+#include "Hyperlink.g.h"
+#include "LineBreak.g.h"
+#include "SolidColorBrush.g.h"
+#include <windowscollections.h>
+#include <cmath>
+#include <sstream>
+#include <iomanip>
 
 using namespace Microsoft::WRL;
 using namespace Microsoft::WRL::Wrappers;
@@ -931,4 +943,867 @@ _Check_return_ HRESULT RichEditBox::QueueUpdateSelectionFlyoutVisibility(_In_ CD
 _Check_return_ HRESULT RichEditBox::UpdateSelectionFlyoutVisibility()
 {
     return TextControlHelper::UpdateSelectionFlyoutVisibility<CRichEditBox>(this);
+}
+
+_Check_return_ HRESULT RichEditBox::GetRangeAsBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue)
+{
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), startPosition, endPosition, ppReturnValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::ReplaceRangeWithBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks)
+{
+    IFCPTR_RETURN(pBlocks);
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(spDocument.Get(), startPosition, endPosition, pBlocks));
+    return S_OK;
+}
+
+namespace
+{
+    constexpr FLOAT kDipsPerPoint = 96.0f / 72.0f;
+    constexpr FLOAT kTomUndefinedFloatThreshold = -9999990.0f;
+    constexpr WCHAR kObjectReplacementChar = L'\uFFFC';
+
+    class ScopedUndoGroup
+    {
+    public:
+        explicit ScopedUndoGroup(_In_ mut::ITextDocument* pDocument)
+            : m_spDocument(pDocument)
+        {
+            if (m_spDocument && SUCCEEDED(m_spDocument->BeginUndoGroup()))
+            {
+                m_active = true;
+            }
+        }
+
+        ~ScopedUndoGroup()
+        {
+            if (m_active && m_spDocument)
+            {
+                IGNOREHR(m_spDocument->EndUndoGroup());
+            }
+        }
+
+        ScopedUndoGroup(const ScopedUndoGroup&) = delete;
+        ScopedUndoGroup& operator=(const ScopedUndoGroup&) = delete;
+
+    private:
+        ctl::ComPtr<mut::ITextDocument> m_spDocument;
+        bool m_active = false;
+    };
+
+    std::wstring EscapeXmlText(const std::wstring& input)
+    {
+        std::wstring out;
+        out.reserve(input.size());
+        for (WCHAR ch : input)
+        {
+            switch (ch)
+            {
+            case L'&': out += L"&amp;"; break;
+            case L'<': out += L"&lt;"; break;
+            case L'>': out += L"&gt;"; break;
+            default: out.push_back(ch); break;
+            }
+        }
+        return out;
+    }
+
+    std::wstring EscapeXmlAttr(const std::wstring& input)
+    {
+        std::wstring out;
+        out.reserve(input.size());
+        for (WCHAR ch : input)
+        {
+            switch (ch)
+            {
+            case L'&': out += L"&amp;"; break;
+            case L'<': out += L"&lt;"; break;
+            case L'>': out += L"&gt;"; break;
+            case L'"': out += L"&quot;"; break;
+            default: out.push_back(ch); break;
+            }
+        }
+        return out;
+    }
+
+    std::wstring FormatColorHex(const wu::Color& color)
+    {
+        WCHAR buf[16] = {};
+        swprintf_s(buf, L"#%02X%02X%02X%02X", color.A, color.R, color.G, color.B);
+        return buf;
+    }
+
+    std::wstring TrimWhitespace(const std::wstring& input)
+    {
+        size_t start = 0;
+        while (start < input.size() && iswspace(input[start]))
+        {
+            ++start;
+        }
+        size_t end = input.size();
+        while (end > start && iswspace(input[end - 1]))
+        {
+            --end;
+        }
+        return input.substr(start, end - start);
+    }
+
+    bool StartsWithElementTag(const std::wstring& str, const std::wstring& openTagPrefix)
+    {
+        if (str.size() < openTagPrefix.size() || str.compare(0, openTagPrefix.size(), openTagPrefix) != 0)
+        {
+            return false;
+        }
+        if (str.size() == openTagPrefix.size())
+        {
+            return true;
+        }
+        const WCHAR next = str[openTagPrefix.size()];
+        return iswspace(next) != 0 || next == L'>' || next == L'/';
+    }
+
+    std::wstring EnsureXmlSpacePreserveOnRootTag(const std::wstring& xaml)
+    {
+        const size_t openTagEnd = xaml.find(L'>');
+        if (openTagEnd == std::wstring::npos)
+        {
+            return xaml;
+        }
+
+        const std::wstring openTag = xaml.substr(0, openTagEnd + 1);
+        if (openTag.find(L"xml:space") != std::wstring::npos)
+        {
+            return xaml;
+        }
+
+        const size_t insertPos = (openTagEnd > 0 && xaml[openTagEnd - 1] == L'/') ? (openTagEnd - 1) : openTagEnd;
+        return xaml.substr(0, insertPos) + L" xml:space=\"preserve\"" + xaml.substr(insertPos);
+    }
+
+    std::wstring PrepareRichTextBlockXaml(const std::wstring& rawXaml, _Out_ bool* pIsEmptyDocument)
+    {
+        *pIsEmptyDocument = false;
+        std::wstring trimmed = TrimWhitespace(rawXaml);
+        if (trimmed.empty())
+        {
+            *pIsEmptyDocument = true;
+            return L"";
+        }
+
+        if (StartsWithElementTag(trimmed, L"<RichTextBlock"))
+        {
+            return EnsureXmlSpacePreserveOnRootTag(trimmed);
+        }
+
+        if (StartsWithElementTag(trimmed, L"<Section"))
+        {
+            const size_t openTagEnd = trimmed.find(L'>');
+            if (openTagEnd == std::wstring::npos)
+            {
+                return trimmed;
+            }
+
+            // Preserve all attributes and namespace declarations (e.g., xmlns, xmlns:x) on <Section>.
+            std::wstring adapted = L"<RichTextBlock" + trimmed.substr(8);
+            const bool isSelfClosing = (openTagEnd > 0 && trimmed[openTagEnd - 1] == L'/');
+            if (!isSelfClosing)
+            {
+                const size_t closeTagStart = adapted.rfind(L"</Section>");
+                if (closeTagStart != std::wstring::npos)
+                {
+                    adapted.replace(closeTagStart, 10, L"</RichTextBlock>");
+                }
+            }
+
+            return EnsureXmlSpacePreserveOnRootTag(adapted);
+        }
+
+        if (StartsWithElementTag(trimmed, L"<Paragraph"))
+        {
+            return L"<RichTextBlock xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xml:space=\"preserve\">" +
+                trimmed +
+                L"</RichTextBlock>";
+        }
+
+        return trimmed;
+    }
+
+    std::wstring FormatFontWeightAttr(UINT16 weight)
+    {
+        switch (weight)
+        {
+        case 400: return L"Normal";
+        case 700: return L"Bold";
+        case 600: return L"SemiBold";
+        case 500: return L"Medium";
+        case 300: return L"Light";
+        case 200: return L"ExtraLight";
+        case 100: return L"Thin";
+        case 800: return L"ExtraBold";
+        case 900: return L"Black";
+        default: return std::to_wstring(weight);
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Spelling error query APIs backed by CTextBoxBase's EM_GETSPELLINGINFOFORCP.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT RichEditBox::GetSpellingErrorSuggestionsImpl(
+    _In_ INT32 position,
+    _Outptr_ wfc::IVectorView<HSTRING>** ppReturnValue)
+{
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_Document(&spDocument));
+
+    INT32 logicalLen = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &logicalLen));
+
+    if (position < 0 || position > logicalLen)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    wrl::ComPtr<wfci_::Vector<HSTRING>> spVector;
+    IFC_RETURN(wfci_::Vector<HSTRING>::Make(&spVector));
+
+    CTextBoxBase* pCore = static_cast<CTextBoxBase*>(GetHandle());
+    GETCONTEXTMENUEX gcmex{};
+    if (pCore && SUCCEEDED(pCore->GetSpellingInfoForPosition(position, gcmex)))
+    {
+        Microsoft::WRL::ComPtr<IEnumString> spSuggestions;
+        spSuggestions.Attach(gcmex.pSpellingSuggestions);
+        wil::unique_bstr bstrAutoCorrected(gcmex.bstrAutoCorrectedWord);
+
+        if (spSuggestions && (gcmex.dwFlags & GCMF_SPELLING))
+        {
+            ULONG fetched = 0;
+            wil::unique_cotaskmem_string suggestion;
+            while (SUCCEEDED(spSuggestions->Next(1, &suggestion, &fetched)) && fetched == 1)
+            {
+                if (suggestion.get())
+                {
+                    wrl_wrappers::HString hstr;
+                    IFC_RETURN(hstr.Set(suggestion.get()));
+                    IFC_RETURN(spVector->Append(hstr.Get()));
+                }
+                suggestion.reset();
+            }
+        }
+    }
+
+    IFC_RETURN(spVector->GetView(ppReturnValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::GetSpellingErrorRangeImpl(
+    _In_ INT32 position,
+    _Out_ xaml_docs::TextRange* pReturnValue)
+{
+    IFCPTR_RETURN(pReturnValue);
+    *pReturnValue = { 0, 0 };
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_Document(&spDocument));
+
+    INT32 logicalLen = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &logicalLen));
+
+    if (position < 0 || position > logicalLen)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    CTextBoxBase* pCore = static_cast<CTextBoxBase*>(GetHandle());
+    GETCONTEXTMENUEX gcmex{};
+    if (!pCore || FAILED(pCore->GetSpellingInfoForPosition(position, gcmex)))
+    {
+        return S_OK;
+    }
+
+    Microsoft::WRL::ComPtr<IEnumString> spSuggestions;
+    spSuggestions.Attach(gcmex.pSpellingSuggestions);
+    wil::unique_bstr bstrAutoCorrected(gcmex.bstrAutoCorrectedWord);
+
+    if ((gcmex.dwFlags & (GCMF_SPELLING | GCMF_SPELLING_REPEATEDWORD)) == 0)
+    {
+        return S_OK;
+    }
+
+    if (gcmex.chrg.cpMax > gcmex.chrg.cpMin && gcmex.chrg.cpMin >= 0)
+    {
+        const INT32 start = std::min<INT32>(gcmex.chrg.cpMin, logicalLen);
+        const INT32 end = std::min<INT32>(gcmex.chrg.cpMax, logicalLen);
+        if (end > start)
+        {
+            pReturnValue->StartIndex = start;
+            pReturnValue->Length = end - start;
+            return S_OK;
+        }
+    }
+
+    ctl::ComPtr<mut::ITextRange> spWordRange;
+    IFC_RETURN(spDocument->GetRange(position, position, &spWordRange));
+    INT32 delta = 0;
+    IGNOREHR(spWordRange->Expand(mut::TextRangeUnit_Word, &delta));
+
+    INT32 start = 0;
+    INT32 end = 0;
+    IFC_RETURN(spWordRange->get_StartPosition(&start));
+    IFC_RETURN(spWordRange->get_EndPosition(&end));
+    end = std::min<INT32>(end, logicalLen);
+
+    if (end > start)
+    {
+        ctl::ComPtr<mut::ITextRange> spTrimRange;
+        IFC_RETURN(spDocument->GetRange(start, end, &spTrimRange));
+        wrl_wrappers::HString wordText;
+        if (SUCCEEDED(spTrimRange->GetText(mut::TextGetOptions_None, wordText.GetAddressOf())) && wordText.Get())
+        {
+            UINT32 len = 0;
+            LPCWSTR pBuf = wordText.GetRawBuffer(&len);
+            while (len > 0 && iswspace(pBuf[len - 1]))
+            {
+                --len;
+            }
+            end = start + static_cast<INT32>(len);
+        }
+    }
+
+    if (end > start)
+    {
+        pReturnValue->StartIndex = start;
+        pReturnValue->Length = end - start;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::GetNextSpellingErrorPositionImpl(
+    _In_ INT32 position,
+    _In_ BOOLEAN forward,
+    _Out_ INT32* pReturnValue)
+{
+    IFCPTR_RETURN(pReturnValue);
+    *pReturnValue = -1;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_Document(&spDocument));
+
+    INT32 logicalLen = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &logicalLen));
+
+    if (position < 0 || position > logicalLen)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    if (logicalLen == 0)
+    {
+        return S_OK;
+    }
+
+    CTextBoxBase* pCore = static_cast<CTextBoxBase*>(GetHandle());
+    if (!pCore)
+    {
+        return S_OK;
+    }
+
+    auto hasSpellingErrorAt = [&](INT32 cp) -> bool
+    {
+        GETCONTEXTMENUEX gcmex{};
+        if (FAILED(pCore->GetSpellingInfoForPosition(cp, gcmex)))
+        {
+            return false;
+        }
+        Microsoft::WRL::ComPtr<IEnumString> spSuggestions;
+        spSuggestions.Attach(gcmex.pSpellingSuggestions);
+        wil::unique_bstr bstrAutoCorrected(gcmex.bstrAutoCorrectedWord);
+        return (gcmex.dwFlags & (GCMF_SPELLING | GCMF_SPELLING_REPEATEDWORD)) != 0;
+    };
+
+    ctl::ComPtr<mut::ITextRange> spFullRange;
+    IFC_RETURN(spDocument->GetRange(0, logicalLen, &spFullRange));
+    wrl_wrappers::HString fullText;
+    IFC_RETURN(spFullRange->GetText(mut::TextGetOptions_None, fullText.GetAddressOf()));
+
+    UINT32 textLen = 0;
+    LPCWSTR pBuf = fullText.GetRawBuffer(&textLen);
+    if (!pBuf || textLen == 0)
+    {
+        return S_OK;
+    }
+
+    std::vector<INT32> wordStarts;
+    bool inWord = false;
+    for (UINT32 i = 0; i < textLen; ++i)
+    {
+        const bool isWordChar = iswalnum(pBuf[i]) != 0 || pBuf[i] == L'\'';
+        if (isWordChar && !inWord)
+        {
+            wordStarts.push_back(static_cast<INT32>(i));
+            inWord = true;
+        }
+        else if (!isWordChar)
+        {
+            inWord = false;
+        }
+    }
+
+    if (forward)
+    {
+        for (INT32 wordStart : wordStarts)
+        {
+            if (wordStart >= position && hasSpellingErrorAt(wordStart))
+            {
+                *pReturnValue = wordStart;
+                return S_OK;
+            }
+        }
+    }
+    else
+    {
+        for (auto it = wordStarts.rbegin(); it != wordStarts.rend(); ++it)
+        {
+            if (*it < position && hasSpellingErrorAt(*it))
+            {
+                *pReturnValue = *it;
+                return S_OK;
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Loads rich text XAML (<Section>, <RichTextBlock>, or <Paragraph> markup)
+//      into RichEditBox.Document via RichTextDocumentBridge.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT RichEditBox::LoadFromXamlImpl(_In_opt_ HSTRING xaml)
+{
+    UINT32 rawLen = 0;
+    LPCWSTR pRaw = xaml ? WindowsGetStringRawBuffer(xaml, &rawLen) : nullptr;
+    std::wstring rawStr(pRaw ? pRaw : L"", rawLen);
+
+    bool isEmptyDocument = false;
+    std::wstring preparedXaml = PrepareRichTextBlockXaml(rawStr, &isEmptyDocument);
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_Document(&spDocument));
+
+    if (isEmptyDocument)
+    {
+        ScopedUndoGroup undoGroup(spDocument.Get());
+        wrl_wrappers::HStringReference emptyRef(L"");
+        IFC_RETURN(spDocument->SetText(mut::TextSetOptions_None, emptyRef.Get()));
+        return S_OK;
+    }
+
+    DXamlCore* pCore = DXamlCore::GetCurrent();
+    IFCEXPECT_RETURN(pCore);
+
+    CValue parsedVal;
+    HRESULT parseHr = CoreImports::Host_CreateFromXaml(
+        pCore->GetHandle(),
+        static_cast<XUINT32>(preparedXaml.size()),
+        preparedXaml.c_str(),
+        TRUE /* bCreateNameScope */,
+        TRUE /* bRequireDefaultNamespace */,
+        FALSE /* bExpandTemplatesDuringParse */,
+        &parsedVal);
+
+    if (FAILED(parseHr))
+    {
+        IFC_RETURN(MAKE_HRESULT(SEVERITY_ERROR, FACILITY_XAML, E_XAMLPARSEFAILED));
+    }
+
+    ctl::ComPtr<IInspectable> spParsedObj;
+    IFC_RETURN(CValueBoxer::UnboxObjectValue(&parsedVal, nullptr, &spParsedObj));
+
+    ctl::ComPtr<xaml::IDependencyObject> spParsedDO;
+    if (SUCCEEDED(spParsedObj.As(&spParsedDO)) && spParsedDO)
+    {
+        static_cast<DependencyObject*>(spParsedDO.Get())->UnpegNoRef();
+    }
+
+    ctl::ComPtr<xaml_controls::IRichTextBlock> spRichTextBlock;
+    if (FAILED(spParsedObj.As(&spRichTextBlock)) || !spRichTextBlock)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
+    IFC_RETURN(spRichTextBlock->get_Blocks(&spBlocks));
+
+    ctl::ComPtr<wfc::IIterable<xaml_docs::Block*>> spBlocksIterable;
+    IFC_RETURN(spBlocks.As(&spBlocksIterable));
+
+    IFC_RETURN(RichTextDocumentBridge::CopyBlocksToDocument(
+        spRichTextBlock.Cast<RichTextBlock>(),
+        spBlocksIterable.Get(),
+        spDocument.Get()));
+
+    return S_OK;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Serializes RichEditBox.Document into XAML <Section> rich-text markup
+//      using RichTextDocumentBridge::ExtractBlocksFromDocument.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT RichEditBox::SaveToXamlImpl(_Out_ HSTRING* pReturnValue)
+{
+    IFCPTR_RETURN(pReturnValue);
+    *pReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_Document(&spDocument));
+
+    INT32 logicalLen = 0;
+    IFC_RETURN(RichTextDocumentBridge::GetDocumentLength(spDocument.Get(), &logicalLen));
+
+    // Reject documents containing embedded objects (such as images) rather than silently dropping them.
+    if (logicalLen > 0)
+    {
+        ctl::ComPtr<mut::ITextRange> spFullRange;
+        IFC_RETURN(spDocument->GetRange(0, logicalLen, &spFullRange));
+        wrl_wrappers::HString fullText;
+        IFC_RETURN(spFullRange->GetText(mut::TextGetOptions_None, fullText.GetAddressOf()));
+        UINT32 textLen = 0;
+        LPCWSTR pBuf = fullText.GetRawBuffer(&textLen);
+        if (pBuf)
+        {
+            for (UINT32 i = 0; i < textLen; ++i)
+            {
+                if (pBuf[i] == kObjectReplacementChar)
+                {
+                    IFC_RETURN(E_NOTIMPL);
+                }
+            }
+        }
+    }
+
+    ctl::ComPtr<mut::ITextCharacterFormat> spDefaultFormat;
+    IFC_RETURN(spDocument->GetDefaultCharacterFormat(&spDefaultFormat));
+
+    wrl_wrappers::HString defaultFontName;
+    IGNOREHR(spDefaultFormat->get_Name(defaultFontName.GetAddressOf()));
+    FLOAT defaultFontSizePts = 0.0f;
+    IGNOREHR(spDefaultFormat->get_Size(&defaultFontSizePts));
+    const DOUBLE defaultFontSizeDips = (defaultFontSizePts > kTomUndefinedFloatThreshold && defaultFontSizePts > 0.0f)
+        ? static_cast<DOUBLE>(defaultFontSizePts) * kDipsPerPoint
+        : 0.0;
+
+    UINT16 defaultWeight = 400;
+    INT32 rawDefWeight = 0;
+    mut::FormatEffect defBold = mut::FormatEffect_Undefined;
+    if (SUCCEEDED(spDefaultFormat->get_Weight(&rawDefWeight)) && rawDefWeight > 0 && rawDefWeight <= 999)
+    {
+        defaultWeight = static_cast<UINT16>(rawDefWeight);
+    }
+    else if (SUCCEEDED(spDefaultFormat->get_Bold(&defBold)) && defBold == mut::FormatEffect_On)
+    {
+        defaultWeight = 700;
+    }
+
+    wut::FontStyle defaultFontStyle = wut::FontStyle_Normal;
+    mut::FormatEffect defItalic = mut::FormatEffect_Undefined;
+    if (SUCCEEDED(spDefaultFormat->get_Italic(&defItalic)) && defItalic == mut::FormatEffect_On)
+    {
+        defaultFontStyle = wut::FontStyle_Italic;
+    }
+    else
+    {
+        wut::FontStyle fs = wut::FontStyle_Normal;
+        if (SUCCEEDED(spDefaultFormat->get_FontStyle(&fs)) &&
+            (fs == wut::FontStyle_Normal || fs == wut::FontStyle_Italic || fs == wut::FontStyle_Oblique))
+        {
+            defaultFontStyle = fs;
+        }
+    }
+
+    wut::TextDecorations defaultDecorations = wut::TextDecorations_None;
+    mut::UnderlineType defUnderline = mut::UnderlineType_Undefined;
+    if (SUCCEEDED(spDefaultFormat->get_Underline(&defUnderline)) &&
+        defUnderline != mut::UnderlineType_Undefined &&
+        defUnderline != mut::UnderlineType_None)
+    {
+        defaultDecorations |= wut::TextDecorations_Underline;
+    }
+    mut::FormatEffect defStrike = mut::FormatEffect_Undefined;
+    if (SUCCEEDED(spDefaultFormat->get_Strikethrough(&defStrike)) && defStrike == mut::FormatEffect_On)
+    {
+        defaultDecorations |= wut::TextDecorations_Strikethrough;
+    }
+
+    ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), 0, logicalLen, &spBlocks));
+
+    std::wostringstream out;
+    out << L"<Section xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">";
+
+    UINT32 blockCount = 0;
+    IFC_RETURN(spBlocks->get_Size(&blockCount));
+
+    if (blockCount == 0)
+    {
+        out << L"<Paragraph /></Section>";
+        wrl_wrappers::HString result;
+        IFC_RETURN(result.Set(out.str().c_str()));
+        *pReturnValue = result.Detach();
+        return S_OK;
+    }
+
+    std::function<HRESULT(wfc::IVector<xaml_docs::Inline*>*)> serializeInlines;
+    serializeInlines = [&](wfc::IVector<xaml_docs::Inline*>* pInlines) -> HRESULT
+    {
+        UINT32 inlineCount = 0;
+        IFC_RETURN(pInlines->get_Size(&inlineCount));
+
+        for (UINT32 i = 0; i < inlineCount; ++i)
+        {
+            ctl::ComPtr<xaml_docs::IInline> spInline;
+            IFC_RETURN(pInlines->GetAt(i, &spInline));
+            if (!spInline)
+            {
+                continue;
+            }
+
+            ctl::ComPtr<xaml_docs::ILineBreak> spLineBreak;
+            if (SUCCEEDED(spInline.As(&spLineBreak)) && spLineBreak)
+            {
+                out << L"<LineBreak />";
+                continue;
+            }
+
+            ctl::ComPtr<xaml_docs::IHyperlink> spHyperlink;
+            if (SUCCEEDED(spInline.As(&spHyperlink)) && spHyperlink)
+            {
+                out << L"<Hyperlink";
+                ctl::ComPtr<wf::IUriRuntimeClass> spUri;
+                if (SUCCEEDED(spHyperlink->get_NavigateUri(&spUri)) && spUri)
+                {
+                    wrl_wrappers::HString rawUri;
+                    if (SUCCEEDED(spUri->get_AbsoluteUri(rawUri.GetAddressOf())) && rawUri.Get())
+                    {
+                        out << L" NavigateUri=\"" << EscapeXmlAttr(rawUri.GetRawBuffer(nullptr)) << L"\"";
+                    }
+                }
+                out << L">";
+
+                ctl::ComPtr<xaml_docs::ISpan> spLinkSpan;
+                if (SUCCEEDED(spInline.As(&spLinkSpan)) && spLinkSpan)
+                {
+                    ctl::ComPtr<wfc::IVector<xaml_docs::Inline*>> spLinkInlines;
+                    IFC_RETURN(spLinkSpan->get_Inlines(&spLinkInlines));
+                    IFC_RETURN(serializeInlines(spLinkInlines.Get()));
+                }
+                out << L"</Hyperlink>";
+                continue;
+            }
+
+            ctl::ComPtr<xaml_docs::ISpan> spSpan;
+            if (SUCCEEDED(spInline.As(&spSpan)) && spSpan)
+            {
+                ctl::ComPtr<wfc::IVector<xaml_docs::Inline*>> spSpanInlines;
+                IFC_RETURN(spSpan->get_Inlines(&spSpanInlines));
+                IFC_RETURN(serializeInlines(spSpanInlines.Get()));
+                continue;
+            }
+
+            ctl::ComPtr<xaml_docs::IRun> spRun;
+            if (SUCCEEDED(spInline.As(&spRun)) && spRun)
+            {
+                wrl_wrappers::HString textHstr;
+                IFC_RETURN(spRun->get_Text(textHstr.GetAddressOf()));
+                UINT32 runLen = 0;
+                LPCWSTR pRunText = textHstr.GetRawBuffer(&runLen);
+                if (!pRunText || runLen == 0)
+                {
+                    continue;
+                }
+
+                ctl::ComPtr<xaml_docs::ITextElement> spTE;
+                IFC_RETURN(spRun.As(&spTE));
+                ctl::ComPtr<DependencyObject> spDO;
+                IFC_RETURN(spRun.As(&spDO));
+                CDependencyObject* pCoreDO = spDO->GetHandle();
+
+                out << L"<Run";
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_FontFamily))
+                {
+                    ctl::ComPtr<xaml_media::IFontFamily> spFF;
+                    if (SUCCEEDED(spTE->get_FontFamily(&spFF)) && spFF)
+                    {
+                        wrl_wrappers::HString ffName;
+                        if (SUCCEEDED(spFF->get_Source(ffName.GetAddressOf())) && ffName.Get())
+                        {
+                            LPCWSTR pName = ffName.GetRawBuffer(nullptr);
+                            LPCWSTR pDefName = defaultFontName.GetRawBuffer(nullptr);
+                            if (pName && pName[0] != L'\0' && (!pDefName || wcscmp(pName, pDefName) != 0))
+                            {
+                                out << L" FontFamily=\"" << EscapeXmlAttr(pName) << L"\"";
+                            }
+                        }
+                    }
+                }
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_FontSize))
+                {
+                    DOUBLE sizeDips = 0.0;
+                    if (SUCCEEDED(spTE->get_FontSize(&sizeDips)) && sizeDips > 0.0 &&
+                        std::fabs(sizeDips - defaultFontSizeDips) > 0.05)
+                    {
+                        out << L" FontSize=\"" << std::fixed << std::setprecision(2) << sizeDips << L"\"";
+                    }
+                }
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_FontWeight))
+                {
+                    wut::FontWeight fw{};
+                    if (SUCCEEDED(spTE->get_FontWeight(&fw)) && fw.Weight > 0 &&
+                        (fw.Weight != defaultWeight || fw.Weight != 400))
+                    {
+                        out << L" FontWeight=\"" << FormatFontWeightAttr(fw.Weight) << L"\"";
+                    }
+                }
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_FontStyle))
+                {
+                    wut::FontStyle fs = wut::FontStyle_Normal;
+                    if (SUCCEEDED(spTE->get_FontStyle(&fs)) &&
+                        (fs != defaultFontStyle || fs != wut::FontStyle_Normal))
+                    {
+                        switch (fs)
+                        {
+                        case wut::FontStyle_Italic: out << L" FontStyle=\"Italic\""; break;
+                        case wut::FontStyle_Oblique: out << L" FontStyle=\"Oblique\""; break;
+                        default: out << L" FontStyle=\"Normal\""; break;
+                        }
+                    }
+                }
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_TextDecorations))
+                {
+                    wut::TextDecorations dec = wut::TextDecorations_None;
+                    if (SUCCEEDED(spTE->get_TextDecorations(&dec)) &&
+                        (dec != defaultDecorations || dec != wut::TextDecorations_None))
+                    {
+                        const bool hasU = (dec & wut::TextDecorations_Underline) != 0;
+                        const bool hasS = (dec & wut::TextDecorations_Strikethrough) != 0;
+                        if (hasU && hasS)
+                        {
+                            out << L" TextDecorations=\"Underline,Strikethrough\"";
+                        }
+                        else if (hasU)
+                        {
+                            out << L" TextDecorations=\"Underline\"";
+                        }
+                        else if (hasS)
+                        {
+                            out << L" TextDecorations=\"Strikethrough\"";
+                        }
+                        else
+                        {
+                            out << L" TextDecorations=\"None\"";
+                        }
+                    }
+                }
+
+                if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_Foreground))
+                {
+                    ctl::ComPtr<xaml_media::IBrush> spBrush;
+                    if (SUCCEEDED(spTE->get_Foreground(&spBrush)) && spBrush)
+                    {
+                        ctl::ComPtr<xaml_media::ISolidColorBrush> spSolid;
+                        if (SUCCEEDED(spBrush.As(&spSolid)) && spSolid)
+                        {
+                            wu::Color fg{};
+                            if (SUCCEEDED(spSolid->get_Color(&fg)) && fg.A != 0)
+                            {
+                                out << L" Foreground=\"" << FormatColorHex(fg) << L"\"";
+                            }
+                        }
+                    }
+                }
+
+                out << L">" << EscapeXmlText(std::wstring(pRunText, runLen)) << L"</Run>";
+            }
+        }
+
+        return S_OK;
+    };
+
+    for (UINT32 b = 0; b < blockCount; ++b)
+    {
+        ctl::ComPtr<xaml_docs::IBlock> spBlock;
+        IFC_RETURN(spBlocks->GetAt(b, &spBlock));
+        if (!spBlock)
+        {
+            continue;
+        }
+
+        ctl::ComPtr<xaml_docs::IParagraph> spParagraph;
+        if (FAILED(spBlock.As(&spParagraph)) || !spParagraph)
+        {
+            continue;
+        }
+
+        out << L"<Paragraph";
+        xaml::TextAlignment align = xaml::TextAlignment_DetectFromContent;
+        if (SUCCEEDED(spBlock->get_TextAlignment(&align)))
+        {
+            switch (align)
+            {
+            case xaml::TextAlignment_Center: out << L" TextAlignment=\"Center\""; break;
+            case xaml::TextAlignment_Right: out << L" TextAlignment=\"Right\""; break;
+            case xaml::TextAlignment_Justify: out << L" TextAlignment=\"Justify\""; break;
+            default: break;
+            }
+        }
+        out << L">";
+
+        ctl::ComPtr<wfc::IVector<xaml_docs::Inline*>> spInlines;
+        IFC_RETURN(spParagraph->get_Inlines(&spInlines));
+        IFC_RETURN(serializeInlines(spInlines.Get()));
+
+        out << L"</Paragraph>";
+    }
+
+    out << L"</Section>";
+
+    wrl_wrappers::HString result;
+    IFC_RETURN(result.Set(out.str().c_str()));
+    *pReturnValue = result.Detach();
+    return S_OK;
 }

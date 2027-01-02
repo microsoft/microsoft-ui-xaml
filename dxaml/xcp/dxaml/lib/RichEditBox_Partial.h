@@ -69,6 +69,13 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetLinguisticAlternativesAsyncImpl(_Outptr_ wf::IAsyncOperation<wfc::IVectorView<HSTRING>*>** ppReturnValue);
 
+        _Check_return_ HRESULT GetSpellingErrorSuggestionsImpl(_In_ INT32 position, _Outptr_ wfc::IVectorView<HSTRING>** ppReturnValue);
+        _Check_return_ HRESULT GetSpellingErrorRangeImpl(_In_ INT32 position, _Out_ xaml_docs::TextRange* pReturnValue);
+        _Check_return_ HRESULT GetNextSpellingErrorPositionImpl(_In_ INT32 position, _In_ BOOLEAN forward, _Out_ INT32* pReturnValue);
+
+        _Check_return_ HRESULT LoadFromXamlImpl(_In_opt_ HSTRING xaml);
+        _Check_return_ HRESULT SaveToXamlImpl(_Out_ HSTRING* pReturnValue);
+
         ctl::ComPtr<RichEditBoxTextChangingEventArgs> m_textChangingEventArgs;
         ctl::ComPtr<RichEditBoxSelectionChangingEventArgs> m_selectionChangingEventArgs;
 
