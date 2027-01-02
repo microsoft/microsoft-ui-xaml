@@ -153,6 +153,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CanCloseEditableComboBoxWithAltUp)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Alt+Up closes the dropdown of an editable ComboBox and keeps the typed text and the focus in the TextBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CanCloseEditableComboBoxWithAltDown)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Alt+Down closes the dropdown of an editable ComboBox and keeps the typed text and the focus in the TextBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HeldAltArrowTogglesEditableComboBoxOnce)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a repeated Alt+Down or Alt+Up opens or closes the dropdown of an editable ComboBox only once.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HeldControlAltArrowTogglesEditableComboBoxOnce)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a repeated Ctrl+Alt+Down or Ctrl+Alt+Up opens or closes the dropdown of an editable ComboBox only once.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AltArrowCommitsItemOfEditableComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Alt+Up closes the dropdown of an editable ComboBox and selects the item that was reached with the arrow keys.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GamepadNavigatesEditableComboBoxWhileAltIsHeld)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the D-pad of a gamepad still moves through the items of an open editable ComboBox while Alt is held.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextSubmittedCanRemoveEditableTextWhenAltArrowCloses)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a TextSubmitted handler can apply a template without an EditableText part while Alt+Up closes the dropdown.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SelectionChangedCanRemoveEditableTextWhenAltArrowCloses)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectionChanged handler can apply a template without an EditableText part while Alt+Up closes the dropdown.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanCloseComboBoxWithF4)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the f4 key closes the combobox dropdown.")
         END_TEST_METHOD()
@@ -476,6 +508,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ValidateComboBoxItemPadding(xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);
 
         void CanCloseComboBoxWithKeySequence(Platform::String^ keySequence);
+        void CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey openingKey, ::Windows::System::VirtualKey closingKey, int keyDownCount = 1, bool pressControl = false);
 
         void DoValidatePosition(int itemCount, ComboBoxHelper::OpenMethod openMethod, bool addMouseOpenMethod, bool isVerticalAlignment = true);
         void ValidatePosition(xaml::HorizontalAlignment horizontalAlign, xaml::VerticalAlignment verticalAlignment, xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);

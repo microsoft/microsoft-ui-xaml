@@ -1566,10 +1566,10 @@ _Check_return_ HRESULT ComboBox::UpdateEditableTextBox(_In_ wrl_wrappers::HStrin
         return S_OK;
     }
 
-    if (m_tpEditableTextPart)
+    if (const ctl::ComPtr<xaml_controls::ITextBox> spEditableText = m_tpEditableTextPart.Get())
     {
         wrl_wrappers::HString textBoxText;
-        m_tpEditableTextPart->get_Text(textBoxText.GetAddressOf());
+        spEditableText->get_Text(textBoxText.GetAddressOf());
 
         if (AreStringsEqual(*str, textBoxText))
         {
@@ -1581,23 +1581,23 @@ _Check_return_ HRESULT ComboBox::UpdateEditableTextBox(_In_ wrl_wrappers::HStrin
         if (selectAll)
         {
             // Selects all the text.
-            IFC_RETURN(m_tpEditableTextPart->put_Text(m_searchString));
+            IFC_RETURN(spEditableText->put_Text(m_searchString));
 
-            if (selectText)
+            if (selectText && m_tpEditableTextPart.Get() == spEditableText.Get())
             {
-                IFC_RETURN(m_tpEditableTextPart->SelectAll());
+                IFC_RETURN(spEditableText->SelectAll());
             }
         }
         else
         {
             // Selects auto-completed text for quick replacement.
             INT selectionStart = 0;
-            m_tpEditableTextPart->get_SelectionStart(&selectionStart);
-            IFC_RETURN(m_tpEditableTextPart->put_Text(m_searchString));
+            spEditableText->get_SelectionStart(&selectionStart);
+            IFC_RETURN(spEditableText->put_Text(m_searchString));
 
-            if (selectText)
+            if (selectText && m_tpEditableTextPart.Get() == spEditableText.Get())
             {
-                IFC_RETURN(m_tpEditableTextPart->Select(selectionStart, str->Length() - selectionStart));
+                IFC_RETURN(spEditableText->Select(selectionStart, str->Length() - selectionStart));
             }
         }
     }
@@ -2550,7 +2550,8 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
             m_customValueRef.Reset();
         }
         // If searched value is not in the Data Source it means we are trying to commit a value outside the Data Source. Raise a CommitRequest with the new value.
-        else
+        // Skip this if a SelectionChanged handler applied a template without an EditableText part during ProcessSearch.
+        else if (m_tpEditableTextPart)
         {
             wrl_wrappers::HString searchString;
             IFC_RETURN(m_tpEditableTextPart->get_Text(searchString.GetAddressOf()));
@@ -2651,8 +2652,15 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
     }
     else
     {
-        IFC_RETURN(m_tpEditableTextPart->put_Text(nullptr));
-        IFC_RETURN(m_tpEditableTextPart->SelectAll());
+        // A TextSubmitted, SelectionChanged or TextChanged callback can apply a template without an EditableText part.
+        if (const ctl::ComPtr<xaml_controls::ITextBox> spEditableText = m_tpEditableTextPart.Get())
+        {
+            IFC_RETURN(spEditableText->put_Text(nullptr));
+            if (m_tpEditableTextPart.Get() == spEditableText.Get())
+            {
+                IFC_RETURN(spEditableText->SelectAll());
+            }
+        }
         IFC_RETURN(SetContentPresenter(-1));
     }
 
@@ -2722,6 +2730,22 @@ _Check_return_ HRESULT ComboBox::OnKeyDownPrivate(
     if (!isEnabled)
     {
         return S_OK;
+    }
+
+    // While Alt+Up or Alt+Down is held, the key repeats. Open or close an editable ComboBox only once.
+    if (IsEditable()
+        && (key == wsy::VirtualKey_Up || key == wsy::VirtualKey_Down)
+        && !XboxUtility::IsGamepadNavigationInput(originalKey))
+    {
+        wuc::CorePhysicalKeyStatus keyStatus;
+        wsy::VirtualKeyModifiers nModifierKeys;
+        IFC_RETURN(pArgs->get_KeyStatus(&keyStatus));
+        IFC_RETURN(CoreImports::Input_GetKeyboardModifiers(&nModifierKeys));
+        if (keyStatus.WasKeyDown && 0 != (nModifierKeys & wsy::VirtualKeyModifiers_Menu))
+        {
+            IFC_RETURN(pArgs->put_Handled(TRUE));
+            return S_OK;
+        }
     }
 
     BOOLEAN bIsDropDownOpen = FALSE;
@@ -2902,8 +2926,10 @@ _Check_return_ HRESULT ComboBox::PopupKeyDown(
         break;
     case wsy::VirtualKey_Up:
     case wsy::VirtualKey_Down:
+        // Alt with a keyboard arrow key closes the dropdown below, also while the TextBox has focus.
         if (IsEditable()
-            && (EditableTextHasFocus() || lastPointerType == DirectUI::InputDeviceType::GamepadOrRemote))
+            && ((EditableTextHasFocus() && 0 == (nModifierKeys & wsy::VirtualKeyModifiers_Menu))
+                || lastPointerType == DirectUI::InputDeviceType::GamepadOrRemote))
         {
             INT currentSelectedIndex = -1;
             if (IsSearchResultIndexSet())

@@ -1172,6 +1172,455 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CanCloseComboBoxWithKeySequence(ref new Platform::String(L"$d$_alt#$d$_down#$u$_down#$u$_alt"));
     }
 
+    namespace
+    {
+        // Sends the arrow keys next to the numeric keypad. KeyboardHelper sends the ones of the keypad. With Alt those
+        // are an Alt code, and Windows types its character when Alt is released.
+        bool SendArrowKey(::Windows::System::VirtualKey key, bool down)
+        {
+            INPUT input = {};
+            input.type = INPUT_KEYBOARD;
+            input.ki.wVk = static_cast<WORD>(key);
+            input.ki.wScan = static_cast<WORD>(::MapVirtualKeyW(input.ki.wVk, MAPVK_VK_TO_VSC));
+            input.ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+            if (!down)
+            {
+                input.ki.dwFlags |= KEYEVENTF_KEYUP;
+            }
+            return ::SendInput(1, &input, sizeof(INPUT)) == 1;
+        }
+
+        // Every key down after the first one is a repeat, as if the key was held.
+        void PressArrowKey(xaml_controls::ComboBox^ comboBox, ::Windows::System::VirtualKey key, int keyDownCount)
+        {
+            auto keyDownEvent = std::make_shared<Event>();
+            auto keyUpEvent = std::make_shared<Event>();
+            auto wasKeyDown = std::make_shared<bool>(false);
+
+            auto keyDownRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, PreviewKeyDown);
+            keyDownRegistration.Attach(comboBox, ref new xaml_input::KeyEventHandler([key, keyDownEvent, wasKeyDown](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+            {
+                if (args->Key == key)
+                {
+                    *wasKeyDown = args->KeyStatus.WasKeyDown;
+                    keyDownEvent->Set();
+                }
+            }));
+
+            auto keyUpRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, PreviewKeyUp);
+            keyUpRegistration.Attach(comboBox, ref new xaml_input::KeyEventHandler([key, keyUpEvent](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+            {
+                if (args->Key == key)
+                {
+                    keyUpEvent->Set();
+                }
+            }));
+
+            auto releaseKey = wil::scope_exit([key]() { SendArrowKey(key, false); });
+            for (int i = 0; i < keyDownCount; i++)
+            {
+                VERIFY_IS_TRUE(SendArrowKey(key, true));
+                keyDownEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(i > 0, *wasKeyDown, L"Only the key downs after the first one should be repeats.");
+            }
+
+            releaseKey.reset();
+            keyUpEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        void ApplyTemplateWithoutEditableText(xaml_controls::ComboBox^ comboBox)
+        {
+            comboBox->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ComboBox'><Grid/></ControlTemplate>"));
+            comboBox->ApplyTemplate();
+        }
+    }
+
+    void ComboBoxIntegrationTests::CanCloseEditableComboBoxWithAltUp()
+    {
+        CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey::Down, ::Windows::System::VirtualKey::Up);
+    }
+
+    void ComboBoxIntegrationTests::CanCloseEditableComboBoxWithAltDown()
+    {
+        CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey::Up, ::Windows::System::VirtualKey::Down);
+    }
+
+    void ComboBoxIntegrationTests::HeldAltArrowTogglesEditableComboBoxOnce()
+    {
+        CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey::Down, ::Windows::System::VirtualKey::Up, 3);
+    }
+
+    void ComboBoxIntegrationTests::HeldControlAltArrowTogglesEditableComboBoxOnce()
+    {
+        CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey::Down, ::Windows::System::VirtualKey::Up, 3, true);
+    }
+
+    void ComboBoxIntegrationTests::CanCloseEditableComboBoxWithAltArrow(::Windows::System::VirtualKey openingKey, ::Windows::System::VirtualKey closingKey, int keyDownCount, bool pressControl)
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupBasicComboBoxTest(3, true, true);
+        auto typedText = ref new Platform::String(L"99");
+        xaml_controls::TextBox^ textBox = nullptr;
+        bool isOpen = false;
+
+        auto dropDownOpenedEvent = std::make_shared<Event>();
+        auto dropDownOpenedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+        dropDownOpenedRegistration.Attach(comboBox, [dropDownOpenedEvent]() { dropDownOpenedEvent->Set(); });
+
+        auto dropDownClosedEvent = std::make_shared<Event>();
+        auto dropDownClosedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        dropDownClosedRegistration.Attach(comboBox, [dropDownClosedEvent]() { dropDownClosedEvent->Set(); });
+
+        RunOnUIThread([&]()
+        {
+            comboBox->SelectedIndex = 1;
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+        });
+        VERIFY_IS_NOT_NULL(textBox);
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_a#$u$_a#$u$_ctrl");
+        TestServices::KeyboardHelper->PressKeySequence(typedText);
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto releaseModifiers = wil::scope_exit([]() { ReleaseKeysNoThrow({ L"alt", L"ctrl" }); });
+        if (pressControl)
+        {
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+        }
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+
+        PressArrowKey(comboBox, openingKey, keyDownCount);
+
+        RunOnUIThread([&]()
+        {
+            isOpen = comboBox->IsDropDownOpen;
+            VERIFY_ARE_EQUAL(typedText, textBox->Text, L"The typed text should stay when the dropdown opens.");
+        });
+        VERIFY_IS_TRUE(isOpen, L"Alt with an arrow key should open the dropdown.");
+
+        PressArrowKey(comboBox, closingKey, keyDownCount);
+
+        RunOnUIThread([&]()
+        {
+            isOpen = comboBox->IsDropDownOpen;
+            VERIFY_ARE_EQUAL(typedText, textBox->Text, L"The typed text should stay when the dropdown closes.");
+        });
+        VERIFY_IS_FALSE(isOpen, L"Alt with an arrow key should close the dropdown.");
+
+        dropDownClosedEvent->WaitForDefault();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$u$_alt");
+        if (pressControl)
+        {
+            TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl");
+        }
+        releaseModifiers.release();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(typedText, textBox->Text, L"The typed text should stay when Alt is released.");
+            VERIFY_ARE_EQUAL(typedText, dynamic_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_IS_TRUE(textBox->Equals(xaml_input::FocusManager::GetFocusedElement(comboBox->XamlRoot)), L"The focus should be back in the TextBox.");
+        });
+        VERIFY_ARE_EQUAL(1, dropDownOpenedEvent->TimesFired());
+        VERIFY_ARE_EQUAL(1, dropDownClosedEvent->TimesFired());
+    }
+
+    void ComboBoxIntegrationTests::AltArrowCommitsItemOfEditableComboBox()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupBasicComboBoxTest(3, true, true);
+        bool isOpen = true;
+        int selectedIndex = -1;
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        PressArrowKey(comboBox, ::Windows::System::VirtualKey::Down, 1);
+        PressArrowKey(comboBox, ::Windows::System::VirtualKey::Down, 1);
+
+        auto releaseAlt = wil::scope_exit([]() { ReleaseKeysNoThrow({ L"alt" }); });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+        PressArrowKey(comboBox, ::Windows::System::VirtualKey::Up, 1);
+
+        RunOnUIThread([&]()
+        {
+            isOpen = comboBox->IsDropDownOpen;
+            selectedIndex = comboBox->SelectedIndex;
+        });
+        VERIFY_ARE_EQUAL(1, selectedIndex, L"Alt+Up should select the item that was reached with Down.");
+        VERIFY_IS_FALSE(isOpen, L"Alt+Up should close the dropdown.");
+    }
+
+    void ComboBoxIntegrationTests::GamepadNavigatesEditableComboBoxWhileAltIsHeld()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupBasicComboBoxTest(3, true, true);
+        xaml_controls::TextBox^ textBox = nullptr;
+        bool isOpen = false;
+
+        RunOnUIThread([&]()
+        {
+            comboBox->SelectedIndex = 0;
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+        });
+        VERIFY_IS_NOT_NULL(textBox);
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto releaseKeys = wil::scope_exit([]() { ReleaseKeysNoThrow({ L"GamepadDpadDown", L"alt" }); });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_GamepadDpadDown#$d$_GamepadDpadDown");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            isOpen = comboBox->IsDropDownOpen;
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"ComboBox Item 2"), textBox->Text, L"Each key down of the gamepad should move to the next item.");
+        });
+        VERIFY_IS_TRUE(isOpen, L"The gamepad should not close the dropdown.");
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$u$_GamepadDpadDown#$u$_alt");
+        releaseKeys.release();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void ComboBoxIntegrationTests::TextSubmittedCanRemoveEditableTextWhenAltArrowCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupBasicComboBoxTest(3, true, true);
+
+        auto textSubmittedEvent = std::make_shared<Event>();
+        auto textSubmittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        textSubmittedRegistration.Attach(comboBox, ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>([textSubmittedEvent](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+        {
+            args->Handled = true;
+
+            // Removing the focused TextBox can submit the text again.
+            if (!textSubmittedEvent->HasFired())
+            {
+                textSubmittedEvent->Set();
+                ApplyTemplateWithoutEditableText(sender);
+            }
+        }));
+
+        auto dropDownClosedEvent = std::make_shared<Event>();
+        auto dropDownClosedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        dropDownClosedRegistration.Attach(comboBox, [dropDownClosedEvent]() { dropDownClosedEvent->Set(); });
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        TestServices::KeyboardHelper->PressKeySequence(L"99");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        {
+            auto releaseKeys = wil::scope_exit([]()
+            {
+                SendArrowKey(::Windows::System::VirtualKey::Up, false);
+                ReleaseKeysNoThrow({ L"alt" });
+            });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+            VERIFY_IS_TRUE(SendArrowKey(::Windows::System::VirtualKey::Up, true));
+
+            textSubmittedEvent->WaitForDefault();
+            dropDownClosedEvent->WaitForDefault();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+        });
+
+        // Also cover TextSubmitted handled without selecting an item, where clearing EditableText via
+        // put_Text(nullptr) triggers a TextProperty callback that removes EditableText before SelectAll().
+        auto comboBox2 = SetupBasicComboBoxTest(3, true, true);
+        auto textClearedSwap = std::make_shared<bool>(false);
+        auto textSubmitted2 = std::make_shared<Event>();
+        auto dropDownClosed2 = std::make_shared<Event>();
+        auto textSubmittedReg2 = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        auto dropDownClosedReg2 = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        textSubmittedReg2.Attach(comboBox2, ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+            [textSubmitted2, textClearedSwap](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+            {
+                args->Handled = true;
+                if (!textSubmitted2->HasFired())
+                {
+                    textSubmitted2->Set();
+                    auto textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(sender, L"EditableText"));
+                    textBox->RegisterPropertyChangedCallback(xaml_controls::TextBox::TextProperty,
+                        ref new xaml::DependencyPropertyChangedCallback([sender, textClearedSwap](xaml::DependencyObject^, xaml::DependencyProperty^)
+                        {
+                            if (!*textClearedSwap)
+                            {
+                                *textClearedSwap = true;
+                                ApplyTemplateWithoutEditableText(sender);
+                            }
+                        }));
+                }
+            }));
+        dropDownClosedReg2.Attach(comboBox2, [dropDownClosed2]() { dropDownClosed2->Set(); });
+
+        EnsureEditableTextBoxHasFocus(comboBox2);
+        TestServices::KeyboardHelper->PressKeySequence(L"99");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { comboBox2->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+        {
+            auto releaseKeys2 = wil::scope_exit([]()
+            {
+                SendArrowKey(::Windows::System::VirtualKey::Up, false);
+                ReleaseKeysNoThrow({ L"alt" });
+            });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+            VERIFY_IS_TRUE(SendArrowKey(::Windows::System::VirtualKey::Up, true));
+            textSubmitted2->WaitForDefault();
+            dropDownClosed2->WaitForDefault();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(*textClearedSwap);
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(comboBox2, L"EditableText"));
+        });
+
+        // Also cover the selected-item UpdateEditableTextBox path where put_Text triggers a callback removing EditableText before SelectAll().
+        auto comboBox3 = SetupBasicComboBoxTest(3, true, true);
+        auto selectedSwap = std::make_shared<bool>(false);
+        auto textSubmitted3 = std::make_shared<Event>();
+        auto dropDownClosed3 = std::make_shared<Event>();
+        auto textSubmittedReg3 = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        auto dropDownClosedReg3 = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        RunOnUIThread([&]() { comboBox3->SelectedIndex = 0; });
+        TestServices::WindowHelper->WaitForIdle();
+        textSubmittedReg3.Attach(comboBox3, ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+            [textSubmitted3, selectedSwap](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+            {
+                args->Handled = true;
+                if (!textSubmitted3->HasFired())
+                {
+                    textSubmitted3->Set();
+                    auto textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(sender, L"EditableText"));
+                    textBox->RegisterPropertyChangedCallback(xaml_controls::TextBox::TextProperty,
+                        ref new xaml::DependencyPropertyChangedCallback([sender, selectedSwap](xaml::DependencyObject^, xaml::DependencyProperty^)
+                        {
+                            if (!*selectedSwap)
+                            {
+                                *selectedSwap = true;
+                                ApplyTemplateWithoutEditableText(sender);
+                            }
+                        }));
+                }
+            }));
+        dropDownClosedReg3.Attach(comboBox3, [dropDownClosed3]() { dropDownClosed3->Set(); });
+
+        EnsureEditableTextBoxHasFocus(comboBox3);
+        TestServices::KeyboardHelper->PressKeySequence(L"99");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { comboBox3->IsDropDownOpen = true; });
+        TestServices::WindowHelper->WaitForIdle();
+        {
+            auto releaseKeys3 = wil::scope_exit([]()
+            {
+                SendArrowKey(::Windows::System::VirtualKey::Up, false);
+                ReleaseKeysNoThrow({ L"alt" });
+            });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+            VERIFY_IS_TRUE(SendArrowKey(::Windows::System::VirtualKey::Up, true));
+            textSubmitted3->WaitForDefault();
+            dropDownClosed3->WaitForDefault();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(*selectedSwap);
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(comboBox3, L"EditableText"));
+        });
+    }
+
+    void ComboBoxIntegrationTests::SelectionChangedCanRemoveEditableTextWhenAltArrowCloses()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupBasicComboBoxTest(3, true, true);
+        int selectedIndex = -1;
+
+        auto selectionChangedEvent = std::make_shared<Event>();
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, SelectionChanged);
+        selectionChangedRegistration.Attach(comboBox, ref new xaml_controls::SelectionChangedEventHandler([selectionChangedEvent](Platform::Object^ sender, xaml_controls::SelectionChangedEventArgs^)
+        {
+            auto senderComboBox = safe_cast<xaml_controls::ComboBox^>(sender);
+            if (!senderComboBox->IsDropDownOpen)
+            {
+                ApplyTemplateWithoutEditableText(senderComboBox);
+            }
+            selectionChangedEvent->Set();
+        }));
+
+        auto dropDownClosedEvent = std::make_shared<Event>();
+        auto dropDownClosedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        dropDownClosedRegistration.Attach(comboBox, [dropDownClosedEvent]() { dropDownClosedEvent->Set(); });
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        RunOnUIThread([&]()
+        {
+            comboBox->SelectionChangedTrigger = xaml_controls::ComboBoxSelectionChangedTrigger::Always;
+            comboBox->IsDropDownOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The ComboBox doesn't search for a text that is set in code until the dropdown closes.
+        RunOnUIThread([&]()
+        {
+            safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"))->Text = L"ComboBox Item 1";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto releaseKeys = wil::scope_exit([]()
+        {
+            SendArrowKey(::Windows::System::VirtualKey::Up, false);
+            ReleaseKeysNoThrow({ L"alt" });
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt");
+        VERIFY_IS_TRUE(SendArrowKey(::Windows::System::VirtualKey::Up, true));
+
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { selectedIndex = comboBox->SelectedIndex; });
+        VERIFY_ARE_EQUAL(1, selectedIndex, L"Alt+Up should select the item that matches the text.");
+
+        dropDownClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+        });
+    }
+
     void ComboBoxIntegrationTests::CanCloseComboBoxWithF4()
     {
         TestCleanupWrapper cleanup;
