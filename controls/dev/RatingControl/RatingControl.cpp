@@ -828,6 +828,12 @@ void RatingControl::OnValueChanged(const winrt::DependencyPropertyChangedEventAr
 
 void RatingControl::OnIsEnabledChanged(const winrt::IInspectable& /*sender*/, const winrt::DependencyPropertyChangedEventArgs& /*args*/)
 {
+    // A disabled control may not get the release, so don't keep the press.
+    if (!IsEnabled())
+    {
+        m_pressedPointerId.reset();
+    }
+
     // MSFT 11521414 TODO: change states (add a state)
     UpdateRatingItemsAppearance();
 }
@@ -844,7 +850,10 @@ void RatingControl::OnCaptionSizeChanged(const winrt::IInspectable& /*sender*/, 
 
 void RatingControl::OnPointerCancelledBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    m_isPointerDown = false;
+    if (!IsOtherPointerPressed(args))
+    {
+        m_pressedPointerId.reset();
+    }
     PointerExitedImpl(args);
 }
 
@@ -854,7 +863,15 @@ void RatingControl::OnPointerCaptureLostBackgroundStackPanel(const winrt::IInspe
     // left side to clear the rating scenario. However, this means that
     // when we simply click to set values - we get here, but we don't want
     // to reset the scaling on the stars underneath the pointer.
-    m_isPointerDown = false;
+
+    // A pointer we didn't capture can raise this too, and must not affect the pressed one.
+    if (IsOtherPointerPressed(args))
+    {
+        args.Handled(true);
+        return;
+    }
+
+    m_pressedPointerId.reset();
     PointerExitedImpl(args, false /* resetScaleAnimation */);
     m_hasPointerCapture = false;
 }
@@ -865,12 +882,15 @@ void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspect
     {
         if (auto backgroundStackPanel = m_backgroundStackPanel.get())
         {
-            const auto point = args.GetCurrentPoint(backgroundStackPanel);
-            const float xPosition = point.Position().X;
+            if (!IsOtherPointerPressed(args))
+            {
+                const auto point = args.GetCurrentPoint(backgroundStackPanel);
+                const float xPosition = point.Position().X;
 
-            m_mousePercentage = static_cast<double>(xPosition - m_firstItemOffset) / CalculateActualRatingWidth();
+                m_mousePercentage = static_cast<double>(xPosition - m_firstItemOffset) / CalculateActualRatingWidth();
 
-            UpdateRatingItemsAppearance();
+                UpdateRatingItemsAppearance();
+            }
             args.Handled(true);
         }
     }
@@ -878,6 +898,12 @@ void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspect
 
 void RatingControl::OnPointerEnteredBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
+    if (IsOtherPointerPressed(args))
+    {
+        args.Handled(true);
+        return;
+    }
+
     if (!IsReadOnly())
     {
         m_isPointerOver = true;
@@ -903,12 +929,19 @@ void RatingControl::OnPointerExitedBackgroundStackPanel(const winrt::IInspectabl
 
 void RatingControl::PointerExitedImpl(const winrt::PointerRoutedEventArgs& args, bool resetScaleAnimation)
 {
+    // Another pointer leaving must not end the pressed pointer's preview or capture.
+    if (IsOtherPointerPressed(args))
+    {
+        args.Handled(true);
+        return;
+    }
+
     if (resetScaleAnimation)
     {
         m_isPointerOver = false;
     }
 
-    if (!m_isPointerDown)
+    if (!m_pressedPointerId)
     {
         // Only clear pointer capture when not holding pointer down for drag left to clear value scenario.
         if (m_hasPointerCapture)
@@ -929,9 +962,10 @@ void RatingControl::PointerExitedImpl(const winrt::PointerRoutedEventArgs& args,
 
 void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly() && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonPressed))
+    // The first primary press wins; a second finger or another device is ignored until it ends.
+    if (!IsReadOnly() && !m_pressedPointerId && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonPressed))
     {
-        m_isPointerDown = true;
+        m_pressedPointerId = args.Pointer().PointerId();
 
         // We capture the pointer on pointer down because we want to support
         // the drag off the left side to clear the rating scenario.
@@ -942,9 +976,16 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
 
 void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    // Require both an active primary press (m_isPointerDown) and a primary release so chorded
+    // Require both an active primary press from this pointer and a primary release so chorded
     // non-primary clicks (even starting outside or drifting off) cannot commit a rating.
-    if (!IsReadOnly() && m_isPointerDown && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonReleased))
+    if (!m_pressedPointerId || IsOtherPointerPressed(args))
+    {
+        return;
+    }
+
+    m_pressedPointerId.reset();
+
+    if (!IsReadOnly() && IsPrimaryPointerAction(args, winrt::PointerUpdateKind::LeftButtonReleased))
     {
         const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
         const auto xPosition = point.Position().X;
@@ -955,11 +996,7 @@ void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspecta
         winrt::ElementSoundPlayer::Play(winrt::ElementSoundKind::Invoke);
     }
 
-    if (m_isPointerDown)
-    {
-        m_isPointerDown = false;
-        UpdateRatingItemsAppearance();
-    }
+    UpdateRatingItemsAppearance();
 }
 
 double RatingControl::CalculateTotalRatingControlWidth()
@@ -1198,7 +1235,7 @@ void RatingControl::ExitGamepadEngagementMode()
 
 void RatingControl::RecycleEvents(bool useSafeGet)
 {
-    m_isPointerDown = false;
+    m_pressedPointerId.reset();
     if (auto backgroundStackPanel = m_backgroundStackPanel.safe_get(useSafeGet))
     {
         if (m_pointerCancelledToken.value)
