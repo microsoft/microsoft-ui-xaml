@@ -386,4 +386,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(targetsMatch);
     }
 
+    void DesktopWindowXamlSourceLifetimeIntegrationTests::VerifySourceIsClosedWhenSiteBridgeCloses()
+    {
+        TestCleanupWrapper cleanup;
+        LoadMainWindowContent();
+
+        std::vector<xaml_hosting::DesktopWindowXamlSource^> sources(1);
+        std::vector<HWND> windows;
+        auto closeAll = wil::scope_exit([&]() { CloseOnUIThreadNoThrow(sources, windows); });
+
+        bool bridgeAttached = false;
+        RunOnUIThread([&]()
+        {
+            auto source = ref new xaml_hosting::DesktopWindowXamlSource();
+            sources[0] = source;
+
+            HWND hwnd = CreateHostWindow(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, WS_POPUP, 40, 40, 260, 180);
+            windows.push_back(hwnd);
+            ::ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            source->Initialize(WindowIdOf(hwnd));
+            source->Content = ref new xaml_controls::Grid();
+
+            auto bridge = source->SiteBridge;
+            bridgeAttached = bridge != nullptr;
+            if (bridgeAttached)
+            {
+                delete bridge; // IClosable.Close on the bridge, not on the source.
+            }
+        });
+        VERIFY_IS_TRUE(bridgeAttached);
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool bridgeNullAfterClose = false;
+        HRESULT contentGetHr = S_OK, contentPutHr = S_OK, contentClearHr = E_FAIL;
+        HRESULT backdropGetHr = S_OK, backdropPutHr = S_OK, brushGetHr = S_OK, brushPutHr = S_OK;
+        HRESULT constrainGetHr = S_OK, constrainPutHr = S_OK, secondCloseHr = E_FAIL;
+
+        DisableErrorReportingScopeGuard expectedErrors;
+        RunOnUIThread([&]()
+        {
+            auto source = sources[0];
+            auto brushSource = safe_cast<Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop^>(source);
+
+            bridgeNullAfterClose = source->SiteBridge == nullptr;
+            contentGetHr = CaptureHResult([&]() { auto content = source->Content; (void)content; });
+            contentPutHr = CaptureHResult([&]() { source->Content = ref new xaml_controls::Grid(); });
+            backdropGetHr = CaptureHResult([&]() { auto backdrop = source->SystemBackdrop; (void)backdrop; });
+            backdropPutHr = CaptureHResult([&]() { source->SystemBackdrop = nullptr; });
+            brushGetHr = CaptureHResult([&]() { auto brush = brushSource->SystemBackdrop; (void)brush; });
+            brushPutHr = CaptureHResult([&]() { brushSource->SystemBackdrop = nullptr; });
+            constrainGetHr = CaptureHResult([&]() { auto constrain = source->ShouldConstrainPopupsToWorkArea; (void)constrain; });
+            constrainPutHr = CaptureHResult([&]() { source->ShouldConstrainPopupsToWorkArea = false; });
+            contentClearHr = CaptureHResult([&]() { source->Content = nullptr; });
+            secondCloseHr = CaptureHResult([&]() { delete source; });
+        });
+
+        VERIFY_IS_TRUE(bridgeNullAfterClose);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, contentGetHr);
+        VERIFY_ARE_EQUAL(c_eUnexpected, contentPutHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, backdropGetHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, backdropPutHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, brushGetHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, brushPutHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, constrainGetHr);
+        VERIFY_ARE_EQUAL(RO_E_CLOSED, constrainPutHr);
+        VERIFY_SUCCEEDED(contentClearHr);
+        VERIFY_SUCCEEDED(secondCloseHr);
+    }
+
 } } } } } }

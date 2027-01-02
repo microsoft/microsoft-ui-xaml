@@ -292,6 +292,7 @@ IFACEMETHODIMP DesktopWindowXamlSource::get_SystemBackdrop(_Outptr_result_mayben
 
     IFC_RETURN(CheckThread());
 
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->get_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
@@ -301,6 +302,7 @@ IFACEMETHODIMP DesktopWindowXamlSource::put_SystemBackdrop(_In_opt_ ABI::Windows
 {
     IFC_RETURN(CheckThread());
 
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->put_SystemBackdrop(systemBackdropBrush));
 
     return S_OK;
@@ -308,6 +310,7 @@ IFACEMETHODIMP DesktopWindowXamlSource::put_SystemBackdrop(_In_opt_ ABI::Windows
 
 _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** iSystemBackdrop)
 {
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->get_SystemBackdropImpl(iSystemBackdrop))
     
     return S_OK;
@@ -315,6 +318,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_r
 
 _Check_return_ HRESULT DesktopWindowXamlSource::put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* iSystemBackdrop)
 {
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->put_SystemBackdropImpl(iSystemBackdrop));
 
     return S_OK;
@@ -324,6 +328,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_ContentImpl(_Outptr_ xaml::I
 {
     *ppValue = nullptr;
 
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->get_ContentImpl(ppValue));
 
     return S_OK;
@@ -378,7 +383,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::put_ContentImpl(_In_opt_ xaml::I
 
 _Check_return_ xaml_hosting::IXamlIslandRoot* DesktopWindowXamlSource::GetXamlIslandRootNoRef()
 {
-    return m_xamlIsland->GetXamlIslandRootNoRef();
+    return m_xamlIsland ? m_xamlIsland->GetXamlIslandRootNoRef() : nullptr;
 }
 
 IFACEMETHODIMP DesktopWindowXamlSource::Close()
@@ -453,6 +458,8 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
 
 _Check_return_ HRESULT DesktopWindowXamlSource::UpdateContentIsland(bool initialize)
 {
+    IFC_RETURN(CheckNotClosed());
+
     if (!initialize)
     {
         IFC_RETURN(ReleaseFocusController());
@@ -1105,6 +1112,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_ShouldConstrainPopupsToWorkA
 {
     *pValue = true;
 
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->get_ShouldConstrainPopupsToWorkAreaImpl(pValue));
 
     return S_OK;
@@ -1112,6 +1120,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_ShouldConstrainPopupsToWorkA
 
 _Check_return_ HRESULT DesktopWindowXamlSource::put_ShouldConstrainPopupsToWorkAreaImpl(_In_ boolean value)
 {
+    IFC_RETURN(CheckNotClosed());
     IFC_RETURN(m_xamlIsland->put_ShouldConstrainPopupsToWorkAreaImpl(value));
 
     return S_OK;
