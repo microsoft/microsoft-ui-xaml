@@ -64,7 +64,7 @@ winrt::com_array<winrt::Microsoft::UI::Xaml::Automation::Provider::IRawElementPr
 
 void NavigationViewAutomationPeer::RaiseSelectionChangedEvent(winrt::IInspectable const& oldSelection, winrt::IInspectable const& newSelection)
 {
-    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::SelectionPatternOnInvalidated))
+    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::SelectionItemPatternOnElementSelected))
     {
         if (auto nv = Owner().try_as<winrt::NavigationView>())
         {

@@ -128,6 +128,11 @@ namespace MUXControlsTestApp
             MI1.IsEnabled = false;
         }
 
+        private void EnableSelectionFollowsFocus(object sender, RoutedEventArgs e)
+        {
+            navview.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+        }
+
         private void OnItemExpanding(object sender, NavigationViewItemExpandingEventArgs e)
         {
             var expandingItemContainerContent = (string)(e.ExpandingItemContainer.Content);

@@ -1095,9 +1095,12 @@ void NavigationView::RaiseItemInvokedForNavigationViewItem(const winrt::Navigati
     RaiseItemInvoked(nextItem, IsSettingsItem(nvi) /*isSettings*/, nvi, recommendedDirection);
 }
 
-void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi)
+void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi, bool isFromFocus)
 {
     m_shouldRaiseItemInvokedAfterSelection = true;
+
+    const auto nviImpl = winrt::get_self<NavigationViewItem>(nvi);
+    const bool skipToggleOnFocus = isFromFocus && nviImpl && (nviImpl->ShouldRepeaterShowInFlyout() || nvi.IsExpanded());
 
     const bool updateSelection = m_selectionModel && nvi.SelectsOnInvoked();
     if (updateSelection)
@@ -1105,7 +1108,7 @@ void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem
         const auto ip = GetIndexPathForContainer(nvi);
 
         // Determine if we will update collapse/expand which will happen iff the item has children
-        if (DoesNavigationViewItemHaveChildren(nvi))
+        if (!skipToggleOnFocus && DoesNavigationViewItemHaveChildren(nvi))
         {
             m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise = true;
         }
@@ -1119,13 +1122,36 @@ void NavigationView::OnNavigationViewItemInvoked(const winrt::NavigationViewItem
         RaiseItemInvokedForNavigationViewItem(nvi);
     }
 
-    ToggleIsExpandedNavigationViewItem(nvi);
+    // Re-check after SelectionChanged/ItemInvoked callbacks in case app code changed pane mode or expansion state.
+    if (!skipToggleOnFocus && !(isFromFocus && nviImpl && (nviImpl->ShouldRepeaterShowInFlyout() || nvi.IsExpanded())))
+    {
+        ToggleIsExpandedNavigationViewItem(nvi);
+    }
+
     ClosePaneIfNeccessaryAfterItemIsClicked(nvi);
 
     if (updateSelection)
     {
         CloseFlyoutIfRequired(nvi);
     }
+}
+
+bool NavigationView::IsContainerInFlyout(const winrt::NavigationViewItemBase& nvib)
+{
+    auto parent = winrt::VisualTreeHelper::GetParent(nvib);
+    while (parent)
+    {
+        if (IsRootGridOfFlyout(parent))
+        {
+            return true;
+        }
+        if (IsRootItemsRepeater(parent))
+        {
+            return false;
+        }
+        parent = winrt::VisualTreeHelper::GetParent(parent);
+    }
+    return false;
 }
 
 bool NavigationView::IsRootItemsRepeater(const winrt::DependencyObject& element)
@@ -3766,6 +3792,29 @@ void NavigationView::OnNavigationViewItemOnGotFocus(const winrt::IInspectable& s
 {
     if (auto nvi = sender.try_as<winrt::NavigationViewItem>())
     {
+        // Ignore GotFocus bubbling from descendant NavigationViewItems in inline MenuItemsHost,
+        // while still preserving SelectionFollowsFocus when focus lands on a control inside this item's own Content.
+        if (auto source = e.OriginalSource().try_as<winrt::DependencyObject>())
+        {
+            bool isOwnFocus = false;
+            while (source)
+            {
+                if (auto nearestItem = source.try_as<winrt::NavigationViewItem>())
+                {
+                    isOwnFocus = nearestItem == nvi;
+                    break;
+                }
+                source = winrt::VisualTreeHelper::GetParent(source);
+            }
+
+            // GetParent returns null outside the live tree, so a handler earlier on the route that detached the
+            // source leaves the walk short of any item. Don't treat that as this item's own focus.
+            if (!isOwnFocus)
+            {
+                return;
+            }
+        }
+
         // Achieve selection follows focus behavior
         if (IsNavigationViewListSingleSelectionFollowsFocus())
         {
@@ -3774,19 +3823,45 @@ void NavigationView::OnNavigationViewItemOnGotFocus(const winrt::IInspectable& s
             // or fired when window gets focus
             if (nvi.SelectsOnInvoked() && !nvi.IsSelected())
             {
+                // GotFocus is raised asynchronously, so the item may have left the tree by now, for example when
+                // navigating away from the page moves focus from an expanded parent into one of its children.
+                if (!GetParentItemsRepeaterForContainer(nvi))
+                {
+                    return;
+                }
+
+                // Items inside a parent item's ChildrenFlyout behave like Top overflow items:
+                // opening the flyout automatically focuses its first child, so focus alone
+                // must not auto-invoke and dismiss the flyout.
+                if (IsContainerInFlyout(nvi))
+                {
+                    return;
+                }
+
+                // When a flyout closes after selecting a child, focus returns to the parent
+                // while IsChildSelected is true; do not overwrite the chosen child selection.
+                if (auto const nviImpl = winrt::get_self<NavigationViewItem>(nvi))
+                {
+                    if (nviImpl->ShouldRepeaterShowInFlyout() && nvi.IsChildSelected())
+                    {
+                        return;
+                    }
+                }
+
                 if (IsTopNavigationView())
                 {
-                    if (auto parentIR = GetParentItemsRepeaterForContainer(nvi))
+                    // Check the root repeater so that expanded children of overflow items are skipped too.
+                    if (auto rootIR = GetParentRootItemsRepeaterForContainer(nvi))
                     {
-                        if (parentIR != m_topNavRepeaterOverflowView.get())
+                        if (rootIR != m_topNavRepeaterOverflowView.get())
                         {
-                            OnNavigationViewItemInvoked(nvi);
+                            OnNavigationViewItemInvoked(nvi, true /* isFromFocus */);
                         }
                     }
                 }
                 else
                 {
-                    OnNavigationViewItemInvoked(nvi);
+                    OnNavigationViewItemInvoked(nvi, true /* isFromFocus */);
                 }
             }
         }

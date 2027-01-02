@@ -646,5 +646,408 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(label, explicitTemplateNav.MenuItemFromContainer(explicitContainer));
             });
         }
+
+        [TestMethod]
+        public void SelectionFollowsFocusOnFlyoutParentDoesNotLoopOrCloseFlyout()
+        {
+            foreach (var paneMode in new[] { NavigationViewPaneDisplayMode.LeftCompact, NavigationViewPaneDisplayMode.Top })
+            {
+                NavigationView nav = null;
+                NavigationViewItem home = null;
+                NavigationViewItem folders = null;
+                NavigationViewItem work = null;
+                NavigationViewItem family = null;
+                int invokedCount = 0;
+                int expandingCount = 0;
+                int collapsedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    home = new NavigationViewItem { Content = "Home" };
+                    work = new NavigationViewItem { Content = "Work" };
+                    family = new NavigationViewItem { Content = "Family" };
+                    folders = new NavigationViewItem { Content = "Folders" };
+                    folders.MenuItems.Add(work);
+                    folders.MenuItems.Add(family);
+
+                    nav = CreateNavigationView();
+                    nav.PaneDisplayMode = paneMode;
+                    nav.IsPaneOpen = false;
+                    nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                    nav.MenuItems.Add(home);
+                    nav.MenuItems.Add(folders);
+                    nav.SelectedItem = home;
+                    nav.ItemInvoked += (s, e) => invokedCount++;
+                    nav.Expanding += (s, e) => expandingCount++;
+                    nav.Collapsed += (s, e) => collapsedCount++;
+                    Show(nav);
+                });
+                IdleSynchronizer.Wait();
+
+                try
+                {
+                    // 1. Moving keyboard focus onto the parent item selects it without opening its flyout or looping.
+                    RunOnUIThread.Execute(() =>
+                    {
+                        invokedCount = 0;
+                        expandingCount = 0;
+                        collapsedCount = 0;
+                        Verify.IsTrue(folders.Focus(FocusState.Keyboard));
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreSame(folders, nav.SelectedItem, $"{paneMode}: focusing Folders must select it.");
+                        Verify.IsFalse(folders.IsExpanded, $"{paneMode}: focusing Folders must not auto-open its ChildrenFlyout.");
+                        Verify.AreEqual(0, expandingCount, $"{paneMode}: focusing Folders must not raise Expanding.");
+                        Verify.AreEqual(0, collapsedCount, $"{paneMode}: focusing Folders must not raise Collapsed.");
+                        Verify.AreEqual(1, invokedCount, $"{paneMode}: focusing Folders must raise ItemInvoked once.");
+
+                        // 2. Explicitly expanding opens ChildrenFlyout and focuses Work without auto-closing or looping.
+                        invokedCount = 0;
+                        nav.Expand(folders);
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(folders.IsExpanded, $"{paneMode}: ChildrenFlyout must stay open after Work receives initial focus.");
+                        Verify.AreEqual(1, expandingCount, $"{paneMode}: Expanding must fire once (no open/close loop).");
+                        Verify.AreEqual(0, collapsedCount, $"{paneMode}: initial child focus inside flyout must not close the flyout.");
+                        Verify.AreEqual(0, invokedCount, $"{paneMode}: initial child focus inside flyout must not auto-invoke.");
+                        Verify.AreSame(work, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(nav.XamlRoot),
+                            $"{paneMode}: initial focus inside open ChildrenFlyout must land on Work.");
+
+                        // 3. Selecting a child and collapsing returns focus to Folders without clobbering Work or reopening.
+                        nav.SelectedItem = work;
+                        nav.Collapse(folders);
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsFalse(folders.IsExpanded, $"{paneMode}: flyout must remain closed after collapse.");
+                        Verify.AreSame(work, nav.SelectedItem, $"{paneMode}: returning focus to Folders while a child is selected must preserve Work.");
+                        Verify.AreEqual(1, expandingCount, $"{paneMode}: collapsing must not re-expand Folders.");
+                        Verify.AreSame(folders, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(nav.XamlRoot),
+                            $"{paneMode}: collapsing ChildrenFlyout must return focus to Folders.");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (nav != null && folders != null && folders.IsExpanded)
+                        {
+                            nav.Collapse(folders);
+                        }
+                        Content = null;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+
+            // 4. Positive control: in inline expanded Left mode, focusing a parent item still expands it,
+            // focusing its child does not bubble GotFocus to the parent, focusing back to the expanded parent
+            // keeps it expanded, and focusing a control inside an item's own Content still selects that item.
+            NavigationView leftNav = null;
+            NavigationViewItem leftSent = null;
+            Button innerButton = null;
+            NavigationViewItem leftFolders = null;
+            NavigationViewItem leftWork = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    innerButton = new Button { Content = "InnerAction" };
+                    leftSent = new NavigationViewItem { Content = innerButton };
+                    leftWork = Item("Work");
+                    leftFolders = Item("Folders");
+                    leftFolders.MenuItems.Add(leftWork);
+                    leftNav = CreateNavigationView(NavigationViewPaneDisplayMode.Left);
+                    leftNav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                    leftNav.MenuItems.Add(leftSent);
+                    leftNav.MenuItems.Add(leftFolders);
+                    leftNav.SelectedItem = leftSent;
+                    Show(leftNav);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.IsTrue(leftSent.Focus(FocusState.Keyboard)));
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.IsTrue(leftFolders.Focus(FocusState.Keyboard)));
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(leftFolders, leftNav.SelectedItem, "Left inline mode: focusing Folders must select it.");
+                    Verify.IsTrue(leftFolders.IsExpanded, "Left inline mode: focusing Folders must still expand inline children.");
+                    Verify.IsTrue(leftWork.Focus(FocusState.Keyboard));
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(leftWork, leftNav.SelectedItem, "Left inline mode: focusing child Work must not bubble GotFocus to select Folders.");
+                    Verify.IsTrue(leftFolders.IsExpanded, "Left inline mode: focusing child Work must keep Folders expanded.");
+                    Verify.IsTrue(leftFolders.Focus(FocusState.Keyboard));
+                });
+                IdleSynchronizer.Wait();
+
+                var leftSentGotFocus = new global::System.Threading.AutoResetEvent(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(leftFolders, leftNav.SelectedItem, "Left inline mode: moving focus back to expanded Folders must select Folders.");
+                    Verify.IsTrue(leftFolders.IsExpanded, "Left inline mode: focusing an already-expanded parent must not collapse it.");
+                    leftSent.GotFocus += (s, e) => leftSentGotFocus.Set();
+                    Verify.IsTrue(innerButton.Focus(FocusState.Keyboard));
+                });
+                Verify.IsTrue(leftSentGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Focusing innerButton must raise GotFocus on leftSent.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(leftSent, leftNav.SelectedItem, "Left inline mode: focusing a control inside an item's own Content must still select that item.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
+        public void SelectionFollowsFocusOnTopOverflowChildKeepsFlyoutOpen()
+        {
+            NavigationView nav = null;
+            NavigationViewItem home = null;
+            NavigationViewItem folders = null;
+            NavigationViewItem work = null;
+            ItemsRepeater overflow = null;
+            Flyout flyout = null;
+            int invokedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var items = CreateTopItems();
+                home = items[0];
+                work = Item("Work");
+                folders = TopItem("Folders");
+                folders.MenuItems.Add(work);
+                items.Add(folders);
+                nav = CreateTopFixture(items);
+                nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                nav.SelectedItem = home;
+                nav.ItemInvoked += (s, e) => invokedCount++;
+                nav.Width = 450;
+                nav.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(TryGetTopPartition(nav, out _, out overflow, out var overflowButton, out flyout));
+                flyout.ShowAt(overflowButton);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(overflow, VisualTreeHelper.GetParent(folders), "Folders must be in the open overflow menu.");
+                nav.Expand(folders);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                invokedCount = 0;
+                Verify.IsTrue(work.Focus(FocusState.Keyboard));
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(flyout.IsOpen, "Focusing an expanded child must not dismiss the overflow flyout.");
+                Verify.AreSame(home, nav.SelectedItem, "Focus alone must not select a child in the overflow flyout.");
+                Verify.AreEqual(0, invokedCount);
+                flyout.Hide();
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        public void SelectionFollowsFocusIgnoresBubbledFocusFromDetachedSource()
+        {
+            NavigationView nav = null;
+            NavigationViewItem home = null;
+            NavigationViewItem folders = null;
+            NavigationViewItem work = null;
+            StackPanel panel = null;
+            Button innerButton = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    innerButton = new Button { Content = "InnerAction" };
+                    panel = new StackPanel();
+                    panel.Children.Add(innerButton);
+                    work = new NavigationViewItem { Content = panel };
+                    folders = Item("Folders");
+                    folders.MenuItems.Add(work);
+                    folders.IsExpanded = true;
+                    home = Item("Home");
+                    nav = CreateNavigationView();
+                    nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                    // Takes the focus that XAML moves away from the removed button.
+                    nav.Content = new Button { Content = "Outside" };
+                    nav.MenuItems.Add(home);
+                    nav.MenuItems.Add(folders);
+                    nav.SelectedItem = home;
+                    Show(nav);
+                });
+                IdleSynchronizer.Wait();
+
+                // Establish focus inside the NavigationView before moving focus to the child's inner button.
+                RunOnUIThread.Execute(() => Verify.IsTrue(home.Focus(FocusState.Keyboard)));
+                IdleSynchronizer.Wait();
+
+                var workGotFocus = new global::System.Threading.AutoResetEvent(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    work.GotFocus += (s, e) => workGotFocus.Set();
+                    nav.SelectionChanged += (s, e) =>
+                    {
+                        if (ReferenceEquals(e.SelectedItem, work))
+                        {
+                            panel.Children.Clear();
+                        }
+                    };
+                    Verify.IsTrue(innerButton.Focus(FocusState.Keyboard));
+                });
+                Verify.IsTrue(workGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Focusing innerButton must raise GotFocus on Work.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(0, panel.Children.Count, "Selecting Work must have detached the focused button.");
+                    Verify.AreSame(work, nav.SelectedItem, "Focus bubbling from a detached child must not select its parent.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
+        public void SelectionFollowsFocusIgnoresItemRemovedBeforeGotFocus()
+        {
+            NavigationView nav = null;
+            NavigationViewItem home = null;
+            NavigationViewItem folders = null;
+            NavigationViewItem work = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    home = Item("Home");
+                    folders = Item("Folders");
+                    work = Item("Work");
+                    folders.MenuItems.Add(work);
+                    folders.IsExpanded = true;
+                    nav = CreateNavigationView();
+                    nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                    nav.MenuItems.Add(home);
+                    nav.MenuItems.Add(folders);
+                    nav.SelectedItem = home;
+                    Show(nav);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.IsTrue(home.Focus(FocusState.Keyboard)));
+                IdleSynchronizer.Wait();
+
+                var workGotFocus = new global::System.Threading.AutoResetEvent(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    work.GotFocus += (s, e) => workGotFocus.Set();
+                    Verify.IsTrue(work.Focus(FocusState.Keyboard));
+                    // GotFocus is raised after the item has left the tree.
+                    Content = null;
+                });
+                Verify.IsTrue(workGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Focusing Work must raise GotFocus.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() => Verify.AreSame(home, nav.SelectedItem,
+                    "Focus on an item removed from the tree must not select it."));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
+        public void SelectionFollowsFocusKeepsExpansionSetByCallback()
+        {
+            foreach (var expandInCallback in new[] { true, false })
+            {
+                NavigationView nav = null;
+                NavigationViewItem home = null;
+                NavigationViewItem folders = null;
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        home = Item("Home");
+                        folders = Item("Folders");
+                        folders.MenuItems.Add(Item("Work"));
+                        folders.IsExpanded = !expandInCallback;
+                        nav = CreateNavigationView();
+                        nav.SelectionFollowsFocus = NavigationViewSelectionFollowsFocus.Enabled;
+                        nav.MenuItems.Add(home);
+                        nav.MenuItems.Add(folders);
+                        nav.SelectedItem = home;
+                        Show(nav);
+                    });
+                    IdleSynchronizer.Wait();
+
+                    // Establish focus inside the NavigationView before moving focus to Folders.
+                    RunOnUIThread.Execute(() => Verify.IsTrue(home.Focus(FocusState.Keyboard)));
+                    IdleSynchronizer.Wait();
+
+                    var foldersGotFocus = new global::System.Threading.AutoResetEvent(false);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(!expandInCallback, folders.IsExpanded);
+                        folders.GotFocus += (s, e) => foldersGotFocus.Set();
+                        nav.SelectionChanged += (s, e) => folders.IsExpanded = expandInCallback;
+                        Verify.IsTrue(folders.Focus(FocusState.Keyboard));
+                    });
+                    Verify.IsTrue(foldersGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Focusing Folders must raise GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreSame(folders, nav.SelectedItem);
+                        Verify.AreEqual(expandInCallback, folders.IsExpanded,
+                            "Focus must not undo the expansion state set by SelectionChanged.");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => Content = null);
+                    IdleSynchronizer.Wait();
+                }
+            }
+        }
     }
 }
