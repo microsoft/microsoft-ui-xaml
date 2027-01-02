@@ -7,13 +7,39 @@
 #include "InkToolbarStrokeWidthSliderAutomationPeer.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <clocale>
 #include <cmath>
+#include <cstdlib>
+#include <format>
 #include <string>
 
 #include "ResourceAccessor.h"
 #include "Utils.h"
 
 #include "InkToolbarStrokeWidthSliderAutomationPeer.properties.cpp"
+
+namespace
+{
+    // The decimal symbol of the thread's locale: the user's regional format, unless the app sets another one.
+    std::wstring GetDecimalSymbol()
+    {
+        const LCID locale = GetThreadLocale();
+        DWORD digitSubstitution = 1;
+        GetLocaleInfoW(locale, LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&digitSubstitution), sizeof(digitSubstitution) / sizeof(WCHAR));
+
+        // A format with digits of its own has a symbol for those digits. Between the digits 0 to 9 it can mean
+        // something else (Persian 1/5 is read as one fifth), so the '.' stays there.
+        WCHAR symbol[4];
+        if (digitSubstitution == 1 && GetLocaleInfoW(locale, LOCALE_SDECIMAL, symbol, ARRAYSIZE(symbol)) > 1)
+        {
+            return symbol;
+        }
+
+        return L".";
+    }
+}
 
 InkToolbarStrokeWidthSliderAutomationPeer::InkToolbarStrokeWidthSliderAutomationPeer(winrt::InkToolbarStrokeWidthSlider const& owner)
     : ReferenceTracker(owner)
@@ -84,12 +110,21 @@ void InkToolbarStrokeWidthSliderAutomationPeer::SetValue(winrt::hstring const& v
         return;
     }
 
-    double parsed = 0.0;
-    try
+    // Read the decimal symbol that Value writes. A '.' is read in every regional format.
+    std::wstring text{ value };
+    const auto decimalSymbol = GetDecimalSymbol();
+    if (const auto position = text.find(decimalSymbol); position != std::wstring::npos)
     {
-        parsed = std::stod(winrt::to_string(value));
+        text.replace(position, decimalSymbol.size(), L".");
     }
-    catch (...)
+
+    // The "C" locale always reads a '.'. An app can give the C runtime another locale with setlocale, and std::stod follows it.
+    static const _locale_t cLocale = _wcreate_locale(LC_ALL, L"C");
+    const auto number = winrt::to_string(text);
+    char* end = nullptr;
+    errno = 0;
+    const double parsed = _strtod_l(number.c_str(), &end, cLocale);
+    if (end == number.c_str() || errno == ERANGE)
     {
         // UIA SetValue contract: a value that is not a number is rejected.
         throw winrt::hresult_invalid_argument();
@@ -115,11 +150,15 @@ winrt::hstring InkToolbarStrokeWidthSliderAutomationPeer::ValueToString(double v
         return winrt::to_hstring(static_cast<int>(value));
     }
 
-    std::wstring text = std::to_wstring(value);
+    std::wstring text = std::format(L"{:f}", value); // always with a '.', std::to_wstring follows the C runtime's locale
     text.erase(text.find_last_not_of(L'0') + 1);
     if (!text.empty() && text.back() == L'.')
     {
         text.pop_back();
+    }
+    if (const auto position = text.find(L'.'); position != std::wstring::npos)
+    {
+        text.replace(position, 1, GetDecimalSymbol());
     }
     return winrt::hstring{ text };
 }
