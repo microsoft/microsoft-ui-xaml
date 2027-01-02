@@ -41,34 +41,24 @@ void TwoPaneView::OnApplyTemplate()
     SetScrollViewerProperties(c_pane1ScrollViewerName, m_pane1LoadedRevoker);
     SetScrollViewerProperties(c_pane2ScrollViewerName, m_pane2LoadedRevoker);
 
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnLeftName, controlProtected))
+    m_columnLeft.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnLeftName, controlProtected));
+    m_columnMiddle.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnMiddleName, controlProtected));
+    m_columnRight.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnRightName, controlProtected));
+    m_rowTop.set(GetTemplateChildT<winrt::RowDefinition>(c_rowTopName, controlProtected));
+    m_rowMiddle.set(GetTemplateChildT<winrt::RowDefinition>(c_rowMiddleName, controlProtected));
+    m_rowBottom.set(GetTemplateChildT<winrt::RowDefinition>(c_rowBottomName, controlProtected));
+
+    // The mode still has to be applied to this template. SizeChanged does that for a control that has no size yet.
+    m_currentMode = ViewMode::None;
+    if (ActualWidth() > 0 || ActualHeight() > 0)
     {
-        m_columnLeft.set(column);
-    }
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnMiddleName, controlProtected))
-    {
-        m_columnMiddle.set(column);
-    }
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnRightName, controlProtected))
-    {
-        m_columnRight.set(column);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowTopName, controlProtected))
-    {
-        m_rowTop.set(row);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowMiddleName, controlProtected))
-    {
-        m_rowMiddle.set(row);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowBottomName, controlProtected))
-    {
-        m_rowBottom.set(row);
+        UpdateMode();
     }
 }
 
 void TwoPaneView::SetScrollViewerProperties(std::wstring_view const& scrollViewerName, winrt::Control::Loaded_revoker& revoker)
 {
+    revoker.revoke();
     if (auto scrollViewer = GetTemplateChildT<winrt::FxScrollViewer>(scrollViewerName, *this))
     {
         revoker = scrollViewer.Loaded(winrt::auto_revoke, { this, &TwoPaneView::OnScrollViewerLoaded });
@@ -77,8 +67,11 @@ void TwoPaneView::SetScrollViewerProperties(std::wstring_view const& scrollViewe
 
 void TwoPaneView::OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args)
 {
-    if (auto scrollViewer = sender.as<winrt::FrameworkElement>())
+    if (auto scrollViewer = sender.try_as<winrt::Control>())
     {
+        // A pane hidden by UpdateMode in OnApplyTemplate has not been measured yet when Loaded runs.
+        scrollViewer.ApplyTemplate();
+
         auto scrollContentPresenterFE = SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollContentPresenter");
         if (scrollContentPresenterFE)
         {
@@ -149,8 +142,12 @@ void TwoPaneView::UpdateMode()
         }
     }
 
-    // Update row/column sizes (this may need to happen even if the mode doesn't change)
-    UpdateRowsColumns(newMode, info, rcControl);
+    // Update row/column sizes (this may need to happen even if the mode doesn't change).
+    // If a Width/Height callback re-templated the control mid-pass, the new template has already updated the mode.
+    if (!UpdateRowsColumns(newMode, info, rcControl))
+    {
+        return;
+    }
 
     // Update mode if necessary
     if (newMode != m_currentMode)
@@ -178,36 +175,53 @@ void TwoPaneView::UpdateMode()
     }
 }
 
-void TwoPaneView::UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo info, winrt::Rect rcControl)
+bool TwoPaneView::UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo info, winrt::Rect rcControl)
 {
-    if (m_columnLeft && m_columnMiddle && m_columnRight && m_rowTop && m_rowMiddle && m_rowBottom)
+    const auto columnLeft = m_columnLeft.get();
+    const auto columnMiddle = m_columnMiddle.get();
+    const auto columnRight = m_columnRight.get();
+    const auto rowTop = m_rowTop.get();
+    const auto rowMiddle = m_rowMiddle.get();
+    const auto rowBottom = m_rowBottom.get();
+
+    if (columnLeft && columnMiddle && columnRight && rowTop && rowMiddle && rowBottom)
     {
         // Reset split lengths
-        m_columnMiddle.get().Width({ 0, winrt::GridUnitType::Pixel });
-        m_rowMiddle.get().Height({ 0, winrt::GridUnitType::Pixel });
+        columnMiddle.Width({ 0, winrt::GridUnitType::Pixel });
+        if (m_columnMiddle.get() != columnMiddle) return false;
+        rowMiddle.Height({ 0, winrt::GridUnitType::Pixel });
+        if (m_rowMiddle.get() != rowMiddle) return false;
 
         // Set columns lengths
         if (newMode == ViewMode::LeftRight || newMode == ViewMode::RightLeft)
         {
-            m_columnLeft.get().Width((newMode == ViewMode::LeftRight) ? Pane1Length() : Pane2Length());
-            m_columnRight.get().Width((newMode == ViewMode::LeftRight) ? Pane2Length() : Pane1Length());
+            columnLeft.Width((newMode == ViewMode::LeftRight) ? Pane1Length() : Pane2Length());
+            if (m_columnLeft.get() != columnLeft) return false;
+            columnRight.Width((newMode == ViewMode::LeftRight) ? Pane2Length() : Pane1Length());
+            if (m_columnRight.get() != columnRight) return false;
         }
         else
         {
-            m_columnLeft.get().Width({ 1, winrt::GridUnitType::Star });
-            m_columnRight.get().Width({ 0, winrt::GridUnitType::Pixel });
+            columnLeft.Width({ 1, winrt::GridUnitType::Star });
+            if (m_columnLeft.get() != columnLeft) return false;
+            columnRight.Width({ 0, winrt::GridUnitType::Pixel });
+            if (m_columnRight.get() != columnRight) return false;
         }
 
         // Set row lengths
         if (newMode == ViewMode::TopBottom || newMode == ViewMode::BottomTop)
         {
-            m_rowTop.get().Height((newMode == ViewMode::TopBottom) ? Pane1Length() : Pane2Length());
-            m_rowBottom.get().Height((newMode == ViewMode::TopBottom) ? Pane2Length() : Pane1Length());
+            rowTop.Height((newMode == ViewMode::TopBottom) ? Pane1Length() : Pane2Length());
+            if (m_rowTop.get() != rowTop) return false;
+            rowBottom.Height((newMode == ViewMode::TopBottom) ? Pane2Length() : Pane1Length());
+            if (m_rowBottom.get() != rowBottom) return false;
         }
         else
         {
-            m_rowTop.get().Height({ 1, winrt::GridUnitType::Star });
-            m_rowBottom.get().Height({ 0, winrt::GridUnitType::Pixel });
+            rowTop.Height({ 1, winrt::GridUnitType::Star });
+            if (m_rowTop.get() != rowTop) return false;
+            rowBottom.Height({ 0, winrt::GridUnitType::Pixel });
+            if (m_rowBottom.get() != rowBottom) return false;
         }
 
         // Handle regions
@@ -219,20 +233,27 @@ void TwoPaneView::UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo in
 
             if (info.Mode == winrt::TwoPaneViewMode::Wide)
             {
-                m_columnMiddle.get().Width({ static_cast<double>(rc2.X) - rc1.Width, winrt::GridUnitType::Pixel });
+                columnMiddle.Width({ static_cast<double>(rc2.X) - rc1.Width, winrt::GridUnitType::Pixel });
+                if (m_columnMiddle.get() != columnMiddle) return false;
 
-                m_columnLeft.get().Width({ static_cast<double>(rc1.Width) - rcControl.X , winrt::GridUnitType::Pixel });
-                m_columnRight.get().Width({ static_cast<double>(rc2.Width) - ((static_cast<double>(rcWindow.Width) - rcControl.Width) - rcControl.X) , winrt::GridUnitType::Pixel });
+                columnLeft.Width({ static_cast<double>(rc1.Width) - rcControl.X , winrt::GridUnitType::Pixel });
+                if (m_columnLeft.get() != columnLeft) return false;
+                columnRight.Width({ static_cast<double>(rc2.Width) - ((static_cast<double>(rcWindow.Width) - rcControl.Width) - rcControl.X) , winrt::GridUnitType::Pixel });
+                if (m_columnRight.get() != columnRight) return false;
             }
             else
             {
-                m_rowMiddle.get().Height({ static_cast<double>(rc2.Y) - rc1.Height, winrt::GridUnitType::Pixel });
+                rowMiddle.Height({ static_cast<double>(rc2.Y) - rc1.Height, winrt::GridUnitType::Pixel });
+                if (m_rowMiddle.get() != rowMiddle) return false;
 
-                m_rowTop.get().Height({ static_cast<double>(rc1.Height) - rcControl.Y , winrt::GridUnitType::Pixel });
-                m_rowBottom.get().Height({ static_cast<double>(rc2.Height) - ((static_cast<double>(rcWindow.Height) - rcControl.Height) - rcControl.Y) , winrt::GridUnitType::Pixel });
+                rowTop.Height({ static_cast<double>(rc1.Height) - rcControl.Y , winrt::GridUnitType::Pixel });
+                if (m_rowTop.get() != rowTop) return false;
+                rowBottom.Height({ static_cast<double>(rc2.Height) - ((static_cast<double>(rcWindow.Height) - rcControl.Height) - rcControl.Y) , winrt::GridUnitType::Pixel });
+                if (m_rowBottom.get() != rowBottom) return false;
             }
         }
     }
+    return true;
 }
 
 winrt::Rect TwoPaneView::GetControlRect()
