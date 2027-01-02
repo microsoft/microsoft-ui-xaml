@@ -64,6 +64,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyAutomationNameFallsBackWithoutHeader)
             TEST_METHOD_PROPERTY(L"Description", L"The automation name is the Header, or a localized default name when there is no Header.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFlyoutButtonNameFollowsHeaderAndAutomationName)
+            TEST_METHOD_PROPERTY(L"Description", L"Changing or clearing the Header or AutomationProperties.Name after load updates the FlyoutButton's automation name.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
