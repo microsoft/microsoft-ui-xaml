@@ -19319,7 +19319,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         151, // First enter property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         140, // First render property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
         151, // First object property = Microsoft.UI.Xaml.Controls.ItemsControl.ItemContainerTransitions
-        205, // Property slot count
+        207, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.ComboBoxItem
     {
@@ -37525,6 +37525,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::ComboBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ComboBox.IsFirstLetterCyclingEnabled
+    {
+        KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ComboBox, // Declaring type
+        KnownTypeIndex::ComboBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ComboBox.IsSelectionBoxHighlighted
     {
         KnownPropertyIndex::ComboBox_IsSelectionBoxHighlighted, // Index name
@@ -37617,6 +37625,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::ComboBox_TextBoxStyle, // Index name
         KnownTypeIndex::Style, // Property type
+        KnownTypeIndex::ComboBox, // Declaring type
+        KnownTypeIndex::ComboBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ComboBox.TextSearchTimeout
+    {
+        KnownPropertyIndex::ComboBox_TextSearchTimeout, // Index name
+        KnownTypeIndex::Int32, // Property type
         KnownTypeIndex::ComboBox, // Declaring type
         KnownTypeIndex::ComboBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -40621,7 +40637,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::ComboBox_InputValidationMode, // ComboBox_InputValidationKind
     KnownPropertyIndex::ComboBox_IsDropDownOpen, // ComboBox_InputValidationMode
     KnownPropertyIndex::ComboBox_IsEditable, // ComboBox_IsDropDownOpen
-    KnownPropertyIndex::ComboBox_IsSelectionBoxHighlighted, // ComboBox_IsEditable
+    KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled, // ComboBox_IsEditable
+    KnownPropertyIndex::ComboBox_IsSelectionBoxHighlighted, // ComboBox_IsFirstLetterCyclingEnabled
     KnownPropertyIndex::ComboBox_IsTextSearchEnabled, // ComboBox_IsSelectionBoxHighlighted
     KnownPropertyIndex::ComboBox_LightDismissOverlayMode, // ComboBox_IsTextSearchEnabled
     KnownPropertyIndex::ComboBox_MaxDropDownHeight, // ComboBox_LightDismissOverlayMode
@@ -40633,7 +40650,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::ComboBox_TemplateSettings, // ComboBox_SelectionChangedTrigger
     KnownPropertyIndex::ComboBox_Text, // ComboBox_TemplateSettings
     KnownPropertyIndex::ComboBox_TextBoxStyle, // ComboBox_Text
-    KnownPropertyIndex::ComboBox_ValidationCommand, // ComboBox_TextBoxStyle
+    KnownPropertyIndex::ComboBox_TextSearchTimeout, // ComboBox_TextBoxStyle
+    KnownPropertyIndex::ComboBox_ValidationCommand, // ComboBox_TextSearchTimeout
     KnownPropertyIndex::ComboBox_ValidationContext, // ComboBox_ValidationCommand
     KnownPropertyIndex::ComboBox_ValidationErrors, // ComboBox_ValidationContext
     KnownPropertyIndex::Selector_IsSelectionActive, // ComboBox_ValidationErrors
@@ -42599,21 +42617,23 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     187, // ComboBox_InputValidationMode
     188, // ComboBox_IsDropDownOpen
     189, // ComboBox_IsEditable
-    190, // ComboBox_IsSelectionBoxHighlighted
-    191, // ComboBox_IsTextSearchEnabled
-    192, // ComboBox_LightDismissOverlayMode
-    193, // ComboBox_MaxDropDownHeight
-    194, // ComboBox_PlaceholderForeground
-    195, // ComboBox_PlaceholderText
-    196, // ComboBox_SelectionBoxItem
-    197, // ComboBox_SelectionBoxItemTemplate
-    198, // ComboBox_SelectionChangedTrigger
-    199, // ComboBox_TemplateSettings
-    200, // ComboBox_Text
-    201, // ComboBox_TextBoxStyle
-    202, // ComboBox_ValidationCommand
-    203, // ComboBox_ValidationContext
-    204, // ComboBox_ValidationErrors
+    190, // ComboBox_IsFirstLetterCyclingEnabled
+    191, // ComboBox_IsSelectionBoxHighlighted
+    192, // ComboBox_IsTextSearchEnabled
+    193, // ComboBox_LightDismissOverlayMode
+    194, // ComboBox_MaxDropDownHeight
+    195, // ComboBox_PlaceholderForeground
+    196, // ComboBox_PlaceholderText
+    197, // ComboBox_SelectionBoxItem
+    198, // ComboBox_SelectionBoxItemTemplate
+    199, // ComboBox_SelectionChangedTrigger
+    200, // ComboBox_TemplateSettings
+    201, // ComboBox_Text
+    202, // ComboBox_TextBoxStyle
+    203, // ComboBox_TextSearchTimeout
+    204, // ComboBox_ValidationCommand
+    205, // ComboBox_ValidationContext
+    206, // ComboBox_ValidationErrors
     170, // CommandBar_CommandBarOverflowPresenterStyle
     171, // CommandBar_CommandBarTemplateSettings
     172, // CommandBar_DefaultLabelPosition
@@ -44576,6 +44596,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"InputValidationMode"),
     XSTRING_PTR_STORAGE(L"IsDropDownOpen"),
     XSTRING_PTR_STORAGE(L"IsEditable"),
+    XSTRING_PTR_STORAGE(L"IsFirstLetterCyclingEnabled"),
     XSTRING_PTR_STORAGE(L"IsSelectionBoxHighlighted"),
     XSTRING_PTR_STORAGE(L"IsTextSearchEnabled"),
     XSTRING_PTR_STORAGE(L"LightDismissOverlayMode"),
@@ -44588,6 +44609,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"TemplateSettings"),
     XSTRING_PTR_STORAGE(L"Text"),
     XSTRING_PTR_STORAGE(L"TextBoxStyle"),
+    XSTRING_PTR_STORAGE(L"TextSearchTimeout"),
     XSTRING_PTR_STORAGE(L"ValidationCommand"),
     XSTRING_PTR_STORAGE(L"ValidationContext"),
     XSTRING_PTR_STORAGE(L"ValidationErrors"),

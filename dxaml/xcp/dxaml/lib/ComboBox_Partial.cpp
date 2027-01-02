@@ -1309,6 +1309,7 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
     case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
     {
         m_spPropertyPathListener.Reset();
+        ResetSearchString();
         ResetItemLayoutHeightCache();
 
         if (m_tpContentPresenterPart && !IsInline() && !IsEditable())
@@ -1338,6 +1339,10 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         }
         break;
     }
+
+    case KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled:
+        ResetSearchString();
+        break;
 
     case KnownPropertyIndex::ItemsControl_ItemTemplate:
     case KnownPropertyIndex::ItemsControl_ItemTemplateSelector:
@@ -3980,6 +3985,14 @@ bool ComboBox::IsTextSearchEnabled()
     return !!isTextSearchEnabled;
 }
 
+bool ComboBox::IsFirstLetterCyclingEnabled()
+{
+    BOOLEAN isFirstLetterCyclingEnabled = FALSE;
+    get_IsFirstLetterCyclingEnabled(&isFirstLetterCyclingEnabled);
+
+    return !!isFirstLetterCyclingEnabled;
+}
+
 bool ComboBox::IsEditable()
 {
     BOOLEAN isEditable = FALSE;
@@ -3990,7 +4003,11 @@ bool ComboBox::IsEditable()
 
 bool ComboBox::HasSearchStringTimedOut()
 {
-    const int timeOutInMilliseconds = 1000;
+    INT timeOutInMilliseconds = 1000;
+    if (FAILED(get_TextSearchTimeout(&timeOutInMilliseconds)) || timeOutInMilliseconds <= 0)
+    {
+        timeOutInMilliseconds = 1000;
+    }
 
     auto now = Jupiter::HighResolutionClock::now();
 
@@ -4357,11 +4374,11 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
     const bool isSurrogatePair = IS_SURROGATE_PAIR(highSurrogate, ch);
     m_highSurrogate = L'\0';
 
-    // If the first half of a character started a new search string, that string is still empty.
-    *createdNewString = highSurrogate != L'\0' && m_searchString.IsEmpty();
+    *createdNewString = FALSE;
 
+    // An empty search string, also one that the first half of a character started, means a new search.
     // For a pair, ProcessSearch checked the timeout when the first half arrived.
-    if (!isSurrogatePair && HasSearchStringTimedOut())
+    if (m_searchString.IsEmpty() || (!isSurrogatePair && HasSearchStringTimedOut()))
     {
         ResetSearchString();
         *createdNewString = TRUE;
@@ -4369,18 +4386,37 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
 
     m_timeSinceLastCharacterReceived = Jupiter::HighResolutionClock::now();
 
+    // While we only want to append a single character, we need to create a null-terminated string
+    // in order to be able to correctly concatenate onto m_searchString. A pair is one character.
+    const UINT32 toConcatLength = isSurrogatePair ? 2 : 1;
+    WCHAR toConcat[3] = {};
+    toConcat[0] = isSurrogatePair ? highSurrogate : ch;
+    toConcat[1] = isSurrogatePair ? ch : L'\0';
+
+    // Cycle only when the search string is one whole character, and compare it with the whole new character.
+    if (!*createdNewString && IsFirstLetterCyclingEnabled() && m_searchString.Length() == toConcatLength)
+    {
+        UINT32 searchStringLength = 0;
+        const WCHAR* searchStringBuffer = m_searchString.GetRawBuffer(&searchStringLength);
+        if (toConcatLength == 1 || IS_SURROGATE_PAIR(searchStringBuffer[0], searchStringBuffer[1]))
+        {
+            wrl_wrappers::HString charHString;
+            IFC_RETURN(charHString.Set(toConcat, toConcatLength));
+            if (ComboBox::StartsWithIgnoreLinguisticSemantics(m_searchString, charHString))
+            {
+                // Keep the single-character search string and advance search from the next item.
+                *createdNewString = TRUE;
+                m_isInSearchingMode = true;
+                return S_OK;
+            }
+        }
+    }
+
     const UINT maxNumCharacters = 256;
 
     // Only append a new character if we're less than the max string length. Both halves of a pair have to fit.
-    const UINT32 toConcatLength = isSurrogatePair ? 2 : 1;
     if (m_searchString.Length() + toConcatLength <= maxNumCharacters + 1)
     {
-        //While we only want to append a single character (ch), we need to create a
-        // null-terminated string in order to be able to correctly concatenate onto
-        // m_searchString.
-        WCHAR toConcat[3] = {};
-        toConcat[0] = isSurrogatePair ? highSurrogate : ch;
-        toConcat[1] = isSurrogatePair ? ch : L'\0';
         IFC_RETURN(m_searchString.Concat(wrl_wrappers::HStringReference(toConcat, toConcatLength), m_searchString));
     }
     m_isInSearchingMode = true;

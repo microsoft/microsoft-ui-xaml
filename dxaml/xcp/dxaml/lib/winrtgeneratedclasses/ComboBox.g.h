@@ -23,7 +23,28 @@
 #else
 #define FEATURE_INPUTVALIDATION_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __ComboBox_GUID "f89c3331-c1f8-435a-909f-584cfe4947f5"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->template This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsFirstLetterCyclingEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsFirstLetterCyclingEnabled(pValue); }
+        IFACEMETHOD(put_IsFirstLetterCyclingEnabled)(BOOLEAN value) override { return This()->put_IsFirstLetterCyclingEnabled(value); }
+        IFACEMETHOD(get_TextSearchTimeout)(_Out_ INT* pValue) override { return This()->get_TextSearchTimeout(pValue); }
+        IFACEMETHOD(put_TextSearchTimeout)(INT value) override { return This()->put_TextSearchTimeout(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -40,6 +61,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBox
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxOverrides
         , public ABI::Microsoft::Internal::FrameworkUdk::IBackButtonPressedListener
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi, ComboBoxGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_HeaderPlacement
 #endif
@@ -56,6 +80,9 @@ namespace DirectUI
             INTERFACE_ENTRY(ComboBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IComboBox)
             INTERFACE_ENTRY(ComboBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IComboBoxOverrides)
             INTERFACE_ENTRY(ComboBoxGenerated, ABI::Microsoft::Internal::FrameworkUdk::IBackButtonPressedListener)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ComboBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(ComboBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_HeaderPlacement)
 #endif
@@ -110,6 +137,8 @@ namespace DirectUI
         IFACEMETHOD(put_IsDropDownOpen)(BOOLEAN value) override;
         IFACEMETHOD(get_IsEditable)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsEditable)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsFirstLetterCyclingEnabled(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsFirstLetterCyclingEnabled(BOOLEAN value);
         IFACEMETHOD(get_IsSelectionBoxHighlighted)(_Out_ BOOLEAN* pValue) override;
         _Check_return_ HRESULT put_IsSelectionBoxHighlighted(BOOLEAN value);
         IFACEMETHOD(get_IsTextSearchEnabled)(_Out_ BOOLEAN* pValue) override;
@@ -134,6 +163,8 @@ namespace DirectUI
         IFACEMETHOD(put_Text)(_In_opt_ HSTRING value) override;
         IFACEMETHOD(get_TextBoxStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override;
         IFACEMETHOD(put_TextBoxStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_TextSearchTimeout(_Out_ INT* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_TextSearchTimeout(INT value);
         IFACEMETHOD(get_ValidationCommand)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue) FEATURE_INPUTVALIDATION_OVERRIDE;
         IFACEMETHOD(put_ValidationCommand)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand* pValue) FEATURE_INPUTVALIDATION_OVERRIDE;
         IFACEMETHOD(get_ValidationContext)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationContext** ppValue) FEATURE_INPUTVALIDATION_OVERRIDE;
@@ -204,6 +235,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_HeaderPlacement
 #endif
@@ -211,6 +245,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(ComboBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ComboBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IComboBoxFactory)
             INTERFACE_ENTRY(ComboBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IComboBoxStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ComboBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(ComboBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -242,6 +279,8 @@ namespace DirectUI
         IFACEMETHOD(get_TextBoxStyleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DescriptionProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_TextSearchTimeoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_IsFirstLetterCyclingEnabledProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
         
         
