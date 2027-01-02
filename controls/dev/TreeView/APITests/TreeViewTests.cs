@@ -4456,6 +4456,110 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return items;
         }
 
+        // Scenario: Node mode with an ItemTemplateSelector whose two templates are rooted in a TreeViewItem (tagged A and
+        //   B, the only way to bind TreeViewItem properties per data type). 200 A and 200 B root nodes in a 200 px high
+        //   TreeView: jump to the end and back and step across the A/B boundary; then clear RootNodes and add 12 B nodes.
+        // Expected: every realized TreeViewItem comes from the template the selector picks for its node (Tag), and its
+        //   DataContext is that node.
+        // Failure means: ModernCollectionBasePanel handed a TreeViewItem built from one template to a node of the other
+        //   template while recycling (GitHub #2121): wrong row, or InvalidCastException in x:Bind templates.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithTreeViewItemRootsUsesMatchingContainers()
+        {
+            TreeView treeView = null;
+            ScrollViewer scrollViewer = null;
+
+            void Settle(Action action)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    action();
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            void VerifyContainers(string step)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var list = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                    int realized = 0;
+                    var wrong = new List<string>();
+                    for (int i = 0; i < list.Items.Count; i++)
+                    {
+                        if (!(list.ContainerFromIndex(i) is TreeViewItem container))
+                        {
+                            continue;
+                        }
+                        realized++;
+                        var node = (TreeViewNode)list.Items[i];
+                        string expected = ((string)node.Content).Substring(0, 1);
+                        if ((string)container.Tag != expected || container.DataContext != node)
+                        {
+                            wrong.Add($"{node.Content} in {container.Tag}");
+                        }
+                    }
+                    Log.Comment($"{step}: {realized} realized, {wrong.Count} wrong: {String.Join(",", wrong.Take(5))}");
+                    Verify.IsGreaterThan(realized, 0, step + ": containers are realized");
+                    Verify.AreEqual(0, wrong.Count, step + ": every container comes from its node's template");
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                treeView = new TreeView() { Width = 300, Height = 200 };
+                treeView.ItemTemplateSelector = new FirstLetterTemplateSelector()
+                {
+                    A = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TreeViewItem Tag='A' Content='{Binding Content}'/></DataTemplate>"),
+                    B = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TreeViewItem Tag='B' Content='{Binding Content}'/></DataTemplate>"),
+                };
+                foreach (var name in Enumerable.Range(0, 200).Select(i => "A" + i).Concat(Enumerable.Range(0, 200).Select(i => "B" + i)))
+                {
+                    treeView.RootNodes.Add(new TreeViewNode() { Content = name });
+                }
+                Content = treeView;
+                Content.UpdateLayout();
+                scrollViewer = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl").FindVisualChildByType<ScrollViewer>();
+            });
+            IdleSynchronizer.Wait();
+            VerifyContainers("initial");
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Settle(() => scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, true));
+                VerifyContainers($"pass {pass}: after jumping to the end");
+                Settle(() => scrollViewer.ChangeView(null, 0, null, true));
+                VerifyContainers($"pass {pass}: after jumping to the top");
+                Settle(() => scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight / 2, null, true));
+                VerifyContainers($"pass {pass}: at the A/B boundary");
+            }
+
+            Settle(() =>
+            {
+                treeView.RootNodes.Clear();
+                foreach (var name in Enumerable.Range(0, 12).Select(i => "B" + i))
+                {
+                    treeView.RootNodes.Add(new TreeViewNode() { Content = name });
+                }
+            });
+            VerifyContainers("after replacing the roots with 12 B nodes");
+        }
+
+        private class FirstLetterTemplateSelector : DataTemplateSelector
+        {
+            public DataTemplate A { get; set; }
+            public DataTemplate B { get; set; }
+
+            protected override DataTemplate SelectTemplateCore(object item) =>
+                ((string)((TreeViewNode)item).Content).StartsWith("A") ? A : B;
+
+            protected override DataTemplate SelectTemplateCore(object item, DependencyObject container) =>
+                SelectTemplateCore(item);
+        }
+
         private bool IsMultiSelectCheckBoxChecked(TreeView tree, TreeViewNode node)
         {
             var treeViewItem = tree.ContainerFromNode(node) as TreeViewItem;
