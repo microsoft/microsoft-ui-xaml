@@ -12,6 +12,14 @@
 #include "RadioButtonsTestHooks.h"
 #endif
 
+namespace
+{
+    bool IsKeyDown(winrt::VirtualKey key)
+    {
+        return (winrt::InputKeyboardSource::GetKeyStateForCurrentThread(key) & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    }
+}
+
 RadioButtons::RadioButtons()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_RadioButtons);
@@ -96,13 +104,22 @@ void RadioButtons::OnGettingFocus(const winrt::IInspectable&, const winrt::Getti
                 }
             }
 
-            // Selection follows focus unless control is held down.
-            else if ((winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Control) & winrt::CoreVirtualKeyStates::Down) != winrt::CoreVirtualKeyStates::Down)
+            // Selection follows arrow keys unless control is held down; Tab and focus repair after an item is
+            // removed keep it. args.Direction() can't tell these apart: RadioButton's own arrow handling moves
+            // focus as Next/Previous, and MoveFocus as None.
+            else if ((IsKeyDown(winrt::VirtualKey::Up) || IsKeyDown(winrt::VirtualKey::Down) ||
+                      IsKeyDown(winrt::VirtualKey::Left) || IsKeyDown(winrt::VirtualKey::Right)) &&
+                     !IsKeyDown(winrt::VirtualKey::Control))
             {
-                if (auto const newFocusedElementAsUIE = args.NewFocusedElement().as<winrt::UIElement>())
+                if (auto const newFocusedElementAsUIE = args.NewFocusedElement().try_as<winrt::UIElement>())
                 {
-                    Select(repeater.GetElementIndex(newFocusedElementAsUIE));
-                    args.Handled(true);
+                    // Focus can also land outside the items, e.g. on a button in the Header.
+                    auto const newIndex = repeater.GetElementIndex(newFocusedElementAsUIE);
+                    if (newIndex >= 0)
+                    {
+                        Select(newIndex);
+                        args.Handled(true);
+                    }
                 }
             }
         }
