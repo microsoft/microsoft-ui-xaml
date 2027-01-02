@@ -590,6 +590,11 @@ namespace DirectUI
         void SimulateSuspendToPauseAnimations();
         void SimulateResumeToResumeAnimations();
         bool IsRenderingFrames();
+
+        // Called once if XAML shuts down first, while UI objects can still be released. Only use on this core's thread.
+        void AddShutdownCallback(_In_ ICallback* callback);
+        void RemoveShutdownCallback(_In_ ICallback* callback);
+
         void SetIsSuspended(bool isSuspended);
         void SetIsRenderEnabled(bool value);
         void SetTimeManagerClockOverrideConstant(double newTime);
@@ -859,6 +864,7 @@ namespace DirectUI
         ctl::ComPtr<DxamlCoreTestHooks> m_spTestHooks;
 
         std::vector<Control*> m_registeredControlsForSettingsChanged;
+        std::vector<ctl::ComPtr<ICallback>> m_shutdownCallbacks;
         EventRegistrationToken m_autoHideScrollbarsChangedToken = {};
         EventRegistrationToken m_animationsEnabledChangedToken = {};
 

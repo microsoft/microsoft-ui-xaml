@@ -384,18 +384,24 @@ _Check_return_ HRESULT CConnectedAnimation::Reset(bool traceActivity)
     // Remove the host visual from the tree
     if (m_hostVisual != nullptr)
     {
-        GetContext()->NWGetWindowRenderTarget()->GetDCompTreeHost()->GetProjectedShadowManager()->UpdateCasterStatus(
-            GetContext(),
-            SourceType::Visual,
-            m_hostVisual.Get(),       // visual
-            nullptr,                  // uielement
-            nullptr,                  // themeShadow
-            true,                     // addToGlobalScene
-            nullptr,                  // containingPopup
-            GetXamlIslandRootNoRef()
-            );
+        if (auto renderTarget = GetContext()->NWGetWindowRenderTarget())
+        {
+            renderTarget->GetDCompTreeHost()->GetProjectedShadowManager()->UpdateCasterStatus(
+                GetContext(),
+                SourceType::Visual,
+                m_hostVisual.Get(),       // visual
+                nullptr,                  // uielement
+                nullptr,                  // themeShadow
+                true,                     // addToGlobalScene
+                nullptr,                  // containingPopup
+                GetXamlIslandRootNoRef()
+                );
+        }
 
-        IFC_RETURN(connectedAnimationRoot->RemoveConnectedAnimationVisual(m_hostVisual.Get()));
+        if (connectedAnimationRoot)
+        {
+            IFC_RETURN(connectedAnimationRoot->RemoveConnectedAnimationVisual(m_hostVisual.Get()));
+        }
         m_hostVisual = nullptr;
         if (traceActivity)
         {
