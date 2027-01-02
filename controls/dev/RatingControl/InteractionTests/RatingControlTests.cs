@@ -121,6 +121,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Right and middle mouse clicks on a star neither set nor clear the rating; left clicks still do.")]
+        public void NonPrimaryMouseClicksDoNotChangeRating()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            {
+                UIObject rating = FindElement.ByName("TestRatingControl");
+                Verify.IsNotNull(rating, "Verifying that we found a UIElement called TestRatingControl");
+                var rangeValue = new RangeValueImplementation(rating);
+                var textBlock = new TextBlock(FindElement.ByName("TestTextBlockControl"));
+                const int thirdStar = (2 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+                const int fifthStar = (4 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+
+                Log.Comment("Right-click on an unset rating");
+                InputHelper.RightClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(0.0, rangeValue.Value, "The rating stays unset");
+                Verify.AreEqual("Test Not Started", textBlock.DocumentText, "ValueChanged was not raised");
+
+                InputHelper.LeftClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("Right-click on the current star does not clear the rating");
+                InputHelper.RightClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Right-click and middle-click on another star do not change the rating");
+                InputHelper.RightClick(rating, fifthStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual(3.0, rangeValue.Value);
+                rating.Click(PointerButtons.Middle, fifthStar, RATING_ITEM_HEIGHT / 2);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("Left press and release while the right button is held does not change the rating");
+                PointerInput.Move(rating, fifthStar, RATING_ITEM_HEIGHT / 2);
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Neither does releasing the right button first");
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                PointerInput.Release(PointerButtons.Primary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+
+                Log.Comment("Left-first chord (left down, right down, left up, right up) also does not change the rating");
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Press(PointerButtons.Secondary);
+                PointerInput.Release(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Secondary);
+                Wait.ForIdle();
+                Verify.AreEqual(3.0, rangeValue.Value);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                Log.Comment("A plain left press and release at the same pointer position still changes the rating");
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Primary);
+                Wait.ForIdle();
+                Verify.AreEqual("5", textBlock.DocumentText);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A right-click while a finger presses the control doesn't end that press: dragging the finger off the left still clears the rating.")]
+        public void RightClickDuringTouchPressKeepsTouchPress()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            using (var touch = new SyntheticTouch())
+            {
+                UIObject rating = FindElement.ByName("TestRatingControl");
+                Verify.IsNotNull(rating, "Verifying that we found a UIElement called TestRatingControl");
+                var textBlock = new TextBlock(FindElement.ByName("TestTextBlockControl"));
+                const int thirdStar = (2 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+                const int fifthStar = (4 * RATING_ITEM_WIDTH) + (RATING_ITEM_WIDTH / 2);
+
+                InputHelper.LeftClick(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                Verify.AreEqual("3", textBlock.DocumentText);
+
+                var bounds = rating.BoundingRectangle;
+                int y = (int)bounds.Top + (RATING_ITEM_HEIGHT / 2);
+                var start = new Point((int)bounds.Left + fifthStar, y);
+                var offTheLeft = new Point((int)bounds.Left - 60, y);
+                PointerInput.Move(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+
+                touch.Press(0, start);
+
+                // The contact has to keep being reported while the mouse clicks, or the system lifts it.
+                touch.HoldUntil(() =>
+                {
+                    PointerInput.Move(rating, thirdStar, RATING_ITEM_HEIGHT / 2);
+                    PointerInput.Press(PointerButtons.Secondary);
+                    PointerInput.Release(PointerButtons.Secondary);
+                    return true;
+                }, "the right-click");
+
+                Verify.AreEqual("3", textBlock.DocumentText, "Right-click during touch press must not change or clear the rating");
+
+                for (int step = 1; step <= 10; ++step)
+                {
+                    touch.Move(0, new Point(start.X + (offTheLeft.X - start.X) * step / 10, y));
+                    System.Threading.Thread.Sleep(30);
+                }
+                touch.Release(0);
+                Wait.ForIdle();
+
+                Verify.AreEqual("!2.5", textBlock.DocumentText, "Releasing off the left clears the rating");
+            }
+        }
+
+        [TestMethod]
         public void MaxRatingTest()
         {
             using (var setup = new TestSetupHelper("RatingControl Tests")) // This clicks the button corresponding to the test page, and navs there

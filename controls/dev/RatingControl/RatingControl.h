@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <optional>
 #include <RatingItemInfo.h>
 
 #include "RatingControl.g.h"
@@ -96,6 +97,10 @@ private:
     {
         return m_infoType == RatingInfoType::Image;
     };
+    inline bool IsOtherPointerPressed(const winrt::PointerRoutedEventArgs& args) const
+    {
+        return m_pressedPointerId && *m_pressedPointerId != args.Pointer().PointerId();
+    };
 
     winrt::hstring GetAppropriateGlyph(RatingControlStates type);
     winrt::hstring GetNextGlyphIfNull(winrt::hstring glyph, RatingControlStates fallbackType = RatingControlStates::Set);
@@ -141,7 +146,8 @@ private:
     tracker_ref<winrt::TranslateTransform> m_foregroundStackPanelTranslateTransform{ this };
 
     bool m_isPointerOver{ false };
-    bool m_isPointerDown{ false };
+    // The pointer that started the current press. Other pointers don't affect the press or its capture.
+    std::optional<uint32_t> m_pressedPointerId{};
     bool m_hasPointerCapture{ false };
     double m_mousePercentage{ 0.0 };
     double m_firstItemOffset{ 0.0 };
