@@ -1173,6 +1173,94 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyModifiedKeysOnSliderBubbleUnhandled()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        auto bubbledKeys = std::make_shared<std::vector<::Windows::System::VirtualKey>>();
+        auto keyDownRegistration = CreateSafeEventRegistration(xaml_controls::StackPanel, KeyDown);
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="200" Maximum="100" Value="40" />
+                        <Button x:Name="button" Content="Focus target" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            // The panel only receives KeyDown events that the Slider left unhandled.
+            keyDownRegistration.Attach(rootPanel, ref new xaml_input::KeyEventHandler(
+                [bubbledKeys](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+                {
+                    // Ignore the modifier keys themselves, which always bubble.
+                    if (args->Key != ::Windows::System::VirtualKey::Menu &&
+                        args->Key != ::Windows::System::VirtualKey::Control &&
+                        args->Key != ::Windows::System::VirtualKey::Shift)
+                    {
+                        bubbledKeys->push_back(args->Key);
+                    }
+                }));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // bubbledKey is None for the keys that the Slider handles.
+        struct KeyCase
+        {
+            const wchar_t* sequence;
+            double expectedValue;
+            ::Windows::System::VirtualKey bubbledKey;
+        };
+        const KeyCase cases[] = {
+            { L"$d$_alt#$d$_left#$u$_left#$u$_alt", 40, ::Windows::System::VirtualKey::Left },
+            { L"$d$_alt#$d$_right#$u$_right#$u$_alt", 40, ::Windows::System::VirtualKey::Right },
+            { L"$d$_ctrlscan#$d$_left#$u$_left#$u$_ctrlscan", 40, ::Windows::System::VirtualKey::Left },
+            { L"$d$_ctrlscan#$d$_right#$u$_right#$u$_ctrlscan", 40, ::Windows::System::VirtualKey::Right },
+            { L"$d$_alt#$d$_home#$u$_home#$u$_alt", 40, ::Windows::System::VirtualKey::Home },
+            { L"$d$_ctrlscan#$d$_end#$u$_end#$u$_ctrlscan", 40, ::Windows::System::VirtualKey::End },
+            { L"$d$_left#$u$_left", 39, ::Windows::System::VirtualKey::None },
+            { L"$d$_right#$u$_right", 41, ::Windows::System::VirtualKey::None },
+            { L"$d$_home#$u$_home", 0, ::Windows::System::VirtualKey::None },
+            { L"$d$_end#$u$_end", 100, ::Windows::System::VirtualKey::None },
+            { L"$d$_shift#$d$_left#$u$_left#$u$_shift", 39, ::Windows::System::VirtualKey::None },
+        };
+        for (const auto& keyCase : cases)
+        {
+            LOG_OUTPUT(L"Press %s at Value 40.", keyCase.sequence);
+            RunOnUIThread([&]()
+            {
+                slider->Value = 40;
+                bubbledKeys->clear();
+            });
+            TestServices::KeyboardHelper->PressKeySequence(ref new Platform::String(keyCase.sequence));
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(keyCase.expectedValue, slider->Value);
+                if (keyCase.bubbledKey == ::Windows::System::VirtualKey::None)
+                {
+                    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(bubbledKeys->size()));
+                }
+                else
+                {
+                    VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(bubbledKeys->size()));
+                    VERIFY_IS_TRUE(!bubbledKeys->empty() && bubbledKeys->front() == keyCase.bubbledKey);
+                }
+            });
+        }
+
+        // Move focus away so that the thumb ToolTip does not stay open.
+        ControlHelper::EnsureFocused(button);
+    }
+
     void SliderIntegrationTests::VerifyPointerInputOnReversedTickedSlider()
     {
         TestCleanupWrapper cleanup;

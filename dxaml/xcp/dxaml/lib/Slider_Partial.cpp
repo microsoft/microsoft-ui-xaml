@@ -281,6 +281,7 @@ IFACEMETHODIMP Slider::OnKeyDown(
     BOOLEAN keyPressHandled = TRUE;
     xaml::FocusState focusState = xaml::FocusState_Unfocused;
     BOOLEAN bIgnored;
+    wsy::VirtualKeyModifiers modifiers = wsy::VirtualKeyModifiers_None;
 
     IFCPTR(pArgs);
     IFC(SliderGenerated::OnKeyDown(pArgs));
@@ -297,6 +298,13 @@ IFACEMETHODIMP Slider::OnKeyDown(
     }
 
     IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&key));
+
+    // Leave Ctrl, Alt and Windows key combinations (such as Alt+Left for Back) to app and navigation shortcuts.
+    IFC(GetKeyboardModifiers(&modifiers));
+    if ((modifiers & (wsy::VirtualKeyModifiers_Control | wsy::VirtualKeyModifiers_Menu | wsy::VirtualKeyModifiers_Windows)) != 0)
+    {
+        goto Cleanup;
+    }
 
     IFC(KeyPress::Slider::KeyDown<Slider>(key, this, &keyPressHandled));
 
