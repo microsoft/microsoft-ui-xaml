@@ -3494,6 +3494,33 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Double Left
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Windows.Foundation.Double Top
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Microsoft.UI.Xaml.WindowStartupLocation WindowStartupLocation
+        {
+            get;
+            set;
+        }
+
 
         [CodeGen(CodeGenLevel.Idl)]
         [TypeTable(IsExcludedFromDXaml = true)]
@@ -4909,6 +4936,17 @@ namespace Microsoft.UI.Xaml
         CodeActivated = 0,
         Deactivated = 1,
         PointerActivated = 2,
+    }
+
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [EnumFlags(HasTypeConverter = true)]
+    public enum WindowStartupLocation
+    {
+        Manual = 0,
+        CenterScreen = 1,
+        CenterOwner = 2,
     }
 
     [TypeTable(IsExcludedFromDXaml = true, IsExcludedFromCore = true)]

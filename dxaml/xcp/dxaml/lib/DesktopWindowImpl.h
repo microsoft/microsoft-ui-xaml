@@ -54,6 +54,12 @@ namespace DirectUI
         _Check_return_ HRESULT put_WidthImpl(DOUBLE value) override;
         _Check_return_ HRESULT get_HeightImpl(_Out_ DOUBLE* pValue) override;
         _Check_return_ HRESULT put_HeightImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_LeftImpl(_Out_ DOUBLE* pValue) override;
+        _Check_return_ HRESULT put_LeftImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_TopImpl(_Out_ DOUBLE* pValue) override;
+        _Check_return_ HRESULT put_TopImpl(DOUBLE value) override;
+        _Check_return_ HRESULT get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue) override;
+        _Check_return_ HRESULT put_WindowStartupLocationImpl(xaml::WindowStartupLocation value) override;
 
         _Check_return_ HRESULT get_ExtendsContentIntoTitleBarImpl(_Out_ BOOLEAN* pValue) final;
         _Check_return_ HRESULT put_ExtendsContentIntoTitleBarImpl(_In_ BOOLEAN value) final;
@@ -138,7 +144,7 @@ namespace DirectUI
 
     private:
         _Check_return_ HRESULT ApplyInitialWindowPlacement();
-        void TryApplySavedWindowPlacement();
+        void TryApplySavedWindowPlacement(_Out_ bool* pLoadedAndApplied);
         bool HasOverlappedPresenter();
         void RefreshWindowPlacementEligibility();
         _Check_return_ HRESULT SaveWindowPlacement();
@@ -198,6 +204,26 @@ namespace DirectUI
         void ScheduleTrackLastRestoredClientSize();
         // Applies a Width/Height remembered before first show or while in a non-sizing presenter.
         _Check_return_ HRESULT ApplyPendingClientSizeIfNeeded();
+
+        // --------------------------------------------------
+        // Window positioning & startup location support
+        // --------------------------------------------------
+        struct PositionDips
+        {
+            double x = 0.0;
+            double y = 0.0;
+        };
+
+        _Check_return_ HRESULT ValidateLeftTopValue(DOUBLE value);
+        _Check_return_ HRESULT GetRestoredPositionInDips(_Out_ PositionDips* pValue);
+        _Check_return_ HRESULT ApplyOrDeferPositionInDips(std::optional<double> left, std::optional<double> top);
+        _Check_return_ HRESULT ApplyRestoredPositionInDips(std::optional<double> left, std::optional<double> top);
+        _Check_return_ HRESULT ApplyPendingPositionIfNeeded();
+        _Check_return_ HRESULT ApplyInitialPositionIfNeeded(bool savedPlacementApplied);
+        void TrackLastRestoredPosition();
+        static int DipsToPhysicalPixels(double dips, float scale);
+        static POINT WorkspaceToScreenPoint(const RECT& workspaceRect, HWND hwnd);
+        static POINT ScreenToWorkspacePoint(POINT screenPt);
         // On AppWindow.Changed (presenter swap): applies a Width/Height remembered while in a non-sizing
         // presenter, and re-applies the Min/Max size constraints once we're back on an OverlappedPresenter.
         _Check_return_ HRESULT OnAppWindowChanged(_In_ ixp::IAppWindow* sender, _In_ ixp::IAppWindowChangedEventArgs* args);
@@ -264,6 +290,13 @@ namespace DirectUI
         // without attempting to resize the destroyed native window.
         std::optional<double> m_pendingClientWidthDips;
         std::optional<double> m_pendingClientHeightDips;
+
+        // Pending Left/Top in DIPs before first show, while in a non-positioning presenter
+        // (FullScreen/CompactOverlay), or for post-close property round-tripping.
+        std::optional<double> m_pendingLeftDips;
+        std::optional<double> m_pendingTopDips;
+        std::optional<PositionDips> m_trackedRestoredPosition;
+        xaml::WindowStartupLocation m_windowStartupLocation = xaml::WindowStartupLocation_Manual;
 
         // The window's last known restored size in DIPs - the client-area size and its non-client
         // chrome (outer window rect minus client rect) the window has, or returns to, when it isn't

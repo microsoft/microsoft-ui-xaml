@@ -307,6 +307,7 @@
 #define ERROR_WINDOW_MAX_SIZE_INVALID                                                   4158
 #define ERROR_PROPERTY_REQUIRES_INTERFACE                                               4159
 #define ERROR_DISPLAYMEMBERPATH_WITH_ITEMTEMPLATE                                       4160
+#define ERROR_WINDOW_DESKTOP_LEFT_TOP_INVALID                                           4161
 
 //
 //

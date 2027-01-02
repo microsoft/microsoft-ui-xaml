@@ -1928,6 +1928,13 @@ extern __declspec(selectany) const XTABLE satWindowInteractionState[] =
     { XSTRING_PTR_STORAGE(L"NotResponding"), 4 },
 };
 
+extern __declspec(selectany) const XTABLE satWindowStartupLocation[] =
+{
+    { XSTRING_PTR_STORAGE(L"Manual"), 0 },
+    { XSTRING_PTR_STORAGE(L"CenterScreen"), 1 },
+    { XSTRING_PTR_STORAGE(L"CenterOwner"), 2 },
+};
+
 extern __declspec(selectany) const XTABLE satWindowVisualState[] =
 {
     { XSTRING_PTR_STORAGE(L"Normal"), 0 },

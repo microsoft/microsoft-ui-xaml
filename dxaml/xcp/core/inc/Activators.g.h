@@ -739,6 +739,7 @@ HRESULT OnCoreCreateVirtualKey(_Outptr_ CDependencyObject **ppObject, _In_ CREAT
 HRESULT OnCoreCreateVirtualKeyModifiers(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVisibility(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateWindowInteractionState(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateWindowStartupLocation(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateWindowVisualState(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateXYFocusKeyboardNavigationMode(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateXYFocusNavigationStrategy(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);

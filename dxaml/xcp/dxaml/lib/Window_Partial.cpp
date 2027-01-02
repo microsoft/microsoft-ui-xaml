@@ -962,3 +962,66 @@ _Check_return_ HRESULT Window::put_HeightImpl(DOUBLE value)
     IFC_RETURN(m_spWindowImpl->put_HeightImpl(value));
     return S_OK;
 }
+
+_Check_return_ HRESULT Window::get_LeftImpl(_Out_ DOUBLE* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *pValue = std::numeric_limits<double>::quiet_NaN();
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->get_LeftImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_LeftImpl(DOUBLE value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->put_LeftImpl(value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_TopImpl(_Out_ DOUBLE* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *pValue = std::numeric_limits<double>::quiet_NaN();
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->get_TopImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_TopImpl(DOUBLE value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->put_TopImpl(value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_WindowStartupLocationImpl(_Out_ xaml::WindowStartupLocation* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *pValue = xaml::WindowStartupLocation_Manual;
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->get_WindowStartupLocationImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_WindowStartupLocationImpl(xaml::WindowStartupLocation value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->put_WindowStartupLocationImpl(value));
+    return S_OK;
+}

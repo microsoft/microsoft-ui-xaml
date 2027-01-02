@@ -1007,6 +1007,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        WindowStartupLocation = 989,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3505,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Window_Left = 2492,
+        Window_Top = 2493,
+        Window_WindowStartupLocation = 2494,
     }
 
     // Define the stable XBF event indices
@@ -4755,6 +4759,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.VirtualKeyModifiers, new XamlTypeInfo("Windows.System.VirtualKeyModifiers", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Visibility, new XamlTypeInfo("Microsoft.UI.Xaml.Visibility", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.WindowInteractionState, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.WindowInteractionState", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.WindowStartupLocation, new XamlTypeInfo("Microsoft.UI.Xaml.WindowStartupLocation", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.WindowVisualState, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.WindowVisualState", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.XYFocusKeyboardNavigationMode, new XamlTypeInfo("Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.XYFocusNavigationStrategy, new XamlTypeInfo("Microsoft.UI.Xaml.Input.XYFocusNavigationStrategy", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
@@ -5243,6 +5248,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.VisualTransition_To, new XamlPropertyInfo("Microsoft.UI.Xaml.VisualTransition.To", StableXbfTypeIndex.String, StableXbfTypeIndex.VisualTransition, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_Content, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Content", StableXbfTypeIndex.UIElement, StableXbfTypeIndex.Window, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.Window_Height, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Height", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Window_Left, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Left", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_MaxHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.MaxHeight", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_MaxWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.MaxWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_MinHeight, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.MinHeight", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
@@ -5250,8 +5256,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Window_PlacementId, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.PlacementId", StableXbfTypeIndex.String, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_SystemBackdrop, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.SystemBackdrop", StableXbfTypeIndex.SystemBackdrop, StableXbfTypeIndex.Window, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.Window_Title, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Title", StableXbfTypeIndex.String, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Window_Top, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Top", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_TransparentBackground, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.TransparentBackground", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.Window_Width, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.Width", StableXbfTypeIndex.Double, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.Window_WindowStartupLocation, new XamlPropertyInfo("Microsoft.UI.Xaml.Window.WindowStartupLocation", StableXbfTypeIndex.WindowStartupLocation, StableXbfTypeIndex.Window, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.XamlUICommand_AccessKey, new XamlPropertyInfo("Microsoft.UI.Xaml.Input.XamlUICommand.AccessKey", StableXbfTypeIndex.String, StableXbfTypeIndex.XamlUICommand, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.XamlUICommand_Command, new XamlPropertyInfo("Microsoft.UI.Xaml.Input.XamlUICommand.Command", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.XamlUICommand, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.XamlUICommand_Description, new XamlPropertyInfo("Microsoft.UI.Xaml.Input.XamlUICommand.Description", StableXbfTypeIndex.String, StableXbfTypeIndex.XamlUICommand, XamlPropertyFlags.None) },

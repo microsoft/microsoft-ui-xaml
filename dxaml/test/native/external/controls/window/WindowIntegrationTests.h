@@ -523,6 +523,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Position (Left/Top) and WindowStartupLocation tests
+
+        BEGIN_TEST_METHOD(WindowLeftTopPreAndPostActivation)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Left and Window.Top default NaN, pre-activation pending application, post-activation moves, and DPI scaling.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowLeftTopSetInMarkup)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Left, Window.Top, and WindowStartupLocation set in XAML markup.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowLeftTopNaNAndInfinityValidation)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates NaN resets pending position before activation, is a no-op after activation, and +/-Infinity throws E_INVALIDARG.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowLeftTopNegativeCoordinates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Left and Window.Top accept negative finite coordinates for multi-monitor setups.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowLeftTopClosedRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Left, Window.Top, and WindowStartupLocation retain and round-trip values after Close().")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowLeftTopDeferredAcrossPresenterSwap)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.Left and Window.Top set in FullScreen presenter defer until returning to Overlapped presenter.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowStartupLocationCenterScreen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates WindowStartupLocation.CenterScreen centers the outer window rect on the monitor work area.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowStartupLocationCenterOwnerAndFallback)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates WindowStartupLocation.CenterOwner centers on GW_OWNER and falls back to CenterScreen when unowned.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)
