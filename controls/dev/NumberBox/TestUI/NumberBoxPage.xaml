@@ -156,7 +156,7 @@
                     </controls:NumberBox>
                     <controls:NumberBox>
                         <controls:NumberBox.Header>
-                            <TextBlock AutomationProperties.Name="HeaderBeforeApplyTemplateTest" Text="TestNumberBox"/>
+                            <TextBlock AutomationProperties.Name="HeaderBeforeApplyTemplateTest" AutomationProperties.AutomationId="HeaderBeforeApplyTemplateTest" Text="TestNumberBox"/>
                         </controls:NumberBox.Header>
                     </controls:NumberBox>
                     <controls:NumberBox x:Name="HeaderTemplateTestingNumberBox"/>

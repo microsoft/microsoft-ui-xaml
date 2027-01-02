@@ -32,5 +32,7 @@ public:
 
 private:
     com_ptr<NumberBox> GetImpl();
+
+    bool m_isGettingHeaderName{ false };
 };
 

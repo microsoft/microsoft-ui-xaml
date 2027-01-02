@@ -72,6 +72,7 @@ private:
     void OnIsEnabledChanged(const winrt::IInspectable&, const winrt::DependencyPropertyChangedEventArgs&);
     void OnAutomationPropertiesNamePropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
     void OnAutomationPropertiesLabeledByPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
+    void OnTextBoxStylePropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
 
     void UnhookEvents();
 
@@ -107,6 +108,10 @@ private:
     tracker_ref<winrt::ContentPresenter> m_headerPresenter{ this };
     tracker_ref<winrt::Popup> m_popup{ this };
 
+    // The UIA Name and LabeledBy that were last forwarded to m_textBox. Only these are replaced or taken away.
+    winrt::hstring m_forwardedName{};
+    winrt::weak_ref<winrt::UIElement> m_forwardedLabel{ nullptr };
+
     winrt::RepeatButton::Click_revoker m_upButtonClickRevoker{};
     winrt::RepeatButton::Click_revoker m_downButtonClickRevoker{};
     winrt::FrameworkElement::Loaded_revoker m_textBoxLoadedRevoker{};
@@ -116,4 +121,5 @@ private:
     winrt::RepeatButton::Click_revoker m_popupUpButtonClickRevoker{};
     winrt::RepeatButton::Click_revoker m_popupDownButtonClickRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
+    PropertyChanged_revoker m_textBoxStyleChangedRevoker{};
 };
