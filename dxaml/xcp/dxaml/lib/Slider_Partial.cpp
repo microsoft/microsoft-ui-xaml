@@ -1854,6 +1854,7 @@ Slider::UpdateThumbToolTipVisibility(
         if (bIsVisible)
         {
             spCurrentThumbToolTip->m_inputMode = mode;
+            IFC(SetThumbToolTipHeader(spCurrentThumbToolTip.Get()));
         }
         IFC(spCurrentThumbToolTip->put_IsOpen(bIsVisible));
     }
@@ -2336,6 +2337,32 @@ Slider::UpdateHeaderPresenterVisibility()
         XSTRING_PTR_EPHEMERAL(L"HeaderContentPresenter"),
         (spHeader || spHeaderTemplate),
         m_tpHeaderPresenter));
+
+    // A deferred presenter can be realized while the thumb ToolTip is already open.
+    ctl::ComPtr<ToolTip> thumbToolTip;
+    IFC_RETURN(GetCurrentThumbToolTip(&thumbToolTip));
+    if (thumbToolTip)
+    {
+        IFC_RETURN(SetThumbToolTipHeader(thumbToolTip.Get()));
+    }
+
+    return S_OK;
+}
+
+// Lets the thumb ToolTip of a horizontal Slider avoid covering its Header.
+_Check_return_ HRESULT
+Slider::SetThumbToolTipHeader(
+    _In_ ToolTip* thumbToolTip)
+{
+    xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
+    IFC_RETURN(get_Orientation(&orientation));
+
+    thumbToolTip->m_wrSliderHeader = nullptr;
+    if (orientation == xaml_controls::Orientation_Horizontal && m_tpHeaderPresenter)
+    {
+        ctl::ComPtr<IUIElement> header(m_tpHeaderPresenter.Get());
+        IFC_RETURN(header.AsWeak(&thumbToolTip->m_wrSliderHeader));
+    }
 
     return S_OK;
 }
