@@ -161,8 +161,17 @@ uint32_t WupNormalizeCpu(const WupCpuSnapshot* previous, const WupCpuGroup* prev
         const uint64_t idle = c.idle - p->idle;
         uint64_t group_total = kernel;
         uint64_t group_interrupt = c.dpc - p->dpc;
-        if (!Add(group_total, user) || !Add(group_interrupt, c.isr - p->isr) || idle > kernel ||
-            group_interrupt > kernel - idle || !Add(total, group_total) || !Add(busy, group_total - idle) ||
+        if (!Add(group_total, user) || !Add(group_interrupt, c.isr - p->isr))
+        {
+            return WUP_E_INVALIDARG;
+        }
+        // Independently updated OS counters can disagree over a short interval.
+        // This is incomplete measurement evidence, not a malformed ABI request.
+        if (idle > kernel || group_interrupt > kernel - idle)
+        {
+            return FinishNormalization(r, output, WupPartial);
+        }
+        if (!Add(total, group_total) || !Add(busy, group_total - idle) ||
             !Add(interrupt, group_interrupt))
         {
             return WUP_E_INVALIDARG;

@@ -300,6 +300,13 @@ also matching legacy manifest events. Snapshot checks cover allocator deltas,
 named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
+
+After building native payloads, run the CPU normalization checks with
+`dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --cpu-normalization-tests .\WinUIProfiler.Native\bin\x64\Release\WinUIProfiler.Native.dll`.
+Short-interval disagreement between independently updated kernel, idle and interrupt
+counters produces an explicitly missing **Partial** CPU sample, not a connection
+failure or a clamped percentage. Invalid ABI headers and arithmetic overflow still fail.
+
 DirectX checks cover device/resource event selection, allocation ownership
 (including frees written by System or DWM, late frees after handle reuse,
 out-of-order Starts and allocations shared through rundown),
@@ -1185,6 +1192,55 @@ views and columns, and statements that fail, aren't shown. The plugin uses it
 to show the SQL behind each answer (see Copilot plugin below).
 
 ### GPU links
+
+The desktop app's **GPU** tab reads the same session as Frames and Objects,
+including an imported ETL. It shows a per-adapter, physical-GPU and memory-segment
+usage/budget timeline from DxgKrnl events 367/366. Usage and budget are independent
+step series: neither is known before its first observation. These are memory
+bytes, not GPU utilization. The display retains the newest 20,000 memory events
+and explicitly reports truncation, invalid observations and capture loss.
+
+The **App-wide GPU memory usage** overview is independent of the timeline's
+adapter/physical-GPU/segment selection and element filters. It carries each
+recorded usage stream forward to the same recording cutoff and sums across
+recorded adapters and segments, rather than summing historical peaks. Its pie
+splits observed process usage into local, non-local and other recorded segments.
+A budget-only stream or a missing local/non-local segment on a recorded
+adapter/physical GPU makes the total unknown, not zero. Missing usage and zero
+usage have no pie percentages; loss and bounded-history warnings still apply.
+**All recorded adapters and memory segments** is the default timeline selection;
+individual selections remain useful for usage/budget diagnosis.
+
+**Known recorded GPU allocations** reads `GraphicsObjects` and `ElementTextures`
+in the same SQLite transaction as the overview. Its separate pie groups known
+allocation bytes into XAML-linked texture allocations and other recorded
+allocations. Lists show canonical allocation lifetime IDs, adapters, exact
+recorded bytes and observed texture/element links. Shared adapter allocations
+are counted once across textures/elements; recorded stops and handle-reuse ends
+are excluded at the cutoff. Unknown sizes and ambiguous allocation identities
+are listed separately without invented percentages. At most 10,000 allocation
+lifetimes are displayed, with partial totals explicitly labeled when bounded.
+An unended lifetime is not proof that an allocation remains alive or resident.
+This pie's denominator is **known recorded allocation bytes**, not process usage:
+recorded allocation sizes cannot be subtracted from resident usage to invent
+known/unknown ownership slices. Unrecorded allocation bytes remain unmeasurable.
+
+The tab's paged element/texture list reads `ElementTextures`. Select a row for
+the recorded element -> visual -> surface -> texture -> device allocation ->
+adapter allocation -> adapter path, including the element's reported peer and
+composition-node metadata. Unknown links remain disconnected. Adapter identities
+are kernel `pDxgAdapter` handles, not GPU model names. The selected path is an
+observed update-texture relationship, not proof of final presentation or unique
+element ownership. Shared allocation sizes must not be added per element.
+
+Filter by element or texture address, inspect an element in **Objects**, show
+other elements that used a texture address (which can be reused over time), or
+select the linked adapter's memory series. The tab refreshes live recordings
+about every five seconds while visible; **Refresh now** immediately rereads the
+file without requesting target events or creating a snapshot. Saved recordings
+do not poll. Snapshot texture data stays anchored to the selected snapshot's
+capture interval rather than following live GPU-tab updates. Existing captures
+cannot recover instrumentation or bridge events that were never recorded.
 
 Three views link each UI element to the GPU resources it showed: element →
 peer → composition node → visual → DCompSurface → texture → allocation. The

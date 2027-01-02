@@ -21,6 +21,9 @@ internal static class GpuViewTests
 
     internal static void Run()
     {
+        MemoryTimeline();
+        MemoryOverview();
+        AllocationOverview();
         SharedTexture();
         PeerAndCompNode();
         LatestPeerAndCompNode();
@@ -44,6 +47,222 @@ internal static class GpuViewTests
         Cancellation();
         Cli();
         Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
+    }
+
+    private static ProfilerEvent MemoryEvent(int id, ulong adapter, byte segment, ulong bytes, long qpc = 0) =>
+        new(qpc, 0, 1, 7, XamlProvider.DxgKrnl, false, "Memory", 0,
+            [new("pDxgAdapter", adapter), new("PhysicalAdapterIndex", 0u), new("MemorySegmentGroup", segment),
+                new(id == 366 ? "NewBudget" : "NewUsage", bytes)], EventId: id);
+
+    private static void MemoryOverview()
+    {
+        ProfilerEvent[] events =
+        [
+            MemoryEvent(367, 0x3500, 0, 100, 4000),
+            MemoryEvent(367, 0x3500, 1, 200, 2000),
+            MemoryEvent(367, 0x3600, 0, 300, 3000),
+            MemoryEvent(367, 0x3500, 0, 50, 5000),
+            MemoryEvent(367, 0x3500, 0, 40, 5000),
+            MemoryEvent(367, 0x3600, 1, 0, 1000),
+        ];
+        WithRecording(events, path =>
+        {
+            var overview = SessionFile.ReadGpuOverview(path);
+            Equal((ulong?)540, overview.UsageBytes, "App-wide total carries forward each stream, not historical peaks");
+            Equal(340UL, overview.LocalBytes, "Local usage includes both adapters");
+            Equal(200UL, overview.NonLocalBytes, "Non-local usage remains distinct");
+            Expect(overview.Usage.Select(point => point.Bytes).SequenceEqual([600UL, 550UL, 540UL]),
+                "App-wide timeline starts only when all streams have usage and respects same-QPC sequence ordering.");
+            ExpectThrows<OperationCanceledException>(() => SessionFile.ReadGpuOverview(path,
+                new CancellationToken(canceled: true)), "Canceled app-wide overview");
+        });
+        WithRecording([.. events, MemoryEvent(366, 0x3700, 0, 1000), MemoryEvent(367, 0x3700, 1, 0)], path =>
+        {
+            var overview = SessionFile.ReadGpuOverview(path);
+            Equal((ulong?)null, overview.UsageBytes, "A budget-only adapter does not silently become zero usage");
+            Equal(1, overview.MissingUsageSeries, "Missing usage streams are explicit");
+            Equal(540UL, overview.ObservedUsageBytes, "Incomplete overview exposes its measured subtotal");
+            Equal(0, overview.Usage.Count, "A partial timeline is not presented as a whole-app total");
+        });
+        WithRecording([], path =>
+        {
+            var overview = SessionFile.ReadGpuOverview(path);
+            Equal((ulong?)null, overview.UsageBytes, "An empty recording has missing, not zero usage");
+        });
+        WithRecording([MemoryEvent(367, 0x3500, 0, 0), MemoryEvent(367, 0x3500, 1, 0)], path =>
+            Equal((ulong?)0, SessionFile.ReadGpuOverview(path).UsageBytes, "An observed zero app-wide total is retained"));
+        WithRecording([MemoryEvent(367, 0x3500, 0, 100)], path =>
+        {
+            var overview = SessionFile.ReadGpuOverview(path);
+            Equal((ulong?)null, overview.UsageBytes, "An unrecorded non-local segment does not become zero");
+            Equal(1, overview.MissingUsageSeries, "The expected missing counterpart segment is reported");
+            Equal(100UL, overview.ObservedUsageBytes, "A single segment remains a measured subtotal");
+        });
+        WithRecording([MemoryEvent(367, 0x3500, 0, ulong.MaxValue), MemoryEvent(367, 0x3500, 1, 1)], path =>
+            ExpectThrows<InvalidDataException>(() => SessionFile.ReadGpuOverview(path), "Overflowing app-wide bytes"));
+        const long largeQpc = 9_007_199_254_740_992;
+        WithRecording([MemoryEvent(367, 0x3500, 0, 1, largeQpc + 2),
+            MemoryEvent(367, 0x3600, 0, 1, largeQpc), MemoryEvent(367, 0x3500, 0, 2, largeQpc + 1),
+            MemoryEvent(367, 0x3500, 1, 0), MemoryEvent(367, 0x3600, 1, 0)], path =>
+            Expect(SessionFile.ReadGpuOverview(path).Usage.Select(point => point.Bytes).SequenceEqual([3UL, 2UL]),
+                "Aggregation orders by raw QPC before sequence even when double-precision display times round together."));
+    }
+
+    private static void AllocationOverview()
+    {
+        WithRecording(
+        [
+            .. SharedTextureEvents,
+            With(Allocation(33, 0x6000), ("hVidMmGlobalAlloc", 0x6000UL), ("allocSize", 8192UL)),
+            With(Allocation(33, 0x7000), ("hVidMmGlobalAlloc", 0x7000UL), ("allocSize", null)),
+        ], path =>
+        {
+            var overview = SessionFile.ReadGpuOverview(path);
+            var allocations = overview.Allocations;
+            Expect(allocations.Available && !allocations.Limited, "Recorded allocation/link tables provide a complete small inventory.");
+            Equal(3, allocations.Rows.Count, "Inventory counts adapter allocations, not their device-allocation aliases");
+            Equal(4096UL, allocations.TextureBytes, "A shared texture's adapter allocation is counted once across elements");
+            Equal(8192UL, allocations.OtherBytes, "Unlinked recorded allocations have their own known section");
+            Equal(1L, allocations.UnknownSizeCount, "Unknown allocation bytes remain separate from measured bytes");
+            var shared = allocations.Rows.Single(row => row.TextureCount > 0);
+            Equal(1L, shared.TextureCount, "Repeated texture observations are not additional textures");
+            Equal(3L, shared.ElementCount, "All observed sharing elements are retained");
+            Expect(shared.Textures.Contains(MaxHandle, StringComparison.Ordinal), "The known section identifies its texture.");
+
+            Execute(path, "PRAGMA journal_mode = WAL");
+            var changed = false;
+            using (SessionQueries.Observe(_ =>
+            {
+                if (changed) return;
+                changed = true;
+                Execute(path, "UPDATE GraphicsObjects SET SizeBytes = '5000' WHERE Kind = 'AdapterAllocation' AND SizeBytes = '4096'");
+            }))
+            {
+                Equal(4096UL, SessionFile.ReadGpuOverview(path).Allocations.TextureBytes,
+                    "Usage and allocations keep the same SQLite snapshot when a writer commits during the read");
+            }
+            Equal(5000UL, SessionFile.ReadGpuOverview(path).Allocations.TextureBytes,
+                "A fresh overview rereads changed SQLite allocation data");
+            Execute(path, "UPDATE GraphicsObjects SET SizeBytes = '0' WHERE Kind = 'AdapterAllocation' AND SizeBytes = '8192'");
+            Execute(path, $"UPDATE GraphicsObjects SET SizeBytes = '{ulong.MaxValue}' WHERE Kind = 'AdapterAllocation' AND SizeBytes = '5000'");
+            Equal(ulong.MaxValue, SessionFile.ReadGpuOverview(path).Allocations.TextureBytes,
+                "Allocation totals preserve exact unsigned sizes above SQLite's signed integer range");
+            Execute(path, "UPDATE GraphicsObjects SET SizeBytes = '1' WHERE Kind = 'AdapterAllocation' AND SizeBytes = '0'");
+            ExpectThrows<InvalidDataException>(() => SessionFile.ReadGpuOverview(path), "Overflowing allocation total");
+            Execute(path, "UPDATE GraphicsObjects SET SizeBytes = 'not-bytes' WHERE Kind = 'AdapterAllocation' AND SizeBytes = '1'");
+            ExpectThrows<InvalidDataException>(() => SessionFile.ReadGpuOverview(path), "Malformed recorded allocation size");
+        });
+        WithRecording([.. SharedTextureEvents, Allocation(34, 0x3000)], path =>
+            Equal(0, SessionFile.ReadGpuOverview(path).Allocations.Rows.Count, "Stopped allocations are excluded at the recording cutoff"));
+        WithRecording([.. SharedTextureEvents, Allocation(34, 0x3000),
+            With(Allocation(33, 0x3000), ("allocSize", 8192UL))], path =>
+        {
+            var allocations = SessionFile.ReadGpuOverview(path).Allocations;
+            Equal(1, allocations.Rows.Count, "A reused allocation handle contributes only its new lifetime");
+            Equal(0UL, allocations.TextureBytes, "Historical texture links do not leak into a reused allocation lifetime");
+            Equal(8192UL, allocations.OtherBytes, "The new lifetime retains its own recorded size");
+        });
+        WithRecording([MemoryEvent(367, 0x3500, 0, 100)], path =>
+        {
+            Execute(path, "DROP VIEW ElementTextures; DROP TABLE GraphicsLinks");
+            var overview = SessionFile.ReadGpuOverview(path);
+            Equal(100UL, overview.ObservedUsageBytes, "Older files without allocation links still show measured usage");
+            Expect(!overview.Allocations.Available, "Missing allocation tables are unavailable, not an empty measured inventory.");
+        });
+        WithRecording([Allocation(33, 0x3000),
+            With(Allocation(33, 0x6000), ("hVidMmGlobalAlloc", 0x6000UL))], path =>
+        {
+            Execute(path, "UPDATE GraphicsObjects SET Handle = '0x0000000000003000' WHERE Kind = 'AdapterAllocation'");
+            var allocations = SessionFile.ReadGpuOverview(path).Allocations;
+            Equal(2L, allocations.UnknownSizeCount, "Overlapping allocation identities are explicitly ambiguous");
+            Equal(0UL, allocations.OtherBytes, "Ambiguous identities cannot double-count known allocation bytes");
+        });
+        WithRecording([MemoryEvent(367, 0x3500, 0, 100)], path =>
+        {
+            Execute(path, """
+                WITH RECURSIVE Numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM Numbers WHERE n < 10001)
+                INSERT INTO GraphicsObjects
+                    (GraphicsObjectId, Kind, Handle, Qualifier, FirstSeq, FirstQpc, KnownFromSeq, KnownFromQpc,
+                     LastSeq, LastQpc, FirstObservation, SizeBytes)
+                SELECT 100000 + n, 'AdapterAllocation', printf('0x%016x', 100000 + n), '0x0000000000003500',
+                    1, 1000, 1, 1000, 1, 1000, 'Rundown', '1' FROM Numbers
+                """);
+            var allocations = SessionFile.ReadGpuOverview(path).Allocations;
+            Expect(allocations.Limited && allocations.Rows.Count == 10_000,
+                "Allocation inventories enforce their display bound and expose incomplete totals.");
+            Equal(10_000UL, allocations.OtherBytes, "A bounded allocation total covers only the displayed lifetimes");
+        });
+    }
+
+    private static void MemoryTimeline()
+    {
+        ProfilerEvent Memory(int id, ulong adapter, ushort physical, byte segment, object value, long qpc = 0) =>
+            new(qpc, 0, 1, 7, XamlProvider.DxgKrnl, false, "Memory", 0,
+                [new("pDxgAdapter", adapter), new("PhysicalAdapterIndex", physical), new("MemorySegmentGroup", segment),
+                    new(id == 366 ? "NewBudget" : "NewUsage", value)], EventId: id);
+        WithRecording(
+        [
+            Memory(367, ulong.MaxValue, 0, 0, 100UL, 4000),
+            Memory(366, ulong.MaxValue, 0, 0, ulong.MaxValue, 2000),
+            Memory(367, ulong.MaxValue, 0, 0, 0UL, 5000),
+            Memory(367, ulong.MaxValue, 0, 0, 50UL, 5000),
+            Memory(367, ulong.MaxValue, 0, 1, 200UL),
+            Memory(366, ulong.MaxValue, 1, 0, 300UL),
+            Memory(367, 0x3500, 0, 0, 400UL),
+            Memory(367, 0x3500, 0, 0, -1L),
+            Memory(367, 0, 0, 0, 500UL),
+            Memory(367, 0x3500, 0, 0, 600UL) with { Provider = XamlProvider.Xaml },
+            Memory(367, 0x3500, 0, 0, 650UL) with { ProcessId = 2 },
+            Memory(33, 0x3500, 0, 0, 700UL)
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(4, report.Series.Count, "GPU memory adapter/physical/segment isolation");
+            Equal(2L, report.InvalidEvents, "Malformed memory samples are counted, not zero-filled");
+            var local = report.Series.Single(series => series.Adapter == MaxHandle &&
+                series.PhysicalAdapterIndex == 0 && series.MemorySegmentGroup == 0);
+            Expect(local.Usage.Select(point => point.Bytes).SequenceEqual([100UL, 0UL, 50UL]),
+                "Memory usage preserves zero and sorts by timestamp then sequence.");
+            Equal(ulong.MaxValue, local.Budget.Single().Bytes, "Unsigned memory bytes retain their full range");
+            Expect(local.Budget[0].Milliseconds < local.Usage[0].Milliseconds,
+                "A budget observed earlier does not synthesize an earlier usage value.");
+            var budgetOnly = report.Series.Single(series => series.PhysicalAdapterIndex == 1);
+            Equal(0, budgetOnly.Usage.Count, "An adapter with only budget has no fabricated usage");
+            Expect(!report.Limited, "A complete small memory history isn't marked limited.");
+            var latest = SessionFile.ReadGpuMemory(path, maxEvents: 2);
+            Expect(latest.Limited && latest.InvalidEvents == 2 && latest.Series.Count == 0,
+                "The memory display limit counts invalid events too, without pulling older valid values forward.");
+            var recent = SessionFile.ReadGpuMemory(path, maxEvents: 4);
+            Expect(recent.Limited && recent.InvalidEvents == 2 &&
+                recent.Series.Single(series => series.Adapter == "0x0000000000003500").Usage.Single().Bytes == 400UL,
+                "Limited memory reads keep the newest events and discard the look-ahead event.");
+            ExpectThrows<OperationCanceledException>(() => SessionFile.ReadGpuMemory(path,
+                cancellationToken: new CancellationToken(canceled: true)), "Cancelled GPU memory read");
+            ExpectThrows<ArgumentOutOfRangeException>(() => SessionFile.ReadGpuMemory(path, maxEvents: 0),
+                "Zero GPU memory event limit");
+        });
+        WithRecording(
+        [
+            Memory(367, 0x3500, 0, 0, 100UL) with { EventId = null, Name = "VidMmProcessUsageChange" },
+            Memory(366, 0x3500, 0, 0, 200UL) with { EventId = null, Name = "VidMmProcessBudgetChange" }
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(100UL, report.Series.Single().Usage.Single().Bytes, "Legacy event-name memory usage");
+            Equal(200UL, report.Series.Single().Budget.Single().Bytes, "Legacy event-name memory budget");
+        });
+        WithRecording([], path => Equal(0, SessionFile.ReadGpuMemory(path).Series.Count, "No GPU memory events"));
+        WithRecording(
+        [
+            Memory(367, 0x3500, 0, 0, 100UL) with { Fields = [] },
+            Memory(367, 0x3500, 0, 0, 100UL) with
+                { Fields = [new("pDxgAdapter", 0x3500UL), new("NewUsage", 100UL)] }
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(2L, report.InvalidEvents, "Missing memory payload fields are counted");
+            Equal(0, report.Series.Count, "Missing identities are not assigned a default memory segment");
+        });
     }
 
     // One texture with an adapter and a device allocation (Seq 1-3), shown through surfaces 0x5000 (Seq 4-5) and 0x5010

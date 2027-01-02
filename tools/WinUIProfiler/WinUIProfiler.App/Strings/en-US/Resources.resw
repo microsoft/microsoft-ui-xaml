@@ -772,4 +772,92 @@
   <data name="LatencyWrapStacks.Content" xml:space="preserve"><value>Wrap</value></data>
   <data name="LatencyWrapStacks.AutomationProperties.Name" xml:space="preserve"><value>Wrap stack lines</value></data>
   <data name="LatencyWrapStacks.ToolTipService.ToolTip" xml:space="preserve"><value>Wrap long function names to fit the stack pane. Turn off for one frame per line with horizontal scrolling.</value></data>
+  <data name="GpuTab.Header" xml:space="preserve"><value>GPU</value></data>
+  <data name="GpuDescription.Text" xml:space="preserve"><value>Recorded GPU memory and the observed path from XAML elements to textures, allocations and adapters. Uses the same session as Frames and Objects; no additional target instrumentation.</value></data>
+  <data name="GpuReadError.Title" xml:space="preserve"><value>GPU data could not be read</value></data>
+  <data name="GpuCoverage.Title" xml:space="preserve"><value>GPU evidence may be incomplete</value></data>
+  <data name="GpuCoverageDetails" xml:space="preserve"><value>ETW events lost: {0}; profiler events dropped: {1}; first retained sequence: {2}; invalid memory events: {3}. {4} Unknown links are not inferred; missing observations are not zero.</value></data>
+  <data name="GpuHistoryLimited" xml:space="preserve"><value>The chart shows only the newest 20,000 memory events across adapters.</value></data>
+  <data name="GpuNoSession" xml:space="preserve"><value>Connect to an app, open an ETL, or open a session file from Frames or Objects to inspect its GPU data.</value></data>
+  <data name="GpuMemorySeries.Header" xml:space="preserve"><value>Adapter and memory segment</value></data>
+  <data name="GpuRefresh.Content" xml:space="preserve"><value>Refresh now</value></data>
+  <data name="GpuRefresh.ToolTipService.ToolTip" xml:space="preserve"><value>Reread this recording's SQLite data immediately. Live recordings refresh about every five seconds while this tab is visible. This does not request new target events or take a snapshot.</value></data>
+  <data name="GpuMemoryHeading.Text" xml:space="preserve"><value>GPU memory usage and budget</value></data>
+  <data name="GpuMemoryEmpty.Text" xml:space="preserve"><value>No DxgKrnl usage/budget observations were recorded. Enable keyword 0x4 and request capture state, or launch the app after recording starts.</value></data>
+  <data name="GpuMemoryScope.Text" xml:space="preserve"><value>Usage: solid accent line. Budget: dashed line. Values change at recorded events; each line starts at its first observation. These are memory bytes, not GPU utilization or per-element memory. Lost or trimmed events can hide changes.</value></data>
+  <data name="GpuMemorySummary" xml:space="preserve"><value>Last observed usage: {0}. Last observed budget: {1}.</value></data>
+  <data name="GpuSeriesLabel" xml:space="preserve"><value>Adapter {0} / physical GPU {1} / {2}</value></data>
+  <data name="GpuLocal" xml:space="preserve"><value>Local memory</value></data>
+  <data name="GpuNonLocal" xml:space="preserve"><value>Non-local memory</value></data>
+  <data name="GpuSegment" xml:space="preserve"><value>Memory segment group {0}</value></data>
+  <data name="GpuMiB" xml:space="preserve"><value>{0} MiB ({1:N0} bytes)</value></data>
+  <data name="GpuScale" xml:space="preserve"><value>Vertical scale: 0 to {0} MiB</value></data>
+  <data name="GpuTime" xml:space="preserve"><value>{0} ms from recording start</value></data>
+  <data name="GpuGraphAccessibility" xml:space="preserve"><value>{0} usage observations and {1} budget observations. From {2} to {3}. Numeric last-observed values are shown above the chart.</value></data>
+  <data name="GpuLinksHeading.Text" xml:space="preserve"><value>Element and texture links</value></data>
+  <data name="GpuElementFilter.Header" xml:space="preserve"><value>Element address (optional)</value></data>
+  <data name="GpuTextureFilter.Header" xml:space="preserve"><value>Texture address (optional)</value></data>
+  <data name="GpuApplyFilter.Content" xml:space="preserve"><value>Apply filters</value></data>
+  <data name="GpuInvalidAddress" xml:space="preserve"><value>Enter an address as 0x followed by hexadecimal digits, or as an unsigned decimal number. Leave a filter empty to include all addresses.</value></data>
+  <data name="GpuLinksScope.Text" xml:space="preserve"><value>Select a row to inspect its recorded path below. The same texture or atlas can serve many elements: allocation bytes are shared, not additive per element. Adapter addresses are kernel handles, not GPU model names. A blank connection means the link is unknown. Captured update textures do not prove final presentation.</value></data>
+  <data name="GpuLinks.AutomationProperties.Name" xml:space="preserve"><value>Recorded element, surface, texture and adapter links</value></data>
+  <data name="GpuElementColumn.Text" xml:space="preserve"><value>XAML element</value></data>
+  <data name="GpuSurfaceColumn.Text" xml:space="preserve"><value>Surface</value></data>
+  <data name="GpuTextureColumn.Text" xml:space="preserve"><value>Texture</value></data>
+  <data name="GpuAdapterColumn.Text" xml:space="preserve"><value>Adapter</value></data>
+  <data name="GpuBytesColumn.Text" xml:space="preserve"><value>Shared allocation</value></data>
+  <data name="GpuPrevious.Content" xml:space="preserve"><value>Previous</value></data>
+  <data name="GpuNext.Content" xml:space="preserve"><value>Next</value></data>
+  <data name="GpuPage" xml:space="preserve"><value>Rows {0:N0}-{1:N0} of {2:N0}</value></data>
+  <data name="GpuNoLinks" xml:space="preserve"><value>No matching surface-to-texture observations. Links require VisualSurfaceChanged and DCompSurfaceTextureObserved from an instrumented WinUI runtime, plus D3D11 and DxgKrnl allocation evidence for the full chain.</value></data>
+  <data name="GpuGraphHeading.Text" xml:space="preserve"><value>Selected resource path</value></data>
+  <data name="GpuGraph.AutomationProperties.Name" xml:space="preserve"><value>Selected element-to-adapter relationship graph</value></data>
+  <data name="GpuSelectLink" xml:space="preserve"><value>Select a recorded link above to see its identities and evidence.</value></data>
+  <data name="GpuUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="GpuElementState" xml:space="preserve"><value>Element: {0}</value></data>
+  <data name="GpuElementNode" xml:space="preserve"><value>XAML element</value></data>
+  <data name="GpuElementNodeDetails" xml:space="preserve"><value>{0}
+Peer: {1}
+Composition node: {2}</value></data>
+  <data name="GpuVisualNode" xml:space="preserve"><value>Composition visual</value></data>
+  <data name="GpuRole" xml:space="preserve"><value>Surface role: {0}</value></data>
+  <data name="GpuSurfaceNode" xml:space="preserve"><value>DComp surface</value></data>
+  <data name="GpuBindingInterval" xml:space="preserve"><value>Binding: {0} to {1} ms</value></data>
+  <data name="GpuTextureNode" xml:space="preserve"><value>D3D11 update texture</value></data>
+  <data name="GpuTextureDetails" xml:space="preserve"><value>{0} x {1}; DXGI format {2}. Identity: {3}.</value></data>
+  <data name="GpuDeviceAllocationNode" xml:space="preserve"><value>Device allocation</value></data>
+  <data name="GpuLifetimeId" xml:space="preserve"><value>Recorded allocation lifetime ID</value></data>
+  <data name="GpuAdapterAllocationNode" xml:space="preserve"><value>Adapter allocation</value></data>
+  <data name="GpuAdapterNode" xml:space="preserve"><value>GPU adapter</value></data>
+  <data name="GpuAdapterHandle" xml:space="preserve"><value>Kernel pDxgAdapter identity</value></data>
+  <data name="GpuObservation" xml:space="preserve"><value>Texture observed at {0} ms ({1}). Element evidence: {2}. Binding end: {3}. Peers and composition nodes are reported element metadata, not inferred visual identities.</value></data>
+  <data name="GpuInspectElement.Content" xml:space="preserve"><value>Inspect element in Objects</value></data>
+  <data name="GpuShowShared.Content" xml:space="preserve"><value>Show elements sharing this texture address</value></data>
+  <data name="GpuMatchAdapter.Content" xml:space="preserve"><value>Show this adapter's memory</value></data>
+  <data name="GpuAttributionHeading.Text" xml:space="preserve"><value>App-wide GPU memory usage</value></data>
+  <data name="GpuAttributionScope.Text" xml:space="preserve"><value>All recorded adapters, physical GPUs and memory segments, independent of the timeline selection or element filters. The pie splits observed process usage into local/non-local memory, not element ownership. Each stream's last recorded change is carried forward to the same recording cutoff. Missing streams are not zero; lost, trimmed or unrecorded events can hide usage. Resource allocation sizes below are a separate measurement, not resident-byte slices of this pie.</value></data>
+  <data name="GpuAttributionNoUsage" xml:space="preserve"><value>App-wide usage is unavailable until local and non-local usage are observed for each recorded adapter/physical GPU. No pie percentages.</value></data>
+  <data name="GpuAttributionZeroUsage" xml:space="preserve"><value>Observed usage is zero. No pie percentages.</value></data>
+  <data name="GpuAllAdapters" xml:space="preserve"><value>All recorded adapters and memory segments</value></data>
+  <data name="GpuAllMemorySummary" xml:space="preserve"><value>App-wide observed usage: {0}. Select an adapter/segment to inspect its usage and budget timeline.</value></data>
+  <data name="GpuOverviewTotal" xml:space="preserve"><value>Observed app-wide usage: {0}. Recording cutoff: {1} ms; recorded streams: {2}; streams without usage (including missing local/non-local segments): {3}; observed subtotal: {4}.</value></data>
+  <data name="GpuAllMemoryEmpty" xml:space="preserve"><value>The app-wide timeline is unavailable because a local/non-local usage stream is missing. Select an adapter/segment to view its recorded observations.</value></data>
+  <data name="GpuOtherSegments" xml:space="preserve"><value>Other recorded segment groups</value></data>
+  <data name="GpuSlice" xml:space="preserve"><value>{0}: {1}; {2}</value></data>
+  <data name="GpuNoPercentage" xml:space="preserve"><value>percentage unavailable</value></data>
+  <data name="GpuAllocationsHeading.Text" xml:space="preserve"><value>Known recorded GPU allocations</value></data>
+  <data name="GpuAllocationsScope.Text" xml:space="preserve"><value>SQLite GraphicsObjects + ElementTextures, at the recording cutoff. Each adapter-allocation lifetime is counted once, even when shared by multiple textures or XAML elements. XAML linkage means an observed relationship, not unique or current element ownership. Recorded stops and handle-reuse ends are excluded; an unended lifetime is not proof of residency or continued life. The allocation pie's denominator is known recorded allocation bytes, NOT app-wide usage above. Unknown sizes and ambiguous identities have no byte percentage. Unrecorded allocations cannot be measured or subtracted from process usage.</value></data>
+  <data name="GpuAllocationTotal" xml:space="preserve"><value>Known recorded allocation bytes: {0}; allocation lifetimes: {1}. {2}</value></data>
+  <data name="GpuAllocationLimited" xml:space="preserve"><value>Only the first 10,000 allocation lifetimes are included; these are partial totals.</value></data>
+  <data name="GpuAllocationUnavailable" xml:space="preserve"><value>This recording does not contain the graphics allocation/link tables required for a breakdown.</value></data>
+  <data name="GpuTextureAllocations" xml:space="preserve"><value>XAML-linked texture allocations (accent)</value></data>
+  <data name="GpuOtherAllocations" xml:space="preserve"><value>Other recorded allocations (caution color)</value></data>
+  <data name="GpuUnknownAllocations" xml:space="preserve"><value>Unknown size or ambiguous identity: {0} allocation lifetimes. Bytes and percentage are unavailable.</value></data>
+  <data name="GpuTextureAllocationsHeading.Text" xml:space="preserve"><value>Known XAML-linked texture allocations</value></data>
+  <data name="GpuOtherAllocationsHeading.Text" xml:space="preserve"><value>Known other recorded allocations</value></data>
+  <data name="GpuUnknownAllocationsHeading.Text" xml:space="preserve"><value>Unknown allocation sizes or identities</value></data>
+  <data name="GpuAllocationRow" xml:space="preserve"><value>Allocation lifetime {0}; adapter {1}; {2}; observed textures: {3}; elements: {4}</value></data>
+  <data name="GpuAllocationLinks" xml:space="preserve"><value>Textures: {0}. Elements: {1}. {2}</value></data>
+  <data name="GpuAmbiguousAllocation" xml:space="preserve"><value>ambiguous identity (bytes excluded)</value></data>
+  <data name="GpuAllocationTrimmed" xml:space="preserve"><value>Lifetime evidence was trimmed.</value></data>
 </root>

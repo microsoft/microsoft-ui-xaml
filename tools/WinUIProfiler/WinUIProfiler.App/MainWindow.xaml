@@ -192,6 +192,9 @@
             <TabViewItem x:Name="ObjectsTab" x:Uid="ObjectsTab" IsClosable="False">
                 <views:ObjectsView x:Name="ObjectsPanel" />
             </TabViewItem>
+            <TabViewItem x:Name="GpuTab" x:Uid="GpuTab" IsClosable="False">
+                <views:GpuView x:Name="GpuPanel" />
+            </TabViewItem>
             <TabViewItem x:Name="CpuTab" x:Uid="CpuTab" IsClosable="False">
                 <views:CpuView x:Name="CpuPanel" />
             </TabViewItem>
