@@ -5,11 +5,13 @@
 
 #include <paltypes.h>
 #include "enumdefs.g.h"
+#include <weakref_ptr.h>
 
 class CCoreServices;
 class CContentRoot;
 class CKeyEventArgs;
 class CDependencyObject;
+class CPopup;
 
 class CInputManager;
 
@@ -40,6 +42,7 @@ namespace ContentRootInput
         void SetShouldAllRequestFocusSound(_In_ bool value);
         void SetKeyDownHandled(_In_ bool value);
         void SetCandidateDirectionPerTick(_In_ DirectUI::FocusNavigationDirection direction);
+        void ClearPendingDefaultOrCancelKey();
 
         // Tracking the number of KeyDowns processed before a frame is submitted
         int m_cKeyDownCountBeforeSubmitFrame = 0;
@@ -48,6 +51,7 @@ namespace ContentRootInput
         _Check_return_ HRESULT ProcessXCPKeyup(
                 _In_ CDependencyObject* const source,
                 _In_ CKeyEventArgs* const keyEventArgs,
+                _In_ const XUINT32 modifierKeys,
                 _Inout_ bool* handled);
 
         _Check_return_ HRESULT ProcessXCPKeydown(
@@ -78,6 +82,9 @@ namespace ContentRootInput
         bool m_fKeyDownHandled = false;
         bool m_handledShouldNotImpedeTextInput = false;
         bool m_wasKeyDownCoercedToHandled = false;
+        wsy::VirtualKey m_pendingDefaultOrCancelKey = wsy::VirtualKey::VirtualKey_None;
+        bool m_pendingKeyInPopupScope = false;
+        xref::weakref_ptr<CPopup> m_pendingKeyScopePopup;
 
         DirectUI::FocusNavigationDirection m_noCandidateDirectionPerTick = DirectUI::FocusNavigationDirection::None;
     };

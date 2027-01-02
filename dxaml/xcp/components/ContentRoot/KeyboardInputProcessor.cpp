@@ -32,6 +32,7 @@
 #include "FocusObserver.h"
 
 #include "DOPointerCast.h"
+#include "Popup.h"
 #include "TextBoxBase.h"
 
 using namespace ContentRootInput;
@@ -167,7 +168,7 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessKeyboardInput(
     {
     case XCP_KEYUP:
     {
-        IFC_RETURN(ProcessXCPKeyup(pSource, keyEventArgs, handled));
+        IFC_RETURN(ProcessXCPKeyup(pSource, keyEventArgs, modifierKeys, handled));
         break;
     }
     case XCP_KEYDOWN:
@@ -183,6 +184,10 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessKeyboardInput(
             wsy::VirtualKeyModifiers keyModifiers = wsy::VirtualKeyModifiers::VirtualKeyModifiers_None;
             IFCFAILFAST(CoreImports::Input_GetKeyboardModifiers(&keyModifiers));
             *handled = KeyboardAcceleratorUtility::ProcessGlobalAccelerators(virtualKey, keyModifiers, contentRoot->GetAllLiveKeyboardAccelerators());
+            if (*handled)
+            {
+                ClearPendingDefaultOrCancelKey();
+            }
         }
 
         break;
@@ -298,6 +303,7 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessKeyEvent(
 _Check_return_ HRESULT KeyboardInputProcessor::ProcessXCPKeyup(
     _In_ CDependencyObject* const source,
     _In_ CKeyEventArgs* const keyEventArgs,
+    _In_ const XUINT32 modifierKeys,
     _Inout_ bool* handled)
 {
     CDependencyObject *pRoutedSource = source;
@@ -395,6 +401,36 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessXCPKeyup(
                 //If an error is propagated to the Input Manager here, we are in an invalid state.
                 const Focus::FocusMovementResult result = contentRoot->GetFocusManagerNoRef()->SetFocusedElement(Focus::FocusMovement(pEngagedControl, DirectUI::FocusNavigationDirection::None, DirectUI::FocusState::Keyboard));
                 IFCFAILFAST(result.GetHResult());
+            }
+        }
+    }
+
+    const wsy::VirtualKey pendingKey = m_pendingDefaultOrCancelKey;
+    if (keyEventArgs->m_platformKeyCode == pendingKey)
+    {
+        const bool pendingInPopup = m_pendingKeyInPopupScope;
+        xref_ptr<CPopup> pendingPopup = m_pendingKeyScopePopup.lock();
+        ClearPendingDefaultOrCancelKey();
+
+        if (!keyEventArgs->m_bHandled &&
+            !(modifierKeys & (KEY_MODIFIER_CTRL | KEY_MODIFIER_ALT | KEY_MODIFIER_WINDOWS)) &&
+            (pendingKey == wsy::VirtualKey::VirtualKey_Enter ||
+             pendingKey == wsy::VirtualKey::VirtualKey_Escape))
+        {
+            const bool recordedScopeStillValid = !pendingInPopup || (pendingPopup != nullptr && pendingPopup->IsOpen() && !pendingPopup->IsUnloading());
+            if (recordedScopeStillValid)
+            {
+                xref_ptr<CPopup> currentScope;
+                IFC_RETURN(contentRoot->GetActiveDefaultOrCancelScope(currentScope.ReleaseAndGetAddressOf()));
+                if (currentScope.get() == pendingPopup.get())
+                {
+                    bool defaultOrCancelHandled = false;
+                    IFC_RETURN(contentRoot->TryInvokeDefaultOrCancelButton(pendingKey, &defaultOrCancelHandled));
+                    if (defaultOrCancelHandled)
+                    {
+                        keyEventArgs->m_bHandled = TRUE;
+                    }
+                }
             }
         }
     }
@@ -552,6 +588,30 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessXCPKeydown(
     }
 
     m_inputManager.SetCurrentMsgForDirectManipulationProcessing(nullptr);
+
+    if (!keyEventArgs->m_bHandled &&
+        m_inputManager.m_activationManager.IsActive() &&
+        !(modifierKeys & (KEY_MODIFIER_CTRL | KEY_MODIFIER_ALT | KEY_MODIFIER_WINDOWS)) &&
+        (keyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Enter ||
+         keyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Escape))
+    {
+        if (!keyEventArgs->m_physicalKeyStatus.m_bWasKeyDown)
+        {
+            xref_ptr<CPopup> keyDownScope;
+            IFC_RETURN(contentRoot->GetActiveDefaultOrCancelScope(keyDownScope.ReleaseAndGetAddressOf()));
+            m_pendingDefaultOrCancelKey = keyEventArgs->m_platformKeyCode;
+            m_pendingKeyInPopupScope = (keyDownScope != nullptr);
+            m_pendingKeyScopePopup = keyDownScope ? xref::get_weakref(keyDownScope.get()) : xref::weakref_ptr<CPopup>();
+        }
+        else if (m_pendingDefaultOrCancelKey != keyEventArgs->m_platformKeyCode)
+        {
+            ClearPendingDefaultOrCancelKey();
+        }
+    }
+    else
+    {
+        ClearPendingDefaultOrCancelKey();
+    }
 
     *handled = keyEventArgs->m_bHandled == TRUE;
 
@@ -787,4 +847,11 @@ void KeyboardInputProcessor::SetKeyDownHandled(_In_ bool value)
 void KeyboardInputProcessor::SetCandidateDirectionPerTick(_In_ DirectUI::FocusNavigationDirection direction)
 {
     m_noCandidateDirectionPerTick = direction;
+}
+
+void KeyboardInputProcessor::ClearPendingDefaultOrCancelKey()
+{
+    m_pendingDefaultOrCancelKey = wsy::VirtualKey::VirtualKey_None;
+    m_pendingKeyInPopupScope = false;
+    m_pendingKeyScopePopup.reset();
 }

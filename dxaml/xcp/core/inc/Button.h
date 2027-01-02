@@ -35,4 +35,14 @@ public:
         return PARTICIPATES_IN_MANAGED_TREE;
     }
 
+    bool GetIsDefault() const;
+    bool GetIsCancel() const;
+    bool GetIsDefaulted() const;
+    _Check_return_ HRESULT SetIsDefaulted(_In_ bool isDefaulted);
+    _Check_return_ HRESULT OnIsDefaultChanged(_In_ bool isDefault);
+    _Check_return_ HRESULT OnIsCancelChanged(_In_ bool isCancel);
+
+private:
+    bool m_isRegisteredAsDefault = false;
+    bool m_isRegisteredAsCancel = false;
 };
