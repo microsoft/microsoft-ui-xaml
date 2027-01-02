@@ -232,7 +232,9 @@ _Check_return_ HRESULT TextBlockView::TextSelectionToTextBounds(
             if (count == textLength)
             {
                 bool isInSurrogateCRLF = false;
-                IFC_RETURN(ParagraphTextSource::IsInSurrogateCRLF(m_pTextBlock->m_pInlines, iTextPosition - PlaceHolderPositionsForInlines, &isInSurrogateCRLF));
+                // iTextPosition counts the collection's and the Run's start positions before the text, as
+                // IsInSurrogateCRLF expects.
+                IFC_RETURN(ParagraphTextSource::IsInSurrogateCRLF(m_pTextBlock->m_pInlines, iTextPosition, &isInSurrogateCRLF));
                 *pfIsAtInsertionPosition = !isInSurrogateCRLF;
             }
             // Has multi-character clusters.
