@@ -46,6 +46,8 @@ HRESULT DirectUI::TextBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -1498,6 +1500,12 @@ HRESULT DirectUI::TextBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ v
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)))
     {
@@ -1545,8 +1553,14 @@ IFACEMETHODIMP DirectUI::TextBoxFactory::get_TextProperty(_Out_ ABI::Microsoft::
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_Text, ppValue));
 }
 
-
-
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_SelectionLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionLength, ppValue));
+}
+IFACEMETHODIMP DirectUI::TextBoxFactory::get_SelectionStartProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_SelectionStart, ppValue));
+}
 IFACEMETHODIMP DirectUI::TextBoxFactory::get_MaxLengthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TextBox_MaxLength, ppValue));

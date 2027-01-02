@@ -79,6 +79,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that changing TextBox.Text calls the ValidationCommand's CanValidateCore override and only calls ValidateCore when CanValidateCore returns true.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifySelectionStartAndSelectionLengthDependencyPropertyMetadataAndClearValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates TextBox.SelectionStartProperty and SelectionLengthProperty metadata, SetValue/GetValue, RegisterPropertyChangedCallback, and ClearValue synchronization with RichEdit.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionStartAndSelectionLengthTwoWayBinding)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates TwoWay Binding on TextBox.SelectionStartProperty and SelectionLengthProperty in both directions across ViewModel updates, Select API, and keyboard input.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionStartAndSelectionLengthClampingAndValidation)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates negative-value E_INVALIDARG rejection on typed setters and boxed SetValue, overflow safety, and clamping synchronization on TextBox.SelectionStart and SelectionLength.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionChangedSynchronizationWithDependencyProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectionChanged sees synchronized DependencyProperty values across SetValue, Select, and ClearValue.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionStartAndSelectionLengthReverseKeyboardTwoWayWriteBack)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that writing back an unchanged SelectionStart/SelectionLength from a TwoWay notifying source preserves reverse selection direction during consecutive Shift+Left key presses.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         void ClearButtonHelper(bool clearButtonExpected) const;
     };

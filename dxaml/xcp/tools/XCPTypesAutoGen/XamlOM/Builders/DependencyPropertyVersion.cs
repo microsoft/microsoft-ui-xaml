@@ -25,6 +25,11 @@ namespace XamlOM
             Version = version;
         }
 
+        public DependencyPropertyVersionAttribute(string velocityFeature)
+            : this(VelocityFeatures.GetVersion(velocityFeature))
+        {
+        }
+
         public void BuildNewProperty(OM.PropertyDefinition definition, PropertyInfo source)
         {
             OM.DependencyPropertyDefinition dp = definition as OM.DependencyPropertyDefinition;
@@ -37,6 +42,12 @@ namespace XamlOM
             if (modifierAtt != null && modifierAtt.Modifier == Modifier.Private)
             {
                 throw new InvalidOperationException(string.Format("[DependencyPropertyVersion] cannot be applied to property '{0}.{1}' because its DependencyProperty is private. Versioning a private DependencyProperty handle is not meaningful.", source.DeclaringType.FullName, source.Name));
+            }
+
+            if (VelocityFeatures.IsVelocityVersion(Version) &&
+                definition.DeclaringClass.Versions.Find(v => v.Version == Version) == null)
+            {
+                throw new InvalidOperationException(string.Format("Platform entry for Velocity feature {0} (used on DependencyProperty {1}) not found on type {2}", VelocityFeatures.GetFeatureName(Version), definition.Name, definition.DeclaringType.Name));
             }
 
             dp.DependencyPropertyVersion = Version;
