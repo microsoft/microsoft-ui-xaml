@@ -109,22 +109,11 @@ namespace CustomTasks
 
                 foreach (var type in unmergedWinMD.GetTypes())
                 {
-                    if (type.IsInterface)
+                    // The factory name is taken from ComposableAttribute, so version suffixes do not matter.
+                    if (type.IsInterface &&
+                        type.GetMethods().Any(methodInfo => methodInfo.Name.StartsWith("CreateInstance", StringComparison.Ordinal)))
                     {
-                        var interfaceName = type.FullName;
-
-                        if (interfaceName.EndsWith("Factory") ||
-                            interfaceName.EndsWith("FactoryPrivate")) // Special case for Microsoft.UI.Xaml.Media.Animation.Transition
-                        {
-                            foreach (var methodInfo in type.GetMethods())
-                            {
-                                if (methodInfo.Name.StartsWith("CreateInstance"))
-                                {
-                                    factoryInterfaces.Add(interfaceName);
-                                    break;
-                                }
-                            }
-                        }
+                        factoryInterfaces.Add(type.FullName);
                     }
                 }
             }
@@ -165,8 +154,8 @@ namespace CustomTasks
                                     factoryInterfaces.Contains(factoryName + "Private")) // Special case for Microsoft.UI.Xaml.Media.Animation.Transition
                                 {
                                     implementationDllToTypes[implementationDll].Add(unmergedWinMDType.FullName);
+                                    break;
                                 }
-                                break;
                             }
                         }
                     }

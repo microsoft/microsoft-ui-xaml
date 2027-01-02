@@ -206,32 +206,14 @@ namespace CustomTasks
 
                 foreach (var type in unmergedWinMD.GetTypes())
                 {
-                    if (type.IsInterface)
+                    // ComposableAttribute identifies the factory by its full name, including any version suffix.
+                    // Transition is a special case: its CreateInstance method is in a private interface
+                    // (dxaml/phone/lib/ThemeTransitions.cpp), but its public factory still needs registration.
+                    if (type.IsInterface &&
+                        (type.Name == "ITransitionFactory" ||
+                         type.GetMethods().Any(methodInfo => methodInfo.Name.StartsWith("CreateInstance", StringComparison.Ordinal))))
                     {
-                        var interfaceName = type.FullName;
-
-                        if (interfaceName.EndsWith("Factory"))
-                        {
-                            // Microsoft.UI.Xaml.Media.Animation.Transition is a special case - it's technically activatable,
-                            // but its CreateInstance method is in a private interface, meaning that it can only be activated internally
-                            // by types that need to set it as their composable base - see dxaml/phone/lib/ThemeTransitions.cpp.
-                            // Since it *is* a type that will be activated, however, we still need to add it to our activatable type table.
-                            if (type.Name == "ITransitionFactory")
-                            {
-                                factoryInterfaces.Add(interfaceName);
-                            }
-                            else
-                            {
-                                foreach (var methodInfo in type.GetMethods())
-                                {
-                                    if (methodInfo.Name.StartsWith("CreateInstance"))
-                                    {
-                                        factoryInterfaces.Add(interfaceName);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
+                        factoryInterfaces.Add(type.FullName);
                     }
                 }
             }
