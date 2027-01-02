@@ -19,6 +19,8 @@ public:
     void RecycleElementCore(const winrt::ElementFactoryRecycleArgs& args) override;
 
 private:
+    static winrt::BreadcrumbBarItem CreateStandIn(const winrt::FrameworkElement& element, const winrt::BreadcrumbBarItem& item);
+
     // Enough for typical path depths; longer paths create the extra segments.
     static constexpr uint32_t s_maxRecyclePoolSize{ 16 };
     const bool m_recycleItems;
