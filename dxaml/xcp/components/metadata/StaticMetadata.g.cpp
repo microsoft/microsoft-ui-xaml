@@ -12825,7 +12825,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.ToolTipService
     {
-        KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip, // First property
+        KnownPropertyIndex::ToolTipService_BetweenShowDelay, // First property
         KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
@@ -23445,6 +23445,30 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::UIElement, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsInheritedProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsStorageGroup)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.ToolTipService.BetweenShowDelay
+    {
+        KnownPropertyIndex::ToolTipService_BetweenShowDelay, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::ToolTipService, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ToolTipService.InitialShowDelay
+    {
+        KnownPropertyIndex::ToolTipService_InitialShowDelay, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::ToolTipService, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ToolTipService.IsEnabled
+    {
+        KnownPropertyIndex::ToolTipService_IsEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ToolTipService, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.ToolTipService.KeyboardAcceleratorToolTip
     {
         KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip, // Index name
@@ -23473,6 +23497,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::ToolTipService_PlacementTarget, // Index name
         KnownTypeIndex::UIElement, // Property type
+        KnownTypeIndex::ToolTipService, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ToolTipService.ShowDuration
+    {
+        KnownPropertyIndex::ToolTipService_ShowDuration, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::ToolTipService, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ToolTipService.ShowOnDisabled
+    {
+        KnownPropertyIndex::ToolTipService_ShowOnDisabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
         KnownTypeIndex::ToolTipService, // Declaring type
         KnownTypeIndex::DependencyObject, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -38862,10 +38902,15 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextOptions_TextHintingMode, // TextOptions_TextFormattingMode
     KnownPropertyIndex::TextOptions_TextRenderingMode, // TextOptions_TextHintingMode
     KnownPropertyIndex::UnknownType_UnknownProperty, // TextOptions_TextRenderingMode
+    KnownPropertyIndex::ToolTipService_InitialShowDelay, // ToolTipService_BetweenShowDelay
+    KnownPropertyIndex::ToolTipService_IsEnabled, // ToolTipService_InitialShowDelay
+    KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip, // ToolTipService_IsEnabled
     KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTipObject, // ToolTipService_KeyboardAcceleratorToolTip
     KnownPropertyIndex::ToolTipService_Placement, // ToolTipService_KeyboardAcceleratorToolTipObject
     KnownPropertyIndex::ToolTipService_PlacementTarget, // ToolTipService_Placement
-    KnownPropertyIndex::ToolTipService_ToolTip, // ToolTipService_PlacementTarget
+    KnownPropertyIndex::ToolTipService_ShowDuration, // ToolTipService_PlacementTarget
+    KnownPropertyIndex::ToolTipService_ShowOnDisabled, // ToolTipService_ShowDuration
+    KnownPropertyIndex::ToolTipService_ToolTip, // ToolTipService_ShowOnDisabled
     KnownPropertyIndex::ToolTipService_ToolTipObject, // ToolTipService_ToolTip
     KnownPropertyIndex::UnknownType_UnknownProperty, // ToolTipService_ToolTipObject
     KnownPropertyIndex::Typography_Capitals, // Typography_AnnotationAlternates
@@ -40839,10 +40884,15 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     0, // TextOptions_TextFormattingMode
     0, // TextOptions_TextHintingMode
     0, // TextOptions_TextRenderingMode
+    0, // ToolTipService_BetweenShowDelay
+    0, // ToolTipService_InitialShowDelay
+    0, // ToolTipService_IsEnabled
     0, // ToolTipService_KeyboardAcceleratorToolTip
     0, // ToolTipService_KeyboardAcceleratorToolTipObject
     0, // ToolTipService_Placement
     0, // ToolTipService_PlacementTarget
+    0, // ToolTipService_ShowDuration
+    0, // ToolTipService_ShowOnDisabled
     0, // ToolTipService_ToolTip
     0, // ToolTipService_ToolTipObject
     0, // Typography_AnnotationAlternates
@@ -42816,10 +42866,15 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"TextFormattingMode"),
     XSTRING_PTR_STORAGE(L"TextHintingMode"),
     XSTRING_PTR_STORAGE(L"TextRenderingMode"),
+    XSTRING_PTR_STORAGE(L"BetweenShowDelay"),
+    XSTRING_PTR_STORAGE(L"InitialShowDelay"),
+    XSTRING_PTR_STORAGE(L"IsEnabled"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorToolTip"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorToolTipObject"),
     XSTRING_PTR_STORAGE(L"Placement"),
     XSTRING_PTR_STORAGE(L"PlacementTarget"),
+    XSTRING_PTR_STORAGE(L"ShowDuration"),
+    XSTRING_PTR_STORAGE(L"ShowOnDisabled"),
     XSTRING_PTR_STORAGE(L"ToolTip"),
     XSTRING_PTR_STORAGE(L"ToolTipObject"),
     XSTRING_PTR_STORAGE(L"AnnotationAlternates"),

@@ -2255,6 +2255,12 @@ DependencyObject::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip:
         IFC(ToolTipService::OnToolTipChanged(this, args));
         break;
+    case KnownPropertyIndex::ToolTipService_IsEnabled:
+        IFC(ToolTipService::OnIsEnabledChanged(this, args));
+        break;
+    case KnownPropertyIndex::ToolTipService_ShowOnDisabled:
+        IFC(ToolTipService::OnShowOnDisabledChanged(this, args));
+        break;
     default:
         break;
     }

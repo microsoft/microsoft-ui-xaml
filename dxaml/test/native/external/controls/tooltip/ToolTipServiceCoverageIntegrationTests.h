@@ -44,6 +44,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared)
             TEST_METHOD_PROPERTY(L"Description", L"Clearing a ToolTip that was set on a Hyperlink before it had a containing element does not crash; a ToolTip set afterwards shows on keyboard focus, and nothing shows once it is cleared.")
         END_TEST_METHOD()
+
+#ifdef MUX_PRERELEASE
+        BEGIN_TEST_METHOD(VerifyWpfParityAttachedPropertyDefaultsValidationAndClearValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies InitialShowDelay, ShowDuration, BetweenShowDelay, IsEnabled, and ShowOnDisabled defaults, DP metadata, E_INVALIDARG rejection of negative values for both typed and boxed SetValue, and ClearValue restoration.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsEnabledSuppressesAndClosesAutomaticToolTip)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ToolTipService.IsEnabled=False prevents mouse and keyboard tooltips, cancels pending tooltips, and immediately closes an open automatic tooltip when toggled to False.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInitialShowDelayAndShowDurationControlTiming)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies InitialShowDelay controls automatic tooltip open delay, ShowDuration auto-closes open tooltips via the close timer, and unset ShowDuration preserves safe-zone behavior.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyBetweenShowDelayControlsReshowWindow)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies BetweenShowDelay enables immediate reshow within the configured window (including when the next owner leaves InitialShowDelay unset) and disables reshow when set to 0.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyShowOnDisabledShowsToolTipOnDisabledControlWithoutEnablingClicks)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ToolTipService.ShowOnDisabled=True shows tooltips when hovering a disabled Button without enabling clicks, respects IsEnabled=False, and closes when moving away or toggling ShowOnDisabled off.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyShowOnDisabledReopensAfterShowDurationAndRespectsOcclusion)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies a disabled Button's tooltip reopens after ShowDuration closes it once the pointer leaves and returns, does not show when occluded by a covering hit-testable Border, and remains healthy across repeated ShowOnDisabled and IsEnabled toggles.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyShowDurationExpiryInSafeZoneAllowsReopenOnNextHover)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that when ShowDuration expires with the pointer resting on the tooltip (in the safe zone, off the owner), hovering the owner again reopens the tooltip, whereas expiring with the pointer still on the owner does not immediately reopen it.")
+        END_TEST_METHOD()
+#endif // MUX_PRERELEASE
     };
 
 } } } } } }
