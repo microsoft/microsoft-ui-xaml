@@ -1227,22 +1227,26 @@ Theming::Theme FrameworkApplication::GetApplicationPreferredTheme()
 
 void FrameworkApplication::ApplyPreferredThemeToCurrentCore()
 {
-    if (auto dxamlCore = DXamlCore::GetCurrent())
+    // During shutdown, the DXamlCore still exists after its core is released.
+    auto dxamlCore = DXamlCore::GetCurrent();
+    auto core = dxamlCore && dxamlCore->IsInitialized() ? dxamlCore->GetHandle() : nullptr;
+    if (!core)
     {
-        // Theme walks call app code, such as property changed callbacks, which can set PreferredTheme. Elements that are
-        // being walked skip a nested walk, so apply the value afterwards. IsSwitchingTheme covers walks for app theme and
-        // RequestedTheme changes, IsThemeRequestedForSubTree the ones for elements that enter the tree.
-        auto core = dxamlCore->GetHandle();
-        if (core->IsSwitchingTheme() || core->IsThemeRequestedForSubTree())
-        {
-            QueueApplyPreferredTheme(dxamlCore->GetDispatcherQueueNoRef());
-            return;
-        }
-
-        // Ignore errors, such as a ThemeResource key that is missing in one of the theme dictionaries, like
-        // CJupiterWindow::OnThemeChanged does. They must not keep other threads from updating or end the process.
-        IGNOREHR(core->GetFrameworkTheming()->SetPreferredTheme(GetApplicationPreferredTheme()));
+        return;
     }
+
+    // Theme walks call app code, such as property changed callbacks, which can set PreferredTheme. Elements that are
+    // being walked skip a nested walk, so apply the value afterwards. IsSwitchingTheme covers walks for app theme and
+    // RequestedTheme changes, IsThemeRequestedForSubTree the ones for elements that enter the tree.
+    if (core->IsSwitchingTheme() || core->IsThemeRequestedForSubTree())
+    {
+        QueueApplyPreferredTheme(dxamlCore->GetDispatcherQueueNoRef());
+        return;
+    }
+
+    // Ignore errors, such as a ThemeResource key that is missing in one of the theme dictionaries, like
+    // CJupiterWindow::OnThemeChanged does. They must not keep other threads from updating or end the process.
+    IGNOREHR(core->GetFrameworkTheming()->SetPreferredTheme(GetApplicationPreferredTheme()));
 }
 
 void FrameworkApplication::QueueApplyPreferredTheme(_In_opt_ msy::IDispatcherQueue* queue)
