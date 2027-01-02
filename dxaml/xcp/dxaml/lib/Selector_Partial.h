@@ -323,8 +323,9 @@ namespace DirectUI
             return !m_isSelectionReentrancyLocked && !m_selection.IsChangeActive();
         }
 
-        // Called to update the synchronization state due to changes on properties
-        _Check_return_ HRESULT UpdateCVSynchronizationState();
+        // Called to update the synchronization state due to changes on properties.
+        // Unless keepSelectionIfNeverSynchronized is set, a Selector that stays unsynchronized has its selection cleared.
+        _Check_return_ HRESULT UpdateCVSynchronizationState(bool keepSelectionIfNeverSynchronized = false);
 
         virtual _Check_return_ HRESULT IsInSingleSelectionMode(bool *pfInSingleSelectionMode)
         {

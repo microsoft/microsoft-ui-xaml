@@ -52,6 +52,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Switching SelectionMode to Single starts CurrentItem synchronization; replacing the view with a plain vector stops it.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyIsSynchronizedWithCurrentItemFalseKeepsSelection)
+            TEST_METHOD_PROPERTY(L"Description", L"Setting IsSynchronizedWithCurrentItem to False (by Style or in code) or back to null keeps the selection and TwoWay bound data of a list that was not synchronized, and still clears the selection of a list that was synchronized with a collection view.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyXamlInitReplaysSelectedValueAndItem)
             TEST_METHOD_PROPERTY(L"Description", L"SelectedValue/SelectedValuePath and SelectedItem set in markup are applied after the items are parsed.")
         END_TEST_METHOD()
