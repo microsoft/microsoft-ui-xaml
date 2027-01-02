@@ -429,12 +429,25 @@ CUIElement::~CUIElement()
     ASSERT(m_pLayoutTransitionRenderers == NULL || m_pLayoutTransitionRenderers->empty());
     SAFE_DELETE(m_pLayoutTransitionRenderers);
 
-    m_propertyRenderData.Reset(RWT_None);
+    // This element should already be out of the composition scene here, but it can still be in it: an element that
+    // rendered while it wasn't in the live tree leaves the tree through non-live leave walks only, and those keep its
+    // render data. Clear that data as a live leave does. Otherwise its visuals leak, and lights that target it keep a
+    // pointer to it after it is freed.
+    if (core->NWGetWindowRenderTarget() != nullptr)
+    {
+        EnsurePropertyRenderData(RWT_None);
+    }
+    else
+    {
+        // During Xaml shutdown, CTimeManager can release an animation target after the render target is gone. The
+        // compositor is closed by then, and clearing a closed visual fails fast.
+        m_propertyRenderData.Reset(RWT_None);
+    }
     m_contentRenderData.Reset(RWT_None);
 
-    // NOTE: We don't remove the composition peer from the tree here, that should already have happened.
-    //           The composition peer should almost always be NULL in the destructor, this just prevents leaks in error conditions.
-    ReleaseInterface(m_pCompositionPeer);
+    // EnsurePropertyRenderData leaves the composition peer alone if the element isn't in the scene. Remove it in any case,
+    // or the composition tree keeps a pointer to this element after it is freed.
+    RemoveCompositionPeer();
 
     ReleaseInterface(m_pTextFormatting);
 

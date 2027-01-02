@@ -4772,6 +4772,259 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ContentDialogIntegrationTests::DialogShownFromContentOfClosingDialogIsReleasedSafely()
+    {
+        ShowAndReleaseDialogsFromContentOfClosingDialogs(5 /*rounds*/, false /*withLight*/);
+    }
+
+    void ContentDialogIntegrationTests::LightIsRemovedSafelyAfterDialogItTargetedIsReleased()
+    {
+        ShowAndReleaseDialogsFromContentOfClosingDialogs(3 /*rounds*/, true /*withLight*/);
+    }
+
+    static const wchar_t s_dialogLightId[] = L"ContentDialogTestLight";
+
+    ref class DialogTestLight sealed : public xaml_media::XamlLight
+    {
+    public:
+        DialogTestLight(Microsoft::UI::Composition::SpotLight^ spotLight) { CompositionLight = spotLight; }
+        Platform::String^ GetId() override { return ref new Platform::String(s_dialogLightId); }
+    };
+
+    // Makes the light target what the elements of the subtree draw with solid color brushes.
+    static void LightSubtree(xaml::DependencyObject^ element)
+    {
+        auto lightBrush = [](xaml_media::Brush^ brush)
+        {
+            if (dynamic_cast<xaml_media::SolidColorBrush^>(brush) != nullptr)
+            {
+                xaml_media::XamlLight::AddTargetBrush(ref new Platform::String(s_dialogLightId), brush);
+            }
+        };
+
+        if (auto panel = dynamic_cast<xaml_controls::Panel^>(element))
+        {
+            lightBrush(panel->Background);
+        }
+        if (auto grid = dynamic_cast<xaml_controls::Grid^>(element))
+        {
+            lightBrush(grid->BorderBrush);
+        }
+        if (auto border = dynamic_cast<xaml_controls::Border^>(element))
+        {
+            lightBrush(border->Background);
+            lightBrush(border->BorderBrush);
+        }
+        if (auto presenter = dynamic_cast<xaml_controls::ContentPresenter^>(element))
+        {
+            lightBrush(presenter->Background);
+            lightBrush(presenter->BorderBrush);
+        }
+        if (auto textBlock = dynamic_cast<xaml_controls::TextBlock^>(element))
+        {
+            lightBrush(textBlock->Foreground);
+        }
+        if (auto shape = dynamic_cast<xaml_shapes::Shape^>(element))
+        {
+            lightBrush(shape->Fill);
+        }
+        const int count = xaml_media::VisualTreeHelper::GetChildrenCount(element);
+        for (int i = 0; i < count; ++i)
+        {
+            LightSubtree(xaml_media::VisualTreeHelper::GetChild(element, i));
+        }
+    }
+
+    void ContentDialogIntegrationTests::ShowAndReleaseDialogsFromContentOfClosingDialogs(int rounds, bool withLight)
+    {
+        // The inner dialog lives in the content of the outer one, which is built in code. Shown while the outer dialog
+        // finishes closing, it can render while it isn't in the live tree. Once both are released, the app must not
+        // touch them again. Whether that happens depends on the frame the inner dialog is shown on, so try a range of
+        // frames, a few times over. From about 15 frames on, the inner dialog can't show any more.
+        auto createDialog = [](Platform::String^ name)
+        {
+            auto button = ref new xaml_controls::Button();
+            button->Content = name + L" button";
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Children->Append(button);
+            auto dialog = ref new xaml_controls::ContentDialog();
+            dialog->Title = name;
+            dialog->CloseButtonText = L"Close";
+            dialog->Content = panel;
+            dialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+            return dialog;
+        };
+
+        for (int repeat = 0; repeat < rounds; ++repeat)
+        {
+            for (int frames = 12; frames <= 20; ++frames)
+            {
+                LOG_OUTPUT(L"Round %d: show the inner dialog %d frames after the outer dialog starts closing.", repeat, frames);
+                TestCleanupWrapper cleanup;
+                RunOnUIThread([&]()
+                {
+                    TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                xaml_controls::ContentDialog^ outer = nullptr;
+                xaml_controls::ContentDialog^ inner = nullptr;
+                auto innerOperation = std::make_shared<wf::IAsyncOperation<xaml_controls::ContentDialogResult>^>();
+                RunOnUIThread([&]()
+                {
+                    outer = createDialog(L"Outer");
+                    inner = createDialog(L"Inner");
+                    if (withLight)
+                    {
+                        safe_cast<xaml_controls::Panel^>(inner->Content)->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+                        inner->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Green);
+                    }
+                    safe_cast<xaml_controls::Panel^>(outer->Content)->Children->Append(inner);
+                });
+                // A separate problem: an inner dialog shown just before its outer dialog finished closing can be left
+                // counted as open, and then no other dialog can show on this XamlRoot.
+                bool blocked = false;
+                auto openedEvent = std::make_shared<Event>();
+                auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+                openedRegistration.Attach(outer, [openedEvent]() { openedEvent->Set(); });
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        outer->ShowAsync();
+                    }
+                    catch (Platform::Exception^ ex)
+                    {
+                        if (ex->HResult != static_cast<int>(0x80000019))
+                        {
+                            throw;
+                        }
+                        blocked = true;
+                    }
+                });
+                if (blocked)
+                {
+                    LOG_OUTPUT(L"A dialog from an earlier try is still counted as open, so no further dialog can be shown. Stopping here.");
+                    return;
+                }
+                openedEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+                openedRegistration.Detach();
+
+                auto closedEvent = std::make_shared<Event>();
+                auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+                closedRegistration.Attach(outer, [closedEvent]() { closedEvent->Set(); });
+                auto framesLeft = std::make_shared<int>(frames);
+                auto token = std::make_shared<wf::EventRegistrationToken>();
+                RunOnUIThread([&]()
+                {
+                    outer->Hide();
+                    auto innerForShow = inner;
+                    *token = xaml_media::CompositionTarget::Rendering += ref new wf::EventHandler<Platform::Object^>(
+                        [framesLeft, token, innerForShow, innerOperation](Platform::Object^, Platform::Object^)
+                    {
+                        if (--*framesLeft == 0)
+                        {
+                            xaml_media::CompositionTarget::Rendering -= *token;
+                            try
+                            {
+                                *innerOperation = innerForShow->ShowAsync();
+                            }
+                            catch (Platform::Exception^ ex)
+                            {
+                                // Shown too late, the inner dialog has no XamlRoot to show in any more.
+                                LOG_OUTPUT(L"ShowAsync failed: 0x%08x", ex->HResult);
+                            }
+                        }
+                    });
+                });
+                closedEvent->WaitForDefault();
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                xaml::UIElement^ root = nullptr;
+                DialogTestLight^ light = nullptr;
+                if (withLight)
+                {
+                    // The light has to be on an ancestor of the popup that holds the inner dialog.
+                    RunOnUIThread([&]()
+                    {
+                        root = TestServices::WindowHelper->WindowContent;
+                        while (auto parent = dynamic_cast<xaml::UIElement^>(xaml_media::VisualTreeHelper::GetParent(root)))
+                        {
+                            root = parent;
+                        }
+                        light = ref new DialogTestLight(xaml::Hosting::ElementCompositionPreview::GetElementVisual(root)->Compositor->CreateSpotLight());
+                        root->Lights->Append(light);
+
+                        // While it is open, the dialog's content is in its popup, and its smoke layer in another one.
+                        auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot);
+                        for (unsigned int i = 0; i < popups->Size; ++i)
+                        {
+                            if (popups->GetAt(i)->Child != nullptr)
+                            {
+                                LightSubtree(popups->GetAt(i)->Child);
+                            }
+                        }
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    auto targets = ref new Platform::Collections::Vector<xaml::UIElement^>();
+                    RunOnUIThread([&]()
+                    {
+                        TestServices::WindowHelper->GetElementsTargetedByLight(light, targets);
+                        LOG_OUTPUT(L"The light targets %d elements.", targets->Size);
+                        targets->Clear();
+                    });
+                }
+
+                RunOnUIThread([&]()
+                {
+                    if (*framesLeft > 0)
+                    {
+                        // The frame hasn't come yet. The inner dialog must not show after this try has ended.
+                        LOG_OUTPUT(L"The outer dialog closed %d frames early, so the inner dialog isn't shown.", *framesLeft);
+                        xaml_media::CompositionTarget::Rendering -= *token;
+                    }
+                    if (*innerOperation && (*innerOperation)->Status == wf::AsyncStatus::Started)
+                    {
+                        inner->Hide();
+                    }
+                });
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                LOG_OUTPUT(L"Release both dialogs and let a few frames render.");
+                closedRegistration.Detach();
+                RunOnUIThread([&]()
+                {
+                    outer = nullptr;
+                    inner = nullptr;
+                    *innerOperation = nullptr;
+                });
+                for (int i = 0; i < 3; ++i)
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+
+                if (withLight)
+                {
+                    LOG_OUTPUT(L"Remove the light. It must not touch the elements it targeted.");
+                    RunOnUIThread([&]()
+                    {
+                        root->Lights->Clear();
+                        root = nullptr;
+                        light = nullptr;
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+            }
+        }
+    }
+
     xaml_controls::ContentDialog^ ContentDialogIntegrationTests::SetupContentDialogTest(ContentDialogContent content, xaml_controls::ContentDialogPlacement placement)
     {
         xaml_controls::ContentDialog^ contentDialog = CreateContentDialog(content);

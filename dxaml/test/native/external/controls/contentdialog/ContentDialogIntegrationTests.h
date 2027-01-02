@@ -522,6 +522,14 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync fails with E_INVALIDARG for a ContentDialog that is not in the tree and has no XamlRoot, and that the dialog can be shown normally once its XamlRoot is set.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DialogShownFromContentOfClosingDialogIsReleasedSafely)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the app keeps running after a dialog shown from the content of a closing dialog is hidden and released.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightIsRemovedSafelyAfterDialogItTargetedIsReleased)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the app keeps running when it removes a light that targeted a dialog shown from the content of a closing dialog, after both dialogs are released.")
+    END_TEST_METHOD()
+
 private:
     enum class ContentDialogContent
     {
@@ -600,6 +608,7 @@ private:
     static bool IsInWPFHostingMode();
 
     void CanOpenAndClose();
+    void ShowAndReleaseDialogsFromContentOfClosingDialogs(int rounds, bool withLight);
     void VerifyContentDialogSmokeBackgroundPart(xaml_controls::ContentDialogPlacement placement);
 };
 
