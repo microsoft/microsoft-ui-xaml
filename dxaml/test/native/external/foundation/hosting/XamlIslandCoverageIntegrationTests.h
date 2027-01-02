@@ -23,6 +23,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyShouldConstrainPopupsToWorkAreaPerIsland)
             TEST_METHOD_PROPERTY(L"Description", L"XamlIsland.ShouldConstrainPopupsToWorkArea defaults to true and is stored per island (a XamlIsland created with RoActivateInstance included): each island reads back its own value and the size of the popup-available monitor rect of its content is the work-area size when true and the full monitor size when false.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyMembersOfClosedIsland)
+            TEST_METHOD_PROPERTY(L"Description", L"After Close, Content, ContentIsland, SystemBackdrop and the composition backdrop brush are null; setting Content, SystemBackdrop or the brush to null does nothing and anything else fails with E_UNEXPECTED; ShouldConstrainPopupsToWorkArea stays true, and Close can be called again.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

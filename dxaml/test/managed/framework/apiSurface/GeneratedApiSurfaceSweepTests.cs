@@ -781,7 +781,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
-        [TestProperty("Ignore", "True")] // Product defect PC-13: CRenderTargetBitmap::PixelWidth/PixelHeight dereference a null m_impl before RenderAsync (RenderTargetBitmap.cpp:59/78; VM dump TE.ProcessHost.exe.9464.dmp)
         [Description("A RenderTargetBitmap that has not rendered yet reports a pixel size of 0 x 0.")]
         public void VerifyDefaultConstructedRenderTargetBitmapPixelSize()
         {

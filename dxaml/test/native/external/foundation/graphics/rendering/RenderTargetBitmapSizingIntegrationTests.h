@@ -79,7 +79,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize)
-        TEST_METHOD_PROPERTY(L"Description", L"An Image showing a RenderTargetBitmap that was never rendered has no size; after a render it takes the rendered size, which the bitmap reports as its pixel size. The GetPixelsAsync operation returns the Completed handler it was given, and its pixel buffer accepts its own Length, rejects any other Length with E_FAIL and lists IBuffer and IBufferByteAccess in GetIids.")
+        TEST_METHOD_PROPERTY(L"Description", L"A RenderTargetBitmap that was never rendered reports a pixel size of 0 x 0, and an Image showing it has no size; after a render the Image takes the rendered size, which the bitmap reports as its pixel size. The GetPixelsAsync operation returns the Completed handler it was given, and its pixel buffer accepts its own Length, rejects any other Length with E_FAIL and lists IBuffer and IBufferByteAccess in GetIids.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(GetPixelsAfterDeviceLostFailsUntilRerendered)

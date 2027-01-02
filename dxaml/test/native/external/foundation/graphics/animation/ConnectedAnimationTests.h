@@ -312,6 +312,12 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ConfigurationIsNullUntilSet)
+        TEST_METHOD_PROPERTY(L"Description", L"Configuration is null until one is set and can be set back to null, and the animation runs without one")
+        TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(AnimateFromContentDialog)
         TEST_METHOD_PROPERTY(L"Description", L"Testing animation from a content dialog")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
