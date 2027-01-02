@@ -69,7 +69,6 @@ private:
 
     static bool IsNavigationBreak(
         CTextBackingStoreNavigator navigator,
-        CTextBackingStoreNavigator prevNavigator,
         bool fPrevSpace,
         const std::vector<uint32_t>& breakIndexes,
         bool isNonSpaced);
