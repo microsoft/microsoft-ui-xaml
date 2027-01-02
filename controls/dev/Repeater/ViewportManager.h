@@ -60,6 +60,7 @@ private:
     void ResetExpectedViewportShift();
     void ResetPendingViewportShift();
     void ResetUnshiftableShift();
+    void ResetOriginDirectionChanges();
     void ResetLastScrollPresenterViewChangeCorrelationId();
 
     void OnCacheBuildActionCompleted();
@@ -81,6 +82,11 @@ private:
     void RegisterPreparedAndArrangedElementsAsScrollAnchorCandidates();
     void RegisterCacheBuildWork();
     void TryInvalidateMeasure();
+    bool InvalidateMeasureUnlessCycling();
+    void OnLayoutSettled();
+    void CountOriginDirectionChange(float originMoveX, float originMoveY);
+    bool IsOriginCycling() const;
+    bool IsVisibleWindowRealized() const;
     void UnregisterScrollAnchorCandidates(winrt::UIElement const& exceptionElement, bool registerAsPreparedAndArrangedElements);
     winrt::Rect GetLayoutVisibleWindowDiscardAnchor() const;
 
@@ -113,6 +119,8 @@ private:
     bool m_cacheBuildActionOutstanding{};
 
     winrt::Rect m_lastLayoutRealizationWindow{};
+    // The window that the layout got for the last measure pass, after a possible reset of the cache buffer.
+    winrt::Rect m_measuredRealizationWindow{};
     winrt::Rect m_visibleWindow{};
     winrt::Rect m_layoutExtent{};
 
@@ -129,6 +137,18 @@ private:
     // actually happened. This can happen in cases where no scroller
     // in the parent chain can scroll in the shift direction.
     winrt::Point m_unshiftableShift{};
+
+    // Layout origin tracking within the current layout pass at a stationary viewport to distinguish
+    // non-shrinking layout cycles from finite converging progress, see InvalidateMeasureUnlessCycling.
+    int m_nonProgressingDirectionChangeCount{};
+    int m_stationaryMeasureCount{};
+    int m_cycleCorrectionStartCount{ -1 };
+    winrt::Point m_currentOriginRun{};
+    winrt::Point m_previousOriginRunMagnitude{};
+    bool m_currentOriginRunCountedX{};
+    bool m_currentOriginRunCountedY{};
+    bool m_hasOriginMovedInPass{};
+    bool m_hasOriginReversedInPass{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 
