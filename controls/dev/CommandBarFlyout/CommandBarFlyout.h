@@ -36,6 +36,8 @@ private:
     static winrt::DependencyProperty s_appBarToggleButtonDependencyProperties[s_commandBarElementDependencyPropertiesCount];
 
     void SetSecondaryCommandsToCloseWhenExecuted();
+    void SetSecondaryCommandMenusToCloseWhenItemsInvoked();
+    void HookSecondaryMenuItems(winrt::MenuFlyout const& menuFlyout);
     void HookAppBarButtonDependencyPropertyChanges(winrt::AppBarButton const& appBarButton, int index);
     void HookAppBarToggleButtonDependencyPropertyChanges(winrt::AppBarToggleButton const& appBarToggleButton, int index);
     void HookAllCommandBarElementDependencyPropertyChanges();
@@ -61,6 +63,9 @@ private:
     std::map<int, winrt::ButtonBase::Click_revoker> m_secondaryButtonClickRevokerByIndexMap;
     std::map<int, winrt::ToggleButton::Checked_revoker> m_secondaryToggleButtonCheckedRevokerByIndexMap;
     std::map<int, winrt::ToggleButton::Unchecked_revoker> m_secondaryToggleButtonUncheckedRevokerByIndexMap;
+    std::vector<winrt::FlyoutBase::Opened_revoker> m_secondaryMenuOpenedRevokers;
+    winrt::FlyoutBase::Closing_revoker m_secondaryMenuClosingRevoker{};
+    std::vector<winrt::MenuFlyoutItem::Click_revoker> m_secondaryMenuItemClickRevokers;
     std::map<int, PropertyChanged_revoker[s_commandBarElementDependencyPropertiesCount]> m_propertyChangedRevokersByIndexMap;
 
     tracker_ref<winrt::FlyoutPresenter> m_presenter{ this };
