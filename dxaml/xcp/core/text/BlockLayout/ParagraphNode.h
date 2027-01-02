@@ -68,6 +68,10 @@ public:
 
     bool GetHasTrimmedLine() const { return m_hasTrimmedLine; }
 
+    // In a bottomless measure with paragraphMaxLines and no trimming: the character index after paragraphMaxLines
+    // lines, if the paragraph has more lines than that; XUINT32_MAX otherwise.
+    XUINT32 GetIndexAfterMaxLines() const { return m_indexAfterMaxLines; }
+
 protected:
     // BlockNode layout customization overrides.
     _Check_return_ HRESULT MeasureCore(
@@ -104,6 +108,8 @@ private:
     XFLOAT m_untrimmedDesiredWidth;
 
     bool m_hasTrimmedLine = false;
+    XUINT32 m_indexAfterMaxLines = XUINT32_MAX;
+    bool m_hasProbedLines = false;
 
     void DeleteLineCache();
 
