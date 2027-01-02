@@ -40,6 +40,13 @@ namespace DirectUI
             return m_bShouldCarousel;
         }
 
+        // The container that SetContentPresenter generated and will remove from the generator again, unless the panel
+        // has made it one of its rows by then.
+        xaml::IDependencyObject* GetContainerForSelectionBox()
+        {
+            return m_tpLastGeneratedContainerForFaceplate.Get();
+        }
+
         _Check_return_ IFACEMETHOD(IsHostForItemContainer)(
             _In_ xaml::IDependencyObject* pContainer,
             _Out_ BOOLEAN* pIsHost) override;
@@ -571,7 +578,7 @@ namespace DirectUI
         INT m_MaxNumberOfItemsThatCanBeShown = 9;
         INT m_MaxNumberOfItemsThatCanBeShownOnOneSide = 4;
         TrackerPtr<xaml::IDependencyObject> m_tpGeneratedContainerForContentPresenter;
-        INT m_iLastGeneratedItemIndexforFaceplate;
+        TrackerPtr<xaml::IDependencyObject> m_tpLastGeneratedContainerForFaceplate;
         ctl::ComPtr<IInspectable> m_customValueRef;
         wf::Rect m_candidateWindowBoundsRect;
 

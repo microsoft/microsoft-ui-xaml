@@ -23,6 +23,8 @@
 #include "CleanUpVirtualizedItemEventArgs.g.h"
 #include "PropertyMetadata.g.h"
 #include "ItemContainerGenerator.g.h"
+#include "ItemsControl.g.h"
+#include "ComboBox.g.h"
 #include <math.h>
 #include "VisualTreeHelper.h"
 
@@ -1660,6 +1662,13 @@ OrientedVirtualizingPanel::OnItemsAdd(
     {
         BOOLEAN newlyRealized = FALSE;
         BOOLEAN visualOrderChanged = FALSE;
+        ctl::ComPtr<xaml::IDependencyObject> spExistingContainer;
+        if (itemIndex >= 0)
+        {
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
+        }
+        const bool wasAlreadyRealized = spExistingContainer != nullptr;
+
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
 
         IFC(spGenerator->GenerateNext(&newlyRealized, &spChildAsDO));
@@ -1676,7 +1685,45 @@ OrientedVirtualizingPanel::OnItemsAdd(
         }
         IFC(spChildAsDO.As(&spUIChild));
 
-        IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        {
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            UINT previousIndex = 0;
+            BOOLEAN isAlreadyInPanel = FALSE;
+
+            IFC(get_RealizedChildren(&spRealizedChildren));
+            IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+            if (isAlreadyInPanel)
+            {
+                // The container is already a row in the panel and only has to move into order.
+                IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+                goto Cleanup;
+            }
+        }
+
+        {
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            INT realizedIndex = 0;
+
+            IFC(get_RealizedChildren(&spRealizedChildren));
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+            position.Index = realizedIndex;
+        }
+
+        if (wasAlreadyRealized)
+        {
+            // The generator already had a prepared container at this index (for example from the selection box).
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
+        }
+        else if (!newlyRealized && !InRecyclingMode())
+        {
+            // A recycled container popped in Standard mode: place safely and ensure it is prepared.
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
+            IFC(spGenerator->PrepareItemContainer(spChildAsDO.Get()));
+        }
+        else
+        {
+            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
         IFC(OrientedVirtualizingPanelFactory::SetIsContainerGeneratedForInsertStatic(spUIChild.Get(), TRUE));
@@ -1732,8 +1779,14 @@ OrientedVirtualizingPanel::OnItemsReplace(
     xaml_primitives::GeneratorPosition position = {-1, 0};
     INT itemCount = 0;
     INT itemUICount = 0;
-    BOOLEAN newlyRealized = FALSE;
-    BOOLEAN visualOrderChanged = FALSE;
+    ctl::ComPtr<xaml::IDependencyObject> spSelectionBoxContainer;
+    ctl::ComPtr<xaml::IDependencyObject> spNewChildAsDO;
+    ctl::ComPtr<xaml::IDependencyObject> spContainerAtPosition;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    UINT previousIndex = 0;
+    BOOLEAN isAlreadyInPanel = FALSE;
+    INT itemIndex = -1;
+    INT realizedIndex = 0;
 
     IFC(args->get_Position(&position));
     IFC(args->get_ItemCount(&itemCount));
@@ -1742,20 +1795,65 @@ OrientedVirtualizingPanel::OnItemsReplace(
     ASSERT(itemCount <= 1, L"Unexpected items count");
     ASSERT(itemUICount <= 1, L"Unexpected containers count");
 
+    IFC(get_ItemContainerGenerator(&spGenerator));
+    IFC(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+    if (itemIndex >= 0)
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spNewChildAsDO));
+    }
+
+    UINT realizedCountBeforeRemove = 0;
+    IFC(get_RealizedChildren(&spRealizedChildren));
+    IFC(spRealizedChildren->get_Size(&realizedCountBeforeRemove));
+
     IFC(RemoveChildRange(position, itemCount, itemUICount));
 
-    IFC(get_ItemContainerGenerator(&spGenerator));
+    // Removing a child can run app code that mutates the collection or selection; verify the container at position.
+    IFC(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+    if (itemIndex >= 0)
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spContainerAtPosition));
+    }
 
-    IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
+    if (!spNewChildAsDO || spContainerAtPosition.Get() != spNewChildAsDO.Get())
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+        goto Cleanup;
+    }
 
-    IFC(spGenerator->GenerateNext(&newlyRealized, &spChildAsDO));
-    IFC(spGenerator->Stop());
-
-    IFCEXPECT(!newlyRealized);
-
+    spChildAsDO = spNewChildAsDO;
     IFC(spChildAsDO.As(&spUIChild));
-    IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
-    IFC(MeasureChildForItemsChanged(spUIChild.Get()));
+
+    IFC(get_RealizedChildren(spRealizedChildren.ReleaseAndGetAddressOf()));
+    UINT realizedCountAfterRemove = 0;
+    IFC(spRealizedChildren->get_Size(&realizedCountAfterRemove));
+
+    // An app can replace the selected ComboBoxItem with itself while the selection box is the only one using it.
+    // Only skip adding it when no panel row was removed (so copying it into a realized row still replaces that row).
+    if (realizedCountAfterRemove == realizedCountBeforeRemove)
+    {
+        IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
+        if (spSelectionBoxContainer && spSelectionBoxContainer.Get() == spChildAsDO.Get())
+        {
+            goto Cleanup;
+        }
+    }
+
+    IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+
+    if (isAlreadyInPanel)
+    {
+        // The container is already in the panel (e.g. swapping or moving own items, or replacing with itself).
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+    }
+    else
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+        IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
+    }
+
+    // Avoid measuring a newly generated container before OnItemReplaced calls PrepareItemContainer.
+    IFC(InvalidateMeasure());
 
 Cleanup:
     RRETURN(hr);
@@ -1804,11 +1902,28 @@ OrientedVirtualizingPanel::RemoveChildRange(
             pos++;
         }
 
+        if (itemUICount > 0)
+        {
+            ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRows;
+
+            // The removed container isn't always at its generator position, for example when the selection box's
+            // container is outside the panel or an app is reordering its own ComboBoxItems.
+            IFC(get_ItemContainerGenerator(&spGenerator));
+            IFC(get_RealizedChildren(&spRows));
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->FindRealizedChildUnknownToGenerator(spRows.Get(), position.Index, pos));
+            if (pos < 0)
+            {
+                // The container is still in use at another index, or it was only for the selection box.
+                IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+            }
+        }
+
         UINT nCount = 0;
         IFC(get_Children(&spChildren));
         IFC(spChildren->get_Size(&nCount));
 
-        if (pos < static_cast<INT>(nCount))
+        if (pos >= 0 && pos < static_cast<INT>(nCount))
         {
             int uiCount = itemUICount;
             ASSERT((itemCount == itemUICount) || (itemUICount == 0), L"Both ItemUICount and ItemCount should be equal or ItemUICount should be 0.");
@@ -1818,10 +1933,11 @@ OrientedVirtualizingPanel::RemoveChildRange(
                 UINT nRealizedItemsCount = 0;
                 IFC(spRealizedChildren->get_Size(&nRealizedItemsCount));
 
+                INT visualPos = -1;
                 // If there are no extra containers in visual tree, remove childRange from Pos
-                if(nCount == nRealizedItemsCount)
+                if (nCount == nRealizedItemsCount)
                 {
-                    RemoveInternalChildRange(pos, uiCount);
+                    visualPos = pos;
                 }
                 else
                 {
@@ -1833,20 +1949,26 @@ OrientedVirtualizingPanel::RemoveChildRange(
                     for (UINT j = 0; j < nCount; ++j)
                     {
                         IFC(spChildren->GetAt(j, &spVisualChild));
-                        if(spVisualChild == spRealizedChild)
+                        if (spVisualChild == spRealizedChild)
                         {
-                            RemoveInternalChildRange(j, uiCount);
+                            visualPos = static_cast<INT>(j);
                             break;
                         }
                     }
                 }
 
+                // Removing the child can run app code, so update spRealizedChildren before detaching visual children.
                 if (m_bIsVirtualizing && InRecyclingMode())
                 {
                     for (int i = pos + uiCount; i > pos; )
                     {
                         IFC(spRealizedChildren->RemoveAt(--i));
                     }
+                }
+
+                if (visualPos >= 0)
+                {
+                    IFC(RemoveInternalChildRange(visualPos, uiCount));
                 }
 
                 if (position.Offset <= 0)
@@ -1871,6 +1993,41 @@ OrientedVirtualizingPanel::RemoveChildRange(
     }
 Cleanup:
     RRETURN(hr);
+}
+
+// Returns the container that ComboBox has generated for its selection box, if it isn't in the panel. The generator then
+// has one more container than the realized children, so its positions can't be used as their indexes.
+_Check_return_
+HRESULT
+OrientedVirtualizingPanel::GetSelectionBoxContainerOutsidePanel(
+    _Outptr_result_maybenull_ xaml::IDependencyObject** ppContainer)
+{
+    ctl::ComPtr<xaml_controls::IItemsControl> spItemsControl;
+
+    *ppContainer = nullptr;
+
+    IFC_RETURN(ItemsControl::GetItemsOwner(this, &spItemsControl));
+    if (spItemsControl && ctl::is<xaml_controls::IComboBox>(spItemsControl))
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainerAsDO = spItemsControl.Cast<ComboBox>()->GetContainerForSelectionBox();
+        if (spContainerAsDO)
+        {
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            ctl::ComPtr<xaml::IUIElement> spContainer;
+            UINT index = 0;
+            BOOLEAN isInPanel = FALSE;
+
+            IFC_RETURN(spContainerAsDO.As(&spContainer));
+            IFC_RETURN(get_RealizedChildren(&spRealizedChildren));
+            IFC_RETURN(spRealizedChildren->IndexOf(spContainer.Get(), &index, &isInPanel));
+            if (!isInPanel)
+            {
+                IFC_RETURN(spContainerAsDO.CopyTo(ppContainer));
+            }
+        }
+    }
+
+    return S_OK;
 }
 
 void
