@@ -20,6 +20,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Shapes;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using Windows.UI.Core;
 
 using WEX.TestExecution;
@@ -2863,6 +2864,92 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     navView.Opacity = 1.0;
                 });
             }
+        }
+
+        private static ImplicitAnimationCollection HeaderAnimations(UIElement element) =>
+            ElementCompositionPreview.GetElementVisual(element).ImplicitAnimations;
+
+        private static void VerifyDefaultHeaderOffset(ImplicitAnimationCollection animations)
+        {
+            Verify.IsNotNull(animations);
+            Verify.IsTrue(animations.ContainsKey("Offset"));
+            var offset = animations["Offset"] as Vector3KeyFrameAnimation;
+            Verify.IsNotNull(offset);
+            Verify.AreEqual("Offset", offset.Target);
+            Verify.AreEqual(TimeSpan.FromMilliseconds(200), offset.Duration);
+            Verify.AreEqual(1, offset.KeyFrameCount);
+        }
+
+        [TestMethod]
+        public void VerifyHeaderAnimationEditsAreIsolated()
+        {
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Top);
+            NavigationViewItemHeader newHeader = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var edited = HeaderAnimations((UIElement)nav.MenuItems[0]);
+                var offset = (Vector3KeyFrameAnimation)edited["Offset"];
+                offset.Duration = TimeSpan.FromSeconds(1);
+                offset.InsertKeyFrame(0.5f, Vector3.One);
+                edited.Remove("Offset");
+
+                VerifyDefaultHeaderOffset(HeaderAnimations((UIElement)nav.MenuItems[1]));
+                VerifyDefaultHeaderOffset(HeaderAnimations(nav.FindVisualChildByName("TopNavOverflowButton")));
+
+                newHeader = new NavigationViewItemHeader() { Content = "New header" };
+                nav.MenuItems.Add(newHeader);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifyDefaultHeaderOffset(HeaderAnimations(newHeader)));
+        }
+
+        [TestMethod]
+        public void VerifyStandaloneItemsHaveIndependentHeaderAnimations()
+        {
+            NavigationViewItem item = null;
+            NavigationViewItemHeader header = null;
+            RunOnUIThread.Execute(() =>
+            {
+                item = new NavigationViewItem() { Content = "Item" };
+                header = new NavigationViewItemHeader() { Content = "Header" };
+                var panel = new StackPanel();
+                panel.Children.Add(item);
+                panel.Children.Add(header);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyDefaultHeaderOffset(HeaderAnimations(item));
+                HeaderAnimations(item).Clear();
+                VerifyDefaultHeaderOffset(HeaderAnimations(header));
+            });
+        }
+
+        [TestMethod]
+        public void VerifyHeaderAnimationDoesNotKeepNavigationViewAlive()
+        {
+            var owner = ReleaseNavigationViewAfterHeaderAnimationValidation();
+            for (int attempt = 0; attempt < 10 && owner.IsAlive; ++attempt)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
+            Verify.IsFalse(owner.IsAlive, "The easing cache must not keep the NavigationView alive.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference ReleaseNavigationViewAfterHeaderAnimationValidation()
+        {
+            var nav = SetupNavigationView(NavigationViewPaneDisplayMode.Left);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyDefaultHeaderOffset(HeaderAnimations((UIElement)nav.MenuItems[0]));
+                Content = null;
+            });
+            return new WeakReference(nav);
         }
 
         [TestMethod]

@@ -38,6 +38,7 @@ class CGeometry;
 struct ITransformer;
 class CPerspectiveTransformer;
 class CAggregateTransformer;
+class VisualTransform;
 class HitTestPolygon;
 class LayoutTransitionStorage;
 class CTransitionCollection;
@@ -326,7 +327,7 @@ private:
     // function to return the Transfomer from the current UI element to the element provided
     // isReverse determines whether the provided element is a child to this element
     _Check_return_ HRESULT TransformToVisualHelperGetTransformer(
-        _In_ CUIElement* pVisual,
+        _In_opt_ CUIElement* pVisual,
         _Out_ bool* isReverse,
         _Outptr_ ITransformer** returnValue);
 
@@ -516,6 +517,11 @@ public:
         _In_ const bool ignore3D,
         _Out_ xref_ptr<CGeneralTransform>* transform
         );
+
+    _Check_return_ HRESULT GetVisualTransform(
+        _In_opt_ CUIElement* visual,
+        _Out_ VisualTransform& result,
+        bool ignore3D = false);
 
     _Check_return_ HRESULT TransformToAncestor(
         _In_ const CUIElement *pAncestor,
@@ -2404,6 +2410,12 @@ public:
     void ReEnterPCScene();
     bool IsInPCScene() const;
     bool IsInPCScene_IncludingDeviceLost() const;
+
+    // True once a render walk has finished drawing this element, until the element leaves the live tree. Unlike IsInPCScene,
+    // this covers an element drawn only by a secondary LTE, and it's still false while the element is being drawn for the first time.
+    bool HasRenderedContent() const { return m_hasRenderedContent; }
+    void SetHasRenderedContent(bool value) { m_hasRenderedContent = value; }
+
     void LeavePCSceneRecursive();
     void CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp) override;
     void ReleaseDCompResources() final;
@@ -3333,9 +3345,11 @@ protected:
     // True if this UIElement should play an opacity animation to fade in its drop shadow
     unsigned int m_shouldFadeInDropShadow : 1;
 
+    // True once a render walk has finished drawing this element. Cleared when the element leaves the live tree.
+    unsigned int m_hasRenderedContent : 1;
+
     /* Remove one of these each time you use a new bit so we can keep track of when we'll pop to a new word of size, which we really should avoid
 
-    unsigned int m_unused22 : 1;
     unsigned int m_unused23 : 1;
     unsigned int m_unused24 : 1;
     unsigned int m_unused25 : 1;

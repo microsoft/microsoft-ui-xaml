@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -10,6 +10,7 @@
 #include <TestEvent.h>
 #include <wrl.h>
 #include <Microsoft.UI.Xaml.h>
+#include <Microsoft.UI.Xaml.hosting.referencetracker.h>
 #include <HostingCoverageXamlTestHooks.h>
 #include "..\..\FrameworkTestHelpers.h"
 #if defined(MUX_TIP_REAL)
@@ -407,6 +408,189 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
     VERIFY_IS_TRUE(dispatcherQueueIsNull);
 
     // Release the element deliberately off the UI thread, after the core is gone.
+    preservedElement = nullptr;
+}
+
+// An app can keep a window's XamlRoot after XAML shut down on that thread and release it later from another thread,
+// usually the finalizer. The content root behind the XamlRoot can only be torn down on its thread while the core
+// runs, so XAML releases it there during shutdown, and the late release frees only the XamlRoot.
+void CoreShutdownTests::XamlRootReleasedOffThreadAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml::XamlRoot^ preservedXamlRoot = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+
+        // A page's bottom app bar makes the XamlRoot create its app bar service and layout bounds helper, and showing
+        // a dialog creates its dialog list. XAML releases all of them with the content root during shutdown.
+        xaml_controls::Page^ content = nullptr;
+        xaml_controls::ContentDialog^ dialog = nullptr;
+        RunOnUIThread([&]
+        {
+            content = ref new xaml_controls::Page();
+            content->BottomAppBar = ref new xaml_controls::CommandBar();
+            TestServices::WindowHelper->WindowContent = content;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        RunOnUIThread([&]
+        {
+            dialog = ref new xaml_controls::ContentDialog();
+            dialog->CloseButtonText = L"Close";
+            dialog->XamlRoot = content->XamlRoot;
+            openedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^>(
+                    [openedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^)
+            {
+                openedEvent->Set();
+            }));
+            closedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^>(
+                    [closedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^)
+            {
+                closedEvent->Set();
+            }));
+            dialog->ShowAsync();
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&] { dialog->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            preservedXamlRoot = content->XamlRoot;
+            dialog = nullptr;
+            content = nullptr;
+        });
+    }
+    VERIFY_IS_NOT_NULL(preservedXamlRoot, L"The window's content has a XamlRoot.");
+
+    // Shut down XAML while the test still holds the XamlRoot.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"Releasing the XamlRoot on the test thread after XAML shut down.");
+    preservedXamlRoot = nullptr;
+}
+
+// An app can keep a ListView, ComboBox or other Selector past XAML shutdown and release it later from another thread,
+// usually the finalizer. The Selector is then destroyed off its UI thread, where it can't remove the handler on its own
+// FocusEngaged event; it skips that, because the handler goes away with the Selector.
+void CoreShutdownTests::SelectorReleasedOffThreadAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml_controls::ListView^ preservedListView = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]
+        {
+            preservedListView = ref new xaml_controls::ListView();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+    VERIFY_IS_NOT_NULL(preservedListView);
+
+    // Shut down XAML while the test still holds the ListView.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"Releasing the ListView on the test thread after XAML shut down.");
+    preservedListView = nullptr;
+}
+
+// An object that outlives XAML shutdown is destroyed on another thread, usually the finalizer. Objects built on a
+// DependencyObject, such as the controls library's, release what they hold through its tracker handles (for
+// example their event handlers), so once the core is gone those calls must work from that thread.
+void CoreShutdownTests::TrackerHandlesWorkOffThreadAfterCoreShutdown()
+{
+    class TrackedValue final : public WRL::RuntimeClass<IInspectable>
+    {
+        InspectableClass(L"LifetimeTests.TrackedValue", BaseTrust);
+    };
+
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml_controls::Grid^ preservedElement = nullptr;
+    WRL::ComPtr<::ITrackerOwner> owner;
+    ::TrackerHandle handle = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    auto value = WRL::Make<TrackedValue>();
+    VERIFY_IS_NOT_NULL(value.Get());
+    WRL::ComPtr<IUnknown> expected;
+    VERIFY_SUCCEEDED(value.As(&expected));
+
+    HRESULT qi = E_FAIL;
+    HRESULT create = E_FAIL;
+    HRESULT set = E_FAIL;
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]
+        {
+            preservedElement = ref new xaml_controls::Grid();
+            qi = reinterpret_cast<IUnknown*>(preservedElement)->QueryInterface(IID_PPV_ARGS(&owner));
+            if (SUCCEEDED(qi))
+            {
+                create = owner->CreateTrackerHandle(&handle);
+                if (SUCCEEDED(create))
+                {
+                    set = owner->SetTrackerValue(handle, expected.Get());
+                }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+    VERIFY_ARE_EQUAL(S_OK, qi);
+    VERIFY_ARE_EQUAL(S_OK, create);
+    VERIFY_ARE_EQUAL(S_OK, set);
+
+    WRL::ComPtr<IUnknown> read;
+    VERIFY_IS_FALSE(owner->TryGetSafeTrackerValue(handle, &read), L"While XAML runs, the test thread is rejected.");
+
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"After shutdown the test thread can use the preserved element's tracker handles.");
+    VERIFY_IS_TRUE(owner->TryGetSafeTrackerValue(handle, &read));
+    WRL::ComPtr<IUnknown> readIdentity;
+    if (read)
+    {
+        VERIFY_SUCCEEDED(read.As(&readIdentity));
+    }
+    VERIFY_ARE_EQUAL(expected.Get(), readIdentity.Get());
+
+    ::TrackerHandle secondHandle = nullptr;
+    VERIFY_ARE_EQUAL(S_OK, owner->CreateTrackerHandle(&secondHandle));
+    VERIFY_ARE_EQUAL(S_OK, owner->SetTrackerValue(secondHandle, expected.Get()));
+    VERIFY_ARE_EQUAL(S_OK, owner->DeleteTrackerHandle(secondHandle));
+
+    VERIFY_ARE_EQUAL(S_OK, owner->SetTrackerValue(handle, nullptr));
+    VERIFY_ARE_EQUAL(S_OK, owner->DeleteTrackerHandle(handle));
+
+    // Release the element deliberately off the UI thread, after the core is gone.
+    owner = nullptr;
     preservedElement = nullptr;
 }
 

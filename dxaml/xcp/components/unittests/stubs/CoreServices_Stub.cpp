@@ -33,12 +33,17 @@ void CCoreServices::IncrementActiveFacadeAnimationCount(void)
 {
 }
 
+// Kept outside of CCoreServices, because elements in unit tests don't have one.
+int g_activeBrushTransitionCount = 0;
+
 void CCoreServices::DecrementActiveBrushTransitionCount(void)
 {
+    --g_activeBrushTransitionCount;
 }
 
 void CCoreServices::IncrementActiveBrushTransitionCount(void)
 {
+    ++g_activeBrushTransitionCount;
 }
 
 void CCoreServices::DecrementActiveFacadeAnimationCount(void)

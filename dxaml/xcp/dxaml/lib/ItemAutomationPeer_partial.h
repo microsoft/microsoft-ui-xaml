@@ -59,7 +59,11 @@ namespace DirectUI
             _Check_return_ HRESULT put_Parent(_In_ xaml_automation_peers::IItemsControlAutomationPeer* pItemsControlAutomationPeer);
             _Check_return_ HRESULT GetContainer(_Outptr_ xaml::IUIElement** ppContainer);
             _Check_return_ HRESULT GetContainerPeer(_Outptr_ xaml_automation_peers::IAutomationPeer** ppContainerPeer, _Outptr_opt_ xaml::IUIElement** ppContainer = nullptr);
+            static _Check_return_ HRESULT GetContainerPeerFromContainer(
+                _In_opt_ xaml::IUIElement* pContainer,
+                _Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppContainerPeer);
             void ReleaseItemAndParent();
+            _Check_return_ HRESULT LinkContainerPeer(_In_ xaml_automation_peers::IAutomationPeer* pContainerPeer);
             void ReleaseEventsSourceLink();
             _Check_return_ HRESULT  RemoveItemAutomationPeerFromItemsControlStorage();
 
@@ -76,6 +80,9 @@ namespace DirectUI
                 _In_ wf::IPropertyValue* pItemAsPropertValue,
                 _Out_ HSTRING* returnValue);
             _Check_return_ HRESULT ThrowElementNotAvailableException();
+            _Check_return_ HRESULT ForwardsHere(_In_ AutomationPeer* pContainerPeer, _Out_ bool& forwardsHere);
+            _Check_return_ HRESULT KeepLinkedContainerPeer(_In_ AutomationPeer* pContainerPeer, _Out_ bool& keep);
+            _Check_return_ HRESULT ContainerHoldsItem(_In_ AutomationPeer* pContainerPeer, _Out_ bool& holdsItem);
 
         private:
             TrackerPtr<IInspectable> m_tpItem;
@@ -84,5 +91,14 @@ namespace DirectUI
             // uncounted raw pointer) prevents problems during the time period between GC and finalization if the
             // owner is a CLR object.
             ctl::WeakRefPtr m_wpItemsControlAutomationPeer;
+
+            // Container peers that LinkContainerPeer pointed at this peer. The first is kept inline; the vector only grows
+            // for a further container while the remembered ones still hold this peer's item, which happens when the
+            // item is repeated across groups. Unless the walked container is the inline one and the vector is empty,
+            // remembered container peers that no longer forward here are forgotten, and those that forward here but no
+            // longer hold the item (recycled, or their element is gone) are unlinked and forgotten; the walked container
+            // takes the inline slot if it is free. The vector's storage is released when it becomes empty.
+            ctl::WeakRefPtr m_linkedContainerPeer;
+            std::vector<ctl::WeakRefPtr> m_moreLinkedContainerPeers;
     };
 }

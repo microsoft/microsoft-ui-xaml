@@ -27,6 +27,22 @@ using namespace DirectUI;
 
 XamlRoot::~XamlRoot()
 {
+    ReleaseServices();
+}
+
+// Called on the UI thread while XAML shuts down there. The app may keep this XamlRoot and release it only after the
+// thread exited, when the content root behind it can no longer be torn down safely. Release it while the core is
+// still running, on its thread.
+_Check_return_ HRESULT XamlRoot::EndShutdown()
+{
+    ctl::ComPtr<XamlRoot> keepAlive(this);
+    ReleaseServices();
+    m_visualTree = nullptr;
+    return XamlRootGenerated::EndShutdown();
+}
+
+void XamlRoot::ReleaseServices()
+{
     if (m_contentDialogMetadata)
     {
         m_contentDialogMetadata->UpdatePeg(false);
@@ -70,7 +86,7 @@ _Check_return_ HRESULT XamlRoot::get_ContentImpl(_Outptr_ xaml::IUIElement** con
 {
     *content = nullptr;
 
-    if (CUIElement* publicRootVisual = m_visualTree->GetPublicRootVisual())
+    if (CUIElement* publicRootVisual = m_visualTree ? m_visualTree->GetPublicRootVisual() : nullptr)
     {
         ctl::ComPtr<DependencyObject> peer;
         ctl::ComPtr<xaml::IUIElement> peerAsElement;
@@ -97,25 +113,25 @@ _Check_return_ HRESULT XamlRoot::get_ContentImpl(_Outptr_ xaml::IUIElement** con
 
 _Check_return_ HRESULT XamlRoot::get_SizeImpl(_Out_ wf::Size* pValue)
 {
-    *pValue = m_visualTree->GetSize();
+    *pValue = m_visualTree ? m_visualTree->GetSize() : wf::Size{};
     return S_OK;
 }
 
 _Check_return_ HRESULT XamlRoot::get_RasterizationScaleImpl(_Out_ double* pValue)
 {
-    *pValue = m_visualTree->GetRasterizationScale();
+    *pValue = m_visualTree ? m_visualTree->GetRasterizationScale() : 1.0;
     return S_OK;
 }
 
 _Check_return_ HRESULT XamlRoot::get_IsHostVisibleImpl(_Out_ BOOLEAN* pValue)
 {
-    *pValue = m_visualTree->GetIsVisible();
+    *pValue = m_visualTree ? m_visualTree->GetIsVisible() : FALSE;
     return S_OK;
 }
 
 _Check_return_ HRESULT XamlRoot::get_IsInputActiveImpl(_Out_ BOOLEAN* pValue)
 {
-    *pValue = m_visualTree->GetContentRootNoRef()->GetIsInputActive();
+    *pValue = m_visualTree ? m_visualTree->GetContentRootNoRef()->GetIsInputActive() : FALSE;
     return S_OK;
 }
 
@@ -123,7 +139,7 @@ _Check_return_ HRESULT XamlRoot::get_ContentIslandEnvironmentImpl(
     _Outptr_result_maybenull_ ixp::IContentIslandEnvironment** value)
 {
     *value = nullptr;
-    if (CContentRoot* contentRoot = m_visualTree->GetContentRootNoRef())
+    if (CContentRoot* contentRoot = m_visualTree ? m_visualTree->GetContentRootNoRef() : nullptr)
     {
         *value = contentRoot->GetContentIslandEnvironment().Detach();
     }
@@ -134,7 +150,7 @@ _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_CoordinateConverterImpl(_
 {
     *coordinateConverter = nullptr;
 
-    if (auto xamlIsland = GetVisualTreeNoRef()->GetContentRootNoRef()->GetXamlIslandRootNoRef())
+    if (auto xamlIsland = m_visualTree ? m_visualTree->GetContentRootNoRef()->GetXamlIslandRootNoRef() : nullptr)
     {
         // Get the partner interface for the ContentIsland.
         ctl::ComPtr<ixp::IContentIsland> contentIsland = xamlIsland->GetContentIsland();
@@ -148,7 +164,7 @@ _Check_return_ HRESULT STDMETHODCALLTYPE XamlRoot::get_ContentIslandImpl(_Outptr
 {
     *contentIsland = nullptr;
 
-    if (auto xamlIsland = GetVisualTreeNoRef()->GetContentRootNoRef()->GetXamlIslandRootNoRef())
+    if (auto xamlIsland = m_visualTree ? m_visualTree->GetContentRootNoRef()->GetXamlIslandRootNoRef() : nullptr)
     {
         // Get the partner interface for the ContentIsland.
         ixp::IContentIsland* resultIsland = xamlIsland->GetContentIsland();
@@ -248,6 +264,12 @@ _Check_return_ HRESULT XamlRoot::SetForElementStatic(
 {
     ctl::ComPtr<XamlRoot> xamlRoot;
     IFCFAILFAST(pXamlRoot->QueryInterface(IID_PPV_ARGS(&xamlRoot)));
+    if (!xamlRoot->m_visualTree)
+    {
+        // XAML has shut down on this XamlRoot's thread.
+        return RPC_E_DISCONNECTED;
+    }
+
     IFC_RETURN(xamlRoot->m_visualTree->AttachElement(pElement->GetHandle()));
     return S_OK;
 }
@@ -257,7 +279,7 @@ _Check_return_ HRESULT XamlRoot::get_HostWindow(HWND* pValue)
     *pValue = nullptr;
 
     // Always return nullptr on Onecore-based systems
-    if (DesktopUtility::IsOnDesktop())
+    if (DesktopUtility::IsOnDesktop() && m_visualTree)
     {
         auto cr = m_visualTree->GetContentRootNoRef();
         HWND hwnd = cr->GetHostingHWND();
@@ -364,7 +386,7 @@ void XamlRoot::SetSimulatedInputPaneOccludedRect(const wf::Rect& rect)
         DXamlCore::GetCurrent()->ClientToScreen(&m_simulatedInputPaneOccludedRect);
     }
 
-    CScrollContentControl *scrollContentControl = m_visualTree->GetRootScrollViewer();
+    CScrollContentControl *scrollContentControl = m_visualTree ? m_visualTree->GetRootScrollViewer() : nullptr;
     if (!scrollContentControl)
     {
         // nothing further to do

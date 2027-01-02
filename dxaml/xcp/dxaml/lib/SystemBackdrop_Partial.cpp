@@ -159,10 +159,16 @@ SystemBackdrop::PerTargetConfigurationEntry::PerTargetConfigurationEntry(_In_ Sy
 // The event handler entry is going away (i.e. we've been disconnected from a target). Disconnect all event handlers.
 SystemBackdrop::PerTargetConfigurationEntry::~PerTargetConfigurationEntry()
 {
-    RemoveXamlRootChanged();
-    RemoveActualThemeChanged();
-    RemoveHighContrastChanged();
-    RemoveInputActivationChanged();
+    // Once XAML has shut down on the UI thread, the backdrop can be destroyed on the thread that releases it last (see
+    // WeakReferenceSourceNoThreadId::OnFinalReleaseOffThread). The elements it listens to reject calls from that thread,
+    // and with their XAML shut down they no longer raise these events, so there is nothing to unhook.
+    if (SUCCEEDED(m_systemBackdropNoRef->CheckThread()))
+    {
+        RemoveXamlRootChanged();
+        RemoveActualThemeChanged();
+        RemoveHighContrastChanged();
+        RemoveInputActivationChanged();
+    }
 
     m_weakThemeSourceFE.Reset();
     m_weakTargetICSB.Reset();

@@ -104,7 +104,8 @@ namespace
         for (size_t index = 0; index < required / sizeof(HMODULE); ++index)
         {
             const DWORD length = GetModuleFileNameExW(process, modules[index], path.data(), static_cast<DWORD>(path.size()));
-            if (!length) return HRESULT_FROM_WIN32(GetLastError());
+            // The target can unload a DLL after it was listed, which happens while an app starts.
+            if (!length) continue;
             if (length >= path.size()) return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
             hasRuntime |= _wcsicmp(path.data(), runtime.c_str()) == 0;
             hasUdk |= _wcsicmp(path.data(), udk.c_str()) == 0;
@@ -158,7 +159,13 @@ namespace
             result = VerifyImage(*path);
             if (FAILED(result)) return result;
         }
-        result = VerifyLoaded(process.Get(), runtime, udk);
+        // DLLs unloaded during the check can also make the listing fail or hide a DLL that stays loaded, so try a few times.
+        for (int attempt = 0; attempt < 5; ++attempt)
+        {
+            if (attempt) Sleep(10);
+            result = VerifyLoaded(process.Get(), runtime, udk);
+            if (SUCCEEDED(result)) break;
+        }
         if (FAILED(result)) return result;
         phase = "FrameworkUdk diagnostics initializer";
         const auto compact = WinUIProfiler::Tap::EncodeBootstrap(bootstrap);

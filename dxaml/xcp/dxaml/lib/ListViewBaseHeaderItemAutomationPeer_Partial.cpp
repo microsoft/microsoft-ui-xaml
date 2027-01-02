@@ -101,6 +101,8 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
             INT32 indexRealizedEnd = (indexCacheEnd < (indexStartItem + countItemInGroup - 1) ) ? indexCacheEnd : (indexStartItem + countItemInGroup - 1);
 
             ctl::ComPtr<IDependencyObject> itemContainerAsDO;
+            ItemsControlAutomationPeer::ItemPeerLookup itemPeerLookup(
+                itemsControlAutomationPeerAsAP.Cast<ItemsControlAutomationPeer>(), indexRealizedEnd > indexRealizedStart /* useIndex */);
 
             for (int indexContainer = indexRealizedStart; indexContainer <= indexRealizedEnd ; ++indexContainer)
             {
@@ -113,7 +115,7 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
                     {
                         ctl::ComPtr<xaml_automation_peers::IItemAutomationPeer> itemPeer;
                         BOOLEAN foundInChildrenCache = FALSE;
-                        IFC_RETURN(itemsControlAutomationPeerAsAP.Cast<ItemsControlAutomationPeer>()->GetItemPeerFromChildrenCache(itemAsInspectable.Get(), &itemPeer));
+                        IFC_RETURN(itemPeerLookup.Find(itemAsInspectable.Get(), &itemPeer));
                         if (!itemPeer)
                         {
                             BOOLEAN foundInCache = FALSE;
@@ -130,16 +132,20 @@ IFACEMETHODIMP ListViewBaseHeaderItemAutomationPeer::GetChildrenCore(_Outptr_ wf
                         if (itemPeer)
                         {
                             ctl::ComPtr<xaml_automation_peers::IAutomationPeer> containerItemPeer;
-                            IFC_RETURN(itemPeer.Cast<ItemAutomationPeer>()->GetContainerPeer(&containerItemPeer));
+                            IFC_RETURN(itemsControlAutomationPeerAsAP.Cast<ItemsControlAutomationPeer>()->GetContainerPeerForRealizedContainer(
+                                itemPeer.Cast<ItemAutomationPeer>(), itemContainerAsDO.Get(), &containerItemPeer));
                             if (containerItemPeer)
                             {
                                 ctl::ComPtr<xaml_automation_peers::IAutomationPeer> itemPeerAsAP;
                                 IFC_RETURN(itemPeer.As(&itemPeerAsAP));
-                                IFC_RETURN(containerItemPeer.Cast<AutomationPeer>()->put_EventsSource(itemPeerAsAP.Get()));
+                                // Only the container where this group first publishes a peer forwards to it. An item
+                                // repeated across groups is linked once per group; LinkContainerPeer remembers each link
+                                // so that releasing the peer clears all of them.
                                 bool added = false;
                                 IFC_RETURN(peerIdentities.TryAdd(itemPeerAsAP.Get(), added));
                                 if (added)
                                 {
+                                    IFC_RETURN(itemPeer.Cast<ItemAutomationPeer>()->LinkContainerPeer(containerItemPeer.Get()));
                                     IFC_RETURN(aPChildren->Append(itemPeerAsAP.Get()));
                                 }
                                 if (!foundInChildrenCache)

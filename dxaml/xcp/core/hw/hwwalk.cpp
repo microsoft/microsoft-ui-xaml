@@ -1811,6 +1811,9 @@ HWWalk::PopupRenderChild(
         ASSERT(myRP.pHWWalk->GetOverrideRenderDataList() == pOverrideRenderData);
     }
 
+    // Only set this once the drawing is done, so that code running during the walk can tell a first draw from a redraw.
+    pUIElement->SetHasRenderedContent(true);
+
     return S_OK;
 }
 

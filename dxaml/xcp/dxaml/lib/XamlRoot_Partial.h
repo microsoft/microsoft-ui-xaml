@@ -25,6 +25,8 @@ namespace DirectUI
         static IInspectable* Create(_In_ VisualTree* visualTree);
         ~XamlRoot() override;
 
+        _Check_return_ HRESULT EndShutdown() override;
+
         _Check_return_ HRESULT STDMETHODCALLTYPE get_ContentImpl(_Outptr_ xaml::IUIElement** content);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_SizeImpl(_Out_ wf::Size* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_RasterizationScaleImpl(_Out_ double* pValue);
@@ -69,6 +71,8 @@ namespace DirectUI
 
     protected:
         _Check_return_ HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
+
+        void ReleaseServices();
 
         xref_ptr<VisualTree> m_visualTree;
 

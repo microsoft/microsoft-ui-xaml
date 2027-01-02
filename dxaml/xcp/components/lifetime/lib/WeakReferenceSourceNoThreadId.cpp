@@ -1262,9 +1262,27 @@ _Check_return_ HRESULT ValidateTrackerOwnership(_In_opt_ std::vector<TrackerTarg
     return S_OK;
 }
 
+// Tracker handles are used on the owner's thread. Once no running XAML core tracks the owner (its core shut down),
+// nothing uses it on that thread any more and it is torn down on another thread, usually the finalizer (the same
+// as in OnFinalReleaseOffThread), so its tracker handles may be used from that thread too.
+_Check_return_ HRESULT CheckThreadForTrackerHandles(_In_ WeakReferenceSourceNoThreadId* owner)
+{
+    const HRESULT hr = owner->CheckThread();
+    if (FAILED(hr))
+    {
+        IDXamlCore* pCore = owner->GetCoreForObject();
+        if (!pCore || !ReferenceTrackerManager::IsCoreRegistered(pCore))
+        {
+            return S_OK;
+        }
+    }
+
+    return hr;
+}
+
 _Check_return_ HRESULT WeakReferenceSourceNoThreadId::CreateTrackerHandle(_Out_ ::TrackerHandle *returnValue)
 {
-    IFC_RETURN(CheckThread());
+    IFC_RETURN(CheckThreadForTrackerHandles(this));
     IFCPTR_RETURN(returnValue);
 
     auto ppResult = FromTrackerHandle(returnValue);
@@ -1280,7 +1298,7 @@ _Check_return_ HRESULT WeakReferenceSourceNoThreadId::CreateTrackerHandle(_Out_ 
 
 _Check_return_ HRESULT WeakReferenceSourceNoThreadId::DeleteTrackerHandle(_In_ ::TrackerHandle handle)
 {
-    IFC_RETURN(CheckThread());
+    IFC_RETURN(CheckThreadForTrackerHandles(this));
     auto pTarget = FromTrackerHandle(handle);
     IFCEXPECTRC_RETURN(pTarget, E_INVALIDARG);
 
@@ -1295,7 +1313,7 @@ _Check_return_ HRESULT WeakReferenceSourceNoThreadId::SetTrackerValue(
     _In_ ::TrackerHandle handle,
     _In_opt_ IUnknown *value)
 {
-    IFC_RETURN(CheckThread());
+    IFC_RETURN(CheckThreadForTrackerHandles(this));
     auto pTarget = FromTrackerHandle(handle);
     IFCEXPECTRC_RETURN(pTarget, E_INVALIDARG);
 
@@ -1317,7 +1335,7 @@ _Success_(!!return) _Check_return_ BOOLEAN WeakReferenceSourceNoThreadId::TryGet
         return FALSE;
     }
     *returnValue = nullptr;
-    if (FAILED(CheckThread())) {
+    if (FAILED(CheckThreadForTrackerHandles(this))) {
         return FALSE;
     }
 

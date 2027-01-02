@@ -5,6 +5,18 @@
 
 #include <gsl/span>
 
+// Internal callers that only need bounds need not materialize a MatrixTransform and its Matrix.
+class VisualTransform
+{
+public:
+    _Check_return_ HRESULT TransformRect(const XRECTF& source, _Out_ XRECTF* result, bool inverse = false) const;
+
+private:
+    friend class CUIElement;
+    CMILMatrix m_matrix{ true };
+    xref_ptr<CGeneralTransform> m_generalTransform;
+};
+
 //------------------------------------------------------------------------
 //
 //  Interface:  ITransformer
@@ -638,13 +650,10 @@ public:
         bool fInverse = false
         ) override
     {
-        // GeneralTransform is a public API handed out to apps, but apps can only ever forward transform. Xaml internally
-        // doesn't use this to do reverse transformations either.
-        FAIL_FAST_ASSERT(!fInverse);
-
         if (m_pTransformer)
         {
-            if (m_fUseReverse)
+            // An inverse bounds request reverses the direction selected by TransformToVisual.
+            if (m_fUseReverse != fInverse)
             {
                 IFC_RETURN(m_pTransformer->ReverseTransform(
                     pptOriginal,
