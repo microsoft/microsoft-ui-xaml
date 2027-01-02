@@ -202,6 +202,90 @@ _Check_return_ HRESULT Window::put_PlacementIdImpl(_In_opt_ HSTRING value)
     return S_OK;
 }
 
+_Check_return_ HRESULT Window::get_ShowInTaskbarImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = TRUE;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->get_ShowInTaskbarImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_ShowInTaskbarImpl(_In_ BOOLEAN value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->put_ShowInTaskbarImpl(value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_TopmostImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = FALSE;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->get_TopmostImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_TopmostImpl(_In_ BOOLEAN value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->put_TopmostImpl(value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_ShowActivatedImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = TRUE;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->get_ShowActivatedImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_ShowActivatedImpl(_In_ BOOLEAN value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->put_ShowActivatedImpl(value));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_WindowStyleImpl(_Out_ xaml::WindowStyle* pValue)
+{
+    *pValue = xaml::WindowStyle_SingleBorderWindow;
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->get_WindowStyleImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_WindowStyleImpl(_In_ xaml::WindowStyle value)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        IFC_RETURN(E_NOTIMPL);
+    }
+    IFC_RETURN(m_spWindowImpl->put_WindowStyleImpl(value));
+    return S_OK;
+}
+
 IFACEMETHODIMP Window::add_Activated(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(m_spWindowImpl->add_Activated(pHandler, pToken));
