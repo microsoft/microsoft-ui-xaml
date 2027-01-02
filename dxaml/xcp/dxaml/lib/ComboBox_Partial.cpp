@@ -8,8 +8,17 @@
 #include "ComboBoxTemplateSettings.g.h"
 #include "Border.g.h"
 #include "CarouselPanel.g.h"
+#include "ContentControl.g.h"
 #include "ContentPresenter.g.h"
 #include "DisplayMemberTemplate.g.h"
+#include "FrameworkApplication_Partial.h"
+#include "ItemsPanelTemplate.g.h"
+#include "ItemsPresenter.g.h"
+#include "ListViewHeaderItem.g.h"
+#include "ModernCollectionBasePanel.g.h"
+#include "ScrollViewer.g.h"
+#include "Style.g.h"
+#include "XamlReader.g.h"
 #include "ComboBoxLightDismiss.g.h"
 #include "SolidColorBrush.g.h"
 #include "Canvas.g.h"
@@ -82,6 +91,8 @@ ComboBox::ComboBox()
     , m_shouldMoveFocusToTextBox(false)
     , m_IsPointerOverDropDownOverlay(false)
     , m_hasArrangedOpenPopup(false)
+    , m_usingDefaultGroupedItemsPanel(false)
+    , m_itemsPanelDirty(false)
 {
     m_inputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
     m_previousInputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
@@ -187,6 +198,8 @@ IFACEMETHODIMP ComboBox::OnApplyTemplate()
 
     // Call base OnApplyTemplate
     IFC_RETURN(ComboBoxGenerated::OnApplyTemplate());
+
+    IFC_RETURN(UpdateGroupingItemsPanel());
 
     if (m_tpItemsPresenterHostPart)
     {
@@ -1008,7 +1021,13 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
 
     IFC_RETURN(get_ItemContainerGenerator(&spGenerator));
     ItemContainerGenerator* pItemContainerGenerator = spGenerator.Cast<ItemContainerGenerator>();
-    if (m_iLastGeneratedItemIndexforFaceplate > 0)
+    bool shouldUseGroupingPanel = false;
+    BOOLEAN isGrouping = FALSE;
+    IFC_RETURN(ShouldUseGroupingPanel(&shouldUseGroupingPanel));
+    IFC_RETURN(get_IsGrouping(&isGrouping));
+    const bool useDirectItemPreparation = !pItemContainerGenerator || shouldUseGroupingPanel || !!isGrouping;
+
+    if (pItemContainerGenerator && !useDirectItemPreparation && m_iLastGeneratedItemIndexforFaceplate > 0)
     {
         // This container was generated just for the purpose of extracting Content and ContentTemplate.
         // This is the case where we generated an item which was its own container (e.g. defined in XAML or code behind).
@@ -1024,6 +1043,10 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
             IFC_RETURN(pItemContainerGenerator->Remove(generatorPosition, 1));
         }
 
+        m_iLastGeneratedItemIndexforFaceplate = -1;
+    }
+    else if (useDirectItemPreparation)
+    {
         m_iLastGeneratedItemIndexforFaceplate = -1;
     }
 
@@ -1052,29 +1075,98 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
     }
 
     IFC_RETURN(ContainerFromIndex(index, &spContainer));
-    IFC_RETURN(spContainer.As(&spComboBoxItem));
+    spComboBoxItem = spContainer.AsOrNull<xaml_controls::IComboBoxItem>();
+
+    if (spComboBoxItem)
+    {
+        ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
+        ctl::ComPtr<wfc::IVector<IInspectable*>> spItemsVector;
+        UINT itemCount = 0;
+
+        IFC_RETURN(get_Items(&spItems));
+        IFC_RETURN(spItems.As(&spItemsVector));
+        IFC_RETURN(spItemsVector->get_Size(&itemCount));
+        if (index >= 0 && static_cast<UINT>(index) < itemCount)
+        {
+            ctl::ComPtr<IInspectable> spExpectedItem;
+            ctl::ComPtr<IInspectable> spContainerItem;
+            IFC_RETURN(spItemsVector->GetAt(static_cast<UINT>(index), &spExpectedItem));
+            IFC_RETURN(GetItemOrContainerFromContainer(spContainer.Get(), &spContainerItem));
+
+            bool areEqual = false;
+            IFC_RETURN(PropertyValue::AreEqual(spExpectedItem.Get(), spContainerItem.Get(), &areEqual));
+            if (!areEqual)
+            {
+                // Container index mapping has not caught up with a recent collection mutation yet.
+                spComboBoxItem.Reset();
+            }
+        }
+    }
 
     if (!spComboBoxItem)
     {
-        BOOLEAN isNewlyRealized = FALSE;
-        IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(index, &generatorPosition));
-        IFC_RETURN(pItemContainerGenerator->StartAt(generatorPosition, xaml_primitives::GeneratorDirection_Forward, TRUE));
-        IFC_RETURN(pItemContainerGenerator->GenerateNext(&isNewlyRealized, &spGeneratedComboBoxItemAsDO));
-        IFC_RETURN(pItemContainerGenerator->Stop());
-        m_preparingContentPresentersElement = true;
-        SetPtrValue(m_tpGeneratedContainerForContentPresenter, spGeneratedComboBoxItemAsDO);
-        HRESULT hr = pItemContainerGenerator->PrepareItemContainer(spGeneratedComboBoxItemAsDO.Get());
-        m_tpGeneratedContainerForContentPresenter.Clear();
-        m_preparingContentPresentersElement = false;
-        IFC_RETURN(hr);
-        IFC_RETURN(spGeneratedComboBoxItemAsDO.As(&spComboBoxItem));
-        // We dont want to remove the comboBoxItem if it was created explicitly in XAML and exists in Items collection
-        IFC_RETURN(spComboBoxItem.Cast<ComboBoxItem>()->ReadLocalValue(
-            MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ItemContainerGenerator_ItemForItemContainer),
-            &spItem));
-        IFC_RETURN(IsItemItsOwnContainer(spItem.Get(), &bGeneratedComboBoxItem));
-        bGeneratedComboBoxItem = !bGeneratedComboBoxItem;
-        m_iLastGeneratedItemIndexforFaceplate = index;
+        if (!useDirectItemPreparation)
+        {
+            BOOLEAN isNewlyRealized = FALSE;
+            IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(index, &generatorPosition));
+            IFC_RETURN(pItemContainerGenerator->StartAt(generatorPosition, xaml_primitives::GeneratorDirection_Forward, TRUE));
+            IFC_RETURN(pItemContainerGenerator->GenerateNext(&isNewlyRealized, &spGeneratedComboBoxItemAsDO));
+            IFC_RETURN(pItemContainerGenerator->Stop());
+            m_preparingContentPresentersElement = true;
+            SetPtrValue(m_tpGeneratedContainerForContentPresenter, spGeneratedComboBoxItemAsDO);
+            HRESULT hr = pItemContainerGenerator->PrepareItemContainer(spGeneratedComboBoxItemAsDO.Get());
+            m_tpGeneratedContainerForContentPresenter.Clear();
+            m_preparingContentPresentersElement = false;
+            IFC_RETURN(hr);
+            IFC_RETURN(spGeneratedComboBoxItemAsDO.As(&spComboBoxItem));
+            // We dont want to remove the comboBoxItem if it was created explicitly in XAML and exists in Items collection
+            IFC_RETURN(spComboBoxItem.Cast<ComboBoxItem>()->ReadLocalValue(
+                MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ItemContainerGenerator_ItemForItemContainer),
+                &spItem));
+            IFC_RETURN(IsItemItsOwnContainer(spItem.Get(), &bGeneratedComboBoxItem));
+            bGeneratedComboBoxItem = !bGeneratedComboBoxItem;
+            m_iLastGeneratedItemIndexforFaceplate = index;
+        }
+        else
+        {
+            ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
+            ctl::ComPtr<wfc::IVector<IInspectable*>> spItemsVector;
+            UINT itemCount = 0;
+
+            IFC_RETURN(get_Items(&spItems));
+            IFC_RETURN(spItems.As(&spItemsVector));
+            IFC_RETURN(spItemsVector->get_Size(&itemCount));
+            if (index < 0 || static_cast<UINT>(index) >= itemCount)
+            {
+                return S_OK;
+            }
+
+            IFC_RETURN(spItemsVector->GetAt(static_cast<UINT>(index), &spItem));
+
+            BOOLEAN isOwnContainer = FALSE;
+            IFC_RETURN(IsItemItsOwnContainer(spItem.Get(), &isOwnContainer));
+            if (isOwnContainer)
+            {
+                IFC_RETURN(spItem.As(&spGeneratedComboBoxItemAsDO));
+            }
+            else
+            {
+                IFC_RETURN(GetContainerForItemOverrideProtected(&spGeneratedComboBoxItemAsDO));
+                bGeneratedComboBoxItem = TRUE;
+            }
+
+            m_preparingContentPresentersElement = true;
+            SetPtrValue(m_tpGeneratedContainerForContentPresenter, spGeneratedComboBoxItemAsDO);
+            HRESULT hr = PreProcessContentPreparation(spGeneratedComboBoxItemAsDO.Get(), spItem.Get());
+            if (SUCCEEDED(hr))
+            {
+                hr = PrepareContainerForItemOverrideProtected(spGeneratedComboBoxItemAsDO.Get(), spItem.Get());
+            }
+            m_tpGeneratedContainerForContentPresenter.Clear();
+            m_preparingContentPresentersElement = false;
+            IFC_RETURN(hr);
+            IFC_RETURN(spGeneratedComboBoxItemAsDO.As(&spComboBoxItem));
+        }
     }
 
     IFC_RETURN(spComboBoxItem.Cast<ComboBoxItem>()->get_Content(&spContent));
@@ -1115,11 +1207,18 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
 
     if (bGeneratedComboBoxItem)
     {
-        // This container was generated just for the purpose of extracting Content and ContentTemplate
-        // It is not connected to the visual tree which might have unintended consequences, so remove it
-        IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(index, &generatorPosition));
-        IFC_RETURN(pItemContainerGenerator->Recycle(generatorPosition, 1));
-        m_iLastGeneratedItemIndexforFaceplate = -1;
+        if (!useDirectItemPreparation)
+        {
+            // This container was generated just for the purpose of extracting Content and ContentTemplate
+            // It is not connected to the visual tree which might have unintended consequences, so remove it
+            IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(index, &generatorPosition));
+            IFC_RETURN(pItemContainerGenerator->Recycle(generatorPosition, 1));
+            m_iLastGeneratedItemIndexforFaceplate = -1;
+        }
+        else if (spGeneratedComboBoxItemAsDO)
+        {
+            IFC_RETURN(ClearContainerForItemOverrideProtected(spGeneratedComboBoxItemAsDO.Get(), spItem.Get()));
+        }
     }
 
     return S_OK;
@@ -1197,6 +1296,265 @@ IFACEMETHODIMP ComboBox::GetContainerForItemOverride(
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ComboBox::GetHeaderForGroupOverrideImpl(
+    _Outptr_ xaml::IDependencyObject** returnValue)
+{
+    ctl::ComPtr<ListViewHeaderItem> spHeaderItem;
+
+    IFCPTR_RETURN(returnValue);
+    IFC_RETURN(ctl::make(&spHeaderItem));
+
+    // Group headers inside ComboBox dropdown are non-focusable, non-selectable labels that
+    // expose a Group automation peer containing their group's items via ListViewHeaderItem.
+    IFC_RETURN(spHeaderItem->put_IsTabStop(FALSE));
+    IFC_RETURN(spHeaderItem->put_UseSystemFocusVisuals(FALSE));
+    IFC_RETURN(spHeaderItem->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Stretch));
+
+    IFC_RETURN(spHeaderItem.MoveTo(returnValue));
+    return S_OK;
+}
+
+_Check_return_ IFACEMETHODIMP ComboBox::PrepareGroupContainer(
+    _In_ xaml::IDependencyObject* pContainer,
+    _In_ xaml_data::ICollectionViewGroup* pGroup)
+{
+    IFC_RETURN(ItemsControl::PrepareGroupContainer(pContainer, pGroup));
+
+    ctl::ComPtr<xaml::IFrameworkElement> spContainerAsFE = ctl::query_interface_cast<xaml::IFrameworkElement>(pContainer);
+    if (spContainerAsFE && !spContainerAsFE.Cast<FrameworkElement>()->GetIsStyleSetFromItemsControl())
+    {
+        ctl::ComPtr<xaml::IStyle> spLocalStyle;
+        BOOLEAN isUnsetValue = FALSE;
+        const CDependencyProperty* pStyleProperty = MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::FrameworkElement_Style);
+        IFC_RETURN(static_cast<DependencyObject*>(pContainer)->ReadLocalValue(pStyleProperty, &spLocalStyle));
+        IFC_RETURN(DependencyPropertyFactory::IsUnsetValue(spLocalStyle.Get(), isUnsetValue));
+
+        if (isUnsetValue)
+        {
+            ctl::ComPtr<IInspectable> spResource;
+            IFC_RETURN(TryLookupComboBoxResource(L"DefaultComboBoxGroupHeaderStyle", &spResource));
+
+            if (spResource)
+            {
+                ctl::ComPtr<xaml::IStyle> spDefaultHeaderStyle = spResource.AsOrNull<xaml::IStyle>();
+                if (spDefaultHeaderStyle)
+                {
+                    IFC_RETURN(spContainerAsFE->put_Style(spDefaultHeaderStyle.Get()));
+                    spContainerAsFE.Cast<FrameworkElement>()->SetIsStyleSetFromItemsControl(TRUE);
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::OnGroupingStateChanged(_Out_ bool* pPanelChanged)
+{
+    return UpdateGroupingItemsPanel(pPanelChanged);
+}
+
+_Check_return_ HRESULT ComboBox::ShouldUseGroupingPanel(_Out_ bool* shouldUseGroupingPanel)
+{
+    IFCPTR_RETURN(shouldUseGroupingPanel);
+    *shouldUseGroupingPanel = false;
+
+    ctl::ComPtr<xaml_data::ICollectionView> spCollectionView;
+    IFC_RETURN(get_CollectionView(&spCollectionView));
+    if (!spCollectionView) return S_OK;
+
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spCollectionGroups;
+    IFC_RETURN(spCollectionView->get_CollectionGroups(&spCollectionGroups));
+    if (!spCollectionGroups) return S_OK;
+
+    ctl::ComPtr<xaml_controls::IGroupStyle> spGroupStyle;
+    IFC_RETURN(GetGroupStyle(nullptr, 0, &spGroupStyle));
+    if (spGroupStyle) { *shouldUseGroupingPanel = true; return S_OK; }
+
+    ctl::ComPtr<xaml_controls::IGroupStyleSelector> spGroupStyleSelector;
+    IFC_RETURN(get_GroupStyleSelector(&spGroupStyleSelector));
+    *shouldUseGroupingPanel = (spGroupStyleSelector != nullptr);
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::IsUsingModernPanel(_Out_ bool* isUsingModernPanel)
+{
+    IFCPTR_RETURN(isUsingModernPanel);
+    ctl::ComPtr<xaml_controls::IPanel> spItemsHost;
+    IFC_RETURN(get_ItemsHost(&spItemsHost));
+    *isUsingModernPanel = (spItemsHost && ctl::is<IModernCollectionBasePanel>(spItemsHost));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::TryLookupComboBoxResource(
+    _In_z_ const WCHAR* resourceKey,
+    _Outptr_result_maybenull_ IInspectable** ppResource)
+{
+    IFCPTR_RETURN(ppResource);
+    *ppResource = nullptr;
+    wrl_wrappers::HStringReference keyRef(resourceKey);
+
+    ctl::ComPtr<xaml::IResourceDictionary> resources;
+    IFC_RETURN(get_Resources(&resources));
+    if (resources)
+    {
+        IFC_RETURN(resources.Cast<ResourceDictionary>()->TryLookup(keyRef.Get(), ppResource));
+        if (*ppResource) return S_OK;
+    }
+
+    if (auto pApp = FrameworkApplication::GetCurrentNoRef())
+    {
+        ctl::ComPtr<xaml::IResourceDictionary> spAppResources;
+        IFC_RETURN(pApp->get_Resources(&spAppResources));
+        if (spAppResources) IFC_RETURN(spAppResources.Cast<ResourceDictionary>()->TryLookup(keyRef.Get(), ppResource));
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::GetGroupedItemsPanelTemplate(_Outptr_ xaml_controls::IItemsPanelTemplate** ppTemplate)
+{
+    IFCPTR_RETURN(ppTemplate);
+    *ppTemplate = nullptr;
+
+    ctl::ComPtr<IInspectable> spResource;
+    IFC_RETURN(TryLookupComboBoxResource(L"ComboBoxGroupedItemsPanelTemplate", &spResource));
+    if (auto spTemplate = spResource.AsOrNull<xaml_controls::IItemsPanelTemplate>())
+    {
+        IFC_RETURN(spTemplate.MoveTo(ppTemplate));
+        return S_OK;
+    }
+
+    ctl::ComPtr<XamlReaderFactory> spXamlReaderFactory;
+    ctl::ComPtr<IInspectable> spLoaded;
+    IFC_RETURN(ctl::make(&spXamlReaderFactory));
+    IFC_RETURN(spXamlReaderFactory->Load(
+        wrl_wrappers::HStringReference(
+            L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ItemsStackPanel AreStickyGroupHeadersEnabled='False' /></ItemsPanelTemplate>").Get(),
+        &spLoaded));
+
+    ctl::ComPtr<xaml_controls::IItemsPanelTemplate> spParsedTemplate;
+    IFC_RETURN(spLoaded.As(&spParsedTemplate));
+    IFC_RETURN(spParsedTemplate.MoveTo(ppTemplate));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::ShouldUseDefaultGroupedItemsPanel(_Out_ bool* shouldUseDefaultGroupedPanel)
+{
+    IFCPTR_RETURN(shouldUseDefaultGroupedPanel);
+    *shouldUseDefaultGroupedPanel = false;
+
+    bool shouldUseGroupingPanel = false;
+    IFC_RETURN(ShouldUseGroupingPanel(&shouldUseGroupingPanel));
+    if (!shouldUseGroupingPanel) return S_OK;
+
+    const CDependencyProperty* pItemsPanelProperty = MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ItemsControl_ItemsPanel);
+    ctl::ComPtr<IInspectable> spLocalItemsPanel;
+    BOOLEAN isUnsetValue = FALSE;
+    IFC_RETURN(ReadLocalValue(pItemsPanelProperty, &spLocalItemsPanel));
+    IFC_RETURN(DependencyPropertyFactory::IsUnsetValue(spLocalItemsPanel.Get(), isUnsetValue));
+    if (!isUnsetValue) return S_OK;
+
+    const ::BaseValueSource baseValueSource = GetHandle()->GetBaseValueSource(pItemsPanelProperty);
+    if (baseValueSource == ::BaseValueSourceDefault || baseValueSource == ::BaseValueSourceUnknown || baseValueSource == ::BaseValueSourceBuiltInStyle)
+    {
+        *shouldUseDefaultGroupedPanel = true;
+        return S_OK;
+    }
+
+    if (baseValueSource == ::BaseValueSourceStyle)
+    {
+        ctl::ComPtr<xaml_controls::IItemsPanelTemplate> spEffectiveItemsPanel;
+        IFC_RETURN(get_ItemsPanel(&spEffectiveItemsPanel));
+        if (!spEffectiveItemsPanel) { *shouldUseDefaultGroupedPanel = true; return S_OK; }
+
+        CDependencyObject* pEffectiveTemplateHandle = spEffectiveItemsPanel.Cast<ItemsPanelTemplate>()->GetHandle();
+        auto matchesStyleItemsPanel = [&](CStyle* pStyle) -> HRESULT
+        {
+            if (!pStyle) return S_OK;
+            CValue styleValue;
+            bool gotValue = false;
+            IFC_RETURN(pStyle->GetPropertyValue(KnownPropertyIndex::ItemsControl_ItemsPanel, &styleValue, &gotValue));
+            if (gotValue && styleValue.AsObject() == pEffectiveTemplateHandle)
+            {
+                *shouldUseDefaultGroupedPanel = true;
+            }
+            return S_OK;
+        };
+
+        ctl::ComPtr<IInspectable> spDefaultStyleResource;
+        IFC_RETURN(TryLookupComboBoxResource(L"DefaultComboBoxStyle", &spDefaultStyleResource));
+        ctl::ComPtr<xaml::IStyle> spDefaultStyle = spDefaultStyleResource.AsOrNull<xaml::IStyle>();
+        if (spDefaultStyle)
+        {
+            IFC_RETURN(matchesStyleItemsPanel(static_cast<CStyle*>(spDefaultStyle.Cast<Style>()->GetHandle())));
+        }
+
+        if (!*shouldUseDefaultGroupedPanel)
+        {
+            xref_ptr<CStyle> spBuiltInStyle;
+            IFC_RETURN(static_cast<CControl*>(GetHandle())->GetBuiltInStyle(spBuiltInStyle.ReleaseAndGetAddressOf()));
+            IFC_RETURN(matchesStyleItemsPanel(spBuiltInStyle.get()));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::GetEffectiveItemsPanelTemplateImpl(
+    _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate)
+{
+    IFCPTR_RETURN(ppTemplate);
+    *ppTemplate = nullptr;
+
+    bool shouldUseDefaultGroupedPanel = false;
+    IFC_RETURN(ShouldUseDefaultGroupedItemsPanel(&shouldUseDefaultGroupedPanel));
+    m_usingDefaultGroupedItemsPanel = shouldUseDefaultGroupedPanel;
+    if (!shouldUseDefaultGroupedPanel) return S_OK;
+
+    ctl::ComPtr<xaml_controls::IItemsPanelTemplate> spGroupedPanelTemplate;
+    IFC_RETURN(GetGroupedItemsPanelTemplate(&spGroupedPanelTemplate));
+    if (spGroupedPanelTemplate)
+    {
+        if (auto pCoreTemplate = static_cast<CItemsPanelTemplate*>(spGroupedPanelTemplate.Cast<ItemsPanelTemplate>()->GetHandle()))
+        {
+            pCoreTemplate->AddRef();
+            *ppTemplate = pCoreTemplate;
+        }
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::UpdateGroupingItemsPanel(_Out_opt_ bool* pPanelChanged)
+{
+    if (pPanelChanged) *pPanelChanged = false;
+
+    bool shouldUseDefaultGroupedPanel = false;
+    IFC_RETURN(ShouldUseDefaultGroupedItemsPanel(&shouldUseDefaultGroupedPanel));
+
+    if (shouldUseDefaultGroupedPanel != m_usingDefaultGroupedItemsPanel)
+    {
+        m_usingDefaultGroupedItemsPanel = shouldUseDefaultGroupedPanel;
+        m_itemsPanelDirty = true;
+        ResetItemLayoutHeightCache();
+
+        if (auto pCoreItemsPresenter = static_cast<CItemsControl*>(GetHandle())->GetItemsPresenterNoRef())
+        {
+            IFC_RETURN(pCoreItemsPresenter->ResetItemsHost());
+        }
+        if (!shouldUseDefaultGroupedPanel)
+        {
+            IFC_RETURN(static_cast<CItemsControl*>(GetHandle())->InvalidateItemsHostForPanelChange());
+        }
+        if (m_tpElementPopupChild)
+        {
+            IFC_RETURN(m_tpElementPopupChild.Cast<FrameworkElement>()->InvalidateMeasure());
+        }
+        if (pPanelChanged) *pPanelChanged = true;
+    }
+
+    return S_OK;
 }
 
 IFACEMETHODIMP ComboBox::PrepareContainerForItemOverride(
@@ -1347,6 +1705,21 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
     case KnownPropertyIndex::Control_FontFamily:
         ResetItemLayoutHeightCache();
         break;
+
+    case KnownPropertyIndex::ItemsControl_ItemsPanel:
+    {
+        bool shouldUseDefaultGroupedPanel = false;
+        IFC_RETURN(ShouldUseDefaultGroupedItemsPanel(&shouldUseDefaultGroupedPanel));
+        m_usingDefaultGroupedItemsPanel = shouldUseDefaultGroupedPanel;
+        ResetItemLayoutHeightCache();
+        bool isUsingModernPanel = false;
+        IFC_RETURN(IsUsingModernPanel(&isUsingModernPanel));
+        if (isUsingModernPanel)
+        {
+            IFC_RETURN(static_cast<CItemsControl*>(GetHandle())->InvalidateItemsHostForPanelChange());
+        }
+        break;
+    }
 
     case KnownPropertyIndex::ComboBox_Text:
         if (m_tpEditableTextPart && IsEditable())
@@ -1697,9 +2070,31 @@ _Check_return_ HRESULT ComboBox::OnOpen()
     m_isClosingDueToCancel = false;
     ResetItemLayoutHeightCache();
 
+    IFC_RETURN(UpdateGroupingItemsPanel());
+
     if (m_tpPopupPart)
     {
         IFC_RETURN(m_tpPopupPart->put_IsOpen(TRUE));
+
+        if (m_itemsPanelDirty)
+        {
+            m_itemsPanelDirty = false;
+            CItemsPresenter* pCoreItemsPresenter = static_cast<CItemsControl*>(GetHandle())->GetItemsPresenterNoRef();
+            if (pCoreItemsPresenter)
+            {
+                ctl::ComPtr<DependencyObject> spItemsPresenterDO;
+                IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(pCoreItemsPresenter, &spItemsPresenterDO));
+                ctl::ComPtr<xaml_controls::IItemsPresenter> spItemsPresenter = spItemsPresenterDO.AsOrNull<xaml_controls::IItemsPresenter>();
+                if (spItemsPresenter)
+                {
+                    IFC_RETURN(spItemsPresenter.Cast<ItemsPresenter>()->InvalidateMeasure());
+                }
+            }
+            if (m_tpElementPopupChild)
+            {
+                IFC_RETURN(m_tpElementPopupChild.Cast<FrameworkElement>()->InvalidateMeasure());
+            }
+        }
 
         bool isDefaultShadowEnabled = true;
         IFC_RETURN(IsDefaultShadowEnabled(this, &isDefaultShadowEnabled));
@@ -1724,7 +2119,12 @@ _Check_return_ HRESULT ComboBox::OnOpen()
     // and propagate m_bShouldCarousel flag to the CarouselPanel
     // On Edit mode we don't carousel because popup appears aligned to the bottom of the ComboBox
     // instead of centered above the ComboBox, so carouseling doesn't make sense for this design.
-    m_bShouldCarousel = m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch && !IsEditable();
+    // Grouped ComboBoxes use ItemsStackPanel and never carousel.
+    bool isUsingModernPanel = false;
+    bool shouldUseGroupingPanel = false;
+    IFC_RETURN(IsUsingModernPanel(&isUsingModernPanel));
+    IFC_RETURN(ShouldUseGroupingPanel(&shouldUseGroupingPanel));
+    m_bShouldCarousel = m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch && !IsEditable() && !isUsingModernPanel && !shouldUseGroupingPanel;
     IFC_RETURN(SetIsPopupPannable());
     IFC_RETURN(SetContentPresenter(-1, true /*forceSelectionBoxToNull*/));
 
@@ -1740,6 +2140,11 @@ _Check_return_ HRESULT ComboBox::OnOpen()
     IFC_RETURN(UpdateLayout());
     IFC_RETURN(UpdateVisualState());
     IFC_RETURN(UpdateSelectionBoxHighlighted());
+
+    if (isUsingModernPanel && selectedItemIndex < 0)
+    {
+        IFC_RETURN(ResetModernPanelScrollOffset());
+    }
 
     // Focus is forcibly set to the ComboBox when it is opened.  This is needed to make sure
     // narrator scenarios function as expected.  For example, when an item is selected from
@@ -1790,7 +2195,7 @@ _Check_return_ HRESULT ComboBox::OnOpen()
                     IFC_RETURN(OverrideSelectedIndexForVisualStates(0));
                 }
 
-                IFC_RETURN(SetFocusedItem(0, FALSE /*shouldScrollIntoView*/, TRUE /*forceFocus*/, xaml::FocusState_Programmatic));
+                IFC_RETURN(SetFocusedItem(0, isUsingModernPanel ? TRUE : FALSE /*shouldScrollIntoView*/, TRUE /*forceFocus*/, xaml::FocusState_Programmatic));
             }
         }
     }
@@ -3845,6 +4250,40 @@ _Check_return_ HRESULT ComboBox::OnItemsChanged(
 
     IFC(ComboBoxGenerated::OnItemsChanged(e));
 
+    if (!isDropDownOpen && !IsInline() && !IsEditable() && m_tpContentPresenterPart)
+    {
+        bool isUsingModernPanel = false;
+        bool shouldUseGroupingPanel = false;
+        BOOLEAN isGrouping = FALSE;
+        IFC(IsUsingModernPanel(&isUsingModernPanel));
+        IFC(ShouldUseGroupingPanel(&shouldUseGroupingPanel));
+        IFC(get_IsGrouping(&isGrouping));
+
+        if (isUsingModernPanel || shouldUseGroupingPanel || isGrouping || m_usingDefaultGroupedItemsPanel)
+        {
+            INT selectedIndex = -1;
+            IFC(get_SelectedIndex(&selectedIndex));
+            if (selectedIndex >= 0)
+            {
+                bool affectsSelectedItem = true;
+                if (e)
+                {
+                    wfc::CollectionChange action = wfc::CollectionChange_Reset;
+                    UINT changedIndex = 0;
+                    IFC(e->get_CollectionChange(&action));
+                    if (action != wfc::CollectionChange_Reset)
+                    {
+                        IFC(e->get_Index(&changedIndex));
+                        affectsSelectedItem = (action == wfc::CollectionChange_ItemChanged)
+                            ? (static_cast<INT>(changedIndex) == selectedIndex)
+                            : (static_cast<INT>(changedIndex) <= selectedIndex);
+                    }
+                }
+                if (affectsSelectedItem) IFC(SetContentPresenter(selectedIndex));
+            }
+        }
+    }
+
     if (IsSmallFormFactor())
     {
         if (isDropDownOpen)
@@ -5288,10 +5727,118 @@ _Check_return_ HRESULT ComboBox::SetIsPopupPannable()
     IFC(m_tpElementPopupChild.Get()->get_ActualHeight(&childHeight));
     childHeight *= static_cast<DOUBLE>(zoom);
 
-    IFC(UpdateIsPopupPannable(itemCount, popupMaxHeight, scaledRootWindowSize, childHeight));
+    {
+        bool isUsingModernPanel = false;
+        IFC(IsUsingModernPanel(&isUsingModernPanel));
+        if (isUsingModernPanel)
+        {
+            const DOUBLE maxAllowedPopupHeight = DoubleUtil::Min(popupMaxHeight, scaledRootWindowSize.Height);
+            m_bIsPopupPannable = (childHeight > 0.0 && childHeight > maxAllowedPopupHeight) ||
+                itemCount > static_cast<UINT>(m_MaxNumberOfItemsThatCanBeShown);
+        }
+        else
+        {
+            IFC(UpdateIsPopupPannable(itemCount, popupMaxHeight, scaledRootWindowSize, childHeight));
+        }
+    }
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ComboBox::GetPopupScrollViewer(
+    _Outptr_result_maybenull_ xaml_controls::IScrollViewer** ppScrollViewer)
+{
+    IFCPTR_RETURN(ppScrollViewer);
+    *ppScrollViewer = nullptr;
+
+    if (auto popupChildAsBorder = m_tpElementPopupChild.AsOrNull<IBorder>())
+    {
+        ctl::ComPtr<xaml::IUIElement> popupScrollViewerUIE;
+        IFC_RETURN(popupChildAsBorder->get_Child(&popupScrollViewerUIE));
+        if (auto popupScrollViewer = popupScrollViewerUIE.AsOrNull<IScrollViewer>())
+        {
+            IFC_RETURN(popupScrollViewer.MoveTo(ppScrollViewer));
+            return S_OK;
+        }
+    }
+
+    ctl::ComPtr<xaml_controls::IScrollViewer> templateScrollViewer;
+    IFC_RETURN(GetTemplatePart<xaml_controls::IScrollViewer>(STR_LEN_PAIR(L"ScrollViewer"), templateScrollViewer.ReleaseAndGetAddressOf()));
+    if (templateScrollViewer) IFC_RETURN(templateScrollViewer.MoveTo(ppScrollViewer));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::ResetModernPanelScrollOffset()
+{
+    ctl::ComPtr<xaml_controls::IScrollViewer> popupScrollViewer;
+    IFC_RETURN(GetPopupScrollViewer(&popupScrollViewer));
+    if (popupScrollViewer) IFC_RETURN(popupScrollViewer.Cast<ScrollViewer>()->ScrollToVerticalOffsetImpl(0.0));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ComboBox::GetGroupedPopupLayout(
+    _In_ DOUBLE cbY,
+    _In_ DOUBLE cbHeight,
+    _In_ xaml::Thickness cbPopupContentMargin,
+    _In_ wf::Size rootWindowSize,
+    _In_ DOUBLE childHeight,
+    _In_ DOUBLE uncappedContentHeight,
+    _In_ bool isEditable,
+    _Out_ DOUBLE& popupY,
+    _Inout_ DOUBLE& popupMaxHeight)
+{
+    ASSERT(!IsSmallFormFactor(), L"GetGroupedPopupLayout is not used in small form factor mode");
+
+    popupMaxHeight = DoubleUtil::Min(popupMaxHeight, rootWindowSize.Height);
+    const double occupiedHeight = (childHeight > 0.0) ? DoubleUtil::Min(childHeight, popupMaxHeight) : popupMaxHeight;
+    const double desiredHeight = (uncappedContentHeight > 0.0)
+        ? DoubleUtil::Min(std::max(occupiedHeight, uncappedContentHeight), popupMaxHeight)
+        : occupiedHeight;
+
+    if (isEditable)
+    {
+        if (m_tpEditableTextPart)
+        {
+            float fWidth = 0.0f;
+            float fHeight = 0.0f;
+            static_cast<CTextBoxBase*>(m_tpEditableTextPart.Cast<TextBox>()->GetHandle())->GetActualSize(fWidth, fHeight);
+            cbHeight = std::max(cbHeight, static_cast<double>(fHeight));
+        }
+
+        const double calculatedLayoutLocationAbove = cbY + cbHeight + m_candidateWindowBoundsRect.Height;
+        const double spaceBelow = std::max(rootWindowSize.Height - std::max(calculatedLayoutLocationAbove, 0.0), 0.0);
+        const double spaceAbove = std::max(cbY, 0.0);
+
+        m_openedUp = false;
+        if (spaceBelow < desiredHeight && spaceAbove > spaceBelow)
+        {
+            popupMaxHeight = DoubleUtil::Min(popupMaxHeight, spaceAbove);
+            const double placedHeight = DoubleUtil::Min(desiredHeight, popupMaxHeight);
+            popupY = std::max(cbY - placedHeight, 0.0);
+            m_openedUp = true;
+        }
+        else
+        {
+            popupY = std::max(calculatedLayoutLocationAbove, 0.0);
+            popupMaxHeight = DoubleUtil::Min(popupMaxHeight, spaceBelow);
+        }
+    }
+    else
+    {
+        if ((cbY + cbHeight) >= rootWindowSize.Height)
+        {
+            cbY = std::max(rootWindowSize.Height - cbHeight, 0.0);
+        }
+
+        popupY = std::max(cbY, 0.0);
+        if (popupY + occupiedHeight > rootWindowSize.Height)
+        {
+            popupY = std::max(rootWindowSize.Height - occupiedHeight, 0.0);
+        }
+    }
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT ComboBox::ArrangePopup(
@@ -5487,8 +6034,30 @@ _Check_return_ HRESULT ComboBox::ArrangePopup(
     IFC_RETURN(get_SelectedIndex(&selectedIndex));
 
     DOUBLE popupY = 0.0;
+    bool isUsingModernPanel = false;
+    IFC_RETURN(IsUsingModernPanel(&isUsingModernPanel));
     IFC_RETURN(SetIsPopupPannable()); // update the value of m_bIsPopupPannable as appropriate
-    if (m_bIsPopupPannable && m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch)
+    if (isUsingModernPanel)
+    {
+        IFC_RETURN(m_tpElementPopupContent.Get()->put_Margin(popupContentMargin));
+        DOUBLE uncappedContentHeight = 0.0;
+        ctl::ComPtr<xaml_controls::IScrollViewer> popupScrollViewer;
+        IFC_RETURN(GetPopupScrollViewer(&popupScrollViewer));
+        if (popupScrollViewer)
+        {
+            DOUBLE extentHeight = 0.0;
+            IFC_RETURN(popupScrollViewer->get_ExtentHeight(&extentHeight));
+            if (extentHeight > 0.0) uncappedContentHeight = extentHeight * zoomFactor;
+        }
+        if (uncappedContentHeight <= 0.0 && m_tpElementPopupContent)
+        {
+            wf::Size contentDesiredSize = {};
+            IFC_RETURN(m_tpElementPopupContent.Cast<FrameworkElement>()->get_DesiredSize(&contentDesiredSize));
+            if (contentDesiredSize.Height > 0.0) uncappedContentHeight = contentDesiredSize.Height * zoomFactor;
+        }
+        IFC_RETURN(GetGroupedPopupLayout(scaledCBY, cbHeight, popupContentMargin, scaledRootWindowSize, childHeight, uncappedContentHeight, isEditable, popupY, popupMaxHeight));
+    }
+    else if (m_bIsPopupPannable && m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch)
     {
         // Set ComboBox Content Margin to the 0px in the Touch+Carousel case.
         xaml::Thickness popupContentMarginZero = { 0, 0, 0, 0 };
@@ -5530,27 +6099,33 @@ _Check_return_ HRESULT ComboBox::ArrangePopup(
 
     IFC_RETURN(m_tpElementPopupChild.Get()->put_MinHeight(cbHeight / zoomFactor));
 
-    DOUBLE margin = 0.0;
-    IFC_RETURN(GetMeasureDeltaForVisualsBetweenPopupAndCarouselPanelFromCarouselPanel(margin));
+    if (!isUsingModernPanel)
+    {
+        DOUBLE margin = 0.0;
+        IFC_RETURN(GetMeasureDeltaForVisualsBetweenPopupAndCarouselPanelFromCarouselPanel(margin));
 
-    if (m_bIsPopupPannable && m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch)
-    {
-        popupMaxHeight += margin;
-    }
-    else
-    {
-        // Do not apply the popup content margin top and bottom again that is already
-        // calculated in above GetNonPannablePopupLayout() method
-        popupMaxHeight += (margin - (popupContentMargin.Top + popupContentMargin.Bottom));
+        if (m_bIsPopupPannable && m_inputDeviceTypeUsedToOpen == DirectUI::InputDeviceType::Touch)
+        {
+            popupMaxHeight += margin;
+        }
+        else
+        {
+            // Do not apply the popup content margin top and bottom again that is already
+            // calculated in above GetNonPannablePopupLayout() method
+            popupMaxHeight += (margin - (popupContentMargin.Top + popupContentMargin.Bottom));
+        }
     }
 
     // Ensures the popup isn't overflow to the available window height
     // Don't do this check for Editable mode, if popup doesn't fit here we already tried to open it
     // above the ComboBox, and we don't want to occlude the TextBox.
-    if (popupY + popupMaxHeight > scaledRootWindowSize.Height)
+    const DOUBLE placementHeight = (isUsingModernPanel && childHeight > 0.0)
+        ? DoubleUtil::Min(childHeight, popupMaxHeight)
+        : popupMaxHeight;
+    if (popupY + placementHeight > scaledRootWindowSize.Height)
     {
         // Move Popup Y position not to overflow to the bottom of the available window height
-        popupY = DoubleUtil::Max(popupY - (popupY + popupMaxHeight - scaledRootWindowSize.Height), 0);
+        popupY = DoubleUtil::Max(popupY - (popupY + placementHeight - scaledRootWindowSize.Height), 0);
     }
 
     IFC_RETURN(m_tpElementPopupChild.Get()->put_MaxHeight(DoubleUtil::Max(0, popupMaxHeight/ zoomFactor)));
@@ -5663,7 +6238,7 @@ _Check_return_ HRESULT ComboBox::ArrangePopup(
     // already center position with the proper offset setting. Otherwise, there will be a
     // layout cycling issue between reset the offset between SetVerticalOffsetOnCarouselPanel()
     // and SetFocusedItem().
-    if (m_bShouldCenterSelectedItem && m_bIsPopupPannable)
+    if (m_bShouldCenterSelectedItem && m_bIsPopupPannable && !isUsingModernPanel)
     {
         IFC_RETURN(SetVerticalOffsetOnCarouselPanel(offset));
 
@@ -5672,7 +6247,10 @@ _Check_return_ HRESULT ComboBox::ArrangePopup(
         m_bShouldCenterSelectedItem = false;
     }
 
-    m_bShouldCenterSelectedItem = false;
+    if (!isUsingModernPanel)
+    {
+        m_bShouldCenterSelectedItem = false;
+    }
     if (childHeight > 0.0)
     {
         m_hasArrangedOpenPopup = true;

@@ -310,7 +310,7 @@ CItemsControl::InvalidateItemsHost(_In_ bool bHostIsReplaced)
     HRESULT hr = S_OK;
     CItemsControl * current = NULL;
 
-    if( m_bItemsHostInvalid )
+    if (m_bItemsHostInvalid && !bHostIsReplaced)
     {
         // This is a redundant call
         goto Cleanup;
@@ -330,8 +330,10 @@ CItemsControl::InvalidateItemsHost(_In_ bool bHostIsReplaced)
         // Get the children collection for the items host
         CCollection *pChildren = m_pItemsHost->GetChildren();
 
-        // Be sure to check the count to prevent recursion from the managed ClearVisualChildren() function.
-        if (pChildren && pChildren->GetCount() > 0)
+        // Be sure to check the count to prevent recursion from the managed ClearVisualChildren() function,
+        // unless the host panel itself is being replaced (in which case ModernCollectionBasePanel must still
+        // disconnect and restore ItemContainerGenerator).
+        if ((pChildren && pChildren->GetCount() > 0) || bHostIsReplaced)
         {
             AddRef(); // Ensure that any actions on the managed side don't delete this object from underneath us.
             current = this;

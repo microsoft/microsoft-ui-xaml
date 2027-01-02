@@ -935,6 +935,9 @@ namespace FxCallbacks
     _Check_return_ HRESULT ItemsControl_NotifyAllItemsAdded(_In_ CItemsControl* nativeItemsControl)
         { return DirectUI::ItemsControl::NotifyAllItemsAdded(nativeItemsControl); }
 
+    _Check_return_ HRESULT ItemsControl_GetEffectiveItemsPanelTemplate(_In_ CItemsControl* nativeItemsControl, _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate)
+        { return DirectUI::ItemsControl::GetEffectiveItemsPanelTemplate(nativeItemsControl, ppTemplate); }
+
     _Check_return_ HRESULT ItemsPresenter_Dispose(_In_ CItemsPresenter* pNativeItemsPresenter)
         { return DirectUI::ItemsPresenter::Dispose(pNativeItemsPresenter); }
 
