@@ -9,7 +9,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="5,5,155,-315">
+    <Grid x:Name="PageRootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="5,5,155,-315">
         <Grid.Resources>
             <local:EnumToStringConverter x:Name="EnumToStringConverter"/>
             <local:UriToStringConverter x:Name="UriToStringConverter"/>
@@ -90,6 +90,7 @@
                             <ComboBoxItem AutomationProperties.Name="SourceBeforeLoadTest">SourceBeforeLoadTest</ComboBoxItem>
                             <ComboBoxItem AutomationProperties.Name="SourceBindingTest">SourceBindingTest</ComboBoxItem>
                             <ComboBoxItem AutomationProperties.Name="SpecificTouchTest">SpecificTouchTest</ComboBoxItem>
+                            <ComboBoxItem AutomationProperties.Name="TransparentAcrylicBackdropTest">TransparentAcrylicBackdropTest</ComboBoxItem>
                             <ComboBoxItem AutomationProperties.Name="UserAgentTest">UserAgentTest</ComboBoxItem>
                             <ComboBoxItem AutomationProperties.Name="VisibilityHiddenTest">VisibilityHiddenTest</ComboBoxItem>
                             <ComboBoxItem AutomationProperties.Name="VisibilityTurnedOnTest">VisibilityTurnedOnTest</ComboBoxItem>

@@ -2380,6 +2380,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [TestProperty("TestSuite", "D")]
+        public void TransparentAcrylicBackdropTest()
+        {
+            using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
+            {
+                ChooseTest("TransparentAcrylicBackdropTest");
+                CompleteTestAndWaitForResult("TransparentAcrylicBackdropTest");
+                Wait.ForIdle();
+                ElementCache.Clear();
+
+                WebView2Temporary.WebView2RenderingVerifier.VerifyAcrylicRendering("MyWebView2");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "D")]
         public void LifetimeTabTest()
         {
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
@@ -3289,6 +3304,113 @@ namespace WebView2Temporary
             var windowHandle = root.NativeWindowHandle;
 
             CheckWindowPixel(windowHandle, testName);
+        }
+
+        public static void VerifyAcrylicRendering(string webViewName)
+        {
+            UIObject root = TestEnvironment.Application.ApplicationFrameWindow ?? TestEnvironment.Application.CoreWindow;
+            var windowHandle = root.NativeWindowHandle;
+
+            CheckAcrylicRendering(windowHandle, webViewName);
+        }
+
+        static void CheckAcrylicRendering(IntPtr targetHwnd, string webViewName)
+        {
+            Log.Comment("Checking hwnd 0x{0:x6} for the backdrop showing through {1}.", targetHwnd, webViewName);
+
+            var targetRect = new NativeMethods.RECT();
+            _ = NativeMethods.GetWindowRect(targetHwnd, ref targetRect);
+
+            IntPtr targetHdc = NativeMethods.GetDC(targetHwnd);
+            Verify.AreNotEqual(targetHdc, IntPtr.Zero);
+            if (targetHdc == IntPtr.Zero)
+            {
+                return;
+            }
+
+            IntPtr memoryHdc = NativeMethods.CreateCompatibleDC(targetHdc);
+            Verify.AreNotEqual(memoryHdc, IntPtr.Zero);
+            if (memoryHdc == IntPtr.Zero)
+            {
+                NativeMethods.ReleaseDC(targetHwnd, targetHdc);
+                return;
+            }
+
+            var width = targetRect.Right - targetRect.Left;
+            var height = targetRect.Bottom - targetRect.Top;
+
+            IntPtr memoryBitmap = NativeMethods.CreateCompatibleBitmap(targetHdc, width, height);
+            Verify.AreNotEqual(memoryBitmap, IntPtr.Zero);
+            if (memoryBitmap != IntPtr.Zero)
+            {
+                IntPtr previousObject = NativeMethods.SelectObject(memoryHdc, memoryBitmap);
+
+                // A failed capture leaves the bitmap black, which could match the reference by accident.
+                Verify.IsTrue(NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT), "PrintWindow failed.");
+
+                var scale = NativeMethods.GetDpiForWindow(targetHwnd) / 96.0;
+                VerifyWebViewMatchesBackdrop(webViewName, targetRect, scale, memoryHdc);
+
+                // GDI doesn't delete a bitmap that is still selected into a device context.
+                NativeMethods.SelectObject(memoryHdc, previousObject);
+                NativeMethods.DeleteObject(memoryBitmap);
+            }
+
+            NativeMethods.DeleteDC(memoryHdc);
+            NativeMethods.ReleaseDC(targetHwnd, targetHdc);
+        }
+
+        // The test page clears its background, so the empty page area next to the WebView2 shows what is behind the
+        // window, and a transparent WebView2 must show the same. Without transparency it shows a solid theme color.
+        // Comparing against that reference, rather than expecting acrylic, keeps the check independent of how the
+        // capture renders the system backdrop (PrintWindow draws it black), the wallpaper, and window activation.
+        static void VerifyWebViewMatchesBackdrop(string webViewName, NativeMethods.RECT windowRect, double scale, IntPtr memoryHdc)
+        {
+            Rectangle bounds = FindElement.ById(webViewName).BoundingRectangle;
+
+            // BoundingRectangle and the captured bitmap both use physical pixels. But BoundingRectangle is in screen
+            // coordinates, and the bitmap starts at the window's origin.
+            int left = bounds.X - windowRect.Left;
+            int top = bounds.Y - windowRect.Top;
+
+            // Sample the middle of the WebView2's margin, which is 8 wide in the test page. Further left are borders.
+            const int halfMargin = 4;
+            uint reference = GetCapturedPixel(memoryHdc, left - (int)Math.Round(halfMargin * scale), top + bounds.Height / 2);
+            Log.Comment("Backdrop reference left of {0}: 0x{1:x6}", webViewName, reference);
+
+            // The grid starts at a quarter of the size, which keeps it clear of the page's label in the top-left corner.
+            foreach (int row in new[] { 1, 2, 3 })
+            {
+                foreach (int column in new[] { 1, 2, 3 })
+                {
+                    uint color = GetCapturedPixel(memoryHdc, left + column * bounds.Width / 4, top + row * bounds.Height / 4);
+                    Verify.IsTrue(ColorsMatch(color, reference),
+                        string.Format("TransparentAcrylicBackdropTest: {0} sample ({1},{2}) is 0x{3:x6}, but the backdrop next to it is 0x{4:x6}.",
+                            webViewName, column, row, color, reference));
+                }
+            }
+        }
+
+        static uint GetCapturedPixel(IntPtr memoryHdc, int x, int y)
+        {
+            const uint CLR_INVALID = 0xFFFFFFFF;
+
+            uint color = NativeMethods.GetPixel(memoryHdc, x, y);
+            Verify.AreNotEqual(CLR_INVALID, color, string.Format("Pixel ({0},{1}) is outside the captured window bitmap.", x, y));
+            return color;
+        }
+
+        static bool ColorsMatch(uint color1, uint color2)
+        {
+            const int tolerance = 8;
+            for (int shift = 0; shift <= 16; shift += 8)
+            {
+                if (Math.Abs((int)((color1 >> shift) & 0xFF) - (int)((color2 >> shift) & 0xFF)) > tolerance)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         static void CheckWindowPixel(IntPtr targetHwnd, string testName)
