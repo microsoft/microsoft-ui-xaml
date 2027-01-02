@@ -195,7 +195,7 @@ type:
 // XamlTypeInfo.g.cs (generated file)
 public sealed partial class XamlMetaDataProvider : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
 {
-    private global::MyCsApp.MyCsApp_XamlTypeInfo.XamlTypeInfoProvider _provider = null;
+    private static readonly global::MyCsApp.MyCsApp_XamlTypeInfo.XamlTypeInfoProvider _provider = new global::MyCsApp.MyCsApp_XamlTypeInfo.XamlTypeInfoProvider();
 
 ```
 

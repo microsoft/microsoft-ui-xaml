@@ -30,6 +30,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         EnableWin32Codegen = 0x08,
         UsingCSWinRT = 0x10,
         EnableBindingDiagnostics = 0x20,
+        EnableOptimizedXamlTypeInfo = 0x80,
     }
 
     internal class XamlProjectInfo
@@ -55,6 +56,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public bool EnableTypeInfoReflection { get; set; }
         public bool EnableDefaultValidationContextGeneration { get; set; }
+
+        // Only used by the C# type info generator. See TypeInfoDefinition.SharesTypeInfo.
+        public bool EnableOptimizedXamlTypeInfo { get; set; }
+
         public bool HasCodeGenFlag(CodeGenCtrlFlags flag)
         {
             return (CodeGenFlags & flag) == flag;

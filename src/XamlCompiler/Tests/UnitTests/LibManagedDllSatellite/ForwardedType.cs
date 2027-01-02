@@ -13,3 +13,16 @@ namespace LibManagedDll
         public uint Test { get; set; }
     }
 }
+
+// LibManagedDll has public types with the same names. See TypeInfoSharingTests.
+namespace TypeInfoGraph.Leaf
+{
+    internal static class LeafProperties
+    {
+        public static string GetText(object target) => null;
+    }
+
+    public static class LeafHelpers
+    {
+    }
+}

@@ -27,9 +27,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public String LocalAssemblyName { get; set; }
 
         public string XamlFeatureControlFlags { get; set; }
+        public string XamlFeatureControlFlagsPass1 { get; set; }
         public string EnabledXamlOptionalChanges { get; set; }
         public string DisabledXamlOptionalChanges { get; set; }
         public bool? XamlTypeInfoHasMetadataProvider { get; set; }
+        public bool HaveAssembliesChangedSincePass2 { get; set; }
         public HashSet<String> ReferenceAssemblyList { get; private set; }
         public Dictionary<String, Guid> ReferenceAssemblyGuids { get; private set; }
         public Dictionary<String, SaveStatePerXamlFile> XamlPerFileInfo { get; private set; }
@@ -195,9 +197,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_XamlSourceFileDataList = "XamlSourceFileDataList";
         private const string XMLNAME_XamlSourceFileData = "XamlSourceFileData";
         private const string XMLNAME_XamlFeatureControlFlags = "XamlFeatureControlFlags";
+        private const string XMLNAME_XamlFeatureControlFlagsPass1 = "XamlFeatureControlFlagsPass1";
         private const string XMLNAME_EnabledXamlOptionalChanges = "EnabledXamlOptionalChanges";
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
         private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
+        private const string XMLNAME_HaveAssembliesChangedSincePass2 = "HaveAssembliesChangedSincePass2";
 
         // ------  private -------------
 
@@ -229,6 +233,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                             XamlFeatureControlFlags = child.InnerText;
                                             break;
 
+                                        case XMLNAME_XamlFeatureControlFlagsPass1:
+                                            XamlFeatureControlFlagsPass1 = child.InnerText;
+                                            break;
+
                                         case XMLNAME_EnabledXamlOptionalChanges:
                                             EnabledXamlOptionalChanges = child.InnerText;
                                             break;
@@ -243,6 +251,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                             {
                                                 XamlTypeInfoHasMetadataProvider = hasMetadataProvider;
                                             }
+                                            break;
+
+                                        case XMLNAME_HaveAssembliesChangedSincePass2:
+                                            bool haveAssembliesChanged;
+                                            HaveAssembliesChangedSincePass2 = Boolean.TryParse(child.InnerText, out haveAssembliesChanged) && haveAssembliesChanged;
                                             break;
 
                                         case XMLNAME_ReferenceAssemblyList:
@@ -337,11 +350,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
 
             writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
+            writer.WriteElementString(XMLNAME_XamlFeatureControlFlagsPass1, XamlFeatureControlFlagsPass1);
             writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
             writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
             if (XamlTypeInfoHasMetadataProvider.HasValue)
             {
                 writer.WriteElementString(XMLNAME_XamlTypeInfoHasMetadataProvider, XamlTypeInfoHasMetadataProvider.Value.ToString());
+            }
+
+            if (HaveAssembliesChangedSincePass2)
+            {
+                writer.WriteElementString(XMLNAME_HaveAssembliesChangedSincePass2, Boolean.TrueString);
             }
 
             // Write: ReferenceAssemblyList

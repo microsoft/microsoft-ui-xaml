@@ -14,6 +14,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
     using DirectUI;
     using RootLog;
     using Tracing;
+    using Utilities;
     using XamlDom;
 
     internal class TypeInfoCollector
@@ -23,6 +24,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private RootLogBuilder _rootLogBuilder;
         private Platform _targPlat;
         private bool _enableBindingDiagnostics;
+
+        // The assemblies with types that couldn't be read, which could have a metadata provider that wasn't found.
+        private readonly HashSet<string> _incompleteAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         internal ClassName AppXamlInfo { get; set; }
 
         public TypeInfoCollector(DirectUISchemaContext schemaContext, Platform targPlat, bool enableBindingDiagnostics)
@@ -216,6 +221,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             PerformanceUtility.FireCodeMarker(CodeMarkerEvent.perfXC_SearchIxmpAndBindableEnd);
         }
 
+        /// <summary>
+        /// Checks whether all instances of each of the other metadata providers always give the same answers. That's only known for
+        /// WinUI's own providers, and for the ones that this compiler generated for C# without a handwritten provider behind them.
+        /// </summary>
+        public void CheckForFixedMetadataProviders(List<Assembly> visibleAssemblies)
+        {
+            _schemaInfo.HasOnlyFixedMetadataProviders = HaveOnlyFixedAnswers(
+                _schemaInfo.OtherMetadataProviders.Select(p => p.UnderlyingType), visibleAssemblies, _incompleteAssemblies);
+        }
+
         public void AddAllConstructibleTypesFromLocalAssembly(Assembly localAssembly)
         {
             _schemaInfo.TypeInfoReflectionEnabled = true;
@@ -245,6 +260,85 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         // ------------------- private -------------------
+
+        private static bool HaveOnlyFixedAnswers(IEnumerable<Type> providers, List<Assembly> visibleAssemblies, ISet<string> incompleteAssemblies)
+        {
+            var searchedAssemblies = new HashSet<string>(visibleAssemblies.Select(a => a.GetName().Name), StringComparer.OrdinalIgnoreCase);
+            searchedAssemblies.ExceptWith(incompleteAssemblies);
+
+            // The type info of an assembly only has its own types, and public ones of the assemblies it references.
+            var generatedAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var referencedAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool hasOrderDependentProvider = false;
+
+            foreach (Type provider in providers)
+            {
+                // WinUI's own providers are in the assembly that also has the interface.
+                if (provider.GetInterfacesLmr().Any(i => i.FullName == KnownTypes.IXamlMetadataProvider && i.Assembly.Equals(provider.Assembly)))
+                {
+                    continue;
+                }
+
+                // A generated provider asks the providers of the assemblies it references. If all of them have been searched, then
+                // their providers are in this list too. If not, one of them could have a handwritten provider.
+                // A reference assembly doesn't tell which assemblies the implementation uses.
+                if (!provider.IsGeneratedByXamlCompiler()
+                    || provider.Assembly.IsReferenceAssembly()
+                    || !provider.Assembly.GetReferencedAssembliesLmr().All(reference => searchedAssemblies.Contains(reference.Name)))
+                {
+                    return false;
+                }
+
+                hasOrderDependentProvider |= !provider.HasSharedTypeInfo();
+                generatedAssemblies.Add(provider.Assembly.GetName().Name);
+                referencedAssemblies.UnionWith(provider.Assembly.GetReferencedAssembliesLmr().Select(reference => reference.Name));
+            }
+
+            // A provider that doesn't share its type info (for example from an older compiler) stores the answers of other providers
+            // both by name and by type. If two types had the same name, its answers would depend on what was asked for before, so
+            // its consumers could change each other's answers.
+            return !hasOrderDependentProvider || HaveUniqueTypeNames(visibleAssemblies, generatedAssemblies, referencedAssemblies);
+        }
+
+        private static bool HaveUniqueTypeNames(List<Assembly> visibleAssemblies, ISet<string> generatedAssemblies, ISet<string> referencedAssemblies)
+        {
+            var names = new HashSet<string>();
+            try
+            {
+                foreach (Assembly assembly in visibleAssemblies)
+                {
+                    string assemblyName = assembly.GetName().Name;
+                    bool includeInternal = generatedAssemblies.Contains(assemblyName);
+
+                    // The C#/WinRT runtime has its own versions of a few WinUI types, but only for interop.
+                    if ((includeInternal || referencedAssemblies.Contains(assemblyName))
+                        && assemblyName != "WinRT.Runtime"
+                        && !assembly.GetTypesLmr()
+                            .Where(type => type.IsVisible || (includeInternal && !type.IsNestedPrivate))
+                            .All(type => names.Add(XamlSchemaCodeInfo.GetStandardName(type)) || !CanHaveTypeInfo(type)))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception)
+            {
+                // Not all types can be read.
+                return false;
+            }
+        }
+
+        // Many assemblies have their own copies of some types, for example the ones that compilers and source generators add.
+        // Most of those are attributes, have names that aren't valid in C#, or are static classes without attached properties.
+        private static bool CanHaveTypeInfo(Type type)
+        {
+            bool isStatic = type.IsAbstract && type.IsSealed;
+            return !type.FullName.Contains('<')
+                && type.BaseType?.FullName != typeof(Attribute).FullName
+                && (!isStatic || type.GetMethodsLmr(BindingFlags.Static | BindingFlags.Public).Any(method =>
+                    method.Name.StartsWith(KnownStrings.Get, StringComparison.Ordinal) || method.Name.StartsWith(KnownStrings.Set, StringComparison.Ordinal)));
+        }
 
         private void AddMemberToRootLog(DirectUIXamlType duiType, DirectUIXamlMember duiMember)
         {
@@ -518,6 +612,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 catch (Exception ex)
                 {
                     String error = ex.Message;
+                    _incompleteAssemblies.Add(asm.GetName().Name);
                     var refEx = ex as ReflectionTypeLoadException;
                     if (refEx != null)
                     {
@@ -586,6 +681,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     }
                     catch (Exception)
                     {
+                        _incompleteAssemblies.Add(asm.GetName().Name);
+
                         // When checking for bindable types and metadata providers, we may stumble across types that aren't used by our code but wouldn't be able to resolve
                         // due to misssing/incorrect dependencies.  This technically shouldn't be an error for us as long as the user's code doesn't try to use the type also,
                         // which would be caught by the code compiler.  https://github.com/microsoft/microsoft-ui-xaml/issues/5143 is an instance of this occurring,
@@ -629,6 +726,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             catch (Exception)
             {
                 // no it does not have this interface.
+                _incompleteAssemblies.Add(type.Assembly.GetName().Name);
             }
 
             return iface != null;

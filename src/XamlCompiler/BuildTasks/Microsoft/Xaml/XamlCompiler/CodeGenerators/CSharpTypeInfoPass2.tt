@@ -43,7 +43,21 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#  } #>
     <#=TypeInfoDefinition.XamlMetadataProviderClassDeclaration#> : <#=Globalize(KnownTypes.IXamlMetadataProvider)#>
     {
-<#  if (!Model.IsPass1)#>
+<#  if (!Model.IsPass1 && Model.SharesTypeInfo)#>
+<#  {#>
+<#      //  All instances share this, because every assembly that references the generated one creates its own.  #>
+        private static readonly <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlTypeInfoProvider _provider = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlTypeInfoProvider();
+
+        private <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlTypeInfoProvider Provider
+        {
+            get
+            {
+                return _provider;
+            }
+        }
+
+<#  }#>
+<#  else if (!Model.IsPass1)#>
 <#  {#>
         private <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlTypeInfoProvider _provider = null;
 
@@ -156,6 +170,12 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
     <#=DebuggerNonUserCodeAttribute#>
     internal partial class XamlTypeInfoProvider
     {
+<#      if(Model.SharesTypeInfo)                #>
+<#      {                                       #>
+<#          Output_SharedLookups();             #>
+<#      }                                       #>
+<#      else                                    #>
+<#      {                                       #>
         public <#=Globalize(KnownTypes.IXamlType)#> GetXamlTypeByType(global::System.Type type)
         {
             <#=Globalize(KnownTypes.IXamlType)#> xamlType;
@@ -260,6 +280,7 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
             return xamlMember;
         }
 
+<#      }                                       #>
         global::System.Collections.Generic.Dictionary<string, <#=Globalize(KnownTypes.IXamlType)#>>
                 _xamlTypeCacheByName = new global::System.Collections.Generic.Dictionary<string, <#=Globalize(KnownTypes.IXamlType)#>>();
 
@@ -269,7 +290,14 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
         global::System.Collections.Generic.Dictionary<string, <#=Globalize(KnownTypes.IXamlMember)#>>
                 _xamlMembers = new global::System.Collections.Generic.Dictionary<string, <#=Globalize(KnownTypes.IXamlMember)#>>();
 
-<#      Output_TypeTables();            #>
+<#      if(Model.SharesTypeInfo)        #>
+<#      {                               #>
+<#          Output_SharedTypeTables();  #>
+<#      }                               #>
+<#      else                            #>
+<#      {                               #>
+<#          Output_TypeTables();        #>
+<#      }                               #>
 
 <#      Output_Activators();            #>
 <#      Output_StaticInitializers();    #>
@@ -639,6 +667,188 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+ #>
 
 
+<#+            private void Output_SharedLookups()                 #>
+<#+            {                                                   #>
+<#+                //  The generated object is shared by all threads. The locks only protect the caches: they are never held while    #>
+<#+                //  calling other providers or their types. If two threads create the same type or member, the first one in the    #>
+<#+                //  cache wins.                                 #>
+<#+                if(ProjectInfo.IsLibrary)                       #>
+<#+                {                                               #>
+<#+                    //  One lookup can ask a library for the same type many times, once for each assembly that references it. If    #>
+<#+                    //  the type isn't found, only the last one has to be remembered. Names are compared by reference, because all    #>
+<#+                    //  of these calls pass on the same string.  #>
+        [global::System.ThreadStatic]
+        private static string _lastMissingName;
+
+        [global::System.ThreadStatic]
+        private static global::System.Type _lastMissingType;
+
+<#+                }                                               #>
+        public <#=Globalize(KnownTypes.IXamlType)#> GetXamlTypeByType(global::System.Type type)
+        {
+            <#=Globalize(KnownTypes.IXamlType)#> xamlType;
+            lock (_xamlTypeCacheByType)
+            {
+                if (_xamlTypeCacheByType.TryGetValue(type, out xamlType))
+                {
+                    return xamlType;
+                }
+            }
+<#+                if(ProjectInfo.IsLibrary)                       #>
+<#+                {                                               #>
+            if (type == _lastMissingType)
+            {
+                return null;
+            }
+<#+                }                                               #>
+            int typeIndex = LookupTypeIndexByType(type);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+<#+                //  Only set if the other overload also has this answer: local names and types are unique.    #>
+            string localName = null;
+<#+                if(SchemaInfo.OtherMetadataProviders.Count > 0) #>
+<#+                {                                               #>
+            var userXamlType = xamlType as <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                <#=Globalize(KnownTypes.IXamlType)#> libXamlType = CheckOtherMetadataProvidersForType(type);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
+                {
+                    xamlType = libXamlType;
+                }
+            }
+            else
+            {
+                localName = xamlType.FullName;
+            }
+<#+                }                                               #>
+<#+                else                                            #>
+<#+                {                                               #>
+            if (xamlType != null)
+            {
+                localName = xamlType.FullName;
+            }
+<#+                }                                               #>
+            if (xamlType == null)
+            {
+<#+                if(ProjectInfo.IsLibrary)                       #>
+<#+                {                                               #>
+                _lastMissingType = type;
+<#+                }                                               #>
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localName != null)
+                {
+                    _xamlTypeCacheByName.TryAdd(localName, xamlType);
+                }
+                _xamlTypeCacheByType.TryAdd(type, xamlType);
+                return _xamlTypeCacheByType[type];
+            }
+        }
+
+        public <#=Globalize(KnownTypes.IXamlType)#> GetXamlTypeByName(string typeName)
+        {
+            if (string.IsNullOrEmpty(typeName))
+            {
+                return null;
+            }
+            <#=Globalize(KnownTypes.IXamlType)#> xamlType;
+            lock (_xamlTypeCacheByType)
+            {
+                if (_xamlTypeCacheByName.TryGetValue(typeName, out xamlType))
+                {
+                    return xamlType;
+                }
+            }
+<#+                if(ProjectInfo.IsLibrary)                       #>
+<#+                {                                               #>
+            if (object.ReferenceEquals(typeName, _lastMissingName))
+            {
+                return null;
+            }
+<#+                }                                               #>
+            int typeIndex = LookupTypeIndexByName(typeName);
+            if(typeIndex != -1)
+            {
+                xamlType = CreateXamlType(typeIndex);
+            }
+<#+                //  Only set if the other overload also has this answer: local names and types are unique.    #>
+            global::System.Type localType = null;
+<#+                if(SchemaInfo.OtherMetadataProviders.Count > 0) #>
+<#+                {                                               #>
+            var userXamlType = xamlType as <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType;
+            if(xamlType == null || (userXamlType != null && userXamlType.IsReturnTypeStub && !userXamlType.IsLocalType))
+            {
+                <#=Globalize(KnownTypes.IXamlType)#> libXamlType = CheckOtherMetadataProvidersForName(typeName);
+                if (libXamlType != null && (libXamlType.IsConstructible || xamlType == null))
+                {
+                    xamlType = libXamlType;
+                }
+            }
+            else
+            {
+                localType = xamlType.UnderlyingType;
+            }
+<#+                }                                               #>
+<#+                else                                            #>
+<#+                {                                               #>
+            if (xamlType != null)
+            {
+                localType = xamlType.UnderlyingType;
+            }
+<#+                }                                               #>
+            if (xamlType == null)
+            {
+<#+                if(ProjectInfo.IsLibrary)                       #>
+<#+                {                                               #>
+                _lastMissingName = typeName;
+<#+                }                                               #>
+                return null;
+            }
+            lock (_xamlTypeCacheByType)
+            {
+                if (localType != null)
+                {
+                    _xamlTypeCacheByType.TryAdd(localType, xamlType);
+                }
+                _xamlTypeCacheByName.TryAdd(typeName, xamlType);
+                return _xamlTypeCacheByName[typeName];
+            }
+        }
+
+        public <#=Globalize(KnownTypes.IXamlMember)#> GetMemberByLongName(string longMemberName)
+        {
+            if (string.IsNullOrEmpty(longMemberName))
+            {
+                return null;
+            }
+            <#=Globalize(KnownTypes.IXamlMember)#> xamlMember;
+            lock (_xamlMembers)
+            {
+                if (_xamlMembers.TryGetValue(longMemberName, out xamlMember))
+                {
+                    return xamlMember;
+                }
+            }
+            xamlMember = CreateXamlMember(longMemberName);
+            if (xamlMember == null)
+            {
+                return null;
+            }
+            lock (_xamlMembers)
+            {
+                _xamlMembers.TryAdd(longMemberName, xamlMember);
+                return _xamlMembers[longMemberName];
+            }
+        }
+
+<#+            }                                                   #>
+
+
 <#+         private void Output_CheckOtherMetadataProviders()   #>
 <#+         {                                                   #>
 <#+             if(SchemaInfo.OtherMetadataProviders.Count > 0)            #>
@@ -719,6 +929,59 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+         }                               #>
 
 
+<#+            private void Output_SharedTypeTables()              #>
+<#+            {                                                   #>
+        private global::System.Type[] _typeTable = null;
+
+        private static global::System.Type[] CreateTypeTable()
+        {
+            var typeTable = new global::System.Type[<#=SchemaInfo.TypeTableFromAllAssemblies.Count#>];
+<#+                foreach(InternalTypeEntry entry in SchemaInfo.TypeTable)#>
+<#+                {                                               #>
+<#+                    if (entry.IsDeprecated)                     #>
+<#+                    {                                           #>
+#pragma warning disable 0612, 0618  //   Warning on Deprecated usage
+<#+                    }                                           #>
+            typeTable[<#=entry.TypeIndex#>] = typeof(<#=entry.FullName#>);
+<#+                    if (entry.IsDeprecated)                     #>
+<#+                    {                                           #>
+#pragma warning restore 0612, 0618
+<#+                    }                                           #>
+<#+                }                                               #>
+            return typeTable;
+        }
+
+        private static int LookupTypeIndexByName(string typeName)
+        {
+            switch (typeName)
+            {
+<#+                foreach(InternalTypeEntry entry in SchemaInfo.TypeTable)#>
+<#+                {                                               #>
+            case "<#=entry.StandardName#>": return <#=entry.TypeIndex#>;
+<#+                }                                               #>
+            default: return -1;
+            }
+        }
+
+        private int LookupTypeIndexByType(global::System.Type type)
+        {
+            global::System.Type[] typeTable = _typeTable;
+            if (typeTable == null)
+            {
+                _typeTable = typeTable = CreateTypeTable();
+            }
+            for(int i=0; i<typeTable.Length; i++)
+            {
+                if(type == typeTable[i])
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+<#+            }                                                   #>
+
+
 <#+         private void Output_TypeTables()     #>
 <#+         {                                       #>
         string[] _typeNameTable = null;
@@ -795,8 +1058,11 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+             else                                #>
 <#+             {                                   #>
             <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType userType;
+<#+                 if(!Model.SharesTypeInfo)                                   #>
+<#+                 {                                                           #>
             string typeName = _typeNameTable[typeIndex];
             global::System.Type type = _typeTable[typeIndex];
+<#+                 }                                                           #>
 
             switch (typeIndex)
             {
@@ -804,9 +1070,18 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+                 {                                                           #>
 
             case <#=entry.TypeIndex#>:   //  <#=entry.StandardName#>
+<#+                     string nameAndType = Model.SharesTypeInfo ? $"\"{entry.StandardName}\", typeof({ToStringWithCulture(entry.FullName)})" : "typeName, type"; #>
+<#+                     if(Model.SharesTypeInfo && entry.IsDeprecated)  #>
+<#+                     {                                   #>
+#pragma warning disable 0612, 0618  //   Warning on Deprecated usage
+<#+                     }                                   #>
 <#+                     if(entry.IsSystemType)              #>
 <#+                     {                                   #>
-                xamlType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlSystemBaseType(typeName, type);
+                xamlType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlSystemBaseType(<#=nameAndType#>);
+<#+                     if(Model.SharesTypeInfo && entry.IsDeprecated)  #>
+<#+                     {                                   #>
+#pragma warning restore 0612, 0618
+<#+                     }                                   #>
                 break;
 <#+                     }                                   #>
 <#+                     else                                #>
@@ -814,12 +1089,16 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 <#+                         InternalXamlUserTypeInfo uentry = entry.UserTypeInfo;   #>
 <#+                         if(uentry.BaseType == null)     #>
 <#+                         {                               #>
-                userType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType(this, typeName, type, null);
+                userType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType(this, <#=nameAndType#>, null);
 <#+                         }                               #>
 <#+                         else                            #>
 <#+                         {                               #>
-                userType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType(this, typeName, type, GetXamlTypeByName("<#=uentry.BaseType.StandardName#>"));
+                userType = new <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlUserType(this, <#=nameAndType#>, GetXamlTypeByName("<#=uentry.BaseType.StandardName#>"));
 <#+                         }#>
+<#+                         if(Model.SharesTypeInfo && entry.IsDeprecated)  #>
+<#+                         {                               #>
+#pragma warning restore 0612, 0618
+<#+                         }                               #>
 <#+                         if (uentry.BoxedType != null) #>
 <#+                         { #>
                 userType.SetBoxedType(GetXamlTypeByName("<#=uentry.BoxedType.StandardName#>"));

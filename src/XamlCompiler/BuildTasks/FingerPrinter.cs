@@ -19,6 +19,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private String[] _ignorePathsList;
         private String _localAssemblyPath;
         private String[] _nonSystemReferenceAssemblies;
+        private HashSet<String> _immutableReferenceAssemblies;
 
         private readonly bool _useVcMetaManaged = true;
 
@@ -51,6 +52,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public void SetReferenceAssemblies(IEnumerable<IAssemblyItem> referenceAssemblies, String[] ignoreList)
         {
             List<String> refasmBuilder = new List<string>();
+            _immutableReferenceAssemblies = new HashSet<string>();
             foreach (var item in referenceAssemblies)
             {
                 string assemblyPath = ToLowerFullFilePath(item.ItemSpec);
@@ -59,15 +61,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     continue;
                 }
 
-                // Don't hash the nuget assembly references as these are immutable
-                if (item.IsNuGetReference || ignoreList.Any(x => assemblyPath.StartsWith(x)))
+                if (ignoreList.Any(x => assemblyPath.StartsWith(x)))
                 {
                     continue;
                 }
 
+                // The nuget assembly references are immutable, but another version of the package has another path.
+                if (item.IsNuGetReference)
+                {
+                    _immutableReferenceAssemblies.Add(assemblyPath);
+                }
+
                 refasmBuilder.Add(assemblyPath);
             }
-            _nonSystemReferenceAssemblies = refasmBuilder.ToArray();
+            _nonSystemReferenceAssemblies = refasmBuilder.Distinct().ToArray();
         }
 
         public String[] IgnorePathsList
@@ -161,7 +168,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public bool HaveReferenceAssembliesHashesChanged(Dictionary<String, Guid> dictionaryOfGuidHashs)
         {
-            if (ReferenceAssemblyPaths == null || ReferenceAssemblyPaths.Length == 0)
+            // Only the paths of immutable assemblies matter, but the saved state needs a value for them too.
+            foreach (string asmPath in _immutableReferenceAssemblies)
+            {
+                dictionaryOfGuidHashs[asmPath] = Guid.Empty;
+            }
+
+            List<string> mutableReferenceAssemblies = ReferenceAssemblyPaths.Where(x => !_immutableReferenceAssemblies.Contains(x)).ToList();
+            if (mutableReferenceAssemblies.Count == 0)
             {
                 return false;
             }
@@ -178,7 +192,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             {
                 // Even if the current Hash is different than before - keep processing all assemblies
                 // This keeps the list up to date.
-                foreach (var asmPath in ReferenceAssemblyPaths)
+                foreach (var asmPath in mutableReferenceAssemblies)
                 {
                     if (HasAssemblyChanged(asmPath, dictionaryOfGuidHashs))
                     {

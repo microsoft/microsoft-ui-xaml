@@ -20,6 +20,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         private UInt32[] _typeInfoLookup;
         private List<EnumGenInfo> _enumValues = new List<EnumGenInfo>();
         private List<string> _neededCppWinRTProjectionHeaderFiles;
+        private bool? _sharesTypeInfo;
 
         public TypeInfoDefinition(XamlProjectInfo projectInfo, XamlSchemaCodeInfo schemaInfo)
             : base(projectInfo, schemaInfo)
@@ -41,6 +42,25 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         internal static bool ShouldGenerateTypeInfo(XamlProjectInfo projectInfo, XamlSchemaCodeInfo schemaInfo)
         {
             return schemaInfo.UserTypeInfo.Count != 0 || projectInfo.EnableTypeInfoReflection;
+        }
+
+        /// <summary>
+        /// C# only: whether all instances of the generated XamlMetaDataProvider share one XamlTypeInfoProvider. Every library that
+        /// references this one creates its own instance, so otherwise the graph of references becomes a tree of providers at
+        /// runtime, and a type that isn't found is searched again through every path.
+        /// This needs providers with fixed answers. Projects that call AddOtherProvider configure each instance on its own.
+        /// </summary>
+        public bool SharesTypeInfo
+        {
+            get
+            {
+                _sharesTypeInfo ??= ProjectInfo.EnableOptimizedXamlTypeInfo
+                    && ProjectInfo.GenerateProviderCode
+                    && !ProjectInfo.EnableTypeInfoReflection
+                    && SchemaInfo.HasOnlyFixedMetadataProviders
+                    && SchemaInfo.HasUniqueTypeNames;
+                return _sharesTypeInfo.Value;
+            }
         }
 
         public IEnumerable<String> AllLocalXamlHeaderFiles

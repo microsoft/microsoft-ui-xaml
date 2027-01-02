@@ -21,5 +21,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Utilities
             }
             return false;
         }
+
+        public static bool IsReferenceAssembly(this Assembly instance)
+        {
+            return instance.GetCustomAttributesData().Any(a =>
+                a.AttributeType.FullName == typeof(System.Runtime.CompilerServices.ReferenceAssemblyAttribute).FullName);
+        }
     }
 }

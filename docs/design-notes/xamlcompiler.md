@@ -725,6 +725,52 @@ much as we can that does not require knowing specifics about types. In *Pass 2*
 we generate type tables, because we now know everything about types from the
 metadata we got (winmd, dll). Search for *\*TypeInfo\*.tt*
 
+#### Shared type info (C#)
+
+Every library with XAML types has its own metadata provider, and that provider asks the
+providers of all XAML libraries it references. Each consumer creates its own instance of
+those. If every instance had its own state, the graph of references would become a tree at
+runtime, and a type that isn't found would be searched again through every path.
+
+So all instances of the C# `XamlMetaDataProvider` of an assembly share one
+`XamlTypeInfoProvider`:
+
+* There is one shared set of tables, found types and other providers per assembly.
+* In libraries, each thread remembers the last type that wasn't found. The framework
+  remembers every answer and asks the app once per type, so repeated questions normally
+  come from the same lookup. This makes the number of calls for a missing type grow with the
+  number of references, not with the number of paths. The type stays alive until the next one
+  that isn't found.
+* Found types are stored by what was asked for, so an answer doesn't depend on what other
+  consumers asked for before. One exception: a library from an older compiler can throw if it's
+  asked for the same type by two names, such as ``Windows.Foundation.IReference`1<Double>``.
+* No lock is held while calling another provider.
+* Local types are found by name with a `switch`.
+
+The generated provider can be shared because its answers never change. The compiler only
+does this if it knows the same about all providers in the list: they are WinUI's own, or they
+were generated for C# by any version of this compiler, and the project can see every
+assembly that they reference. Otherwise (for example with a handwritten
+`IXamlMetadataProvider`, or a C++/WinRT component) each instance has its own state. That's also
+the case for projects that use `DoNotGenerateOtherProviders`, because `AddOtherProvider`
+changes a single instance, and for the rare ones with two types of the same name in the table.
+
+Libraries that were built with an older compiler keep working in any combination. They still
+create their own instances of the providers behind them, until they are rebuilt. They also store
+each answer of another provider both by name and by type, so with two types of the same name
+their answers depend on earlier lookups. If there is such a library in the list, the compiler
+also checks that the types it can have are unique by name, and otherwise doesn't share.
+
+It's on by default for C# projects that use the .NET SDK. To turn it off for a project:
+
+```xml
+<PropertyGroup>
+  <EnableOptimizedXamlTypeInfo>false</EnableOptimizedXamlTypeInfo>
+</PropertyGroup>
+```
+
+This only changes the type info of that project, not the one of the libraries it references.
+
 ### Incremental Xaml Type Info
 
 The Xaml Metadata Provider we generate has seen its share of complains from
