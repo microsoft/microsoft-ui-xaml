@@ -25,6 +25,10 @@ public:
     // IFrameworkElement
     void OnApplyTemplate();
 
+    // Whether AutomationProperties.Name holds a text that this control didn't write.
+    bool HasAutomationNameFromApp();
+
+    winrt::hstring GetHeaderText();
 
     void RaiseExpandingEvent(const winrt::Expander& container);
     void RaiseCollapsedEvent(const winrt::Expander& container);
@@ -36,6 +40,15 @@ private:
     void UpdateExpandDirection(bool useTransitions);
     void UpdateExpandState(bool useTransitions);
     void OnContentSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args);
+    void OnHeaderChanged();
+
+    // Keeps the text of the header in AutomationProperties.Name, unless the app gives a name or a binding.
+    void UpdateAutomationName();
 
     winrt::Border::SizeChanged_revoker m_expanderContentSizeChangedRevoker{};
+    PropertyChanged_revoker m_headerContentChangedRevoker{};
+    PropertyChanged_revoker m_headerTextChangedRevoker{};
+
+    // The text that this control wrote into AutomationProperties.Name last.
+    winrt::hstring m_automationName;
 };
