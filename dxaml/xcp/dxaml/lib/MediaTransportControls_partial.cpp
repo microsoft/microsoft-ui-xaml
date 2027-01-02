@@ -2848,11 +2848,11 @@ MediaTransportControls::OnControlPanelLostFocus(
         {
             BOOLEAN isPositionSliderOriginalSource = FALSE;
             IFC(CompareWithOriginalSource(pArgs, ctl::as_iinspectable(m_tpMediaPositionSlider.Cast<Slider>()), &isPositionSliderOriginalSource));
-            if (isPositionSliderOriginalSource)
+            if (isPositionSliderOriginalSource && (m_isPageUpScrubKeyDown || m_isPageDownScrubKeyDown))
             {
-                // The KeyUp of a held Page key goes to the newly focused element.
-                m_isPageUpScrubKeyDown = FALSE;
-                m_isPageDownScrubKeyDown = FALSE;
+                // The KeyUp of a held Page key goes to the newly focused element, so end its scrubbing here.
+                IFC(ShowHideThumbnail(FALSE));
+                IFC(ExitScrubbingMode());
             }
         }
 

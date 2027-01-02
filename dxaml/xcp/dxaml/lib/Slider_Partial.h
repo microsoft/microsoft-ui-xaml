@@ -341,11 +341,13 @@ namespace DirectUI
             _In_ BOOLEAN bUseSmallChange,
             _In_ BOOLEAN bForward);
 
-        // Find the closest step position from fromValue.  stepValue lets you specify the step interval.
+        // Find the closest step position from fromValue.  stepValue lets you specify the step interval,
+        // counted from origin.
         _Check_return_ HRESULT GetClosestStep(
             _In_ DOUBLE stepDelta,
             _In_ DOUBLE fromValue,
-            _Out_ DOUBLE* pValue);
+            _Out_ DOUBLE* pValue,
+            _In_ DOUBLE origin = 0);
 
         // Helper function to translate the thumb based on an input point.
         // Calculates what percentage of the track the point represents, and sets the Slider's

@@ -527,7 +527,7 @@ namespace DirectUI
          BOOLEAN m_hasCCTracks                      : 1;
          BOOLEAN m_isInScrubMode                    : 1;
          BOOLEAN m_isPageUpScrubKeyDown             : 1;     // A PageUp/PageDown press on the Position slider that started
-         BOOLEAN m_isPageDownScrubKeyDown           : 1;     // scrubbing; only its release may end scrubbing.
+         BOOLEAN m_isPageDownScrubKeyDown           : 1;     // scrubbing; only its release or focus loss may end it.
 
          // Cache values which are accessed frequently
          BOOLEAN  m_isAudioOnly                     : 1;

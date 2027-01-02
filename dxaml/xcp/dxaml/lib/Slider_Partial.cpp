@@ -1736,6 +1736,8 @@ Slider::Step(
     xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
     DOUBLE stepDelta = 0;
     DOUBLE snapInterval = 0;
+    DOUBLE snapOrigin = 0;
+    DOUBLE stepsFromOrigin = 0;
     DOUBLE value = 0;
     DOUBLE max = 0;
     DOUBLE newValue = 0;
@@ -1754,9 +1756,10 @@ Slider::Step(
             // For SliderSnapsTo=Ticks, we ignore SmallChange and move the Thumb by TickFrequency for arrow key events.
             // However, we still want to honor LargeChange for larger increments while keeping the Thumb on tick mark intervals.
             // To achieve this, we move by LargeChange rounded to a multiple of TickFrequency (at least one tick),
-            // and snap the destination to TickFrequency.
+            // and snap the destination to a tick mark. TickBar places tick marks from Minimum.
             DOUBLE largeChange = 0;
             IFC(get_LargeChange(&largeChange));
+            IFC(get_Minimum(&snapOrigin));
             if (largeChange > 0 && snapInterval > 0)
             {
                 stepDelta = std::max(1.0, DoubleUtil::Floor(largeChange / snapInterval + 0.5)) * snapInterval;
@@ -1795,18 +1798,19 @@ Slider::Step(
     // the Slider and then go to the last stepDelta multiple before the end of the Slider.
     // Moves spanning several ticks don't need this: they snap to TickFrequency, not to stepDelta.
     IFC(get_Maximum(&max));
+    stepsFromOrigin = (value - snapOrigin) / stepDelta;
     if (!bForward &&
         stepDelta == snapInterval &&
-        std::isfinite(value / stepDelta) &&
+        std::isfinite(stepsFromOrigin) &&
         DoubleUtil::AreClose(value, max) &&
-        !DoubleUtil::AreClose(DoubleUtil::Fractional(value / stepDelta), 0))
+        !DoubleUtil::AreClose(DoubleUtil::Fractional(stepsFromOrigin), 0))
     {
-        closestStep = DoubleUtil::Floor(value / stepDelta) * stepDelta;
+        closestStep = snapOrigin + DoubleUtil::Floor(stepsFromOrigin) * stepDelta;
     }
     else
     {
         newValue = bForward ? value + stepDelta : value - stepDelta;
-        IFC(GetClosestStep(snapInterval, newValue, &closestStep));
+        IFC(GetClosestStep(snapInterval, newValue, &closestStep, snapOrigin));
     }
     IFC(put_Value(closestStep));
 
@@ -1814,13 +1818,15 @@ Cleanup:
     RRETURN(hr);
 }
 
-// Find the closest step position from fromValue.  stepValue lets you specify the step interval.
+// Find the closest step position from fromValue.  stepValue lets you specify the step interval,
+// counted from origin.
 _Check_return_
 HRESULT
 Slider::GetClosestStep(
     _In_ DOUBLE stepDelta,
     _In_ DOUBLE fromValue,
-    _Out_ DOUBLE* pValue)
+    _Out_ DOUBLE* pValue,
+    _In_ DOUBLE origin)
 {
     HRESULT hr = S_OK;
     DOUBLE min = 0;
@@ -1834,7 +1840,7 @@ Slider::GetClosestStep(
     IFC(get_Minimum(&min));
     IFC(get_Maximum(&max));
 
-    numSteps = fromValue / stepDelta;
+    numSteps = (fromValue - origin) / stepDelta;
 
     // There is nothing to snap to if the step is 0, NaN or infinity, or so small that the number of steps overflows.
     if (!std::isfinite(stepDelta) || !std::isfinite(numSteps))
@@ -1843,8 +1849,8 @@ Slider::GetClosestStep(
         goto Cleanup;
     }
 
-    nextStep = DoubleUtil::Min(max, DoubleUtil::Ceil(numSteps) * stepDelta);
-    prevStep = DoubleUtil::Max(min, DoubleUtil::Floor(numSteps) * stepDelta);
+    nextStep = DoubleUtil::Min(max, origin + DoubleUtil::Ceil(numSteps) * stepDelta);
+    prevStep = DoubleUtil::Max(min, origin + DoubleUtil::Floor(numSteps) * stepDelta);
     if (DoubleUtil::LessThan(nextStep - fromValue, fromValue - prevStep))
     {
         *pValue = nextStep;

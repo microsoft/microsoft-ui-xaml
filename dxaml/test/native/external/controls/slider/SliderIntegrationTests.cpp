@@ -1952,4 +1952,69 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(otherButton);
     }
 
+    void SliderIntegrationTests::VerifyPageUpAndPageDownSnapToTicksFromMinimum()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 5;
+            slider->Maximum = 100;
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = 10;
+            slider->LargeChange = 20;
+            slider->Value = 15;
+            slider->Width = 200;
+            TestServices::WindowHelper->WindowContent = slider;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto pressAndVerify = [&](bool pageUp, double expected)
+        {
+            if (pageUp)
+            {
+                TestServices::KeyboardHelper->PageUp();
+            }
+            else
+            {
+                TestServices::KeyboardHelper->PageDown();
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(expected, slider->Value); });
+        };
+
+        // Ticks are at 5, 15, 25, ..., 95.
+        pressAndVerify(true, 35.0);
+        pressAndVerify(false, 15.0);
+        pressAndVerify(false, 5.0);
+        pressAndVerify(false, 5.0);
+
+        RunOnUIThread([&]() { slider->Value = 95; });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(true, 100.0);
+
+        // A one-tick step down from the off-tick Maximum lands on the last tick.
+        RunOnUIThread([&]() { slider->LargeChange = 10; });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(false, 95.0);
+
+        RunOnUIThread([&]()
+        {
+            slider->Minimum = -5;
+            slider->LargeChange = 20;
+            slider->Value = 5;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        pressAndVerify(true, 25.0);
+        pressAndVerify(false, 5.0);
+        pressAndVerify(false, -5.0);
+        pressAndVerify(false, -5.0);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
