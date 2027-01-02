@@ -1062,7 +1062,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("255", (new Edit(FindElement.ById(RedTextBoxAutomationId))).Value);
 
                 Log.Comment("First, write a completely invalid string, and make sure that it's reverted after focus is lost.");
-                WriteInTextBox(RedTextBoxAutomationId, "foo");
+                TypeRejectedText(RedTextBoxAutomationId, "foo", expectedValue: "255");
+
                 KeyboardHelper.PressKey(Key.Tab);
 
                 Verify.AreEqual("255", (new Edit(FindElement.ById(RedTextBoxAutomationId))).Value);
@@ -1076,7 +1077,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("64", (new Edit(FindElement.ById(BlueTextBoxAutomationId))).Value);
 
                 Log.Comment("Now we'll do the same with the HSV text boxes.");
-                WriteInTextBox(HueTextBoxAutomationId, "foo");
+                SelectTextBoxes(ColorChannels.HSV);
+                TypeRejectedText(HueTextBoxAutomationId, "foo", expectedValue: "0");
                 KeyboardHelper.PressKey(Key.Tab);
 
                 Verify.AreEqual("0", (new Edit(FindElement.ById(HueTextBoxAutomationId))).Value);
@@ -1723,6 +1725,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         private void PressKeyAndWaitForColorChange(Key key, ModifierKey modifierKey = ModifierKey.None, uint numPresses = 1)
         {
             ColorPickerTestSetupHelper.Current.ExecuteAndWaitForColorChange(() => KeyboardHelper.PressKey(key, modifierKey, numPresses));
+        }
+
+        // Types text that the text box rejects, and checks that its value doesn't change while it still has focus.
+        // KeyboardHelper.EnterText can't be used here, because it waits for the value to become the typed text.
+        private void TypeRejectedText(string textBoxName, string s, string expectedValue)
+        {
+            Edit textBox = new Edit(FindElement.ById(textBoxName));
+            FocusHelper.SetFocus(textBox);
+
+            Log.Comment("Type '{0}' into the '{1}' text box, which should reject it.", s, textBoxName);
+            textBox.SendKeys(s);
+            Wait.ForIdle();
+
+            Verify.IsTrue(textBox.HasKeyboardFocus);
+            Verify.AreEqual(expectedValue, textBox.Value);
         }
 
         private void WriteInTextBox(string textBoxName, string s)

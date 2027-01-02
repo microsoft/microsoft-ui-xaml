@@ -94,6 +94,7 @@ public:
 #define SR_LocalizedControlTypeColorSpectrum L"LocalizedControlTypeColorSpectrum"
 #define SR_TextRedLabel L"TextRedLabel"
 #define SR_AutomationNameRedTextBox L"AutomationNameRedTextBox"
+#define SR_ColorPickerInvalidNumberNotification L"ColorPickerInvalidNumberNotification"
 #define SR_ContentRGBComboBoxItem L"ContentRGBComboBoxItem"
 #define SR_TextSaturationLabel L"TextSaturationLabel"
 #define SR_AutomationNameSaturationTextBox L"AutomationNameSaturationTextBox"
