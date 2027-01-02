@@ -8,9 +8,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -3040,6 +3042,209 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             });
         }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies rows that are added while the table is scrolled horizontally are clipped under the frozen column.")]
+        public void VerifyNewRowsAreClippedUnderFrozenColumn()
+        {
+            TableView tableView = null;
+            ObservableCollection<Person> people = null;
+            List<TableViewRow> rowsBefore = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = new ObservableCollection<Person>(MakeItems());
+                tableView = CreateScrollableTable(columnCount: 6);
+                tableView.ItemsSource = people;
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Every row in the tree, also a pooled one, so any other row is created and arranged after the scroll.
+                rowsBefore = GetRealizedRows(tableView);
+                people.Add(new Person { Name = "Priya" });
+                people.Add(new Person { Name = "Tomas" });
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var newRows = TableViewRecyclingTestHelpers.RealizedProjectedRows(tableView)
+                    .Where(row => !rowsBefore.Contains(row))
+                    .ToList();
+                Verify.IsGreaterThan(newRows.Count, 0, "Precondition: the added items must get new rows.");
+                foreach (var row in newRows)
+                {
+                    VerifyClippedUnderFrozenColumn(GetCellsHost(row), $"the new row '{(row.DataContext as Person)?.Name}'");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the clip under the frozen column follows a row that grows, and a clip that the app set on another cell stays as it is.")]
+        public void VerifyFrozenClipFollowsRowHeight()
+        {
+            TableView tableView = null;
+            TableViewRow row = null;
+            TextBlock text = null;
+            double heightBefore = 0.0;
+            var appClip = new Rect(0.0, 0.0, 160.0, 10.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateScrollableTable(columnCount: 6);
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+
+            RunOnUIThread.Execute(() =>
+            {
+                row = GetProjectedRow(tableView, 0);
+                text = row == null ? null : GetCellTextBlock(GetRowCell(row, 0));
+                if (text == null)
+                {
+                    return;
+                }
+
+                // The fourth column starts beside the frozen one, so TableView does not clip its cell.
+                GetRowCell(row, 3).Clip = new RectangleGeometry { Rect = appClip };
+                heightBefore = row.ActualHeight;
+                text.MinHeight = heightBefore + 50.0;
+            });
+            if (text == null)
+            {
+                return;
+            }
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(row.ActualHeight, heightBefore + 40.0, "Precondition: the row must have grown.");
+                VerifyClippedUnderFrozenColumn(GetCellsHost(row), "the row that grew");
+                Verify.AreEqual(DescribeClip(appClip), DescribeClip(GetRowCell(row, 3).Clip?.Rect),
+                    "A clip that the app set on a cell beside the frozen column must stay as it is.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies header and row cells that are rebuilt while the table is scrolled horizontally are clipped under the frozen column, each at its own height.")]
+        public void VerifyRebuiltCellsAreClippedUnderFrozenColumn()
+        {
+            TableView tableView = null;
+            List<UIElement> cellsBefore = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateScrollableTable(columnCount: 6);
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+
+            RunOnUIThread.Execute(() =>
+            {
+                cellsBefore = GetCellHosts().SelectMany(host => host.Children).ToList();
+
+                var lowHeader = new Style(typeof(TableViewColumnHeader));
+                lowHeader.Setters.Add(new Setter(FrameworkElement.HeightProperty, 20.0));
+                lowHeader.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 20.0));
+                tableView.Columns[2].HeaderStyle = lowHeader;
+                // Another column gives the header and every row new cells.
+                tableView.Columns.Add(MakeTextTemplateColumn("Added", "Name", new GridLength(160.0, GridUnitType.Pixel)));
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsLessThan(GetHeaderCell(tableView, 2).ActualHeight, GetHeaderHost(tableView).ActualHeight,
+                    "Precondition: the third header must be lower than the header row.");
+                foreach (var host in GetCellHosts())
+                {
+                    Verify.IsFalse(host.Children.Any(cellsBefore.Contains), "Precondition: every cell must be new.");
+                    VerifyClippedUnderFrozenColumn(host, host == GetHeaderHost(tableView) ? "the header" : "a row");
+                }
+            });
+
+            IEnumerable<Panel> GetCellHosts() => TableViewRecyclingTestHelpers.RealizedProjectedRows(tableView)
+                .Select(GetCellsHost)
+                .Prepend(GetHeaderHost(tableView));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a managed callback on a frozen-overlap clip that captures the cells panel does not keep the panel alive after removal.")]
+        public void VerifyCellsPanelIsCollectedWhenFrozenClipCallbackCapturesPanel()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunAndUnloadCellsPanelWithCapturingClipCallback(tracked);
+
+            RunOnUIThread.Execute(() => Content = null);
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void AttachCapturingClipCallback(Geometry clip, Panel cellsHost)
+        {
+            clip.RegisterPropertyChangedCallback(
+                RectangleGeometry.RectProperty,
+                (sender, dp) => { _ = cellsHost.Children.Count; });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void RunAndUnloadCellsPanelWithCapturingClipCallback(Dictionary<string, WeakReference> tracked)
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateScrollableTable(columnCount: 6);
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetProjectedRow(tableView, 0);
+                var cellsHost = GetCellsHost(row);
+                var clippedCell = GetRowCell(row, 1);
+                Verify.IsNotNull(clippedCell?.Clip, "Precondition: cell 1 must have a frozen-overlap clip.");
+                AttachCapturingClipCallback(clippedCell.Clip, cellsHost);
+                tracked["CellsHost"] = new WeakReference(cellsHost);
+                tableView = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // At c_scrollOffset the frozen column covers the second column completely and 40 px of the third one.
+        private static void VerifyClippedUnderFrozenColumn(Panel cellsHost, string what)
+        {
+            foreach (var (index, left, width) in new[] { (1, 200.0, 0.0), (2, 40.0, 120.0) })
+            {
+                if (!(cellsHost?.Children.ElementAtOrDefault(index) is FrameworkElement cell))
+                {
+                    Verify.Fail($"Cell {index} of {what} is missing.");
+                    continue;
+                }
+
+                Verify.AreEqual(DescribeClip(new Rect(left, 0.0, width, cell.ActualHeight)), DescribeClip(cell.Clip?.Rect),
+                    $"Cell {index} of {what} must be clipped under the frozen column, as high as the cell.");
+            }
+        }
+
+        private static string DescribeClip(Rect? clip)
+            => clip is Rect rect ? $"x {rect.X:0.#}, width {rect.Width:0.#}, height {rect.Height:0.#}" : "none";
 
         [TestMethod]
         [TestProperty("Description", "Verifies leading frozen columns mirror under RTL and pin to the right edge of the viewport.")]
