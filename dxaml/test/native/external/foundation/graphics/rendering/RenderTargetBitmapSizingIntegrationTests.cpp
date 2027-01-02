@@ -582,6 +582,81 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncScalesRightToLeftEleme
         { { 2, 2, c_red }, { 97, 37, c_red }, { 103, 2, c_blue }, { 197, 37, c_blue }, { 197, 117, c_red } }, 200 /* requestedWidth */);
 }
 
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresOwnTranslation()
+{
+    TestCleanupWrapper cleanup;
+    VerifyCapture([]()
+    {
+        auto border = CreateBorder(100, 60, Microsoft::UI::Colors::Red, float3(10, 20, 0));
+        border->CenterPoint = float3(50, 30, 0);
+        border->Scale = float3(1.5f, 1.5f, 1);
+        border->Rotation = 30;
+        return border;
+    }, 100, 60, { { 2, 2, c_red }, { 97, 57, c_red } });
+
+    VerifyCapture([]()
+    {
+        auto canvas = CreateRightToLeftCanvas(0, c_flat);
+        canvas->Translation = float3(10, 20, 0);
+        return canvas;
+    }, 100, 60, { { 2, 2, c_red }, { 47, 17, c_red }, { 53, 2, c_blue }, { 97, 17, c_blue }, { 97, 57, c_red } });
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresOwnTranslationOfZoomedContent()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+    xaml_controls::Border^ content = nullptr;
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        content = CreateBorder(100, 60, Microsoft::UI::Colors::Red, float3(10, 20, 0));
+        scrollViewer = ref new xaml_controls::ScrollViewer();
+        scrollViewer->ZoomMode = xaml_controls::ZoomMode::Enabled;
+        scrollViewer->Content = content;
+        TestServices::WindowHelper->WindowContent = scrollViewer;
+    }));
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        VERIFY_IS_TRUE(scrollViewer->ChangeView(nullptr, nullptr, 0.5f, true /* disableAnimation */));
+    }));
+    TestServices::WindowHelper->WaitForIdle();
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { VERIFY_ARE_EQUAL(0.5f, scrollViewer->ZoomFactor); }));
+
+    const auto captured = CaptureElement(content, 100);
+    VERIFY_ARE_EQUAL(100, captured->width);
+    VERIFY_ARE_EQUAL(60, captured->height);
+    captured->VerifyColor(2, 2, c_red);
+    captured->VerifyColor(97, 57, c_red);
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncOfOpenAppBarWithTranslationIsNotShifted()
+{
+    TestCleanupWrapper cleanup;
+    xaml_controls::AppBar^ appBar = nullptr;
+    VerifyCapture([&appBar]()
+    {
+        // With its own template, the size and color of the AppBar do not depend on the default style.
+        appBar = ref new xaml_controls::AppBar();
+        appBar->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+            LR"(<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="AppBar">
+                    <Border Background="Red"/>
+                </ControlTemplate>)"));
+        appBar->Width = 100;
+        appBar->Height = 60;
+        appBar->IsSticky = true;
+        appBar->Translation = float3(10, 20, 0);
+        appBar->Loaded += ref new xaml::RoutedEventHandler([](Platform::Object^ sender, xaml::RoutedEventArgs^)
+        {
+            safe_cast<xaml_controls::AppBar^>(sender)->IsOpen = true;
+        });
+        return appBar;
+    }, 100, 60, { { 2, 2, c_red }, { 97, 57, c_red } });
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { VERIFY_IS_TRUE(appBar->IsOpen); }));
+}
+
 void RenderTargetBitmapSizingIntegrationTests::PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize()
 {
     TestCleanupWrapper cleanup;
