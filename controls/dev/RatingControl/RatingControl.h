@@ -144,7 +144,7 @@ private:
     bool m_isPointerOver{ false };
     bool m_isPointerDown{ false };
     bool m_hasPointerCapture{ false };
-    // Rating under the pointer when it was pressed; -1 once the gesture is no longer a click on it.
+    // RatingAtPointer() at the press; -1 once the gesture is no longer a click on that star.
     double m_pressedRating{ -1.0 };
     double m_mousePercentage{ 0.0 };
     double m_firstItemOffset{ 0.0 };

@@ -851,7 +851,7 @@ void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspect
 
             m_mousePercentage = static_cast<double>(xPosition - m_firstItemOffset) / CalculateActualRatingWidth();
 
-            // Moving to another star makes the gesture a drag, even if the pointer comes back.
+            // Moving to another star, or past the last one, makes the gesture a drag, even if the pointer comes back.
             if (RatingAtPointer(args) != m_pressedRating)
             {
                 m_pressedRating = c_noValueSetSentinel;
@@ -933,10 +933,11 @@ void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspecta
 {
     if (!IsReadOnly())
     {
-        const double rating = RatingAtPointer(args);
+        const double pointerRating = RatingAtPointer(args);
+        const double rating = std::min(pointerRating, static_cast<double>(MaxRating()));
 
         // Releasing on the selected star clears it only if the pointer was pressed on it and never left it.
-        if (rating != Value() || rating == m_pressedRating || !IsClearEnabled())
+        if (rating != Value() || pointerRating == m_pressedRating || !IsClearEnabled())
         {
             SetRatingTo(rating, true);
         }
@@ -953,13 +954,13 @@ void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspecta
     }
 }
 
-// The rating that releasing the pointer here selects, from 0 (before the first star) to MaxRating.
+// The star under the pointer: 0 before the first star, MaxRating + 1 past the last one.
 double RatingControl::RatingAtPointer(const winrt::PointerRoutedEventArgs& args)
 {
     const auto xPosition = args.GetCurrentPoint(m_backgroundStackPanel.get()).Position().X;
     const double mousePercentage = xPosition / CalculateActualRatingWidth();
 
-    return std::clamp(ceil(mousePercentage * MaxRating()), 0.0, static_cast<double>(MaxRating()));
+    return std::clamp(ceil(mousePercentage * MaxRating()), 0.0, static_cast<double>(MaxRating()) + 1);
 }
 
 double RatingControl::CalculateTotalRatingControlWidth()

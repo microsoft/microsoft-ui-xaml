@@ -155,6 +155,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 PressMoveReleaseOnRating(rating, rangeValue, 5.0, firstStar, pastEnd);
                 Verify.AreEqual(5.0, rangeValue.Value, "A drag past the last star keeps the selected maximum");
 
+                PressMoveReleaseOnRating(rating, rangeValue, 5.0, fifthStar, pastEnd);
+                Verify.AreEqual(5.0, rangeValue.Value, "A drag from the selected last star past the end keeps 5");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 5.0, fifthStar, pastEnd, fifthStar);
+                Verify.AreEqual(5.0, rangeValue.Value, "A drag from the selected last star past the end and back keeps 5");
+
                 PressMoveReleaseOnRating(rating, rangeValue, 3.0, thirdStar, thirdStar);
                 Verify.AreEqual(0.0, rangeValue.Value, "A click in place on the selected star clears the rating");
 
