@@ -1372,6 +1372,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("IsolationLevel", "Method")]
+        public void HighContrastSubtitleForegroundUsesBaseHighBrush()
+        {
+            bool optimizedStyles = ((string)TestContext.DataRow["XamlOptionalChanges"]).Contains("DefaultStyleOptimizations:true");
+            string styleFile = optimizedStyles ? "themeresources_perf2026.xaml" : "themeresources.xaml";
+
+            RunOnUIThread.Execute(() =>
+            {
+                var styles = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First();
+                Verify.IsTrue(styles.Source.AbsoluteUri.EndsWith("/" + styleFile, StringComparison.Ordinal),
+                    $"{styles.Source} should be {styleFile}");
+
+                ResourceDictionary FindThemeEntry(ResourceDictionary root, string themeKey, string resourceKey)
+                {
+                    if (root.ThemeDictionaries != null &&
+                        root.ThemeDictionaries.TryGetValue(themeKey, out object themeObj) &&
+                        themeObj is ResourceDictionary themeDict &&
+                        themeDict.ContainsKey(resourceKey))
+                    {
+                        return themeDict;
+                    }
+
+                    foreach (var merged in root.MergedDictionaries)
+                    {
+                        var found = FindThemeEntry(merged, themeKey, resourceKey);
+                        if (found != null)
+                        {
+                            return found;
+                        }
+                    }
+
+                    return null;
+                }
+
+                var hcDict = FindThemeEntry(styles, "HighContrast", "TitleBarSubtitleForegroundBrush");
+                Verify.IsNotNull(hcDict, $"HighContrast ThemeDictionary containing TitleBarSubtitleForegroundBrush must exist in {styleFile}.");
+
+                var expectedBaseHigh = Application.Current.Resources["SystemControlForegroundBaseHighBrush"];
+                var hcTitle = hcDict["TitleBarForegroundBrush"];
+                var hcSubtitle = hcDict["TitleBarSubtitleForegroundBrush"];
+                Verify.IsNotNull(expectedBaseHigh);
+                Verify.IsNotNull(hcTitle);
+                Verify.IsNotNull(hcSubtitle);
+
+                // Both Title and Subtitle sit on the normal window caption surface in HighContrast,
+                // so Subtitle must resolve to SystemControlForegroundBaseHighBrush (matching Title, not HighlightText).
+                Verify.IsTrue(object.ReferenceEquals(expectedBaseHigh, hcSubtitle),
+                    $"HighContrast TitleBarSubtitleForegroundBrush in {styleFile} must resolve to SystemControlForegroundBaseHighBrush.");
+                Verify.IsTrue(object.ReferenceEquals(hcTitle, hcSubtitle),
+                    $"HighContrast TitleBarSubtitleForegroundBrush in {styleFile} must match TitleBarForegroundBrush.");
+
+                // Verify Light and Default secondary subtitle styling stays unchanged (TextFillColorSecondaryBrush).
+                var expectedSecondary = Application.Current.Resources["TextFillColorSecondaryBrush"];
+                Verify.IsNotNull(expectedSecondary);
+
+                var lightDict = FindThemeEntry(styles, "Light", "TitleBarSubtitleForegroundBrush");
+                Verify.IsNotNull(lightDict);
+                Verify.IsTrue(object.ReferenceEquals(expectedSecondary, lightDict["TitleBarSubtitleForegroundBrush"]),
+                    $"Light TitleBarSubtitleForegroundBrush in {styleFile} must remain TextFillColorSecondaryBrush.");
+
+                var defaultDict = FindThemeEntry(styles, "Default", "TitleBarSubtitleForegroundBrush");
+                Verify.IsNotNull(defaultDict);
+                Verify.IsTrue(object.ReferenceEquals(expectedSecondary, defaultDict["TitleBarSubtitleForegroundBrush"]),
+                    $"Default TitleBarSubtitleForegroundBrush in {styleFile} must remain TextFillColorSecondaryBrush.");
+            });
+        }
+
         private static bool RegionMatches(RectInt32 actual, RectInt32 expected)
         {
             return Math.Abs(actual.X - expected.X) <= 1 &&
