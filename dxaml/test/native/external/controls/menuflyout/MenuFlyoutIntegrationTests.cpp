@@ -8604,4 +8604,474 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void MenuFlyoutIntegrationTests::ValidateOffsetsDefaultsDependencyPropertyAndXaml()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto flyout = ref new xaml_controls::MenuFlyout();
+            VERIFY_ARE_EQUAL(0.0, flyout->HorizontalOffset);
+            VERIFY_ARE_EQUAL(0.0, flyout->VerticalOffset);
+
+            VERIFY_IS_NOT_NULL(xaml_controls::MenuFlyout::HorizontalOffsetProperty);
+            VERIFY_IS_NOT_NULL(xaml_controls::MenuFlyout::VerticalOffsetProperty);
+
+            flyout->SetValue(xaml_controls::MenuFlyout::HorizontalOffsetProperty, 32.5);
+            flyout->SetValue(xaml_controls::MenuFlyout::VerticalOffsetProperty, -18.25);
+            VERIFY_ARE_EQUAL(32.5, flyout->HorizontalOffset);
+            VERIFY_ARE_EQUAL(-18.25, flyout->VerticalOffset);
+            VERIFY_ARE_EQUAL(32.5, safe_cast<double>(flyout->GetValue(xaml_controls::MenuFlyout::HorizontalOffsetProperty)));
+            VERIFY_ARE_EQUAL(-18.25, safe_cast<double>(flyout->GetValue(xaml_controls::MenuFlyout::VerticalOffsetProperty)));
+
+            flyout->ClearValue(xaml_controls::MenuFlyout::HorizontalOffsetProperty);
+            flyout->ClearValue(xaml_controls::MenuFlyout::VerticalOffsetProperty);
+            VERIFY_ARE_EQUAL(0.0, flyout->HorizontalOffset);
+            VERIFY_ARE_EQUAL(0.0, flyout->VerticalOffset);
+
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Button x:Name='btn' Content='Open'>"
+                L"    <Button.Flyout>"
+                L"      <MenuFlyout HorizontalOffset='24.5' VerticalOffset='-12.5'>"
+                L"        <MenuFlyoutItem Text='Item 1' />"
+                L"      </MenuFlyout>"
+                L"    </Button.Flyout>"
+                L"  </Button>"
+                L"</Grid>"));
+            VERIFY_IS_NOT_NULL(root);
+
+            auto btn = safe_cast<xaml_controls::Button^>(root->FindName(L"btn"));
+            auto xamlFlyout = safe_cast<xaml_controls::MenuFlyout^>(btn->Flyout);
+            VERIFY_ARE_EQUAL(24.5, xamlFlyout->HorizontalOffset);
+            VERIFY_ARE_EQUAL(-12.5, xamlFlyout->VerticalOffset);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateOffsetsShiftShowAtAndLiveUpdate()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        auto openedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"      Width='800' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='targetBtn' Content='Target' Width='120' Height='40' HorizontalAlignment='Center' VerticalAlignment='Center'>"
+                L"    <Button.Flyout>"
+                L"      <MenuFlyout Placement='Bottom'>"
+                L"        <MenuFlyoutItem Text='Item 1' />"
+                L"        <MenuFlyoutItem Text='Item 2' />"
+                L"      </MenuFlyout>"
+                L"    </Button.Flyout>"
+                L"  </Button>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"targetBtn"));
+            menuFlyout = safe_cast<xaml_controls::MenuFlyout^>(button->Flyout);
+
+            openedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([openedEvent](Platform::Object^, Platform::Object^)
+            {
+                openedEvent->Set();
+            }));
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([closedEvent](Platform::Object^, Platform::Object^)
+            {
+                closedEvent->Set();
+            }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getOpenPopupOffsets = [&](double& hOffset, double& vOffset)
+        {
+            RunOnUIThread([&]()
+            {
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+                VERIFY_ARE_EQUAL(1u, popups->Size);
+                auto popup = popups->GetAt(0);
+                hOffset = popup->HorizontalOffset;
+                vOffset = popup->VerticalOffset;
+            });
+        };
+
+        // 1. ShowAt(FrameworkElement) baseline vs positive, negative, live updates, ClearValue, and non-finite guards
+        double baseX = 0.0, baseY = 0.0;
+        openedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->ShowAt(button); });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(baseX, baseY);
+
+        // Live positive offset update while open
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 40.0;
+            menuFlyout->VerticalOffset = 30.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        double curX = 0.0, curY = 0.0;
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (baseX + 40.0)), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - (baseY + 30.0)), 1.5);
+
+        // Live negative offset update while open
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = -25.0;
+            menuFlyout->VerticalOffset = -15.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (baseX - 25.0)), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - (baseY - 15.0)), 1.5);
+
+        // Live ClearValue returns to exact baseline
+        RunOnUIThread([&]()
+        {
+            menuFlyout->ClearValue(xaml_controls::MenuFlyout::HorizontalOffsetProperty);
+            menuFlyout->ClearValue(xaml_controls::MenuFlyout::VerticalOffsetProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - baseX), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - baseY), 1.5);
+
+        // Non-finite values are treated as 0 without corrupting popup offsets
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = std::numeric_limits<double>::quiet_NaN();
+            menuFlyout->VerticalOffset = std::numeric_limits<double>::infinity();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_TRUE(std::isfinite(curX));
+        VERIFY_IS_TRUE(std::isfinite(curY));
+        VERIFY_IS_LESS_THAN(std::abs(curX - baseX), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - baseY), 1.5);
+
+        closedEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 0.0;
+            menuFlyout->VerticalOffset = 0.0;
+            menuFlyout->Hide();
+        });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 2. ShowAt(UIElement, Point) with pre-set offsets and live updates
+        double ptBaseX = 0.0, ptBaseY = 0.0;
+        openedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->ShowAt(button, wf::Point(10.0f, 10.0f)); });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(ptBaseX, ptBaseY);
+
+        closedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        openedEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 35.0;
+            menuFlyout->VerticalOffset = 25.0;
+            menuFlyout->ShowAt(button, wf::Point(10.0f, 10.0f));
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (ptBaseX + 35.0)), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - (ptBaseY + 25.0)), 1.5);
+
+        // Live update while open in point-positioned mode
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = -20.0;
+            menuFlyout->VerticalOffset = -10.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (ptBaseX - 20.0)), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - (ptBaseY - 10.0)), 1.5);
+
+        closedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateOffsetsRespectFlowDirectionAndClamping()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        auto openedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"      FlowDirection='RightToLeft' Width='800' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='targetBtn' Content='Target' Width='120' Height='40' HorizontalAlignment='Center' VerticalAlignment='Center'>"
+                L"    <Button.Flyout>"
+                L"      <MenuFlyout Placement='Bottom'>"
+                L"        <MenuFlyoutItem Text='Item 1' />"
+                L"        <MenuFlyoutItem Text='Item 2' />"
+                L"      </MenuFlyout>"
+                L"    </Button.Flyout>"
+                L"  </Button>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"targetBtn"));
+            menuFlyout = safe_cast<xaml_controls::MenuFlyout^>(button->Flyout);
+
+            openedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([openedEvent](Platform::Object^, Platform::Object^)
+            {
+                openedEvent->Set();
+            }));
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([closedEvent](Platform::Object^, Platform::Object^)
+            {
+                closedEvent->Set();
+            }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getOpenPopupOffsets = [&](double& hOffset, double& vOffset)
+        {
+            RunOnUIThread([&]()
+            {
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+                VERIFY_ARE_EQUAL(1u, popups->Size);
+                auto popup = popups->GetAt(0);
+                hOffset = popup->HorizontalOffset;
+                vOffset = popup->VerticalOffset;
+            });
+        };
+
+        // 1. RTL: positive HorizontalOffset shifts left (-X), negative shifts right (+X)
+        double rtlBaseX = 0.0, rtlBaseY = 0.0;
+        openedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->ShowAt(button); });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(rtlBaseX, rtlBaseY);
+
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 40.0;
+            menuFlyout->VerticalOffset = 20.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        double curX = 0.0, curY = 0.0;
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (rtlBaseX - 40.0)), 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(curY - (rtlBaseY + 20.0)), 1.5);
+
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = -20.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getOpenPopupOffsets(curX, curY);
+        VERIFY_IS_LESS_THAN(std::abs(curX - (rtlBaseX + 20.0)), 1.5);
+
+        // 2. Clamping: extreme offsets keep the full popup bounds (including far edges)
+        // within the actual available monitor or window bounds in the same coordinate space.
+        auto getFullPopupBoundsAndAvailableBounds = [&](
+            double& left, double& top, double& right, double& bottom,
+            wf::Rect& availableBounds)
+        {
+            RunOnUIThread([&]()
+            {
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+                VERIFY_ARE_EQUAL(1u, popups->Size);
+                auto popup = popups->GetAt(0);
+                auto presenter = safe_cast<xaml::FrameworkElement^>(popup->Child);
+                VERIFY_IS_NOT_NULL(presenter);
+
+                const double width = presenter->ActualWidth;
+                const double height = presenter->ActualHeight;
+                VERIFY_IS_GREATER_THAN(width, 0.0);
+                VERIFY_IS_GREATER_THAN(height, 0.0);
+
+                // In RTL, Popup.HorizontalOffset is the top-right corner of the presenter.
+                right = popup->HorizontalOffset;
+                left = right - width;
+                top = popup->VerticalOffset;
+                bottom = top + height;
+
+                if (popup->IsConstrainedToRootBounds)
+                {
+                    auto rootSize = rootPanel->XamlRoot->Size;
+                    availableBounds = wf::Rect(0.0f, 0.0f, rootSize.Width, rootSize.Height);
+                }
+                else
+                {
+                    wf::Point targetPointClientLogical = { static_cast<float>(rtlBaseX), static_cast<float>(rtlBaseY) };
+                    wf::Point screenOffset = {};
+                    wf::Point targetPointScreenPhysical = {};
+                    wf::Rect inputPaneOccludeRectScreenLogical = {};
+                    TestServices::WindowHelper->GetAvailableMonitorBounds(
+                        rootPanel,
+                        targetPointClientLogical,
+                        &availableBounds,
+                        &screenOffset,
+                        &targetPointScreenPhysical,
+                        &inputPaneOccludeRectScreenLogical);
+                }
+            });
+        };
+
+        double left = 0.0, top = 0.0, right = 0.0, bottom = 0.0;
+        wf::Rect availableBounds = {};
+
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 100000.0;
+            menuFlyout->VerticalOffset = 100000.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getFullPopupBoundsAndAvailableBounds(left, top, right, bottom, availableBounds);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(left, static_cast<double>(availableBounds.X) - 1.5);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(right, static_cast<double>(availableBounds.X + availableBounds.Width) + 1.5);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(top, static_cast<double>(availableBounds.Y) - 1.5);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(bottom, static_cast<double>(availableBounds.Y + availableBounds.Height) + 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(left - static_cast<double>(availableBounds.X)), 2.0);
+        VERIFY_IS_LESS_THAN(std::abs(bottom - static_cast<double>(availableBounds.Y + availableBounds.Height)), 2.0);
+
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = -100000.0;
+            menuFlyout->VerticalOffset = -100000.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        getFullPopupBoundsAndAvailableBounds(left, top, right, bottom, availableBounds);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(left, static_cast<double>(availableBounds.X) - 1.5);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(right, static_cast<double>(availableBounds.X + availableBounds.Width) + 1.5);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(top, static_cast<double>(availableBounds.Y) - 1.5);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(bottom, static_cast<double>(availableBounds.Y + availableBounds.Height) + 1.5);
+        VERIFY_IS_LESS_THAN(std::abs(right - static_cast<double>(availableBounds.X + availableBounds.Width)), 2.0);
+        VERIFY_IS_LESS_THAN(std::abs(top - static_cast<double>(availableBounds.Y)), 2.0);
+
+        closedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateOffsetsLiveUpdateClosesOpenSubMenu()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        auto openedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"      Width='800' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='targetBtn' Content='Target' Width='120' Height='40' HorizontalAlignment='Center' VerticalAlignment='Center'>"
+                L"    <Button.Flyout>"
+                L"      <MenuFlyout Placement='Bottom'>"
+                L"        <MenuFlyoutItem Text='Item 1' />"
+                L"        <MenuFlyoutSubItem x:Name='subItem' Text='More Options'>"
+                L"          <MenuFlyoutItem Text='Sub Item 1' />"
+                L"          <MenuFlyoutItem Text='Sub Item 2' />"
+                L"        </MenuFlyoutSubItem>"
+                L"      </MenuFlyout>"
+                L"    </Button.Flyout>"
+                L"  </Button>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"targetBtn"));
+            menuFlyout = safe_cast<xaml_controls::MenuFlyout^>(button->Flyout);
+            subItem = safe_cast<xaml_controls::MenuFlyoutSubItem^>(rootPanel->FindName(L"subItem"));
+            VERIFY_IS_NOT_NULL(subItem);
+
+            openedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([openedEvent](Platform::Object^, Platform::Object^)
+            {
+                openedEvent->Set();
+            }));
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([closedEvent](Platform::Object^, Platform::Object^)
+            {
+                closedEvent->Set();
+            }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        double baseX = 0.0, baseY = 0.0;
+        openedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->ShowAt(button); });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            baseX = popups->GetAt(0)->HorizontalOffset;
+            baseY = popups->GetAt(0)->VerticalOffset;
+        });
+
+        // Open the submenu so two popups (root MenuFlyout + submenu) are open.
+        TapSubMenuItem(subItem);
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        // Live offset update must close the open submenu instead of leaving it orphaned at its old position,
+        // and reposition the root MenuFlyout.
+        RunOnUIThread([&]()
+        {
+            menuFlyout->HorizontalOffset = 50.0;
+            menuFlyout->VerticalOffset = 30.0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            VERIFY_IS_LESS_THAN(std::abs(popups->GetAt(0)->HorizontalOffset - (baseX + 50.0)), 1.5);
+            VERIFY_IS_LESS_THAN(std::abs(popups->GetAt(0)->VerticalOffset - (baseY + 30.0)), 1.5);
+        });
+
+        closedEvent->Reset();
+        RunOnUIThread([&]() { menuFlyout->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::MenuFlyout
