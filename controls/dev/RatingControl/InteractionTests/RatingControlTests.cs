@@ -186,6 +186,74 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        public void DecreaseKeysOnUnsetRatingKeepItUnsetTest()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            {
+                UIObject ratingUIObject = FindElement.ByName("TestRatingControl");
+                Verify.IsNotNull(ratingUIObject, "Verifying that we found a UIElement called TestRatingControl");
+                var rangeValue = new RangeValueImplementation(ratingUIObject);
+                TextBlock textBlock = new TextBlock(FindElement.ByName("TestTextBlockControl"));
+
+                // The UIA RangeValue pattern reports an unset rating as 0.
+                Verify.AreEqual(0.0, rangeValue.Value, "Precondition: the rating is unset");
+
+                Log.Comment("Left and Down leave an unset rating unset without raising ValueChanged");
+                KeyboardHelper.PressKey(ratingUIObject, Key.Left);
+                Verify.AreEqual(0.0, rangeValue.Value);
+                Verify.AreEqual("Test Not Started", textBlock.DocumentText);
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Down);
+                Verify.AreEqual(0.0, rangeValue.Value);
+                Verify.AreEqual("Test Not Started", textBlock.DocumentText);
+
+                Log.Comment("Right and Up set an unset rating to InitialSetValue (1)");
+                KeyboardHelper.PressKey(ratingUIObject, Key.Right);
+                Verify.AreEqual(1.0, rangeValue.Value);
+                Verify.AreEqual("1", textBlock.DocumentText);
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Home);
+                Verify.AreEqual("!2.5", textBlock.DocumentText);
+                KeyboardHelper.PressKey(ratingUIObject, Key.Up);
+                Verify.AreEqual(1.0, rangeValue.Value);
+                Verify.AreEqual("1", textBlock.DocumentText);
+
+                Log.Comment("Left and Down still lower a set rating");
+                rangeValue.SetValue(3);
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(ratingUIObject, Key.Left);
+                Verify.AreEqual(2.0, rangeValue.Value);
+
+                rangeValue.SetValue(3);
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(ratingUIObject, Key.Down);
+                Verify.AreEqual(2.0, rangeValue.Value);
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Home);
+                Verify.AreEqual(0.0, rangeValue.Value);
+
+                Log.Comment("In RTL, Right lowers and Left raises the rating");
+                TestSetupHelper.SetInnerFrameFlowDirection(FlowDirection.RightToLeft);
+                Wait.ForIdle();
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Right);
+                Verify.AreEqual(0.0, rangeValue.Value);
+                Verify.AreEqual("!2.5", textBlock.DocumentText);
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Down);
+                Verify.AreEqual(0.0, rangeValue.Value);
+                Verify.AreEqual("!2.5", textBlock.DocumentText);
+
+                KeyboardHelper.PressKey(ratingUIObject, Key.Left);
+                Verify.AreEqual(1.0, rangeValue.Value);
+                Verify.AreEqual("1", textBlock.DocumentText);
+
+                TestSetupHelper.SetInnerFrameFlowDirection(FlowDirection.LeftToRight);
+                Wait.ForIdle();
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Ignore", "True")] // Bug 43128008: RatingControlTests.CanClearEveryValueTest is unreliable
         public void CanClearEveryValueTest()
         {
