@@ -905,6 +905,76 @@ _Check_return_ HRESULT Window::put_MaxHeightImpl(_In_ DOUBLE value)
     return S_OK;
 }
 
+_Check_return_ HRESULT Window::get_OwnerImpl(_Outptr_result_maybenull_ xaml::IWindow** ppValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *ppValue = nullptr;
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->get_OwnerImpl(ppValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_OwnerImpl(_In_opt_ xaml::IWindow* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->put_OwnerImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::get_DialogResultImpl(_Outptr_result_maybenull_ wf::IReference<bool>** ppValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *ppValue = nullptr;
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->get_DialogResultImpl(ppValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::put_DialogResultImpl(_In_opt_ wf::IReference<bool>* pValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        return E_NOTIMPL;
+    }
+    IFC_RETURN(m_spWindowImpl->put_DialogResultImpl(pValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT Window::ShowDialogAsyncImpl(_Outptr_ wf::IAsyncOperation<wf::IReference<bool>*>** ppReturnValue)
+{
+    if (!WindowImpl::AreNewWindowingApisEnabled())
+    {
+        *ppReturnValue = nullptr;
+        return E_NOTIMPL;
+    }
+
+    // Peg DesktopWindow before entering modal presentation so it stays alive even if
+    // no event handlers are attached and a native callback drops the caller's last ref.
+    const bool peggedByThisCall = !m_peggedForHWNDLifetime &&
+        FrameworkApplication::GetCurrentNoRef()->GetAppPolicyWindowingModel() == AppPolicyWindowingModel_ClassicDesktop;
+    if (peggedByThisCall)
+    {
+        this->UpdatePeg(true);
+        m_peggedForHWNDLifetime = true;
+    }
+
+    const HRESULT hr = m_spWindowImpl->ShowDialogAsyncImpl(ppReturnValue);
+    if (FAILED(hr) && peggedByThisCall && m_peggedForHWNDLifetime)
+    {
+        this->UpdatePeg(false);
+        m_peggedForHWNDLifetime = false;
+    }
+    IFC_RETURN(hr);
+    return S_OK;
+}
+
 _Check_return_ HRESULT Window::SetTitleBarImpl(_In_opt_ xaml::IUIElement* pTitleBar)
 {
     IFC_RETURN(m_spWindowImpl->SetTitleBarImpl(pTitleBar));
