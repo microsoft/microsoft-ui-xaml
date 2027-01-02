@@ -32,6 +32,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "a2752cbb-f8d0-46f1-96d1-9c900da05b12")]
     [NativeName("CRichEditBox")]
     [DXamlIdlGroup("Controls2")]
@@ -273,6 +274,15 @@ namespace Microsoft.UI.Xaml.Controls
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]
         public Microsoft.UI.Xaml.Controls.ControlHeaderPlacement HeaderPlacement
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueBool)]
+        [OffsetFieldName("m_isCtrlTabEnabled")]
+        public Windows.Foundation.Boolean IsCtrlTabEnabled
         {
             get;
             set;

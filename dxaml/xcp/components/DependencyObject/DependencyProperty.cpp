@@ -290,6 +290,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled:
     case KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled:
     case KnownPropertyIndex::RichEditBox_AcceptsReturn:
+    case KnownPropertyIndex::RichEditBox_IsCtrlTabEnabled:
     case KnownPropertyIndex::TextBox_IsTextPredictionEnabled:
     case KnownPropertyIndex::Control_IsEnabled:
     case KnownPropertyIndex::UIElement_IsHitTestVisible:
