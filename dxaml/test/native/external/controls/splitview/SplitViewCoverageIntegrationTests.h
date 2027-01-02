@@ -32,6 +32,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that after the pane was opened once, re-templating (with and without a DisplayModeStates group) still raises PaneOpened and PaneClosed once per open/close.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(NewTemplateShowsPaneAndContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SplitView shows its Pane and Content after it got another Template, its default template back and a Style with another Template.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NewTemplateOutsideOfTreeShowsPaneAndContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SplitView that got another Template while it was not in the tree shows its Pane and Content when it's back.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OldTemplateThatStaysAliveGivesPaneBack)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the Borders of a replaced template give the Pane and the Content back and don't take the next Pane, although the app still holds them.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PaneSetRightAfterNewTemplateIsShown)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Pane and a Content that are set after another Template, but before the next layout pass, are shown by the new template.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NewTemplateGetsPaneBackFromSplitViewInOldTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SplitView shows its Pane and Content after another Template when the old template handed them on to a SplitView inside of it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(OuterDismissLayerTracksSplitViewEdges)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that after an Overlay SplitView is moved to touch some window edges, a click on a pane button where the old outside area was reaches the button and keeps the pane open, while a click in the remaining outside area light-dismisses the pane.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

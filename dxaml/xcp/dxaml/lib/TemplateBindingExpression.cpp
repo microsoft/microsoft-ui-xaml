@@ -121,6 +121,36 @@ _Check_return_ HRESULT TemplateBindingExpression::OnSourcePropertyChanged()
     return S_OK;
 }
 
+// Release the target's value when the source has got another template.
+_Check_return_ HRESULT TemplateBindingExpression::OnSourceTemplateChanged()
+{
+    // A handler before this one may have detached the expression.
+    if (m_pTarget)
+    {
+        // The target is part of the old template, which can stay alive: a control may keep its template parts until
+        // OnApplyTemplate, and an app may keep them even longer. The new template can't show an element that still
+        // has a parent in there, or use another object that allows only one owner, such as an InputScope.
+        // A ContentPresenter that has left the tree hands its content over by itself (PerformEmergencyInvalidation),
+        // and a SystemBackdrop can be shared.
+        const auto targetType = m_pTargetProperty->GetPropertyTypeIndex();
+        const bool isElement = MetadataAPI::IsAssignableFrom<KnownTypeIndex::UIElement>(targetType);
+        const bool hasOnlyOneOwner = m_pTargetProperty->IsVisualTreeProperty() &&
+            m_pTargetProperty->RequiresMultipleAssociationCheck() &&
+            targetType != KnownTypeIndex::SystemBackdrop;
+
+        if (isElement || hasOnlyOneOwner)
+        {
+            // Property callbacks of the app can run in here and give up the last reference to the target.
+            const ctl::ComPtr<DependencyObject> keepAlive(m_pTarget);
+
+            // This detaches the expression too, so that the old template doesn't take the next value either.
+            IFC_RETURN(m_pTarget->ClearValue(m_pTargetProperty));
+        }
+    }
+
+    return S_OK;
+}
+
 // Detach the expression from the target object.
 _Check_return_ HRESULT TemplateBindingExpression::OnDetach()
 {
@@ -422,6 +452,10 @@ IFACEMETHODIMP TemplateBindingExpression::Invoke(
     if (pDP->GetIndex() == m_pSourceProperty->GetIndex())
     {
         IFC_RETURN(OnSourcePropertyChanged());
+    }
+    else if (pDP->GetIndex() == KnownPropertyIndex::Control_Template)
+    {
+        IFC_RETURN(OnSourceTemplateChanged());
     }
 
     return S_OK;
