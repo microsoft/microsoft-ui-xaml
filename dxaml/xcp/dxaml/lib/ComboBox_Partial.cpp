@@ -74,6 +74,7 @@ ComboBox::ComboBox()
     , m_candidateWindowBoundsRect()
     , m_openedUp(false)
     , m_restoreIndexSet(false)
+    , m_restoreCustomValueOnCancel(false)
     , m_isClosingDueToCancel(false)
     , m_searchResultIndexSet(false)
     , m_selectAllOnTouch(false)
@@ -326,7 +327,15 @@ _Check_return_ HRESULT ComboBox::SetupEditableMode()
 
     ctl::ComPtr<IInspectable> spSelectedItem;
     IFC_RETURN(get_SelectedItem(&spSelectedItem));
+
+    ctl::ComPtr<IInspectable> spSelectionBoxItem;
+    IFC_RETURN(get_SelectionBoxItem(&spSelectionBoxItem));
     IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), false /*selectText*/, false /*selectAll*/));
+
+    if (spSelectionBoxItem)
+    {
+        IFC_RETURN(RefillSelectionBoxAfterTextChange());
+    }
 
     auto pEditableTextPartAsTextBox = m_tpEditableTextPart.Cast<TextBox>();
 
@@ -472,6 +481,7 @@ _Check_return_ HRESULT ComboBox::DisableEditableMode()
     if (m_customValueRef)
     {
         m_customValueRef.Reset();
+        m_restoreCustomValueOnCancel = false;
         IFC_RETURN(SetContentPresenter(-1));
         put_SelectedItem(nullptr);
     }
@@ -1037,7 +1047,7 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
         }
 
         // Only reset the SelectionBoxItem if a custom value is not selected.
-        if (forceSelectionBoxToNull || !IsEditable() || !m_customValueRef)
+        if (forceSelectionBoxToNull || !IsEditable() || !m_customValueRef || !m_restoreCustomValueOnCancel)
         {
             IFC_RETURN(put_SelectionBoxItem(NULL));
         }
@@ -1369,6 +1379,9 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             else
             {
                 IFC_RETURN(DisableEditableMode());
+
+                // Text that wasn't committed has emptied the selection box.
+                IFC_RETURN(RefillSelectionBoxAfterTextChange());
             }
         }
         break;
@@ -1387,7 +1400,129 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             // reverting to this value in case selection changes.
             if (spSelectedItem && selectedIndex == -1)
             {
-                m_customValueRef = spSelectedItem;
+                // A closed ComboBox doesn't commit a custom value below, so fill the selection box here. The new text
+                // doesn't empty it again, because SetContentPresenter keeps SelectionBoxItem while m_customValueRef is set.
+                // Until the edit mode is set up, for example while markup is loaded, Selector doesn't keep custom values.
+                if (m_isEditModeConfigured)
+                {
+                    wrl_wrappers::HString itemString;
+                    IFC_RETURN(EnsurePropertyPathListener());
+                    IFC_RETURN(TryGetStringValue(spSelectedItem.Get(), m_spPropertyPathListener.Get(), itemString.GetAddressOf()));
+
+                    auto checkCustomSelectionUnchanged = [&](_Out_ bool* pUnchanged, _Out_ BOOLEAN* pIsOpen) -> HRESULT
+                    {
+                        *pUnchanged = false;
+                        *pIsOpen = FALSE;
+                        if (!IsEditable() || !m_isEditModeConfigured)
+                        {
+                            return S_OK;
+                        }
+                        int currentIndex = -1;
+                        IFC_RETURN(get_SelectedIndex(&currentIndex));
+                        ctl::ComPtr<IInspectable> spCurrentItem;
+                        IFC_RETURN(get_SelectedItem(&spCurrentItem));
+                        if (currentIndex != -1 || !spCurrentItem)
+                        {
+                            return S_OK;
+                        }
+                        bool areEqual = false;
+                        IFC_RETURN(PropertyValue::AreEqual(spCurrentItem.Get(), spSelectedItem.Get(), &areEqual));
+                        if (!areEqual)
+                        {
+                            return S_OK;
+                        }
+                        IFC_RETURN(get_IsDropDownOpen(pIsOpen));
+                        *pUnchanged = true;
+                        return S_OK;
+                    };
+
+                    // Revalidate selection, editable state, and open state after TryGetStringValue: app code can mutate any of them.
+                    bool unchanged = false;
+                    BOOLEAN isOpen = FALSE;
+                    IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                    if (!unchanged)
+                    {
+                        return S_OK;
+                    }
+
+                    m_customValueRef = spSelectedItem;
+                    m_restoreCustomValueOnCancel = true;
+
+                    if (!isOpen)
+                    {
+                        if (m_tpSwappedOutComboBoxItem)
+                        {
+                            // Restore any swapped ComboBoxItem before replacing ContentPresenter content.
+                            IFC_RETURN(SetContentPresenter(-1));
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+                        }
+
+                        // If the text is already this value, it doesn't change below and nothing else would show it.
+                        // For an empty string, the placeholder from OnSelectionChanged stays.
+                        if (!isOpen && m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
+                        {
+                            ctl::ComPtr<xaml_controls::ITextBlock> spTextBlock(m_tpEditableContentPresenterTextBlock.Get());
+                            IFC_RETURN(spTextBlock->put_Text(itemString.Get()));
+
+                            // put_Text can run callbacks that mutate selection, editable state, or open the drop-down.
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+
+                            if (!isOpen && m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock)
+                            {
+                                ctl::ComPtr<xaml_controls::IContentPresenter> spPresenter(m_tpContentPresenterPart.Get());
+                                IFC_RETURN(spPresenter->put_Content(m_tpEditableContentPresenterTextBlock.Get()));
+                                IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                                if (!unchanged)
+                                {
+                                    return S_OK;
+                                }
+                            }
+                        }
+
+                        if (!isOpen)
+                        {
+                            IFC_RETURN(put_SelectionBoxItem(spSelectedItem.Get()));
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+                            if (!isOpen)
+                            {
+                                IFC_RETURN(put_SelectionBoxItemTemplate(NULL));
+                            }
+                        }
+                    }
+                }
+            }
+            else if (!spSelectedItem && selectedIndex == -1 && m_customValueRef && args.m_pOldValue)
+            {
+                BOOLEAN isOpen = FALSE;
+                IFC_RETURN(get_IsDropDownOpen(&isOpen));
+                if (!isOpen)
+                {
+                    ctl::ComPtr<IInspectable> spOldSelectedItem;
+                    IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &spOldSelectedItem));
+                    if (spOldSelectedItem)
+                    {
+                        bool areEqual = false;
+                        IFC_RETURN(PropertyValue::AreEqual(spOldSelectedItem.Get(), m_customValueRef.Get(), &areEqual));
+                        if (areEqual)
+                        {
+                            // Keep m_customValueRef to suppress duplicate TextSubmitted on the cleared text,
+                            // but do not restore that explicitly cleared custom value if the user presses Escape.
+                            m_restoreCustomValueOnCancel = false;
+                        }
+                    }
+                }
             }
 
             IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), true /*selectText*/, true /*selectAll*/));
@@ -1506,8 +1641,9 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
         }
         else if (m_tpContentPresenterPart)
         {
-            // The user is cycling through values in the SelectionBox
-            IFC_RETURN(SetContentPresenter(newSelectedIndex));
+            // The user is cycling through values in the SelectionBox. If nothing is selected anymore, a custom value
+            // must not stay there. m_customValueRef is kept: the next commit compares the old text with it.
+            IFC_RETURN(SetContentPresenter(newSelectedIndex, !pNewSelectedItem /*forceSelectionBoxToNull*/));
         }
 
         spElement = m_tpEmptyContent.AsOrNull<IUIElement>();
@@ -2503,6 +2639,29 @@ _Check_return_ HRESULT ComboBox::UpdateEditableContentPresenterTextBlock(const w
     return S_OK;
 }
 
+// A new text empties the selection box. This shows the selected item there again, or the placeholder if no item is
+// selected, unless the drop-down is open.
+// The box must be filled before the text changes too: that takes a UIElement out of its ComboBoxItem, whose string
+// is then empty. With the text of such an item in the TextBox, the next commit would submit it as a custom value.
+_Check_return_ HRESULT ComboBox::RefillSelectionBoxAfterTextChange()
+{
+    ctl::ComPtr<IInspectable> spSelectionBoxItem;
+    BOOLEAN isDropDownOpen = FALSE;
+    INT selectedIndex = -1;
+
+    // App code runs while the text changes and can have changed all of these.
+    IFC_RETURN(get_SelectionBoxItem(&spSelectionBoxItem));
+    IFC_RETURN(get_IsDropDownOpen(&isDropDownOpen));
+    IFC_RETURN(get_SelectedIndex(&selectedIndex));
+
+    if (!spSelectionBoxItem && !isDropDownOpen && !IsInline())
+    {
+        IFC_RETURN(SetContentPresenter(selectedIndex));
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreValue)
 {
     if (!m_tpEditableTextPart)
@@ -2521,8 +2680,8 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
             else
             {
                 // If m_indexToRestoreOnCancel is -1 this means we need to either restore to a custom value or to -1
-                // check if we are holding a reference to a custom value.
-                if (m_customValueRef)
+                // check if we are holding a reference to a custom value that is still eligible for cancel restore.
+                if (m_customValueRef && m_restoreCustomValueOnCancel)
                 {
                     IFC_RETURN(put_SelectedItem(m_customValueRef.Get()));
                 }
@@ -2548,6 +2707,7 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
         {
             IFC_RETURN(put_SelectedIndex(m_searchResultIndex));
             m_customValueRef.Reset();
+            m_restoreCustomValueOnCancel = false;
         }
         // If searched value is not in the Data Source it means we are trying to commit a value outside the Data Source. Raise a CommitRequest with the new value.
         else
@@ -2586,6 +2746,7 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
                         if (foundIndex != -1)
                         {
                             m_customValueRef.Reset();
+                            m_restoreCustomValueOnCancel = false;
                             HRESULT hr = put_SelectedIndex(foundIndex);
 
                             // After the TextSubmittedEvent we try to match the current Custom Value with a value in our ItemSource in case the value was
@@ -2638,6 +2799,8 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
         // If SelectedItem exists but SelectedIndex is -1 it means we are using a custom value, clear the ContentPresenter in this case.
         if (selectedIndex > -1)
         {
+            m_customValueRef.Reset();
+            m_restoreCustomValueOnCancel = false;
             IFC_RETURN(SetContentPresenter(selectedIndex));
         }
         else
@@ -2648,9 +2811,12 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
         }
 
         IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), true /*selectText*/, true /*selectAll*/));
+
+        IFC_RETURN(RefillSelectionBoxAfterTextChange());
     }
     else
     {
+        m_restoreCustomValueOnCancel = false;
         IFC_RETURN(m_tpEditableTextPart->put_Text(nullptr));
         IFC_RETURN(m_tpEditableTextPart->SelectAll());
         IFC_RETURN(SetContentPresenter(-1));

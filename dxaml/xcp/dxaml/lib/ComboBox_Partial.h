@@ -526,7 +526,7 @@ namespace DirectUI
 
         bool m_IsPointerOverDropDownOverlay         : 1;
         bool m_hasArrangedOpenPopup                 : 1;
-        // bool m_unused3                           : 1;
+        bool m_restoreCustomValueOnCancel           : 1;
         // bool m_unused4                           : 1;
         // bool m_unused5                           : 1;
         // bool m_unused6                           : 1;
@@ -606,6 +606,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT UpdateEditableContentPresenterTextBlock(_In_ IInspectable* item);
         _Check_return_ HRESULT UpdateEditableContentPresenterTextBlock(const wrl_wrappers::HString& text);
+        _Check_return_ HRESULT RefillSelectionBoxAfterTextChange();
 
         _Check_return_ HRESULT UpdateEditableTextBox(_In_ IInspectable* item, _In_ bool selectText, _In_ bool selectAll);
         _Check_return_ HRESULT UpdateEditableTextBox(_In_ wrl_wrappers::HString* str, _In_ bool selectText, _In_ bool selectAll);

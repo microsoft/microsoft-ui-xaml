@@ -29,6 +29,44 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that only an editable ComboBox exposes the Value pattern, that the value is the selection box item and read-only when disabled or not editable, and that SetValue either applies the value or fails with UIA_E_INVALIDOPERATION and leaves the selection unchanged.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(EditableEscapeKeepsValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that after Escape drops text that an arrow key or typing has put into an editable ComboBox, the value of its peer and SelectionBoxItem are the selected item again.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableCommitWithoutNewSelectionKeepsValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when Enter or losing the focus brings back the selected item of an editable ComboBox, because the text was cleared or because a TextSubmitted handler has handled the new text, the value of its peer and SelectionBoxItem are the selected item again.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableTurnedOnAgainKeepsValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that turning IsEditable off and on again, also after a text that wasn't committed, and applying the template again keep the selected item as the text, the SelectionBoxItem and the value of the peer, and that turning it off with no selected item brings the placeholder back.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableCustomSelectedItemUpdatesValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedItem that isn't in the list of an editable ComboBox becomes the text, the SelectionBoxItem and the value of the peer, at once if the drop-down is closed and otherwise when it closes, that clearing it empties the SelectionBoxItem and the value, and that the placeholder is shown if its string is empty.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableMarkupSelectedItemOutsideListIsNotShown)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedItem from markup that an editable ComboBox doesn't keep, because it isn't in the list, isn't its SelectionBoxItem or the value of the peer, and that the same value is both when it is set after loading.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableTextCallbackDuringEscape)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectionBoxItem fits the state of an editable ComboBox when a Text property callback opens the drop-down or selects another item while Escape changes the text.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableCustomSelectedItemCallbacksRevalidateState)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a custom SelectedItem's ToString clears selection or a faceplate TextBlock.Text callback opens the drop-down, ComboBox revalidates selection and open state before publishing SelectionBoxItem.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableElementItemsKeepSelectionOnCommit)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Enter and losing the focus keep the selected item of an editable ComboBox whose ComboBoxItems contain elements, and don't raise TextSubmitted. This guards behavior that worked before too.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(LightDismissPeerInvokeClosesDropDown)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a ComboBox peer has an invokable ComboBoxLightDismiss child only while open, and that invoking it closes the drop-down once without changing the selection.")
         END_TEST_METHOD()
