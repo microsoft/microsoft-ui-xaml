@@ -487,6 +487,10 @@ public:
     float                                       m_layoutRoundingHeightAdjustment;
 
 private:
+    // The line stacking offset that the last measure or arrange used for m_pTextLayout.
+    // unique to TextBlock
+    float                                       m_lineStackingOffset = 0.0f;
+
     // unique to TextBlock
     uint32_t                                    m_isDWriteTextLayoutDirty                           : 1;
     uint32_t                                    m_shouldAddTextOnDeferredInlineCollectionCreation   : 1;

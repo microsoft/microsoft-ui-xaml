@@ -804,7 +804,8 @@ _Check_return_ HRESULT CTextBlock::GetActualHeight(_Out_ float* pHeight)
             DWRITE_TEXT_METRICS m = {};
             if (SUCCEEDED(m_pTextLayout->GetMetrics(&m)))
             {
-                *pHeight = m.height + CBorder::HelperCollapseThickness(m_padding).height;
+                // Use the offset of the last layout, as these metrics are: a property it depends on may have changed since.
+                *pHeight = m.height - m_lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
             }
         }
         else
@@ -814,8 +815,10 @@ _Check_return_ HRESULT CTextBlock::GetActualHeight(_Out_ float* pHeight)
             {
                 float baseline;
                 float lineAdvance;
+                float lineStackingOffset;
                 IFC_RETURN(GetLineHeight(&baseline, &lineAdvance));
-                *pHeight = lineAdvance + CBorder::HelperCollapseThickness(m_padding).height;
+                IFC_RETURN(GetLineStackingOffset(1, &lineStackingOffset)); // Empty TextBlock is always formatted into 1 line.
+                *pHeight = lineAdvance - lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
             }
         }
     }
@@ -1741,6 +1744,7 @@ _Check_return_ HRESULT CTextBlock::MeasureOverride(
 
         // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
         IFC_RETURN(GetLineStackingOffset(textMetrics.lineCount, &lineStackingOffset));
+        m_lineStackingOffset = lineStackingOffset;
         desiredSize.width = textMetrics.width + m_padding.left + m_padding.right;
         desiredSize.height = textMetrics.height -lineStackingOffset + m_padding.top + m_padding.bottom;
     }
@@ -1858,6 +1862,7 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 {
                     // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
                     IFC_RETURN(GetLineStackingOffset(m.lineCount, &lineStackingOffset));
+                    m_lineStackingOffset = lineStackingOffset;
 
                     renderSize.width = MIN(m.width, m.layoutWidth);
                     renderSize.height = MIN(m.height - lineStackingOffset, m.layoutHeight);
