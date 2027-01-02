@@ -839,5 +839,187 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VerifyCaretAt(lineBlock.first, lineStart, L"Up to the start of the first line");
         }
     }
+
+    namespace
+    {
+        // A RichTextBlock paragraph: text, or nullptr for an inline object (a 12x12 Border in an InlineUIContainer).
+        struct InlineObjectCase
+        {
+            const wchar_t* name;
+            std::vector<const wchar_t*> tokens;
+            int afterObjectStart; // content indices of the word after the last object, [start, end), or -1
+            int afterObjectEnd;
+            int lastWordStart;    // content index of the last word's first letter
+        };
+
+        // The content index of a text offset: the characters and objects before it.
+        int ContentIndex(const std::vector<xaml_docs::Inline^>& inlines, int offset)
+        {
+            int index = 0;
+            for (xaml_docs::Inline^ inlineElement : inlines)
+            {
+                if (auto run = dynamic_cast<xaml_docs::Run^>(inlineElement))
+                {
+                    const int start = run->ContentStart->Offset;
+                    index += (std::max)(0, (std::min)(offset - start, static_cast<int>(run->Text->Length())));
+                }
+                else if (offset >= inlineElement->ElementEnd->Offset)
+                {
+                    index++;
+                }
+            }
+            return index;
+        }
+
+        // The length of the text before a range's start.
+        int TextBefore(xaml_automation::Provider::ITextProvider^ provider, xaml_automation::Provider::ITextRangeProvider^ range)
+        {
+            auto prefix = provider->DocumentRange->Clone();
+            prefix->MoveEndpointByRange(xaml_automation::Text::TextPatternRangeEndpoint::End, range, xaml_automation::Text::TextPatternRangeEndpoint::Start);
+            return static_cast<int>(prefix->GetText(-1)->Length());
+        }
+    }
+
+    void TextCaretNavigationIntegrationTests::VerifyWordMovesAroundInlineObjects()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+
+        const std::vector<InlineObjectCase> cases =
+        {
+            { L"alpha<obj>beta gamma", { L"alpha", nullptr, L"beta gamma" }, 6, 10, 11 },
+            { L"<obj>alpha beta", { nullptr, L"alpha beta" }, 1, 6, 7 },
+            { L"alpha beta<obj>", { L"alpha beta", nullptr }, -1, -1, 6 },
+            { L"alpha <obj><obj> beta", { L"alpha ", nullptr, nullptr, L" beta" }, 9, 13, 9 },
+        };
+
+        xaml_controls::StackPanel^ root = nullptr;
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        std::vector<std::vector<xaml_docs::Inline^>> inlines(cases.size());
+        RunOnUIThread([&]()
+        {
+            root = CreateTopLeftPanel();
+            for (size_t i = 0; i < cases.size(); i++)
+            {
+                auto richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+                richTextBlock->IsTextSelectionEnabled = true;
+                auto paragraph = ref new xaml_docs::Paragraph();
+                for (const wchar_t* token : cases[i].tokens)
+                {
+                    xaml_docs::Inline^ inlineElement = nullptr;
+                    if (token == nullptr)
+                    {
+                        auto border = ref new xaml_controls::Border();
+                        border->Width = 12;
+                        border->Height = 12;
+                        border->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+                        auto container = ref new xaml_docs::InlineUIContainer();
+                        container->Child = border;
+                        inlineElement = container;
+                    }
+                    else
+                    {
+                        auto run = ref new xaml_docs::Run();
+                        run->Text = ref new Platform::String(token);
+                        inlineElement = run;
+                    }
+                    paragraph->Inlines->Append(inlineElement);
+                    inlines[i].push_back(inlineElement);
+                }
+                richTextBlock->Blocks->Append(paragraph);
+                root->Children->Append(richTextBlock);
+                richTextBlocks.push_back(richTextBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Every case is measured before the check, so each one is logged.
+        bool allMatch = true;
+
+        // UI Automation: a word move that counts passes text. The object has no text, so a step over it alone isn't a word.
+        RunOnUIThread([&]()
+        {
+            namespace AT = xaml_automation::Text;
+            for (size_t i = 0; i < cases.size(); i++)
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(richTextBlocks[i]);
+                auto provider = safe_cast<xaml_automation::Provider::ITextProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Text));
+                for (int direction : { 1, -1 })
+                {
+                    auto range = provider->DocumentRange->Clone();
+                    range->MoveEndpointByRange(
+                        direction < 0 ? AT::TextPatternRangeEndpoint::Start : AT::TextPatternRangeEndpoint::End,
+                        range,
+                        direction < 0 ? AT::TextPatternRangeEndpoint::End : AT::TextPatternRangeEndpoint::Start);
+                    int previous = TextBefore(provider, range);
+                    std::wstring log;
+                    bool everyStepPassesText = true;
+                    for (int step = 0; step < 8; step++)
+                    {
+                        const int moved = range->Move(AT::TextUnit::Word, direction);
+                        if (moved == 0)
+                        {
+                            break;
+                        }
+                        const int at = TextBefore(provider, range);
+                        log += L" " + std::to_wstring(moved) + L"->" + std::to_wstring(at) + L" '" + range->GetText(-1)->Data() + L"'";
+                        everyStepPassesText = everyStepPassesText && at != previous;
+                        previous = at;
+                    }
+                    LOG_OUTPUT(L"%s, Move(Word, %d) until it stops:%s%s", cases[i].name, direction, log.c_str(), everyStepPassesText ? L"" : L" MISMATCH");
+                    allMatch = allMatch && everyStepPassesText;
+                }
+            }
+        });
+
+        // Ctrl+Right and Ctrl+Left stop in the word after the object and at the start of the last word.
+        KeyDownWatcher keys(root);
+        CaretBrowsingScope caretBrowsing;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+            for (bool forward : { true, false })
+            {
+                keys.Press(forward ? c_ctrlHome : c_ctrlEnd, forward ? VirtualKey::Home : VirtualKey::End);
+                std::vector<int> stops;
+                int previous = -1;
+                for (int press = 0; press <= 10; press++)
+                {
+                    if (press > 0)
+                    {
+                        keys.Press(forward ? c_ctrlRight : c_ctrlLeft, forward ? VirtualKey::Right : VirtualKey::Left);
+                    }
+                    const int offset = ReadSelection(richTextBlocks[i]).start;
+                    if (offset == previous)
+                    {
+                        break;
+                    }
+                    previous = offset;
+                    int index = 0;
+                    RunOnUIThread([&]()
+                    {
+                        index = ContentIndex(inlines[i], offset);
+                    });
+                    stops.push_back(index);
+                }
+                std::wstring log;
+                for (int stop : stops)
+                {
+                    log += L" " + std::to_wstring(stop);
+                }
+                const bool reachesWordAfterObject = cases[i].afterObjectStart < 0 ||
+                    std::any_of(stops.begin(), stops.end(), [&](int stop) { return stop >= cases[i].afterObjectStart && stop < cases[i].afterObjectEnd; });
+                const bool reachesLastWord = std::find(stops.begin(), stops.end(), cases[i].lastWordStart) != stops.end();
+                const bool match = reachesWordAfterObject && reachesLastWord;
+                LOG_OUTPUT(L"%s, %s stops (content index):%s; must stop in %d..%d and at %d%s", cases[i].name, forward ? L"Ctrl+Right" : L"Ctrl+Left",
+                    log.c_str(), cases[i].afterObjectStart, cases[i].afterObjectEnd - 1, cases[i].lastWordStart, match ? L"" : L" MISMATCH");
+                allMatch = allMatch && match;
+            }
+        }
+        VERIFY_IS_TRUE(allMatch, L"UI Automation word moves pass text, and Ctrl+Right and Ctrl+Left reach the words around an inline object");
+    }
+
     } }
 } } } }

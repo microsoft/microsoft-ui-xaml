@@ -42,6 +42,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Right/Left move the caret over each accent cluster and over a CR LF line break in one step, and Down/Up move between the lines of a CR LF line break and of a LineBreak element.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyWordMovesAroundInlineObjects)
+                TEST_METHOD_PROPERTY(L"Description", L"In a RichTextBlock with an inline object at the start, in the middle, at the end or next to another one, every UI Automation word move that counts passes text, and Ctrl+Right and Ctrl+Left reach the word after the object and the last word.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
         };
 
     } }

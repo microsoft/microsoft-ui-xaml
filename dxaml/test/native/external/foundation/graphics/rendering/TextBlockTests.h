@@ -110,6 +110,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TextRangeMoveByWordCountsWords)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a text range moved by words counts one unit per word, backward as forward")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TextRangeExpandToWordAtTextEnd)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a text range expanded to a word right after the last character encloses the last word")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TextRangeExpandToLastWordEndsAtTheSamePosition)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a text range expanded to the last word is the same range from inside the word and from right after it, and that reading by words doesn't repeat it")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(GetUIAAttributesFromEmptyTextRange)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate gettting attributes form empty text range.")
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
