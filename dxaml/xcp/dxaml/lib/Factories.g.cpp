@@ -208,6 +208,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_BindingFailedEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_ColorDisplayNameHelper();
     _Check_return_ IActivationFactory* CreateActivationFactory_DropCompletedEventArgs();
+    _Check_return_ IActivationFactory* CreateActivationFactory_WindowClosingEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_WindowCreatedEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_DoubleCollection();
     _Check_return_ IActivationFactory* CreateActivationFactory_GeneralTransform();
@@ -869,6 +870,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.BindingFailedEventArgs"), &DirectUI::CreateActivationFactory_BindingFailedEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ColorDisplayNameHelper"), &DirectUI::CreateActivationFactory_ColorDisplayNameHelper)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.DropCompletedEventArgs"), &DirectUI::CreateActivationFactory_DropCompletedEventArgs)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.WindowClosingEventArgs"), &DirectUI::CreateActivationFactory_WindowClosingEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.WindowCreatedEventArgs"), &DirectUI::CreateActivationFactory_WindowCreatedEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.DoubleCollection"), &DirectUI::CreateActivationFactory_DoubleCollection)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.GeneralTransform"), &DirectUI::CreateActivationFactory_GeneralTransform)
