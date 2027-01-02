@@ -36,5 +36,6 @@ private:
     winrt::CornerRadius m_cornerRadius{};
     
     bool m_registeredWithSystemBackdrop{ false };
+    winrt::FrameworkElement::ActualThemeChanged_revoker m_windowContentActualThemeChangedRevoker{};
     winrt::Size m_lastArrangedSize{};
 };
