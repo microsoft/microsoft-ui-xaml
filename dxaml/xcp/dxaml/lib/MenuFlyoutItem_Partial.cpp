@@ -201,24 +201,46 @@ MenuFlyoutItem::Invoke()
     // Execute command associated with the button
     IFC_RETURN(ExecuteCommand());
 
-    BOOLEAN shouldPreventDismissOnPointer;
+    BOOLEAN shouldPreventDismissOnPointer = FALSE;
     IFC_RETURN(get_PreventDismissOnPointer(&shouldPreventDismissOnPointer));
+
+    BOOLEAN staysOpenOnClick = FALSE;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (Feature_ExperimentalApi::IsEnabled())
+    {
+        IFC_RETURN(get_StaysOpenOnClick(&staysOpenOnClick));
+    }
+#endif
+
     if (!shouldPreventDismissOnPointer)
     {
-        // Close the MenuFlyout.
         IFC_RETURN(GetParentMenuFlyoutPresenter(&spParentMenuFlyoutPresenter));
         if (spParentMenuFlyoutPresenter)
         {
-            ctl::ComPtr<IMenu> owningMenu;
-
-            IFC_RETURN(spParentMenuFlyoutPresenter->get_OwningMenu(&owningMenu));
-            if (owningMenu)
+            if (staysOpenOnClick)
             {
-                // We need to make close all menu flyout sub items before we hide the parent menu flyout,
-                // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
-                // significant amount of time before closing the sub menu.
-                IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
-                IFC_RETURN(owningMenu->Close());
+                // Keep the current presenter and its ancestor menus open, but close any
+                // open child submenu (for example, a sibling MenuFlyoutSubItem that is still open).
+                ctl::ComPtr<IMenuPresenter> subPresenter;
+                IFC_RETURN(spParentMenuFlyoutPresenter->get_SubPresenter(&subPresenter));
+                if (subPresenter)
+                {
+                    IFC_RETURN(subPresenter->CloseSubMenu());
+                }
+            }
+            else
+            {
+                ctl::ComPtr<IMenu> owningMenu;
+
+                IFC_RETURN(spParentMenuFlyoutPresenter->get_OwningMenu(&owningMenu));
+                if (owningMenu)
+                {
+                    // We need to make close all menu flyout sub items before we hide the parent menu flyout,
+                    // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
+                    // significant amount of time before closing the sub menu.
+                    IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
+                    IFC_RETURN(owningMenu->Close());
+                }
             }
         }
     }
