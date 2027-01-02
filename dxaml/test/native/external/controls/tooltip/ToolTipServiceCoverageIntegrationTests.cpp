@@ -5,11 +5,14 @@
 #include "ToolTipServiceCoverageIntegrationTests.h"
 
 #include <XamlTailored.h>
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <TestCleanupWrapper.h>
 #include <FocusTestHelper.h>
 #include <ControlHelper.h>
@@ -457,6 +460,182 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::KeyboardHelper->Tab();
         tipEvents.closed->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void ToolTipServiceCoverageIntegrationTests::VerifyToolTipAnimationSettingOnlySkipsThemeFades()
+    {
+        TestCleanupWrapper cleanup;
+        // No template fades when Windows animation effects are off, so force them on: the ToolTip setting is then the only difference.
+        RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+        BOOL originalAnimation = TRUE;
+        VERIFY_IS_TRUE(!!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &originalAnimation, 0));
+        LOG_OUTPUT(L"SPI_GETTOOLTIPANIMATION is %d.", originalAnimation);
+
+        // Session setting: changed and restored without fWinIni, so nothing is persisted or broadcast.
+        auto setAnimation = [](BOOL enabled)
+        {
+            return !!::SystemParametersInfo(SPI_SETTOOLTIPANIMATION, 0, reinterpret_cast<PVOID>(static_cast<INT_PTR>(enabled)), 0);
+        };
+        auto restoreAnimation = wil::scope_exit([originalAnimation, setAnimation]()
+        {
+            try
+            {
+                if (!setAnimation(originalAnimation))
+                {
+                    LOG_OUTPUT(L"Restoring SPI_SETTOOLTIPANIMATION failed: %u.", ::GetLastError());
+                }
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: restoring SPI_SETTOOLTIPANIMATION threw.");
+            }
+        });
+
+        VERIFY_IS_TRUE(setAnimation(FALSE));
+        BOOL current = TRUE;
+        VERIFY_IS_TRUE(!!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &current, 0));
+        VERIFY_ARE_EQUAL(FALSE, current);
+
+        ToolTipEvents tipEvents;
+        PlacementScene scene = LoadPlacementScene();
+        tipEvents.Attach(scene.toolTip);
+
+        auto open = [&]()
+        {
+            tipEvents.opened->Reset();
+            RunOnUIThread([&]() { scene.toolTip->IsOpen = true; });
+            tipEvents.opened->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        // Closes the ToolTip and returns whether its popup is still open before any storyboard could complete.
+        auto closeAndCheckPopupStillOpen = [&]()
+        {
+            bool stillOpen = false;
+            tipEvents.closed->Reset();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(ReadToolTipPopup(scene.toolTip).found);
+                scene.toolTip->IsOpen = false;
+                stillOpen = ReadToolTipPopup(scene.toolTip).found;
+            });
+            tipEvents.closed->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+            return stillOpen;
+        };
+
+        // Opens and closes the ToolTip a few times and returns the shortest time between closing it and its Closed event.
+        auto measureShortestClose = [&]()
+        {
+            long long shortest = (std::numeric_limits<long long>::max)();
+            for (int i = 0; i < 3; ++i)
+            {
+                open();
+                tipEvents.closed->Reset();
+                const auto start = std::chrono::steady_clock::now();
+                RunOnUIThread([&]() { scene.toolTip->IsOpen = false; });
+                tipEvents.closed->WaitForDefault();
+                const auto elapsed = std::chrono::steady_clock::now() - start;
+                shortest = (std::min)(shortest, static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()));
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
+            }
+            return shortest;
+        };
+
+        const long long stockCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"Default template: closed in %lld ms.", stockCloseTime);
+
+        LOG_OUTPUT(L"Default template: closing and reopening right away leaves the ToolTip open.");
+        open();
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->IsOpen = false;
+            scene.toolTip->IsOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            const ToolTipPopupState state = ReadToolTipPopup(scene.toolTip);
+            VERIFY_IS_TRUE(state.found);
+            VERIFY_IS_TRUE(state.isOpen);
+            VERIFY_ARE_EQUAL(1u, state.openPopups);
+        });
+        closeAndCheckPopupStillOpen();
+
+        LOG_OUTPUT(L"Custom template: its Closed storyboard still completes before the popup closes.");
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate TargetType='ToolTip' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <Border x:Name='LayoutRoot' Background='White'>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name='OpenStates'>
+                                    <VisualState x:Name='Closed'>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName='LayoutRoot' Storyboard.TargetProperty='Opacity' To='0' Duration='0:0:0.5' />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name='Opened'>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName='LayoutRoot' Storyboard.TargetProperty='Opacity' To='1' Duration='0:0:0.1' />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>)"));
+        });
+        open();
+        VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
+
+        LOG_OUTPUT(L"Custom template with only the theme fades and no transitions: its fade-out also completes first.");
+        RunOnUIThread([&]()
+        {
+            scene.toolTip->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate TargetType='ToolTip' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <Border x:Name='LayoutRoot' Background='White'>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name='OpenStates'>
+                                    <VisualState x:Name='Closed'>
+                                        <Storyboard>
+                                            <FadeOutThemeAnimation TargetName='LayoutRoot' />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name='Opened'>
+                                        <Storyboard>
+                                            <FadeInThemeAnimation TargetName='LayoutRoot' />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter />
+                        </Border>
+                    </ControlTemplate>)"));
+        });
+        open();
+        VERIFY_IS_TRUE(closeAndCheckPopupStillOpen());
+
+        // The default template has the same fades, so the difference in time is the fade it skipped.
+        const long long customCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"Custom template with theme fades: closed in %lld ms.", customCloseTime);
+        VERIFY_IS_LESS_THAN(stockCloseTime + 50, customCloseTime);
+
+        LOG_OUTPUT(L"App dictionary in a folder and file named like WinUI's own: its template is custom too, so it still fades.");
+        RunOnUIThread([&]()
+        {
+            auto appDictionary = ref new xaml::ResourceDictionary();
+            appDictionary->Source = ref new ::Windows::Foundation::Uri(
+                L"ms-appx:///resources/native/controls/tooltip/Microsoft.UI.Xaml/Themes/themeresources.xaml");
+            scene.toolTip->ClearValue(xaml_controls::Control::TemplateProperty);
+            scene.toolTip->Style = safe_cast<xaml::Style^>(appDictionary->Lookup(L"AppToolTipStyle"));
+        });
+        const long long appDictionaryCloseTime = measureShortestClose();
+        LOG_OUTPUT(L"App dictionary in a matching folder: closed in %lld ms.", appDictionaryCloseTime);
+        VERIFY_IS_LESS_THAN(stockCloseTime + 50, appDictionaryCloseTime);
     }
 
     void ToolTipServiceCoverageIntegrationTests::VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement()

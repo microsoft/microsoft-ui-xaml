@@ -104,6 +104,9 @@ public:
     xref_ptr<CDependencyObject> GetTemplateChild(_In_ const xstring_ptr_view& strChildName) const;
     xref_ptr<CControlTemplate> GetTemplate() const final;
 
+    // Whether the current Template is the one WinUI ships for this control, whichever style applied it.
+    _Check_return_ HRESULT HasStockTemplate(_Out_ bool* hasStockTemplate);
+
     _Check_return_ HRESULT GetValueFromBuiltInStyle(
         _In_ const CDependencyProperty* dp,
         _Out_ CValue* pValue,
