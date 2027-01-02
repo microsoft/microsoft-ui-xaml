@@ -155,18 +155,22 @@ void ProgressRing::OnValuePropertyChanged(const winrt::DependencyPropertyChanged
 {
     if (!m_rangeBasePropertyUpdating)
     {
-        auto scopeGuard = gsl::finally([this]()
-            {
-                m_rangeBasePropertyUpdating = false;
-            });
-        m_rangeBasePropertyUpdating = true;
-
-        CoerceValue();
-
-        if (!IsIndeterminate())
         {
-            UpdateLottieProgress();
+            auto scopeGuard = gsl::finally([this]()
+                {
+                    m_rangeBasePropertyUpdating = false;
+                });
+            m_rangeBasePropertyUpdating = true;
+
+            CoerceValue();
+
+            if (!IsIndeterminate())
+            {
+                UpdateLottieProgress();
+            }
         }
+
+        RaiseValuePropertyChangedEvent(unbox_value<double>(args.OldValue()));
     }
 }
 
@@ -174,19 +178,24 @@ void ProgressRing::OnMaximumPropertyChanged(const winrt::DependencyPropertyChang
 {
     if (!m_rangeBasePropertyUpdating)
     {
-        auto scopeGuard = gsl::finally([this]()
-            {
-                m_rangeBasePropertyUpdating = false;
-            });
-        m_rangeBasePropertyUpdating = true;
-
-        CoerceMinimum();
-        CoerceValue();
-
-        if (!IsIndeterminate())
+        const double oldValue = Value();
         {
-            UpdateLottieProgress();
+            auto scopeGuard = gsl::finally([this]()
+                {
+                    m_rangeBasePropertyUpdating = false;
+                });
+            m_rangeBasePropertyUpdating = true;
+
+            CoerceMinimum();
+            CoerceValue();
+
+            if (!IsIndeterminate())
+            {
+                UpdateLottieProgress();
+            }
         }
+
+        RaiseValuePropertyChangedEvent(oldValue);
     }
 }
 
@@ -194,19 +203,24 @@ void ProgressRing::OnMinimumPropertyChanged(const winrt::DependencyPropertyChang
 {
     if (!m_rangeBasePropertyUpdating)
     {
-        auto scopeGuard = gsl::finally([this]()
-            {
-                m_rangeBasePropertyUpdating = false;
-            });
-        m_rangeBasePropertyUpdating = true;
-
-        CoerceMaximum();
-        CoerceValue();
-
-        if (!IsIndeterminate())
+        const double oldValue = Value();
         {
-            UpdateLottieProgress();
+            auto scopeGuard = gsl::finally([this]()
+                {
+                    m_rangeBasePropertyUpdating = false;
+                });
+            m_rangeBasePropertyUpdating = true;
+
+            CoerceMaximum();
+            CoerceValue();
+
+            if (!IsIndeterminate())
+            {
+                UpdateLottieProgress();
+            }
         }
+
+        RaiseValuePropertyChangedEvent(oldValue);
     }
 }
 
@@ -346,6 +360,78 @@ void ProgressRing::UpdateLottieProgress()
         }
 
         m_oldValue = value;
+    }
+}
+
+void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
+{
+    if (!m_raisingValueEvent && m_pendingValueEventQueued)
+    {
+        oldValue = m_pendingValueEventOldValue;
+        m_pendingValueEventQueued = false;
+    }
+
+    // An indeterminate ring has no value to tell, and an inactive one is hidden from screen readers, see UpdateStates.
+    const auto hasNewValue = [this, &oldValue]()
+    {
+        const double value = Value();
+        return value != oldValue && !(std::isnan(value) && std::isnan(oldValue)) && !IsIndeterminate() && IsActive();
+    };
+
+    if (!m_raisingValueEvent && hasNewValue() && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        auto scopeGuard = gsl::finally([this]()
+            {
+                m_raisingValueEvent = false;
+            });
+        m_raisingValueEvent = true;
+
+        // An app's own peer can change the ring in here. m_rangeBasePropertyUpdating is off by now, so that the ring checks and
+        // draws such a change. Keep synchronous retries bounded at two rounds, and if another value change happened during the
+        // second raise, defer a single pending notification to the dispatcher queue so finite chains are not dropped.
+        bool stoppedEarly = false;
+        for (int i = 0; i < 2 && hasNewValue(); i++)
+        {
+            // The peer can also hide the value. UI Automation can deliver the event anyway, so ask first.
+            const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this);
+            const bool offersValue = peer && peer.GetPattern(winrt::PatternInterface::RangeValue);
+            if (!offersValue || !hasNewValue())
+            {
+                stoppedEarly = true;
+                break;
+            }
+
+            const double newValue = Value();
+            peer.RaisePropertyChangedEvent(
+                winrt::RangeValuePatternIdentifiers::ValueProperty(),
+                box_value(oldValue),
+                box_value(newValue));
+            oldValue = newValue;
+        }
+
+        if (!stoppedEarly && hasNewValue() && !m_pendingValueEventQueued)
+        {
+            if (const auto dispatcherQueue = DispatcherQueue())
+            {
+                m_pendingValueEventQueued = true;
+                m_pendingValueEventOldValue = oldValue;
+                if (!dispatcherQueue.TryEnqueue([weakThis = winrt::make_weak(static_cast<winrt::ProgressRing>(*this))]()
+                    {
+                        if (const auto strongThis = weakThis.get())
+                        {
+                            auto const impl = winrt::get_self<ProgressRing>(strongThis);
+                            if (impl->m_pendingValueEventQueued)
+                            {
+                                impl->m_pendingValueEventQueued = false;
+                                impl->RaiseValuePropertyChangedEvent(impl->m_pendingValueEventOldValue);
+                            }
+                        }
+                    }))
+                {
+                    m_pendingValueEventQueued = false;
+                }
+            }
+        }
     }
 }
 

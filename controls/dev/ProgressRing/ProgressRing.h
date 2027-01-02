@@ -50,6 +50,7 @@ private:
     void UpdateStates();
     void ApplyTemplateSettings();
     void UpdateLottieProgress();
+    void RaiseValuePropertyChangedEvent(double oldValue);
 
     void CoerceMinimum();
     void CoerceMaximum();
@@ -66,5 +67,8 @@ private:
     PropertyChanged_revoker m_backgroundColorPropertyChangedRevoker{};
 
     double m_oldValue{ 0 };
+    double m_pendingValueEventOldValue{ 0 };
     bool m_rangeBasePropertyUpdating{ false };
+    bool m_raisingValueEvent{ false };
+    bool m_pendingValueEventQueued{ false };
 };
