@@ -16,6 +16,41 @@
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
+namespace ComboBoxAutomationCoverageIntegrationTestTypes {
+
+    // The automation peer of an app's own panel. It takes the name of the first child, and fails if there is none.
+    ref class NamedByFirstChildPeer sealed : public xaml_automation_peers::FrameworkElementAutomationPeer
+    {
+    public:
+        NamedByFirstChildPeer(xaml::FrameworkElement^ owner) : xaml_automation_peers::FrameworkElementAutomationPeer(owner) {}
+
+    protected:
+        Platform::String^ GetNameCore() override
+        {
+            auto children = GetChildren();
+            if (children->Size == 0)
+            {
+                throw ref new Platform::NotImplementedException();
+            }
+            return children->GetAt(0)->GetName();
+        }
+    };
+
+    // Without a child, it can't even create its automation peer.
+    ref class NamedByFirstChildPanel sealed : public xaml_controls::StackPanel
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            if (Children->Size == 0)
+            {
+                throw ref new Platform::NotImplementedException();
+            }
+            return ref new NamedByFirstChildPeer(this);
+        }
+    };
+}
+
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ComboBox {
 
     namespace
@@ -529,6 +564,161 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Without PlaceholderText there is no help text.");
             comboBox->PlaceholderText = nullptr;
             VerifyString(L"", peer->GetHelpText(), L"HelpText");
+        });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableComboBoxLabelNamesTextBox()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // Like an app's copy of the default template, appTemplate passes on the name, the header and the placeholder, but no label.
+            root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <TextBlock x:Name='city' Text='City'/>"
+                L"  <TextBlock x:Name='town' Text='Town'/>"
+                L"  <ComboBox x:Name='defaultTemplate' IsEditable='True' PlaceholderText='Type here' AutomationProperties.LabeledBy='{Binding ElementName=city}'/>"
+                L"  <ComboBox x:Name='appTemplate' IsEditable='True' PlaceholderText='Type here' AutomationProperties.LabeledBy='{Binding ElementName=city}'>"
+                L"    <ComboBox.Template>"
+                L"      <ControlTemplate TargetType='ComboBox'>"
+                L"        <Grid>"
+                L"          <ContentPresenter x:Name='ContentPresenter'/>"
+                L"          <TextBox x:Name='EditableText' AutomationProperties.Name='{TemplateBinding AutomationProperties.Name}'"
+                L"              Header='{TemplateBinding Header}' PlaceholderText='{TemplateBinding PlaceholderText}'/>"
+                L"          <TextBox x:Name='FilterBox' PlaceholderText='Filter'/>"
+                L"        </Grid>"
+                L"      </ControlTemplate>"
+                L"    </ComboBox.Template>"
+                L"  </ComboBox>"
+                L"</StackPanel>"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto city = safe_cast<xaml_controls::TextBlock^>(root->FindName(L"city"));
+            auto town = safe_cast<xaml_controls::TextBlock^>(root->FindName(L"town"));
+
+            for (auto name : { L"defaultTemplate", L"appTemplate" })
+            {
+                LOG_OUTPUT(L"ComboBox with %s.", name);
+                auto comboBox = safe_cast<xaml_controls::ComboBox^>(root->FindName(ref new Platform::String(name)));
+                auto textBox = dynamic_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+                VERIFY_IS_NOT_NULL(textBox);
+
+                auto comboBoxPeer = PeerFor(comboBox);
+                auto textBoxPeer = PeerFor(textBox);
+                auto verifyNames = [&](const wchar_t* expected, const wchar_t* when)
+                {
+                    VERIFY_ARE_EQUAL(ref new Platform::String(expected), textBoxPeer->GetName(), when);
+                    VERIFY_ARE_EQUAL(ref new Platform::String(expected), comboBoxPeer->GetName(), when);
+                };
+
+                verifyNames(L"City", L"The label comes from the markup.");
+                VerifySame(PeerFor(city), textBoxPeer->GetLabeledBy());
+
+                comboBox->Header = L"Place";
+                verifyNames(L"City", L"The label wins over a header.");
+
+                xaml_automation::AutomationProperties::SetLabeledBy(comboBox, town);
+                verifyNames(L"Town", L"The label is another one.");
+
+                xaml_automation::AutomationProperties::SetLabeledBy(comboBox, textBox);
+                verifyNames(L"Place", L"The label is the TextBox itself, so the header names both.");
+
+                comboBox->ClearValue(xaml_automation::AutomationProperties::LabeledByProperty);
+                verifyNames(L"Place", L"The label is gone, so the header names both.");
+
+                comboBox->Header = nullptr;
+                VERIFY_ARE_EQUAL(ref new Platform::String(L"Type here"), textBoxPeer->GetName(), L"The header is gone too, so the placeholder names the TextBox.");
+
+                xaml_automation::AutomationProperties::SetLabeledBy(comboBox, city);
+                verifyNames(L"City", L"The label is set after loading.");
+
+                xaml_automation::AutomationProperties::SetName(comboBox, L"Destination");
+                verifyNames(L"Destination", L"A name wins over the label.");
+
+                comboBox->IsEditable = false;
+                VERIFY_IS_NULL(textBoxPeer->GetLabeledBy(), L"The ComboBox is not editable any more, so its TextBox does not take the label.");
+
+                comboBox->IsEditable = true;
+                VerifySame(PeerFor(city), textBoxPeer->GetLabeledBy());
+            }
+
+            auto filterBox = TreeHelper::GetVisualChildByName(safe_cast<xaml_controls::ComboBox^>(root->FindName(L"appTemplate")), L"FilterBox");
+            VERIFY_IS_NOT_NULL(filterBox);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Filter"), PeerFor(filterBox)->GetName(), L"Another TextBox in the template does not take the label.");
+        });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableComboBoxTextBoxIgnoresUnusableLabel()
+    {
+        TestCleanupWrapper cleanup;
+        // Two of the labels below fail on purpose.
+        DisableErrorReportingScopeGuard disableErrors;
+
+        xaml_controls::Panel^ label = nullptr;
+        xaml_controls::Panel^ row = nullptr;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto city = ref new xaml_controls::TextBlock();
+            city->Text = L"City";
+            label = ref new ComboBoxAutomationCoverageIntegrationTestTypes::NamedByFirstChildPanel();
+            label->Children->Append(city);
+
+            row = ref new ComboBoxAutomationCoverageIntegrationTestTypes::NamedByFirstChildPanel();
+            comboBox = CreateComboBoxWithStringItems(row);
+            comboBox->IsEditable = true;
+            comboBox->PlaceholderText = L"Type here";
+            xaml_automation::AutomationProperties::SetLabeledBy(comboBox, label);
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(label);
+            root->Children->Append(row);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = TreeHelper::GetVisualChildByName(comboBox, L"EditableText");
+            THROW_IF_NULL(textBox);
+            auto textBoxPeer = PeerFor(textBox);
+            THROW_IF_NULL(textBoxPeer);
+
+            // Only the TextBox is asked. With such a label, the ComboBox itself fails or never answers, like every other control.
+            auto verifyName = [&](const wchar_t* expected, const wchar_t* when)
+            {
+                Platform::String^ name = nullptr;
+                VERIFY_IS_TRUE(CallProduct(L"GetName", [&]() { name = textBoxPeer->GetName(); }), when);
+                VERIFY_ARE_EQUAL(ref new Platform::String(expected), name, when);
+            };
+
+            verifyName(L"City", L"The label answers.");
+
+            label->Children->Clear();
+            VERIFY_IS_FALSE(CallProduct(L"GetName of the label", [&]() { PeerFor(label)->GetName(); }));
+            verifyName(L"Type here", L"The label fails when it is asked for its name, so the placeholder names the TextBox.");
+
+            auto labelWithoutPeer = ref new ComboBoxAutomationCoverageIntegrationTestTypes::NamedByFirstChildPanel();
+            VERIFY_IS_FALSE(CallProduct(L"Creating the peer of the label", [&]() { PeerFor(labelWithoutPeer); }));
+            xaml_automation::AutomationProperties::SetLabeledBy(comboBox, labelWithoutPeer);
+            verifyName(L"Type here", L"The label fails to create its automation peer.");
+
+            xaml_automation::AutomationProperties::SetLabeledBy(comboBox, comboBox);
+            verifyName(L"Type here", L"The label is the ComboBox itself.");
+
+            xaml_automation::AutomationProperties::SetLabeledBy(comboBox, row);
+            verifyName(L"Type here", L"The label is the panel around the ComboBox, which takes its name from the ComboBox.");
+
+            // Leave no such label behind for a client that asks the ComboBox later.
+            comboBox->ClearValue(xaml_automation::AutomationProperties::LabeledByProperty);
         });
     }
 
