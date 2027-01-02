@@ -143,6 +143,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifySliderShrinksNearMaximum)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Slider at or near its Maximum, in both directions, gets its own size back after a wider Header, a larger Width or a larger Height is taken away again, that its track shows the value at that size and that an arrow key then steps it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRetemplatedSliderShrinksToItsContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a re-templated Slider at its Maximum shrinks to what the other parts of its track need: minimum and maximum sizes, other children and spanning children.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 

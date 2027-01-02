@@ -190,6 +190,12 @@ private:
 
     float GetColumnSpacing() const;
 
+    _Check_return_ HRESULT MeasureGrid(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize);
+
+    float GetSliderFillLengthToExclude(_Outptr_result_maybenull_ CUIElement** fillNoRef) const;
+
+    XSIZEF GetCellDesiredSize(_In_ CUIElement* child) const;
+
 protected:
     CGrid(_In_ CCoreServices *pCore)
         : CPanel(pCore)
@@ -217,6 +223,9 @@ public:
         SetGridFlags(GridFlags::DefinitionsChanged);
     }
 
+    // Slider calls this on its track Grid with the part whose Width or Height it sets from the value.
+    void SetSliderFill(_In_ CUIElement* fill, bool isVertical);
+
 public:
     CRowDefinitionCollection* m_pRowDefinitions = nullptr;          // User specified rows.
     CColumnDefinitionCollection* m_pColumnDefinitions = nullptr;    // User specified columns.
@@ -229,6 +238,12 @@ private:
     // Note the ScopeExit in ArrangeOveride
     CDefinitionBase** m_ppTempDefinitions = nullptr;                // Temporary definitions storage.
     XUINT32 m_cTempDefinitions = 0;                                 // Size in elements of temporary definitions storage
+
+    xref::weakref_ptr<CUIElement> m_sliderFill;
+    bool m_isSliderFillVertical = false;
+    // Set only while MeasureOverride measures the track without the length of the Slider's filled part.
+    CUIElement* m_excludedFillNoRef = nullptr;
+    float m_excludedFillLength = 0.0f;
 
 
     GridFlags m_gridFlags = GridFlags::None;                        // Internal grid flags used for layout processing. Should have enough bits to fit all flags set by SetGridFlag.

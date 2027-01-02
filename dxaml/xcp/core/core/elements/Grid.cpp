@@ -359,7 +359,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
             if(columnSpan ==1 )
             {
                 CDefinitionBase* pChildColumn = GetColumnNoRef(pChild);
-                pChildColumn->UpdateEffectiveMinSize(pChild->DesiredSize.width);
+                pChildColumn->UpdateEffectiveMinSize(GetCellDesiredSize(pChild).width);
             }
             else
             {
@@ -367,7 +367,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
                     spanStore, 
                     GetColumnIndex(pChild), 
                     columnSpan, 
-                    pChild->DesiredSize.width, 
+                    GetCellDesiredSize(pChild).width,
                     true /* isColumnDefinition */);
             }
         }
@@ -379,7 +379,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
             if(rowSpan == 1)
             {
                 CDefinitionBase* pChildRow = GetRowNoRef(pChild);
-                pChildRow->UpdateEffectiveMinSize(pChild->DesiredSize.height);
+                pChildRow->UpdateEffectiveMinSize(GetCellDesiredSize(pChild).height);
             }
             else
             {
@@ -387,7 +387,7 @@ _Check_return_ HRESULT CGrid::MeasureCellsGroup(
                     spanStore, 
                     GetRowIndex(pChild), 
                     rowSpan, 
-                    pChild->DesiredSize.height, 
+                    GetCellDesiredSize(pChild).height,
                     false /* isColumnDefinition */);
             }
         }
@@ -968,6 +968,78 @@ void CGrid::EnsureTempDefinitionsStorage(unsigned int minCount)
 
 //------------------------------------------------------------------------
 //
+//  Method:   CGrid::SetSliderFill
+//
+//------------------------------------------------------------------------
+void CGrid::SetSliderFill(_In_ CUIElement* fill, bool isVertical)
+{
+    if (m_sliderFill.lock_noref() != fill || m_isSliderFillVertical != isVertical)
+    {
+        m_sliderFill = xref::get_weakref(fill);
+        m_isSliderFillVertical = isVertical;
+        InvalidateMeasure();
+    }
+}
+
+// The part of the Slider-set length that the filled part adds to its desired size. Without it the
+// Slider's desired size would contain a share of its own length and keep it from getting smaller.
+float CGrid::GetSliderFillLengthToExclude(_Outptr_result_maybenull_ CUIElement** fillNoRef) const
+{
+    *fillNoRef = nullptr;
+
+    CUIElement* fill = m_sliderFill.lock_noref();
+    if (!fill || fill->GetUIElementParentInternal() != this)
+    {
+        return 0.0f;
+    }
+
+    // A Grid that doesn't stretch along the track is arranged at its desired size, which then
+    // has to include the filled part.
+    if (m_isSliderFillVertical
+        ? m_pLayoutProperties->m_verticalAlignment != DirectUI::VerticalAlignment::Stretch
+        : m_pLayoutProperties->m_horizontalAlignment != DirectUI::HorizontalAlignment::Stretch)
+    {
+        return 0.0f;
+    }
+
+    const auto fillElement = static_cast<CFrameworkElement*>(fill);
+    const float length = m_isSliderFillVertical ? fillElement->m_eHeight : fillElement->m_eWidth;
+    const float minLength = m_isSliderFillVertical
+        ? fillElement->m_pLayoutProperties->m_eMinHeight
+        : fillElement->m_pLayoutProperties->m_eMinWidth;
+    const float maxLength = m_isSliderFillVertical
+        ? fillElement->m_pLayoutProperties->m_eMaxHeight
+        : fillElement->m_pLayoutProperties->m_eMaxWidth;
+
+    // A filled part held at its MaxWidth (MaxHeight) no longer follows the Slider's length.
+    if (_isnan(length) || length >= maxLength)
+    {
+        return 0.0f;
+    }
+
+    // MinWidth (MinHeight) limits it from below, as in CFrameworkElement::GetMinMax.
+    const auto roundLength = [fillElement](const float value)
+    {
+        return fillElement->GetUseLayoutRounding() ? fillElement->LayoutRound(value) : value;
+    };
+    *fillNoRef = fill;
+    return roundLength(std::max(length, minLength)) - roundLength(minLength);
+}
+
+// The size that a measured child asks of its columns and rows.
+XSIZEF CGrid::GetCellDesiredSize(_In_ CUIElement* child) const
+{
+    XSIZEF size = child->GetLayoutStorage()->m_desiredSize;
+    if (child == m_excludedFillNoRef)
+    {
+        float& length = m_isSliderFillVertical ? size.height : size.width;
+        length = std::max(0.0f, length - m_excludedFillLength);
+    }
+    return size;
+}
+
+//------------------------------------------------------------------------
+//
 //  Method:   CGrid::MeasureOverride
 //
 //  Synopsis:
@@ -975,6 +1047,42 @@ void CGrid::EnsureTempDefinitionsStorage(unsigned int minCount)
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize)
+{
+    CUIElement* fillNoRef = nullptr;
+    const float fillLength = GetSliderFillLengthToExclude(&fillNoRef);
+    if (fillLength <= 0.0f)
+    {
+        return MeasureGrid(availableSize, desiredSize);
+    }
+
+    // Along the track, take the desired size from a measure that leaves the Slider-set length out,
+    // so it can't depend on that length, not even through the constraint of star cells. Then
+    // measure as usual, so that children and definitions are ready for arrange.
+    XSIZEF sizeWithoutFill = {};
+    {
+        m_excludedFillNoRef = fillNoRef;
+        m_excludedFillLength = fillLength;
+        auto restore = wil::scope_exit([&]
+        {
+            m_excludedFillNoRef = nullptr;
+        });
+        IFC_RETURN(MeasureGrid(availableSize, sizeWithoutFill));
+    }
+    IFC_RETURN(MeasureGrid(availableSize, desiredSize));
+
+    if (m_isSliderFillVertical)
+    {
+        desiredSize.height = sizeWithoutFill.height;
+    }
+    else
+    {
+        desiredSize.width = sizeWithoutFill.width;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CGrid::MeasureGrid(_In_ XSIZEF availableSize, _Out_ XSIZEF& desiredSize)
 {
     // Locking the row and columns definitions to prevent changes by user code
     // during the measure pass.

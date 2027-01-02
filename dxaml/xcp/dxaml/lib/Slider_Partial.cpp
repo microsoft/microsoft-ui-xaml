@@ -1429,6 +1429,9 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
 
                     if (m_tpElementHorizontalDecreaseRect)
                     {
+                        static_cast<CGrid*>(spRoot->GetHandle())->SetSliderFill(
+                            static_cast<CUIElement*>(m_tpElementHorizontalDecreaseRect.Cast<Rectangle>()->GetHandle()), false /* isVertical */);
+
                         elementNewLength = DoubleUtil::Max(0.0, multiplier * (actualWidth - thumbWidth));
                         elementNewLength = LayoutRoundedDimension(elementNewLength);
 
@@ -1511,6 +1514,9 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
 
                      if (m_tpElementVerticalDecreaseRect)
                     {
+                        static_cast<CGrid*>(spRoot->GetHandle())->SetSliderFill(
+                            static_cast<CUIElement*>(m_tpElementVerticalDecreaseRect.Cast<Rectangle>()->GetHandle()), true /* isVertical */);
+
                         elementNewLength = DoubleUtil::Max(0.0, multiplier * (actualHeight - thumbHeight));
                         elementNewLength = LayoutRoundedDimension(elementNewLength);
 
