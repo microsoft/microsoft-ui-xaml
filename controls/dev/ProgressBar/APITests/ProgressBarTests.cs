@@ -305,6 +305,223 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForState(progressBar, "Determinate");
         }
 
+        [TestMethod]
+        public void DeterminateIndicatorUpdatesFillOnThemeChangeAfterPausedAndError()
+        {
+            Grid host = null;
+            ProgressBar normalBar = null;
+            ProgressBar pausedBar = null;
+            ProgressBar errorBar = null;
+            ProgressBar indeterminateBar = null;
+
+            // Distinct non-default sentinel colors verify scoped ThemeDictionaries resolution
+            // (cannot pass by falling back to global ProgressBar_themeresources.xaml defaults).
+            var lightFg = global::Windows.UI.Color.FromArgb(0xFF, 0x11, 0x66, 0xCC);
+            var darkFg = global::Windows.UI.Color.FromArgb(0xFF, 0x66, 0xCC, 0xFF);
+            var lightPaused = global::Windows.UI.Color.FromArgb(0xFF, 0xAA, 0x77, 0x11);
+            var darkPaused = global::Windows.UI.Color.FromArgb(0xFF, 0xEE, 0xCC, 0x22);
+            var lightError = global::Windows.UI.Color.FromArgb(0xFF, 0xCC, 0x22, 0x33);
+            var darkError = global::Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x66, 0x88);
+
+            RunOnUIThread.Execute(() =>
+            {
+                normalBar = CreateProgressBar(200);
+                normalBar.Value = 50;
+                pausedBar = CreateProgressBar(200);
+                pausedBar.Value = 50;
+                errorBar = CreateProgressBar(200);
+                errorBar.Value = 50;
+                indeterminateBar = CreateProgressBar(200);
+                indeterminateBar.IsIndeterminate = true;
+
+                host = new Grid
+                {
+                    RequestedTheme = ElementTheme.Light,
+                    UseLayoutRounding = false,
+                    Children = { normalBar, pausedBar, errorBar, indeterminateBar }
+                };
+
+                var lightDict = new ResourceDictionary();
+                lightDict["ProgressBarForeground"] = new SolidColorBrush(lightFg);
+                lightDict["ProgressBarPausedForegroundColor"] = lightPaused;
+                lightDict["ProgressBarErrorForegroundColor"] = lightError;
+
+                var darkDict = new ResourceDictionary();
+                darkDict["ProgressBarForeground"] = new SolidColorBrush(darkFg);
+                darkDict["ProgressBarPausedForegroundColor"] = darkPaused;
+                darkDict["ProgressBarErrorForegroundColor"] = darkError;
+
+                host.Resources.ThemeDictionaries["Light"] = lightDict;
+                host.Resources.ThemeDictionaries["Default"] = darkDict;
+            });
+
+            var loaded = new AutoResetEvent(false);
+            RunOnUIThread.Execute(() =>
+            {
+                indeterminateBar.Loaded += (s, e) => loaded.Set();
+                Content = host;
+                Content.UpdateLayout();
+            });
+            TestUtilities.WaitForEvent(loaded);
+            IdleSynchronizer.Wait();
+
+            // Check optimized (non-faulted-in) VSM path before calling WaitForState / GetVisualStateGroups.
+            RunOnUIThread.Execute(() =>
+            {
+                pausedBar.ShowPaused = true;
+                errorBar.ShowError = true;
+                indeterminateBar.ShowPaused = true;
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var pausedFill = (SolidColorBrush)((Rectangle)pausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var errorFill = (SolidColorBrush)((Rectangle)errorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var indetFill = (SolidColorBrush)((Rectangle)indeterminateBar.FindVisualChildByName("IndeterminateProgressBarIndicator2")).Fill;
+                var normalFill = (SolidColorBrush)((Rectangle)normalBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+
+                Verify.AreEqual(lightPaused, pausedFill.Color,
+                    "Paused state must resolve scoped Light ProgressBarPausedForegroundColor without faulting in VSM.");
+                Verify.AreEqual(lightError, errorFill.Color,
+                    "Error state must resolve scoped Light ProgressBarErrorForegroundColor without faulting in VSM.");
+                Verify.AreEqual(lightPaused, indetFill.Color,
+                    "IndeterminatePaused state must resolve scoped Light ProgressBarPausedForegroundColor without faulting in VSM.");
+
+                Verify.IsFalse(object.ReferenceEquals(pausedFill, pausedBar.Foreground),
+                    "Paused Fill must not reuse the shared Foreground brush.");
+                Verify.IsFalse(object.ReferenceEquals(errorFill, errorBar.Foreground),
+                    "Error Fill must not reuse the shared Foreground brush.");
+                Verify.IsFalse(object.ReferenceEquals(indetFill, indeterminateBar.Foreground),
+                    "IndeterminatePaused Fill must not reuse the shared Foreground brush.");
+
+                Verify.AreEqual(lightFg, ((SolidColorBrush)pausedBar.Foreground).Color,
+                    "Shared Foreground brush color must stay unmutated while sibling bars are Paused/Error.");
+                Verify.AreEqual(lightFg, normalFill.Color,
+                    "Normal sibling ProgressBar sharing ProgressBarForeground must stay at Light foreground color.");
+            });
+
+            // Now also exercise faulted-in VSM (WaitForState calls VisualStateManager.GetVisualStateGroups),
+            // UpdatingError, IndeterminateError, and live theme switches while actively in status states.
+            WaitForState(pausedBar, "Paused");
+            WaitForState(errorBar, "Error");
+            WaitForState(indeterminateBar, "IndeterminatePaused");
+
+            RunOnUIThread.Execute(() =>
+            {
+                errorBar.Value = 75;
+                indeterminateBar.ShowPaused = false;
+                indeterminateBar.ShowError = true;
+            });
+            WaitForState(errorBar, "Error");
+            WaitForState(indeterminateBar, "IndeterminateError");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var errorFill = (SolidColorBrush)((Rectangle)errorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var indetFill = (SolidColorBrush)((Rectangle)indeterminateBar.FindVisualChildByName("IndeterminateProgressBarIndicator2")).Fill;
+
+                Verify.AreEqual(lightError, errorFill.Color,
+                    "UpdatingError/Error state must preserve scoped Light ProgressBarErrorForegroundColor.");
+                Verify.AreEqual(lightError, indetFill.Color,
+                    "IndeterminateError state must resolve scoped Light ProgressBarErrorForegroundColor.");
+                Verify.IsFalse(object.ReferenceEquals(indetFill, indeterminateBar.Foreground),
+                    "IndeterminateError Fill must not reuse the shared Foreground brush.");
+
+                // Switch RequestedTheme while bars remain actively in Paused / Error / IndeterminateError.
+                host.RequestedTheme = ElementTheme.Dark;
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var pausedFill = (SolidColorBrush)((Rectangle)pausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var errorFill = (SolidColorBrush)((Rectangle)errorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var indetFill = (SolidColorBrush)((Rectangle)indeterminateBar.FindVisualChildByName("IndeterminateProgressBarIndicator2")).Fill;
+                var normalFill = (SolidColorBrush)((Rectangle)normalBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+
+                Verify.AreEqual(darkPaused, pausedFill.Color,
+                    "Active Paused state must update live to scoped Dark ProgressBarPausedForegroundColor.");
+                Verify.AreEqual(darkError, errorFill.Color,
+                    "Active Error state must update live to scoped Dark ProgressBarErrorForegroundColor.");
+                Verify.AreEqual(darkError, indetFill.Color,
+                    "Active IndeterminateError state must update live to scoped Dark ProgressBarErrorForegroundColor.");
+                Verify.AreEqual(darkFg, normalFill.Color,
+                    "Normal sibling ProgressBar must update to Dark ProgressBarForeground.");
+
+                indeterminateBar.ShowError = false;
+                indeterminateBar.ShowPaused = true;
+            });
+            WaitForState(indeterminateBar, "IndeterminatePaused");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var indetPausedFill = (SolidColorBrush)((Rectangle)indeterminateBar.FindVisualChildByName("IndeterminateProgressBarIndicator2")).Fill;
+                Verify.AreEqual(darkPaused, indetPausedFill.Color,
+                    "IndeterminatePaused state in Dark theme must resolve scoped Dark ProgressBarPausedForegroundColor.");
+                Verify.IsFalse(object.ReferenceEquals(indetPausedFill, indeterminateBar.Foreground),
+                    "IndeterminatePaused Fill in Dark theme must not reuse the shared Foreground brush.");
+
+                // Exit Paused/Error in Dark theme: all bars must show Dark foreground (not stale Light foreground).
+                pausedBar.ShowPaused = false;
+                errorBar.ShowError = false;
+                indeterminateBar.ShowPaused = false;
+            });
+            WaitForState(pausedBar, "Determinate");
+            WaitForState(errorBar, "Determinate");
+            WaitForState(indeterminateBar, "Indeterminate");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var pausedFill = (SolidColorBrush)((Rectangle)pausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var errorFill = (SolidColorBrush)((Rectangle)errorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var indetFill = (SolidColorBrush)((Rectangle)indeterminateBar.FindVisualChildByName("IndeterminateProgressBarIndicator2")).Fill;
+
+                Verify.AreEqual(darkFg, pausedFill.Color,
+                    "Determinate indicator fill after Paused -> Determinate must match Dark ProgressBarForeground.");
+                Verify.AreEqual(darkFg, errorFill.Color,
+                    "Determinate indicator fill after Error -> Determinate must match Dark ProgressBarForeground.");
+                Verify.AreEqual(darkFg, indetFill.Color,
+                    "Indeterminate indicator fill after IndeterminatePaused -> Indeterminate must match Dark ProgressBarForeground.");
+            });
+
+            // Also verify live theme switching on the optimized VSM path (without calling VisualStateManager.GetVisualStateGroups / WaitForState).
+            ProgressBar optPausedBar = null;
+            ProgressBar optErrorBar = null;
+            RunOnUIThread.Execute(() =>
+            {
+                host.RequestedTheme = ElementTheme.Light;
+                optPausedBar = new ProgressBar { Value = 50, ShowPaused = true, Width = 200 };
+                optErrorBar = new ProgressBar { Value = 50, ShowError = true, Width = 200 };
+                host.Children.Add(optPausedBar);
+                host.Children.Add(optErrorBar);
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var optPausedFill = (SolidColorBrush)((Rectangle)optPausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var optErrorFill = (SolidColorBrush)((Rectangle)optErrorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                Verify.AreEqual(lightPaused, optPausedFill.Color, "Optimized-VSM Paused bar must resolve Light paused color.");
+                Verify.AreEqual(lightError, optErrorFill.Color, "Optimized-VSM Error bar must resolve Light error color.");
+
+                host.RequestedTheme = ElementTheme.Dark;
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var optPausedFill = (SolidColorBrush)((Rectangle)optPausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var optErrorFill = (SolidColorBrush)((Rectangle)optErrorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                Verify.AreEqual(darkPaused, optPausedFill.Color, "Optimized-VSM Paused bar must update live to Dark paused color.");
+                Verify.AreEqual(darkError, optErrorFill.Color, "Optimized-VSM Error bar must update live to Dark error color.");
+            });
+        }
+
         // Scenario: compare GetValue/SetValue/ClearValue with the CLR property for every public DependencyProperty of
         //           ProgressBar, on an unparented bar.
         // Expected: identifiers are non-null, distinct (also from RangeBase.ValueProperty) and stable; defaults match;
