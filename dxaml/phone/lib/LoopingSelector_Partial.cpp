@@ -588,6 +588,9 @@ _Check_return_ HRESULT LoopingSelector::SelectNextItem()
     if (index < (INT32)_itemCount - 1 || shouldLoop)
     {
         DOUBLE pixelsToMove = _scaledItemHeight;
+        // Navigation selects what it scrolls to, even after a UIA ScrollItem. Clear only when
+        // scrolling, or a pending ScrollItem's ViewChanged would select the item that was only read.
+        _skipSelectionChangeUntilFinalViewChanged = false;
         IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
         IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
     }
@@ -607,6 +610,7 @@ _Check_return_ HRESULT LoopingSelector::SelectPreviousItem()
     if (index > 0 || shouldLoop)
     {
         DOUBLE pixelsToMove = -1 * _scaledItemHeight;
+        _skipSelectionChangeUntilFinalViewChanged = false;
         IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
         IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
     }
@@ -618,6 +622,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageDownKeyPress()
 {
     DOUBLE viewportHeight = _unpaddedExtentBottom - _unpaddedExtentTop;
     DOUBLE pixelsToMove = viewportHeight / 2;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
 
@@ -628,6 +633,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageUpKeyPress()
 {
     DOUBLE viewportHeight = _unpaddedExtentBottom - _unpaddedExtentTop;
     DOUBLE pixelsToMove = -1 * viewportHeight / 2;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
 
@@ -637,6 +643,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageUpKeyPress()
 _Check_return_ HRESULT LoopingSelector::HandleHomeKeyPress()
 {
     DOUBLE pixelsToMove = -1 * _realizedMidpointIdx * _scaledItemHeight;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, FALSE /* use animation */));
     IFC_RETURN(Balance(TRUE /* isOnSnapPoint */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
@@ -648,6 +655,7 @@ _Check_return_ HRESULT LoopingSelector::HandleEndKeyPress()
 {
     INT idxMovement = (_itemCount -1) - _realizedMidpointIdx;
     DOUBLE pixelsToMove = idxMovement * _scaledItemHeight;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, FALSE /* use animation */));
     IFC_RETURN(Balance(TRUE /* isOnSnapPoint */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
@@ -810,6 +818,9 @@ _Check_return_ HRESULT LoopingSelector::OnPressed(
     UNREFERENCED_PARAMETER(pEventArgs);
 
     LSTRACE(L"[%d] OnPressed called.", (((INT32)this) >> 8) & 0xFF);
+
+    // A tap or drag selects what it lands on, even after a UIA ScrollItem.
+    _skipSelectionChangeUntilFinalViewChanged = false;
 
     if (_itemState == ItemState::LostFocus)
     {
@@ -2094,6 +2105,11 @@ _Check_return_ HRESULT LoopingSelector::AutomationScrollToVisualIdx(_In_ INT vis
         INT idxMovement = visualIdx - _realizedMidpointIdx;
         DOUBLE pixelsToMove = idxMovement * _scaledItemHeight;
 
+        // ScrollItem only scrolls (so Narrator can read an entry without selecting it), while
+        // Select (ignoreScrollingState) also selects. OnViewChanged clears the flag.
+        const bool wasViewChangePending = _skipSelectionChangeUntilFinalViewChanged;
+        _skipSelectionChangeUntilFinalViewChanged = !ignoreScrollingState;
+
         IFC(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, FALSE /* use animation */ ));
 
         IFC(Balance(TRUE /* isOnSnapPoint */ ));
@@ -2103,6 +2119,13 @@ _Check_return_ HRESULT LoopingSelector::AutomationScrollToVisualIdx(_In_ INT vis
         if (pixelsToMove == 0)
         {
             IFC(UpdateSelectedItem(ignoreScrollingState));
+
+            // Don't leave the flag set for the next arrow key when no ViewChanged will clear it.
+            // Select already cleared it, and its SelectionChanged handler may have set it again.
+            if (!ignoreScrollingState)
+            {
+                _skipSelectionChangeUntilFinalViewChanged = _skipSelectionChangeUntilFinalViewChanged && wasViewChangePending;
+            }
         }
     }
 
@@ -2316,8 +2339,6 @@ _Check_return_ HRESULT LoopingSelector::AutomationTryScrollItemIntoView(_In_ IIn
 
     if (found)
     {
-        _skipSelectionChangeUntilFinalViewChanged = true;
-
         // The _realizedMidpointIdx points to the currently selected item's visual index. Because the visual index
         // always starts at the first item we subtract it from itself modded with the item count to obtain the
         // nearest first item visual index.

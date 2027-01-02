@@ -44,6 +44,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that scrolling with the UIA client does not select an item in the LoopingSelector.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyArrowKeysSelectAfterScrollIntoViewOfCenteredItem)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that arrow keys still select after the UIA client scrolls the centered item into view.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyArrowKeysSelectAfterUIAReadAndSelect)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that arrow keys still select after the UIA client reads and selects an item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectImmediatelyAfterScrollIntoView)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that UIA Select works before the preceding ScrollIntoView has finished.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyUpAtFirstItemDoesNotSelectScrolledItem)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that Up on the first item of a non-looping selector does not select a pending UIA ScrollIntoView target.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDownAtLastItemDoesNotSelectScrolledItem)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that Down on the last item of a non-looping selector does not select a pending UIA ScrollIntoView target.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyScrollIntoViewFromSelectionChangedDuringUIASelect)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that a ScrollIntoView from a SelectionChanged handler during UIA Select does not select its item.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifySelectionAfterLooping)
             TEST_METHOD_PROPERTY(L"Classification", L"Integration")
             TEST_METHOD_PROPERTY(L"Description", L"Verify that selection is correct after looping through all the items")
@@ -60,6 +90,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         static xaml_primitives::LoopingSelector^ SetupLoopingSelectorAutomationTest(int itemCount);
         static xaml_primitives::LoopingSelectorItem^ GetLoopingSelectorItemWithContent(xaml_primitives::LoopingSelector^ loopingSelector, int content);
+        static void VerifyArrowKeyAtEndDoesNotSelectScrolledItem(int selectedIndex, int scrolledItem, bool pressDown);
+        static void ScrollItemIntoViewWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content);
+        static void SelectItemWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content);
 
         static WCHAR s_automationName[];
         static WCHAR s_automationId[];

@@ -460,6 +460,172 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void LoopingSelectorAutomationIntegrationTests::VerifyArrowKeysSelectAfterScrollIntoViewOfCenteredItem()
+    {
+        TestCleanupWrapper cleanup;
+        auto loopingSelector = SetupLoopingSelectorAutomationTest(50);
+
+        auto selectionChangedEvent = std::make_shared<Event>();
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_primitives::LoopingSelector, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedRegistration.Attach(loopingSelector, [&](){ selectionChangedEvent->Set(); });
+            loopingSelector->Focus(xaml::FocusState::Keyboard);
+
+            LOG_OUTPUT(L"Scroll the already centered item into view.  Nothing moves.");
+            ScrollItemIntoViewWithUIA(loopingSelector, 0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Down();
+        selectionChangedEvent->WaitForDefault();
+        selectionChangedEvent->Reset();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, loopingSelector->SelectedIndex);
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Up();
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, loopingSelector->SelectedIndex);
+        });
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifyArrowKeysSelectAfterUIAReadAndSelect()
+    {
+        TestCleanupWrapper cleanup;
+        auto loopingSelector = SetupLoopingSelectorAutomationTest(50);
+
+        auto selectionChangedEvent = std::make_shared<Event>();
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_primitives::LoopingSelector, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedRegistration.Attach(loopingSelector, [&](){ selectionChangedEvent->Set(); });
+            loopingSelector->Focus(xaml::FocusState::Keyboard);
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, loopingSelector->SelectedIndex);
+
+            LOG_OUTPUT(L"Reading the item again, now that it is centered, must not select it either.");
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, loopingSelector->SelectedIndex);
+            SelectItemWithUIA(loopingSelector, 1);
+        });
+        selectionChangedEvent->WaitForDefault();
+        selectionChangedEvent->Reset();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, loopingSelector->SelectedIndex);
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Down();
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, loopingSelector->SelectedIndex);
+        });
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifySelectImmediatelyAfterScrollIntoView()
+    {
+        TestCleanupWrapper cleanup;
+        auto loopingSelector = SetupLoopingSelectorAutomationTest(50);
+
+        auto selectionChangedEvent = std::make_shared<Event>();
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_primitives::LoopingSelector, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedRegistration.Attach(loopingSelector, [&](){ selectionChangedEvent->Set(); });
+
+            // No layout pass runs in between, so the scroll's ViewChanged is still pending at Select.
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+            SelectItemWithUIA(loopingSelector, 1);
+        });
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, loopingSelector->SelectedIndex);
+        });
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifyUpAtFirstItemDoesNotSelectScrolledItem()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyArrowKeyAtEndDoesNotSelectScrolledItem(0, 1, false /* pressDown */);
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifyDownAtLastItemDoesNotSelectScrolledItem()
+    {
+        TestCleanupWrapper cleanup;
+        VerifyArrowKeyAtEndDoesNotSelectScrolledItem(49, 48, true /* pressDown */);
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifyScrollIntoViewFromSelectionChangedDuringUIASelect()
+    {
+        TestCleanupWrapper cleanup;
+        auto loopingSelector = SetupLoopingSelectorAutomationTest(50);
+
+        bool scrolledFromHandler = false;
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_primitives::LoopingSelector, SelectionChanged);
+
+        RunOnUIThread([&]()
+        {
+            ScrollItemIntoViewWithUIA(loopingSelector, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedRegistration.Attach(loopingSelector, [&]()
+            {
+                if (!scrolledFromHandler)
+                {
+                    scrolledFromHandler = true;
+                    ScrollItemIntoViewWithUIA(loopingSelector, 2);
+                }
+            });
+
+            // Item 1 is already centered, so Select raises SelectionChanged before it returns.
+            SelectItemWithUIA(loopingSelector, 1);
+            VERIFY_IS_TRUE(scrolledFromHandler);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::IsInVisualState(GetLoopingSelectorItemWithContent(loopingSelector, 2), L"CommonStates", L"Selected"));
+            VERIFY_ARE_EQUAL(1, loopingSelector->SelectedIndex);
+        });
+    }
+
     void LoopingSelectorAutomationIntegrationTests::VerifySelectionAfterLooping()
     {
         TestCleanupWrapper cleanup;
@@ -807,6 +973,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         return loopingSelectorItemToReturn;
+    }
+
+    void LoopingSelectorAutomationIntegrationTests::VerifyArrowKeyAtEndDoesNotSelectScrolledItem(int selectedIndex, int scrolledItem, bool pressDown)
+    {
+        auto loopingSelector = SetupLoopingSelectorAutomationTest(50);
+
+        auto previewKeyDownEvent = std::make_shared<Event>();
+        auto previewKeyDownRegistration = CreateSafeEventRegistration(xaml_primitives::LoopingSelector, PreviewKeyDown);
+
+        RunOnUIThread([&]()
+        {
+            loopingSelector->ShouldLoop = FALSE;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            loopingSelector->SelectedIndex = selectedIndex;
+            loopingSelector->Focus(xaml::FocusState::Keyboard);
+
+            // PreviewKeyDown runs just before the arrow key is handled, so the scroll is still pending then.
+            previewKeyDownRegistration.Attach(loopingSelector, [&]()
+            {
+                ScrollItemIntoViewWithUIA(loopingSelector, scrolledItem);
+                previewKeyDownEvent->Set();
+            });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (pressDown)
+        {
+            TestServices::KeyboardHelper->Down();
+        }
+        else
+        {
+            TestServices::KeyboardHelper->Up();
+        }
+        previewKeyDownEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(ControlHelper::IsInVisualState(GetLoopingSelectorItemWithContent(loopingSelector, scrolledItem), L"CommonStates", L"Selected"));
+            VERIFY_ARE_EQUAL(selectedIndex, loopingSelector->SelectedIndex);
+        });
+    }
+
+    // Must be called on the UI thread.
+    void LoopingSelectorAutomationIntegrationTests::ScrollItemIntoViewWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content)
+    {
+        auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(GetLoopingSelectorItemWithContent(loopingSelector, content));
+        safe_cast<xaml_automation::Provider::IScrollItemProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ScrollItem))->ScrollIntoView();
+    }
+
+    // Must be called on the UI thread.
+    void LoopingSelectorAutomationIntegrationTests::SelectItemWithUIA(xaml_primitives::LoopingSelector^ loopingSelector, int content)
+    {
+        auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(GetLoopingSelectorItemWithContent(loopingSelector, content));
+        safe_cast<xaml_automation::Provider::ISelectionItemProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::SelectionItem))->Select();
     }
 
 } } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Primitives::LoopingSelector
