@@ -1591,6 +1591,243 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyDisablingBreadcrumbClosesOverflow()
+        {
+            BreadcrumbBar bar = null;
+            ContentControl ancestor = null;
+            int clickCount = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 140 };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemClicked += (sender, args) => clickCount++;
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"Folder{i}").ToArray();
+                ancestor = new ContentControl { Content = bar };
+                Content = ancestor;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (string disabled in new[] { "BreadcrumbBar", "Ancestor", "Ellipsis item" })
+            {
+                Log.Comment($"Disabling the {disabled} while the overflow flyout is open.");
+                Control target = null;
+                BreadcrumbBarItem row = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    target = disabled == "BreadcrumbBar" ? bar
+                        : disabled == "Ancestor" ? ancestor
+                        : (Control)GetBreadcrumbRepeater(bar).TryGetElement(0);
+                });
+                OpenBreadcrumbOverflow(bar);
+                CloseBreadcrumbOverflow(bar, () =>
+                {
+                    row = (BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0);
+                    Verify.IsNotNull(row);
+                    target.IsEnabled = false;
+
+                    // The flyout is still open here; the row must already be inert.
+                    VerifyBreadcrumbInvokeRejected(row);
+                    Verify.AreEqual(0, clickCount);
+                });
+
+                Flyout flyout = null;
+                int openingCount = 0;
+                EventHandler<object> opening = (sender, args) => openingCount++;
+                RunOnUIThread.Execute(() =>
+                {
+                    var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
+                    VerifyBreadcrumbInvokeRejected(row);
+                    VerifyBreadcrumbInvokeRejected(ellipsis);
+                    if (disabled != "Ellipsis item")
+                    {
+                        var inlineItem = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(6);
+                        Verify.IsNotNull(inlineItem);
+                        VerifyBreadcrumbInvokeRejected(inlineItem);
+                    }
+                    Verify.AreEqual(0, clickCount);
+
+                    flyout = GetBreadcrumbFlyout(bar);
+                    Verify.IsFalse(flyout.IsOpen);
+                    flyout.Opening += opening;
+                    flyout.ShowAt(ellipsis);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    flyout.Opening -= opening;
+                    Verify.AreEqual(1, openingCount, "ShowAt must reach Opening.");
+                    Verify.IsFalse(flyout.IsOpen, "A disabled ellipsis item must not open the overflow flyout.");
+                    target.IsEnabled = true;
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            Log.Comment("Changing ItemsSource while the bar is disabled and the overflow flyout is open.");
+            BreadcrumbBarItem staleRow = null;
+            OpenBreadcrumbOverflow(bar);
+            CloseBreadcrumbOverflow(bar, () =>
+            {
+                staleRow = (BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0);
+                bar.IsEnabled = false;
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"Other{i}").ToArray();
+
+                // The old ellipsis item leaves the tree and becomes enabled again.
+                InvokeBreadcrumbItemHResult(staleRow);
+                Verify.AreEqual(0, clickCount);
+            });
+            RunOnUIThread.Execute(() => Content.UpdateLayout());
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                InvokeBreadcrumbItemHResult(staleRow);
+                VerifyBreadcrumbInvokeRejected((BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0));
+                Verify.AreEqual(0, clickCount);
+                bar.IsEnabled = true;
+            });
+            IdleSynchronizer.Wait();
+
+            OpenBreadcrumbOverflow(bar);
+            CloseBreadcrumbOverflow(bar, () =>
+            {
+                var row = (BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0);
+                row.IsEnabled = false;
+                VerifyBreadcrumbInvokeRejected(row);
+                Verify.AreEqual(0, clickCount);
+                row.IsEnabled = true;
+                Verify.AreEqual(0, InvokeBreadcrumbItemHResult(row));
+                Verify.AreEqual(1, clickCount);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyReplacingItemsSourceClosesOverflow()
+        {
+            BreadcrumbBar bar = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 140 };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"Folder{i}").ToArray();
+                Content = bar;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            Log.Comment("Disabling and replacing ItemsSource when the overflow flyout was never opened.");
+            VerifyIdleBreadcrumbOverflowIsNotHidden(bar, "Idle");
+
+            Log.Comment("Replacing ItemsSource while the overflow flyout is open.");
+            OpenBreadcrumbOverflow(bar);
+            CloseBreadcrumbOverflow(bar, () =>
+            {
+                var openFlyout = GetBreadcrumbFlyout(bar);
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"Open{i}").ToArray();
+
+                // Checked synchronously: the item's Unloaded event would also hide it later.
+                Verify.IsFalse(openFlyout.IsOpen, "Releasing the ellipsis item must close the overflow flyout.");
+            });
+            RunOnUIThread.Execute(() => Content.UpdateLayout());
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() => VerifyBreadcrumbOverflowRows(bar, "Open4", "Open3", "Open2", "Open1", "Open0"));
+            CloseBreadcrumbOverflow(bar);
+
+            Log.Comment("Disabling and replacing ItemsSource after the overflow flyout has closed.");
+            VerifyIdleBreadcrumbOverflowIsNotHidden(bar, "Closed");
+
+            Log.Comment("Replacing ItemsSource from an Opening handler.");
+            Flyout flyout = null;
+            int openingCount = 0;
+            int openedCount = 0;
+            EventHandler<object> opening = (sender, args) =>
+            {
+                openingCount++;
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"Opening{i}").ToArray();
+            };
+            EventHandler<object> opened = (sender, args) => openedCount++;
+            RunOnUIThread.Execute(() =>
+            {
+                flyout = GetBreadcrumbFlyout(bar);
+                flyout.Opening += opening;
+                flyout.Opened += opened;
+                flyout.ShowAt((FrameworkElement)GetBreadcrumbRepeater(bar).TryGetElement(0));
+                Verify.AreEqual(1, openingCount, "ShowAt must reach Opening.");
+                Verify.IsFalse(flyout.IsOpen, "Releasing the ellipsis item must cancel the pending open.");
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                flyout.Opening -= opening;
+                flyout.Opened -= opened;
+                Verify.AreEqual(0, openedCount);
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() => VerifyBreadcrumbOverflowRows(bar, "Opening4", "Opening3", "Opening2", "Opening1", "Opening0"));
+            CloseBreadcrumbOverflow(bar);
+        }
+
+        private static void VerifyIdleBreadcrumbOverflowIsNotHidden(BreadcrumbBar bar, string nextPrefix)
+        {
+            Flyout flyout = null;
+            int closingCount = 0;
+            TypedEventHandler<FlyoutBase, FlyoutBaseClosingEventArgs> closing = (sender, args) => closingCount++;
+            RunOnUIThread.Execute(() =>
+            {
+                flyout = GetBreadcrumbFlyout(bar);
+                flyout.Closing += closing;
+                bar.IsEnabled = false;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                bar.IsEnabled = true;
+                bar.ItemsSource = Enumerable.Range(0, 6).Select(i => $"{nextPrefix}{i}").ToArray();
+                bar.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                flyout.Closing -= closing;
+                Verify.AreEqual(0, closingCount, "An idle overflow flyout must not raise Closing.");
+            });
+        }
+
+        private static void VerifyBreadcrumbOverflowRows(BreadcrumbBar bar, params string[] expected)
+        {
+            var dropdown = GetBreadcrumbOverflow(bar);
+            Verify.AreEqual(expected.Length, dropdown.ItemsSourceView.Count);
+            for (int i = 0; i < expected.Length; ++i)
+            {
+                Verify.AreEqual(expected[i], ((BreadcrumbBarItem)dropdown.TryGetElement(i)).Content);
+            }
+        }
+
+        private static int InvokeBreadcrumbItemHResult(BreadcrumbBarItem item)
+        {
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(item);
+            var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+            Verify.IsNotNull(invoke);
+            try
+            {
+                invoke.Invoke();
+                return 0;
+            }
+            catch (Exception e)
+            {
+                return e.HResult;
+            }
+        }
+
+        private static void VerifyBreadcrumbInvokeRejected(BreadcrumbBarItem item)
+        {
+            const int UIA_E_ELEMENTNOTENABLED = unchecked((int)0x80040200);
+            Verify.AreEqual(UIA_E_ELEMENTNOTENABLED, InvokeBreadcrumbItemHResult(item));
+        }
+
+        [TestMethod]
         public void VerifySpareItemsAreReleasedOnUnloadAndTemplateChange()
         {
             foreach (bool changeTemplate in new[] { false, true })

@@ -6,6 +6,8 @@
 #include "ResourceAccessor.h"
 #include "BreadcrumbBarItem.h"
 #include "BreadcrumbBarItemAutomationPeer.h"
+#include <UIAutomationCore.h>
+#include <UIAutomationCoreApi.h>
 #include "BreadcrumbBarItemAutomationPeer.properties.cpp"
 
 BreadcrumbBarItemAutomationPeer::BreadcrumbBarItemAutomationPeer(winrt::BreadcrumbBarItem const& owner)
@@ -56,6 +58,11 @@ void BreadcrumbBarItemAutomationPeer::Invoke()
 {
     if (auto breadcrumbItem = GetImpl())
     {
+        if (!IsEnabled() || !breadcrumbItem->IsEllipsisItemEnabled())
+        {
+            throw winrt::hresult_error(UIA_E_ELEMENTNOTENABLED);
+        }
+
         breadcrumbItem->OnClickEvent(nullptr, nullptr);
     }
 }

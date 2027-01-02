@@ -72,6 +72,10 @@ void BreadcrumbBarItem::RevokePartsListeners()
     m_buttonClickRevoker.revoke();
     m_ellipsisRepeaterElementPreparedRevoker.revoke();
     m_ellipsisRepeaterElementIndexChangedRevoker.revoke();
+    m_ellipsisFlyoutOpeningRevoker.revoke();
+    m_ellipsisFlyoutOpenedRevoker.revoke();
+    m_ellipsisFlyoutClosedRevoker.revoke();
+    m_isEllipsisFlyoutOpening = false;
     m_isPressedButtonRevoker.revoke();
     m_isPointerOverButtonRevoker.revoke();
     m_isEnabledButtonRevoker.revoke();
@@ -190,6 +194,11 @@ void BreadcrumbBarItem::RaiseItemClickedEvent(const winrt::IInspectable& content
 
 void BreadcrumbBarItem::OnBreadcrumbBarItemClick(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
 {
+    if (!IsEnabled())
+    {
+        return;
+    }
+
     RaiseItemClickedEvent(Content(), m_index - 1);
 }
 
@@ -250,9 +259,15 @@ void BreadcrumbBarItem::OnIsEnabledChanged(
     const winrt::IInspectable&,
     const winrt::DependencyPropertyChangedEventArgs&)
 {
-    MUX_ASSERT(m_isEllipsisDropDownItem);
-
-    UpdateEllipsisDropDownItemCommonVisualState(true /*useTransitions*/);
+    if (m_isEllipsisDropDownItem)
+    {
+        UpdateEllipsisDropDownItemCommonVisualState(true /*useTransitions*/);
+    }
+    else if (!IsEnabled())
+    {
+        // The overflow popup is outside our visual tree, so its rows stay enabled.
+        CloseFlyout();
+    }
 }
 
 void BreadcrumbBarItem::UpdateFlyoutIndex(const winrt::UIElement& element, const uint32_t index)
@@ -316,8 +331,19 @@ void BreadcrumbBarItem::CloseFlyout()
 
     if (auto flyout = m_ellipsisFlyout.get())
     {
-        flyout.Hide();
+        // Hide() also cancels an opening flyout, but on an idle one it still raises Closing
+        // and plays the hide sound.
+        if (flyout.IsOpen() || m_isEllipsisFlyoutOpening)
+        {
+            m_isEllipsisFlyoutOpening = false;
+            flyout.Hide();
+        }
     }
+}
+
+void BreadcrumbBarItem::OnEllipsisFlyoutOpenedOrClosed(const winrt::IInspectable&, const winrt::IInspectable&)
+{
+    m_isEllipsisFlyoutOpening = false;
 }
 
 void BreadcrumbBarItem::OnVisualPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&)
@@ -431,6 +457,11 @@ void BreadcrumbBarItem::OnEllipsisItemClick(const winrt::IInspectable&, const wi
 {
     MUX_ASSERT(!m_isEllipsisDropDownItem);
 
+    if (!IsEnabled())
+    {
+        return;
+    }
+
     if (const auto& breadcrumb = m_parentBreadcrumb.get())
     {
         if (const auto breadcrumbImpl = TryGetImplementation<BreadcrumbBar>(breadcrumb))
@@ -474,10 +505,16 @@ void BreadcrumbBarItem::ResetVisualProperties()
         m_isEllipsisItem = false;
         m_isLastItem = false;
 
+        // Hide now: FlyoutBase only hides it later, from the item's Unloaded event.
+        CloseFlyout();
+
         if (const auto& button = m_button.get())
         {
             button.Flyout(nullptr);
         }
+        m_ellipsisFlyoutOpeningRevoker.revoke();
+        m_ellipsisFlyoutOpenedRevoker.revoke();
+        m_ellipsisFlyoutClosedRevoker.revoke();
         m_ellipsisFlyout.set(nullptr);
         m_ellipsisItemsRepeater.set(nullptr);
         m_ellipsisElementFactory = nullptr;
@@ -514,6 +551,23 @@ void BreadcrumbBarItem::InstantiateFlyout()
 
             m_ellipsisRepeaterElementPreparedRevoker = ellipsisItemsRepeater.ElementPrepared(winrt::auto_revoke, { this, &BreadcrumbBarItem::OnFlyoutElementPreparedEvent });
             m_ellipsisRepeaterElementIndexChangedRevoker = ellipsisItemsRepeater.ElementIndexChanged(winrt::auto_revoke, { this, &BreadcrumbBarItem::OnFlyoutElementIndexChangedEvent });
+            m_ellipsisFlyoutOpeningRevoker = ellipsisFlyout.Opening(winrt::auto_revoke,
+                [weakThis = winrt::make_weak(static_cast<winrt::BreadcrumbBarItem>(*this))](const winrt::IInspectable& sender, const winrt::IInspectable&)
+                {
+                    if (const auto strongThis = weakThis.get())
+                    {
+                        if (strongThis.IsEnabled())
+                        {
+                            winrt::get_self<BreadcrumbBarItem>(strongThis)->m_isEllipsisFlyoutOpening = true;
+                        }
+                        else if (const auto flyout = sender.try_as<winrt::FlyoutBase>())
+                        {
+                            flyout.Hide();
+                        }
+                    }
+                });
+            m_ellipsisFlyoutOpenedRevoker = ellipsisFlyout.Opened(winrt::auto_revoke, { this, &BreadcrumbBarItem::OnEllipsisFlyoutOpenedOrClosed });
+            m_ellipsisFlyoutClosedRevoker = ellipsisFlyout.Closed(winrt::auto_revoke, { this, &BreadcrumbBarItem::OnEllipsisFlyoutOpenedOrClosed });
 
             m_ellipsisItemsRepeater.set(ellipsisItemsRepeater);
 
@@ -539,6 +593,11 @@ void BreadcrumbBarItem::SetPropertiesForEllipsisItem()
     m_isEllipsisItem = true;
     m_isLastItem = false;
 
+    if (!m_isEnabledChangedRevoker)
+    {
+        m_isEnabledChangedRevoker = IsEnabledChanged(winrt::auto_revoke, { this, &BreadcrumbBarItem::OnIsEnabledChanged });
+    }
+
     InstantiateFlyout();
 
     UpdateButtonCommonVisualState(false /*useTransitions*/);
@@ -550,6 +609,17 @@ void BreadcrumbBarItem::SetEllipsisItem(const winrt::BreadcrumbBarItem& ellipsis
     MUX_ASSERT(m_isEllipsisDropDownItem);
 
     m_ellipsisItem.set(ellipsisItem);
+}
+
+bool BreadcrumbBarItem::IsEllipsisItemEnabled()
+{
+    if (!m_isEllipsisDropDownItem)
+    {
+        return true;
+    }
+
+    const auto ellipsisItem = m_ellipsisItem.get();
+    return ellipsisItem && ellipsisItem.IsEnabled();
 }
 
 winrt::AutomationPeer BreadcrumbBarItem::OnCreateAutomationPeer()
@@ -717,9 +787,15 @@ bool BreadcrumbBarItem::IgnorePointerId(const winrt::PointerRoutedEventArgs& arg
 
 void BreadcrumbBarItem::OnClickEvent(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args)
 {
+    if (!IsEnabled())
+    {
+        return;
+    }
+
     if (m_isEllipsisDropDownItem)
     {
-        if (const auto& ellipsisItem = m_ellipsisItem.get())
+        // IsEnabledChanged is raised asynchronously, so the flyout may not have closed yet.
+        if (const auto& ellipsisItem = m_ellipsisItem.get(); ellipsisItem && ellipsisItem.IsEnabled())
         {
             // Once an element has been clicked, close the flyout
             if (const auto ellipsisItemImpl = TryGetSelf<BreadcrumbBarItem>(ellipsisItem))

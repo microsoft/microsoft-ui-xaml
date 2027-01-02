@@ -284,6 +284,12 @@ void BreadcrumbBar::OnElementClearingEvent(const winrt::ItemsRepeater&, const wi
 
 void BreadcrumbBar::RaiseItemClickedEvent(const winrt::IInspectable& content, const uint32_t index)
 {
+    // An overflow row can outlive its ellipsis item, for example when ItemsSource changes.
+    if (!IsEnabled())
+    {
+        return;
+    }
+
     const auto& eventArgs = winrt::make_self<BreadcrumbBarItemClickedEventArgs>();
     eventArgs->Item(content);
     eventArgs->Index(index);

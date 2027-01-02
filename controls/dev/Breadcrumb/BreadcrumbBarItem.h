@@ -42,6 +42,8 @@ public:
 
     void RaiseItemClickedEvent(const winrt::IInspectable& content, const uint32_t index);
     void CloseFlyout();
+    // False for an overflow row whose ellipsis item is disabled.
+    bool IsEllipsisItemEnabled();
     void OnClickEvent(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
 
     void OnPointerEntered(winrt::PointerRoutedEventArgs const& args);
@@ -69,6 +71,7 @@ private:
     // Flyout events
     void OnFlyoutElementPreparedEvent(winrt::ItemsRepeater sender, winrt::ItemsRepeaterElementPreparedEventArgs args);
     void OnFlyoutElementIndexChangedEvent(const winrt::ItemsRepeater&, const winrt::ItemsRepeaterElementIndexChangedEventArgs&);
+    void OnEllipsisFlyoutOpenedOrClosed(const winrt::IInspectable&, const winrt::IInspectable&);
 
     void HookListeners(bool forEllipsisDropDownItem);
     void RevokeListeners();
@@ -108,6 +111,8 @@ private:
     tracker_ref<winrt::ItemsRepeater> m_ellipsisItemsRepeater{ this };
     tracker_ref<winrt::IElementFactory> m_ellipsisDropDownItemDataTemplate{ this };
     com_ptr<BreadcrumbElementFactory> m_ellipsisElementFactory{ nullptr };
+    // True between Opening and Opened, when IsOpen can still be false.
+    bool m_isEllipsisFlyoutOpening{};
 
     // Ellipsis dropdown item fields
 
@@ -131,12 +136,15 @@ private:
 
     winrt::ItemsRepeater::ElementPrepared_revoker m_ellipsisRepeaterElementPreparedRevoker{};
     winrt::ItemsRepeater::ElementIndexChanged_revoker m_ellipsisRepeaterElementIndexChangedRevoker{};
+    winrt::FlyoutBase::Opening_revoker m_ellipsisFlyoutOpeningRevoker{};
+    winrt::FlyoutBase::Opened_revoker m_ellipsisFlyoutOpenedRevoker{};
+    winrt::FlyoutBase::Closed_revoker m_ellipsisFlyoutClosedRevoker{};
 
     PropertyChanged_revoker m_isPressedButtonRevoker{};
     PropertyChanged_revoker m_isPointerOverButtonRevoker{};
     PropertyChanged_revoker m_isEnabledButtonRevoker{};
 
-    // Ellipsis dropdown item revoker
+    // Ellipsis and ellipsis dropdown item revoker
 
     IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
 
