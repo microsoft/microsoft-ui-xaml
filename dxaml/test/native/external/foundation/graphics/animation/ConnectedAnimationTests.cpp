@@ -972,6 +972,103 @@ void ConnectedAnimationTests::VeryHighDPI()
     TestServices::WindowHelper->WaitForIdle();
 }
 
+void ConnectedAnimationTests::TextBlockWithPaddingSnapshotBounds()
+{
+    TestCleanupWrapper cleanup;
+    WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+    // Each TextBlock is at (10, top) with Padding 30,20, so its text, and the snapshot, start at (40, top + 20).
+    // A Run, a local CharacterSpacing and TextTrimming="Clip" use the block layout, which counted the Padding twice.
+    // Plain Text uses the DWrite layout and guards that path. The inherited CharacterSpacing uses whichever layout
+    // the TextBlock picks for it, and its snapshot has to start at the text either way.
+    // In RightToLeft only the top is checked: the left goes through the connected animation's RightToLeft adjustment.
+    xaml_controls::Canvas^ rootPanel;
+    RunOnUIThread([&]()
+    {
+        rootPanel = safe_cast<xaml_controls::Canvas^>(xaml_markup::XamlReader::Load(
+            L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' UseLayoutRounding='False'>"
+            L"  <Canvas.Resources>"
+            L"    <Style TargetType='TextBlock'>"
+            L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+            L"      <Setter Property='FontSize' Value='14'/>"
+            L"      <Setter Property='Padding' Value='30,20,0,0'/>"
+            L"    </Style>"
+            L"  </Canvas.Resources>"
+            L"  <TextBlock x:Name='PlainText' Canvas.Left='10' Canvas.Top='10' Text='Save'/>"
+            L"  <TextBlock x:Name='RunText' Canvas.Left='10' Canvas.Top='60'><Run Text='Save'/></TextBlock>"
+            L"  <TextBlock x:Name='SpacedText' Canvas.Left='10' Canvas.Top='110' CharacterSpacing='200' Text='Save'/>"
+            L"  <ContentControl Canvas.Left='10' Canvas.Top='160' CharacterSpacing='200'><TextBlock x:Name='InheritedSpacingText' Text='Save'/></ContentControl>"
+            L"  <TextBlock x:Name='ClipText' Canvas.Left='10' Canvas.Top='210' TextTrimming='Clip' Text='Save'/>"
+            L"  <TextBlock x:Name='RightToLeftRunText' Canvas.Left='10' Canvas.Top='260' FlowDirection='RightToLeft'><Run Text='Save'/></TextBlock>"
+            L"</Canvas>"));
+        TestServices::WindowHelper->WindowContent = rootPanel;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        // Set the duration to an extremely long time so that nothing actually animates.
+        ::Windows::Foundation::TimeSpan ts1 = { 864000000000 };
+        xaml_animation::ConnectedAnimationService::GetForCurrentView()->DefaultDuration = ts1;
+    });
+
+    struct TestCase
+    {
+        const wchar_t* name;
+        float top;
+        bool checkLeft;
+    };
+    const TestCase cases[] =
+    {
+        { L"PlainText", 10.0f, true },
+        { L"RunText", 60.0f, true },
+        { L"SpacedText", 110.0f, true },
+        { L"InheritedSpacingText", 160.0f, true },
+        { L"ClipText", 210.0f, true },
+        { L"RightToLeftRunText", 260.0f, false },
+    };
+
+    for (const auto& testCase : cases)
+    {
+        const float expectedLeft = 10.0f + 30.0f;
+        const float expectedTop = testCase.top + 20.0f;
+        Platform::String^ criteria = L"@Top=" + expectedTop;
+        if (testCase.checkLeft)
+        {
+            criteria = L"@Left=" + expectedLeft + L" AND " + criteria;
+        }
+        LOG_OUTPUT(L"%s: expecting the snapshot at %s", testCase.name, criteria->Data());
+
+        ETWWaiterProxy snapshotEtwWaiter;
+        snapshotEtwWaiter.Start(
+            WINDOWS_UI_XAML_ETW_PROVIDER,
+            DCompSnapshotBoundsInfo_value,
+            criteria);
+
+        RunOnUIThread([&]()
+        {
+            auto source = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(ref new Platform::String(testCase.name)));
+            auto animation = xaml_animation::ConnectedAnimationService::GetForCurrentView()->PrepareToAnimate(L"Test", source);
+            VERIFY_IS_NOT_NULL(animation);
+        });
+
+        snapshotEtwWaiter.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto animation = xaml_animation::ConnectedAnimationService::GetForCurrentView()->GetAnimation(L"Test");
+            if (animation)
+            {
+                animation->Cancel();
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+}
+
 void ConnectedAnimationTests::DefaultAnimationParameters()
 {
     TestCleanupWrapper cleanup;

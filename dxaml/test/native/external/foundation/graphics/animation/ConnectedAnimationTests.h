@@ -118,6 +118,11 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(TextBlockWithPaddingSnapshotBounds)
+        TEST_METHOD_PROPERTY(L"Description", L"Verify that the snapshot of a TextBlock with Padding starts at its text, whichever layout the TextBlock uses.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(DefaultAnimationParameters)
         TEST_METHOD_PROPERTY(L"Description", L"Testing ConnectedAnimationService.DefaultDuration/DefaultEasingFunction properties.")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
