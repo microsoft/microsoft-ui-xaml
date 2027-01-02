@@ -13,6 +13,7 @@ using Windows.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -88,6 +89,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsNull(twoPaneView.Pane1);
                 Verify.IsNull(twoPaneView.Pane2);
+            });
+        }
+
+        [TestMethod]
+        [Description("Verifies that Tab visits the panes in their on-screen order, also when the panes are swapped.")]
+        public void VerifyTabOrderFollowsPanePositions()
+        {
+            TwoPaneView twoPaneView = null;
+            Button before = null;
+            Button pane1Button = null;
+            Button pane2Button = null;
+            Button after = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                before = new Button { Content = "Before" };
+                pane1Button = new Button { Content = "Pane1" };
+                pane2Button = new Button { Content = "Pane2" };
+                after = new Button { Content = "After" };
+                twoPaneView = new TwoPaneView
+                {
+                    Width = 300,
+                    Height = 200,
+                    MinWideModeWidth = 200,
+                    MinTallModeHeight = 100,
+                    Pane1 = pane1Button,
+                    Pane2 = pane2Button
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(before);
+                panel.Children.Add(twoPaneView);
+                panel.Children.Add(after);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            VerifyTabOrder(twoPaneView, TwoPaneViewMode.Wide, before, pane1Button, pane2Button, after);
+
+            RunOnUIThread.Execute(() => twoPaneView.WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft);
+            IdleSynchronizer.Wait();
+            VerifyTabOrder(twoPaneView, TwoPaneViewMode.Wide, before, pane2Button, pane1Button, after);
+
+            RunOnUIThread.Execute(() =>
+            {
+                twoPaneView.TallModeConfiguration = TwoPaneViewTallModeConfiguration.BottomTop;
+                twoPaneView.WideModeConfiguration = TwoPaneViewWideModeConfiguration.SinglePane;
+            });
+            IdleSynchronizer.Wait();
+            VerifyTabOrder(twoPaneView, TwoPaneViewMode.Tall, before, pane2Button, pane1Button, after);
+
+            RunOnUIThread.Execute(() => twoPaneView.TallModeConfiguration = TwoPaneViewTallModeConfiguration.TopBottom);
+            IdleSynchronizer.Wait();
+            VerifyTabOrder(twoPaneView, TwoPaneViewMode.Tall, before, pane1Button, pane2Button, after);
+        }
+
+        [TestMethod]
+        [Description("Verifies that shrinking a swapped layout moves focus from the hidden pane to the visible pane.")]
+        public void VerifyFocusMovesToVisiblePaneWhenSwappedLayoutShrinks()
+        {
+            TwoPaneView twoPaneView = null;
+            Button pane1Button = null;
+            Button pane2Button = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                pane1Button = new Button { Content = "Pane1" };
+                pane2Button = new Button { Content = "Pane2" };
+                twoPaneView = new TwoPaneView
+                {
+                    MinWideModeWidth = 200,
+                    MinTallModeHeight = 100,
+                    TallModeConfiguration = TwoPaneViewTallModeConfiguration.BottomTop,
+                    Pane1 = pane1Button,
+                    Pane2 = pane2Button
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(twoPaneView);
+                panel.Children.Add(new Button { Content = "After" });
+                Content = panel;
+            });
+
+            foreach (var mode in new[] { TwoPaneViewMode.Wide, TwoPaneViewMode.Tall })
+            {
+                foreach (var priority in new[] { TwoPaneViewPriority.Pane2, TwoPaneViewPriority.Pane1 })
+                {
+                    Button hidden = priority == TwoPaneViewPriority.Pane2 ? pane1Button : pane2Button;
+                    Button visible = priority == TwoPaneViewPriority.Pane2 ? pane2Button : pane1Button;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        twoPaneView.PanePriority = priority;
+                        twoPaneView.WideModeConfiguration = mode == TwoPaneViewMode.Wide
+                            ? TwoPaneViewWideModeConfiguration.RightLeft
+                            : TwoPaneViewWideModeConfiguration.SinglePane;
+                        twoPaneView.Width = 300;
+                        twoPaneView.Height = 200;
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(mode, twoPaneView.Mode);
+                        Verify.IsTrue(hidden.Focus(FocusState.Keyboard));
+                        twoPaneView.Width = 150;
+                        twoPaneView.Height = 80;
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(TwoPaneViewMode.SinglePane, twoPaneView.Mode);
+                        var focused = FocusManager.GetFocusedElement(twoPaneView.XamlRoot) as Button;
+                        Verify.AreEqual(visible.Content, focused?.Content, $"Focus after shrinking from {mode} mode with {priority} priority.");
+                    });
+                }
+            }
+        }
+
+        // Moves focus with Tab through the expected elements, then back with Shift+Tab.
+        private void VerifyTabOrder(TwoPaneView twoPaneView, TwoPaneViewMode mode, params Button[] expected)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(mode, twoPaneView.Mode);
+                var options = new FindNextElementOptions { SearchRoot = twoPaneView.XamlRoot.Content };
+                Verify.IsTrue(expected[0].Focus(FocusState.Keyboard));
+
+                for (int i = 1; i < expected.Length; i++)
+                {
+                    Verify.IsTrue(FocusManager.TryMoveFocus(FocusNavigationDirection.Next, options));
+                    var focused = FocusManager.GetFocusedElement(twoPaneView.XamlRoot) as Button;
+                    Verify.AreEqual(expected[i].Content, focused?.Content, $"Tab number {i} in {mode} mode.");
+                }
+
+                for (int i = expected.Length - 2; i >= 0; i--)
+                {
+                    Verify.IsTrue(FocusManager.TryMoveFocus(FocusNavigationDirection.Previous, options));
+                    var focused = FocusManager.GetFocusedElement(twoPaneView.XamlRoot) as Button;
+                    Verify.AreEqual(expected[i].Content, focused?.Content, $"Shift+Tab back to position {i} in {mode} mode.");
+                }
             });
         }
     }
