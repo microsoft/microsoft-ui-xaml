@@ -333,6 +333,38 @@ namespace WinExeAppContainerTrue.WinExeAppContainerTrue_XamlTypeInfo
             return xamlType;
         }
 
+        private sealed partial class DeferredXamlMetadataProvider : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
+        {
+            private readonly global::System.Func<string, bool> _matches;
+            private readonly global::System.Func<global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider> _activate;
+            private global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider _provider;
+
+            public DeferredXamlMetadataProvider(global::System.Func<string, bool> matches, global::System.Func<global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider> activate)
+            {
+                _matches = matches;
+                _activate = activate;
+            }
+
+            public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlType(global::System.Type type)
+            {
+                if (type == null || string.IsNullOrEmpty(type.FullName) || !_matches(type.FullName)) return null;
+                if (_provider == null) _provider = _activate();
+                return _provider.GetXamlType(type);
+            }
+
+            public global::Microsoft.UI.Xaml.Markup.IXamlType GetXamlType(string fullName)
+            {
+                if (string.IsNullOrEmpty(fullName) || !_matches(fullName)) return null;
+                if (_provider == null) _provider = _activate();
+                return _provider.GetXamlType(fullName);
+            }
+
+            public global::Microsoft.UI.Xaml.Markup.XmlnsDefinition[] GetXmlnsDefinitions()
+            {
+                return new global::Microsoft.UI.Xaml.Markup.XmlnsDefinition[0];
+            }
+        }
+
         private global::System.Collections.Generic.List<global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider> _otherProviders;
         private global::System.Collections.Generic.List<global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider> OtherProviders
         {
@@ -344,7 +376,16 @@ namespace WinExeAppContainerTrue.WinExeAppContainerTrue_XamlTypeInfo
                     global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider provider;
                     provider = new global::Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider() as global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider;
                     otherProviders.Add(provider); 
-                    provider = new global::Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider() as global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider;
+                    provider = new DeferredXamlMetadataProvider(
+                        name => name.IndexOf("Microsoft.UI.Xaml.Controls.Charts.", global::System.StringComparison.Ordinal) >= 0,
+                        () => new global::Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsChartsXamlMetaDataProvider() as global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider);
+                    otherProviders.Add(provider); 
+                    provider = new DeferredXamlMetadataProvider(
+                        name => name.IndexOf("Microsoft.UI.Xaml.Controls.Tabular.", global::System.StringComparison.Ordinal) >= 0
+                            || name == "Microsoft.UI.Private.Controls.ResizeGripper"
+                            || name == "Microsoft.UI.Private.Controls.SortIndicator"
+                            || name == "Microsoft.UI.Private.Controls.SortIndicatorDirection",
+                        () => new global::Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider() as global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider);
                     otherProviders.Add(provider); 
                     _otherProviders = otherProviders;
                 }

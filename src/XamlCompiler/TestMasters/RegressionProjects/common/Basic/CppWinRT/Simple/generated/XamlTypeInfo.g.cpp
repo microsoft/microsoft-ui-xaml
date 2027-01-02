@@ -683,13 +683,43 @@ const MemberInfo* GetMemberInfo(::winrt::hstring const& longMemberName)
     return nullptr;
 }
 
+template <typename TProvider>
+struct DeferredXamlMetadataProvider : ::winrt::implements<DeferredXamlMetadataProvider<TProvider>, ::winrt::Microsoft::UI::Xaml::Markup::IXamlMetadataProvider>
+{
+    explicit DeferredXamlMetadataProvider(bool (*matches)(std::wstring_view)) : _matches(matches) {}
+
+    IXamlType GetXamlType(::winrt::Windows::UI::Xaml::Interop::TypeName const& type)
+    {
+        if (!_matches(type.Name)) return nullptr;
+        if (!_provider) _provider = TProvider();
+        return _provider.GetXamlType(type);
+    }
+
+    IXamlType GetXamlType(::winrt::hstring const& fullName)
+    {
+        if (!_matches(fullName)) return nullptr;
+        if (!_provider) _provider = TProvider();
+        return _provider.GetXamlType(fullName);
+    }
+
+    ::winrt::com_array<::winrt::Microsoft::UI::Xaml::Markup::XmlnsDefinition> GetXmlnsDefinitions()
+    {
+        return {};
+    }
+
+private:
+    bool (*_matches)(std::wstring_view);
+    ::winrt::Microsoft::UI::Xaml::Markup::IXamlMetadataProvider _provider{ nullptr };
+};
+
 std::vector<::winrt::Microsoft::UI::Xaml::Markup::IXamlMetadataProvider> const& XamlTypeInfoProvider::OtherProviders()
 {
     std::lock_guard<std::recursive_mutex> lock(_xamlTypesCriticalSection);
     if (_otherProviders.empty())
     {
         _otherProviders.push_back(::winrt::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider());
-        _otherProviders.push_back(::winrt::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsTabularXamlMetaDataProvider());
+        _otherProviders.push_back(::winrt::make<DeferredXamlMetadataProvider<::winrt::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsChartsXamlMetaDataProvider>>([](std::wstring_view name) { return name.find(L"Microsoft.UI.Xaml.Controls.Charts.") != std::wstring_view::npos; }));
+        _otherProviders.push_back(::winrt::make<DeferredXamlMetadataProvider<::winrt::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsTabularXamlMetaDataProvider>>([](std::wstring_view name) { return name.find(L"Microsoft.UI.Xaml.Controls.Tabular.") != std::wstring_view::npos || name == L"Microsoft.UI.Private.Controls.ResizeGripper" || name == L"Microsoft.UI.Private.Controls.SortIndicator" || name == L"Microsoft.UI.Private.Controls.SortIndicatorDirection"; }));
     }
     return _otherProviders;
 }
