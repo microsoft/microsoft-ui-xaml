@@ -6,6 +6,7 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -1029,6 +1030,119 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(ComboBoxPageOption.Third, (ComboBoxPageOption)comboBox.SelectedItem);
                 Verify.AreEqual(2, comboBox.SelectedIndex);
             });
+        }
+
+        [TestMethod]
+        public void VerifyDescriptionIsInAutomationTree()
+        {
+            const string text = "Choose a size";
+            const string buttonText = "Compare sizes";
+            var comboBox = SetupComboBox();
+
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "closed, with a text");
+
+                comboBox.Description = new Button { Content = buttonText };
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Button, buttonText, "closed, with a button");
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "The replaced text should be gone from the tree.");
+
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should be open.");
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Button, buttonText, "open, with a button");
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox.IsEditable = true;
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "editable, with a text");
+
+                comboBox.ClearValue(ComboBox.DescriptionProperty);
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A cleared description should be gone from the tree.");
+
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "set again");
+                var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(comboBox, 0);
+                templateRoot.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description in a collapsed part of the template should not be in the tree.");
+                templateRoot.Visibility = Visibility.Visible;
+
+                var presenter = comboBox.FindVisualChildByName("DescriptionPresenter");
+                Verify.IsNotNull(presenter);
+                XamlMarkupHelper.UnloadObject(presenter);
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "An unloaded presenter has nothing to add.");
+                Verify.IsNull(comboBox.FindVisualChildByName("DescriptionPresenter"), "Asking for the children should not load the presenter again.");
+
+                // A description inside a closed custom Popup must not be exposed, and must reappear when open.
+                comboBox.Template = (ControlTemplate)XamlReader.Load(@"
+                    <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ComboBox'>
+                        <Grid>
+                            <Popup x:Name='DescPopup'>
+                                <ContentPresenter x:Name='DescriptionPresenter' Content='{TemplateBinding Description}'/>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>");
+                comboBox.ApplyTemplate();
+                Content.UpdateLayout();
+                var popup = comboBox.FindVisualChildByName("DescPopup") as Popup;
+                Verify.IsNotNull(popup);
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a closed Popup should not be in the tree.");
+                popup.IsOpen = true;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "inside an open Popup");
+
+                // An open Popup that is itself collapsed or under a collapsed container must hide its description peer.
+                popup.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a collapsed open Popup should not be in the tree.");
+                popup.Visibility = Visibility.Visible;
+
+                var popupHost = (Grid)VisualTreeHelper.GetParent(popup);
+                popupHost.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside an open Popup under a collapsed container should not be in the tree.");
+                popupHost.Visibility = Visibility.Visible;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "inside an open Popup after restoring container visibility");
+
+                popup.IsOpen = false;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a Popup that closed should not be in the tree.");
+
+                // A visually detached DescriptionPresenter must not be exposed.
+                var detachedPresenter = popup.Child;
+                popup.Child = null;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A detached DescriptionPresenter should not be in the tree.");
+                GC.KeepAlive(detachedPresenter);
+            });
+        }
+
+        private static void VerifyDescriptionPeer(ComboBox comboBox, AutomationControlType type, string name, string state)
+        {
+            Verify.AreEqual(1, CountChildPeers(comboBox, type, name), $"The description '{name}' should be in the automation tree once ({state}).");
+        }
+
+        private static int CountChildPeers(ComboBox comboBox, AutomationControlType type, string name)
+        {
+            var children = FrameworkElementAutomationPeer.CreatePeerForElement(comboBox).GetChildren();
+            return children == null ? 0 : children.Count(peer => peer.GetAutomationControlType() == type && peer.GetName() == name && peer.IsContentElement());
         }
 
         private ComboBox SetupComboBox(bool useContent = true)

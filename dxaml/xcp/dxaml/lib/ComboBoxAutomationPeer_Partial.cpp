@@ -110,7 +110,6 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
     ctl::ComPtr<xaml_controls::IComboBox> spComboBox;
     ctl::ComPtr<xaml::IUIElement> spLightDismissElement;
     ctl::ComPtr<xaml::IUIElement> spEditableTextElement;
-    UINT nCount = 0;
 
     IFCPTR_RETURN(ppReturnValue);
     *ppReturnValue = NULL;
@@ -122,13 +121,8 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
     IFC_RETURN(spComboBox.Cast<ComboBox>()->get_IsDropDownOpen(&isOpened));
     if (isOpened)
     {
-        IFC_RETURN(ItemsControlAutomationPeer::GetChildrenCore(ppReturnValue));
-    }
-
-    if (*ppReturnValue)
-    {
-        apChildren.Attach(*ppReturnValue);
-        IFC_RETURN(apChildren->get_Size(&nCount))
+        // Held here until the end, so that a later failure leaves the caller nothing to release.
+        IFC_RETURN(ItemsControlAutomationPeer::GetChildrenCore(apChildren.ReleaseAndGetAddressOf()));
     }
 
     if(!apChildren)
@@ -164,6 +158,80 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
             ctl::ComPtr<xaml_automation_peers::IAutomationPeer> ap;
             IFC_RETURN(spEditableTextElement.Cast<UIElement>()->GetOrCreateAutomationPeer(&ap));
             IFC_RETURN(apChildren->InsertAt(0, ap.Get()));
+        }
+    }
+
+    ctl::ComPtr<IInspectable> spDescription;
+    IFC_RETURN(spComboBox.Cast<ComboBox>()->get_Description(&spDescription));
+
+    // A deferred presenter (never needed, or unloaded by the app) has nothing to add, and looking it up would load it.
+    if (spDescription && !DXamlCore::GetCurrent()->GetHandle()->GetDeferredElementIfExists(
+        XSTRING_PTR_EPHEMERAL(L"DescriptionPresenter"), spComboBox.Cast<ComboBox>()->GetHandle(), Jupiter::NameScoping::NameScopeType::TemplateNameScope))
+    {
+        ctl::ComPtr<xaml::IUIElement> spDescriptionPresenter;
+        BOOLEAN isAcceptable = FALSE;
+
+        IFC_RETURN(spComboBox.Cast<ComboBox>()->GetTemplatePart<xaml::IUIElement>(STR_LEN_PAIR(L"DescriptionPresenter"), spDescriptionPresenter.ReleaseAndGetAddressOf()));
+        IFC_RETURN(ChildIsAcceptable(spDescriptionPresenter.Get(), &isAcceptable));
+
+        // The presenter is reached directly, so also check what the walk would have checked on the way to it,
+        // following owning Popups (open or closed) and stopping at the ComboBox itself so detached presenters are excluded.
+        CDependencyObject* const comboBoxHandle = spComboBox.Cast<ComboBox>()->GetHandle();
+        auto isDescriptionVisible = [comboBoxHandle](CUIElement* element)
+        {
+            CDependencyObject* current = element;
+            while (current)
+            {
+                if (current == comboBoxHandle)
+                {
+                    return true;
+                }
+                if (auto uiElement = do_pointer_cast<CUIElement>(current))
+                {
+                    if (!uiElement->IsVisible())
+                    {
+                        return false;
+                    }
+                    if (auto popup = do_pointer_cast<CPopup>(uiElement))
+                    {
+                        if (!popup->IsOpen())
+                        {
+                            return false;
+                        }
+                    }
+                }
+                CDependencyObject* parent = current->GetParentFollowPopups();
+                if (!parent)
+                {
+                    if (auto uiElement = do_pointer_cast<CUIElement>(current))
+                    {
+                        if (auto logicalParent = uiElement->GetLogicalParentNoRef())
+                        {
+                            if (do_pointer_cast<CPopup>(logicalParent))
+                            {
+                                parent = logicalParent;
+                            }
+                        }
+                    }
+                }
+                current = parent;
+            }
+            return false;
+        };
+
+        if (isAcceptable && isDescriptionVisible(static_cast<CUIElement*>(spDescriptionPresenter.Cast<UIElement>()->GetHandle())))
+        {
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spPresenterPeer;
+            IFC_RETURN(spDescriptionPresenter.Cast<UIElement>()->GetOrCreateAutomationPeer(&spPresenterPeer));
+
+            if (spPresenterPeer)
+            {
+                IFC_RETURN(apChildren->Append(spPresenterPeer.Get()));
+            }
+            else
+            {
+                IFC_RETURN(GetAutomationPeerChildren(spDescriptionPresenter.Get(), apChildren.Get()));
+            }
         }
     }
 
