@@ -84,7 +84,22 @@ Cleanup:
 
 _Check_return_ HRESULT CalendarDatePickerAutomationPeer::get_IsReadOnlyImpl(_Out_ BOOLEAN* value)
 {
+    IFCPTR_RETURN(value);
     *value = TRUE;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<xaml::IUIElement> spOwner;
+    IFC_RETURN(get_Owner(&spOwner));
+
+    auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
+    if (ownerItem)
+    {
+        BOOLEAN isEditable = FALSE;
+        IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+        *value = !isEditable;
+    }
+#endif
+
     return S_OK;
 }
 
@@ -96,12 +111,72 @@ _Check_return_ HRESULT CalendarDatePickerAutomationPeer::get_ValueImpl(_Out_ HST
     auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
     IFCPTR_RETURN(ownerItem);
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    BOOLEAN isEditable = FALSE;
+    IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+    if (isEditable)
+    {
+        IFC_RETURN(ownerItem->get_Text(value));
+        return S_OK;
+    }
+#endif
+
     IFC_RETURN(ownerItem->GetCurrentFormattedDate(value));
     
     return S_OK;
 }
 
-_Check_return_ HRESULT CalendarDatePickerAutomationPeer::SetValueImpl(HSTRING value)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+// Override generated SetValue to permit empty HSTRING (nullptr in WinRT) so UIA clients
+// can clear a selected date via IValueProvider::SetValue(L"").
+IFACEMETHODIMP CalendarDatePickerAutomationPeer::SetValue(_In_opt_ HSTRING value)
 {
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "CalendarDatePickerAutomationPeer_SetValue", 0);
+    }
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(SetValueImpl(value));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "CalendarDatePickerAutomationPeer_SetValue", hr);
+    }
+    RRETURN(hr);
+}
+#endif
+
+_Check_return_ HRESULT CalendarDatePickerAutomationPeer::SetValueImpl(_In_opt_ HSTRING value)
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<xaml::IUIElement> spOwner;
+    IFC_RETURN(get_Owner(&spOwner));
+
+    auto ownerItem = spOwner.AsOrNull<CalendarDatePicker>();
+    IFCPTR_RETURN(ownerItem);
+
+    BOOLEAN isEditable = FALSE;
+    IFC_RETURN(ownerItem->get_IsEditable(&isEditable));
+    if (!isEditable)
+    {
+        ARG_NOTNULL_RETURN(value, "value");
+        return E_NOTIMPL;
+    }
+
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(IsEnabled(&isEnabled));
+    if (!isEnabled)
+    {
+        return static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED);
+    }
+
+    // Commit explicitly so UIA SetValue parses and updates Date even when value matches
+    // an uncommitted draft already present in CalendarDatePicker.Text.
+    IFC_RETURN(ownerItem->CommitTextFromAutomation(value));
+    return S_OK;
+#else
     return E_NOTIMPL;
+#endif
 }

@@ -1113,6 +1113,7 @@ namespace Parser
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::CalendarViewTemplateSettings,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -4514,6 +4515,8 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::CalendarDatePicker_IsEditable,
+        KnownPropertyIndex::CalendarDatePicker_Text,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5682,6 +5685,7 @@ namespace Parser
         StableXbfPropertyIndex::CalendarDatePicker_HeaderPlacement,
         StableXbfPropertyIndex::CalendarDatePicker_HeaderTemplate,
         StableXbfPropertyIndex::CalendarDatePicker_IsCalendarOpen,
+        StableXbfPropertyIndex::CalendarDatePicker_IsEditable,
         StableXbfPropertyIndex::CalendarDatePicker_IsGroupLabelVisible,
         StableXbfPropertyIndex::CalendarDatePicker_IsOutOfScopeEnabled,
         StableXbfPropertyIndex::CalendarDatePicker_IsTodayHighlighted,
@@ -5689,6 +5693,7 @@ namespace Parser
         StableXbfPropertyIndex::CalendarDatePicker_MaxDate,
         StableXbfPropertyIndex::CalendarDatePicker_MinDate,
         StableXbfPropertyIndex::CalendarDatePicker_PlaceholderText,
+        StableXbfPropertyIndex::CalendarDatePicker_Text,
         StableXbfPropertyIndex::CalendarView_BlackoutBackground,
         StableXbfPropertyIndex::CalendarView_BlackoutForeground,
         StableXbfPropertyIndex::CalendarView_BlackoutStrikethroughBrush,
@@ -6838,6 +6843,7 @@ namespace Parser
         KnownEventIndex::WindowsXamlManager_XamlShutdownCompletedOnThread,
         KnownEventIndex::CollectionViewSource_Filter,
         KnownEventIndex::GroupDescription_PropertyChanged,
+        KnownEventIndex::CalendarDatePicker_DateValidationError,
     };
 
     // Map known event indexes to stable event indexes
@@ -6983,6 +6989,7 @@ namespace Parser
         StableEventIndex::AutoSuggestBox_ValidationError,
         StableEventIndex::CalendarDatePicker_CalendarViewDayItemChanging,
         StableEventIndex::CalendarDatePicker_DateChanged,
+        StableEventIndex::CalendarDatePicker_DateValidationError,
         StableEventIndex::CalendarDatePicker_Opened,
         StableEventIndex::CalendarDatePicker_Closed,
         StableEventIndex::CalendarView_CalendarViewDayItemChanging,

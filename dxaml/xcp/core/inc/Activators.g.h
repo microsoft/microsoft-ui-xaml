@@ -797,6 +797,7 @@ namespace DirectUI
     _Check_return_ HRESULT OnFrameworkCreateHyperlinkClickEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateAnchorRequestedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateCalendarDatePickerDateChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
+    _Check_return_ HRESULT OnFrameworkCreateCalendarDatePickerDateValidationErrorEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateCalendarViewDayItemChangingEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateCalendarViewSelectedDatesChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
     _Check_return_ HRESULT OnFrameworkCreateCandidateWindowBoundsChangedEventArgs(_In_ CEventArgs* pCoreArgs, _Out_ IInspectable** ppNewInstance);
