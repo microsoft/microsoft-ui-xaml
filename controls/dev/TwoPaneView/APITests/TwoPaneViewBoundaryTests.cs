@@ -282,6 +282,498 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        public void ContentSizedHeightSettlesOnOnePaneInsteadOfCycling()
+        {
+            VerifyContentSizedViewSettles(Orientation.Vertical, TwoPaneViewMode.Tall);
+        }
+
+        [TestMethod]
+        public void ContentSizedWidthSettlesOnOnePaneInsteadOfCycling()
+        {
+            VerifyContentSizedViewSettles(Orientation.Horizontal, TwoPaneViewMode.Wide);
+        }
+
+        [TestMethod]
+        public void ResizingAcrossTheThresholdInSuccessiveLayoutsKeepsSwitching()
+        {
+            ExecuteOnUIThread(() =>
+            {
+                var view = new TwoPaneView
+                {
+                    Width = 200,
+                    Height = 200,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    Pane1 = new Border(),
+                    Pane2 = new Border()
+                };
+                Content = view;
+                view.UpdateLayout();
+
+                for (int i = 0; i < 3; i++)
+                {
+                    view.Width = 400;
+                    view.UpdateLayout();
+                    Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode);
+
+                    view.Width = 200;
+                    view.UpdateLayout();
+                    Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+                }
+            });
+        }
+
+        [TestMethod]
+        public void ContentSizedViewWithPane2PrioritySettlesOnPane2()
+        {
+            VerifyContentSizedViewSettles(Orientation.Vertical, TwoPaneViewMode.Tall, TwoPaneViewPriority.Pane2);
+        }
+
+        [TestMethod]
+        public void LayoutInAnotherWindowDuringModeChangedDoesNotReopenTheCycle()
+        {
+            Window window = null;
+            Border other = null;
+            int layoutUpdates = 0;
+            int nestedLayoutUpdates = 0;
+
+            RunWithCleanup(
+                () =>
+                {
+                    ExecuteOnUIThread(() =>
+                    {
+                        other = new Border { Width = 10, Height = 10 };
+                        other.LayoutUpdated += (sender, args) => layoutUpdates++;
+                        window = new Window { Content = new Canvas { Children = { other } } };
+                        window.Activate();
+                    });
+                    IdleSynchronizer.Wait();
+
+                    VerifyContentSizedViewSettles(Orientation.Vertical, TwoPaneViewMode.Tall, modeChanged: view =>
+                    {
+                        int before = layoutUpdates;
+                        other.Width++;
+                        other.UpdateLayout();
+                        nestedLayoutUpdates += layoutUpdates - before;
+                    });
+                    ExecuteOnUIThread(() => Verify.IsGreaterThan(nestedLayoutUpdates, 0, "The other window must raise LayoutUpdated during ModeChanged."));
+                },
+                () => ExecuteOnUIThread(() =>
+                {
+                    if (window != null)
+                    {
+                        window.Close();
+                        MUXControlsTestApp.App.CurrentWindow.Activate();
+                    }
+                }));
+        }
+
+        [TestMethod]
+        public void ResizingFromModeChangedWithinOneLayoutKeepsSwitching()
+        {
+            TwoPaneView view = null;
+            ExecuteOnUIThread(() =>
+            {
+                view = new TwoPaneView
+                {
+                    Width = 200,
+                    Height = 200,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    Pane1 = new Border(),
+                    Pane2 = new Border()
+                };
+                Content = view;
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteOnUIThread(() =>
+            {
+                var widths = new Queue<double>(new double[] { 200, 400 });
+                view.ModeChanged += (sender, args) =>
+                {
+                    if (widths.Count > 0)
+                    {
+                        view.Width = widths.Dequeue();
+                    }
+                };
+                view.Width = 400;
+                view.UpdateLayout();
+
+                Verify.AreEqual(0, widths.Count);
+                Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode);
+            });
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode));
+        }
+
+        [TestMethod]
+        public void HostResizingAcrossTheThresholdKeepsSwitching()
+        {
+            TwoPaneView view = null;
+            Border host = null;
+            ExecuteOnUIThread(() =>
+            {
+                view = new TwoPaneView
+                {
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    Pane1 = new Border(),
+                    Pane2 = new Border()
+                };
+                host = new Border { Width = 200, Height = 200, Child = view };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 3; i++)
+            {
+                ResizeHost(400, TwoPaneViewMode.Wide);
+                ResizeHost(200, TwoPaneViewMode.SinglePane);
+            }
+
+            // A resized host applies each switch right away, also several in one UI turn.
+            ExecuteOnUIThread(() =>
+            {
+                foreach (var width in new[] { 400, 200, 400 })
+                {
+                    host.Width = width;
+                    host.UpdateLayout();
+                    Verify.AreEqual(width > 300 ? TwoPaneViewMode.Wide : TwoPaneViewMode.SinglePane, view.Mode);
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            ResizeHost(200, TwoPaneViewMode.SinglePane);
+
+            // Each width change uses one of the 8 count restarts, so the 11th switch is suppressed and
+            // evaluated again once layout settles.
+            ExecuteOnUIThread(() =>
+            {
+                for (int i = 0; i < 11; i++)
+                {
+                    host.Width = i % 2 == 0 ? 400 : 200;
+                    host.UpdateLayout();
+                    Verify.AreEqual(i % 2 == 0 && i < 10 ? TwoPaneViewMode.Wide : TwoPaneViewMode.SinglePane, view.Mode);
+                }
+            });
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode));
+
+            ResizeHost(200, TwoPaneViewMode.SinglePane);
+
+            void ResizeHost(double width, TwoPaneViewMode expected)
+            {
+                ExecuteOnUIThread(() => host.Width = width);
+                IdleSynchronizer.Wait();
+                ExecuteOnUIThread(() => Verify.AreEqual(expected, view.Mode));
+            }
+        }
+
+        [TestMethod]
+        public void FixingTheHeightBeforeLoadedAppliesTheSplit()
+        {
+            bool loaded = false;
+            VerifyContentSizedViewWithHandler(
+                view => { },
+                TwoPaneViewMode.Tall, 500,
+                afterLayout: view =>
+                {
+                    Verify.IsFalse(loaded);
+                    Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+                    view.Height = 500;
+                },
+                beforeLayout: view => view.Loaded += (sender, args) => loaded = true);
+        }
+
+        [TestMethod]
+        public void ConstrainingTheHostAfterTheClampAppliesTheSplit()
+        {
+            ExecuteOnUIThread(() =>
+            {
+                var view = new TwoPaneView
+                {
+                    Width = 200,
+                    Pane1 = new Border { Height = 500 },
+                    Pane2 = new Border { Height = 50 },
+                    Pane1Length = new GridLength(60),
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                var host = new Border { Child = view };
+                Content = new StackPanel { Children = { host } };
+                Content.UpdateLayout();
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+
+                // The available height goes from infinite to finite.
+                host.Height = 400;
+                Content.UpdateLayout();
+                Verify.AreEqual(TwoPaneViewMode.Tall, view.Mode);
+            });
+        }
+
+        [TestMethod]
+        public void ConstrainingTheHostToTheClampedHeightAppliesTheSplit()
+        {
+            TwoPaneView view = null;
+            Border host = null;
+            Border pane2 = null;
+            ExecuteOnUIThread(() =>
+            {
+                pane2 = new Border { Height = 50 };
+                view = new TwoPaneView
+                {
+                    Width = 200,
+                    Pane1 = new Border { Height = 500 },
+                    Pane2 = pane2,
+                    Pane1Length = new GridLength(60),
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                host = new Border { Child = view };
+                Content = new StackPanel { Children = { host } };
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            // The view keeps its height, so no SizeChanged follows.
+            ExecuteOnUIThread(() =>
+            {
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+                Verify.AreEqual(500, Math.Round(view.ActualHeight));
+                host.Height = 500;
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteOnUIThread(() =>
+            {
+                Verify.AreEqual(TwoPaneViewMode.Tall, view.Mode);
+                Verify.AreEqual(500, Math.Round(view.ActualHeight));
+                Verify.AreEqual(50, Math.Round(pane2.ActualHeight));
+                Verify.IsGreaterThanOrEqual(Math.Round(pane2.TransformToVisual(view).TransformPoint(new Point()).Y), 60.0,
+                    "Pane2 must be laid out in the row below Pane1.");
+            });
+        }
+
+        [TestMethod]
+        public void SizeChangedHandlerChangingMinTallModeHeightStillSettles()
+        {
+            int modeChanges = 0;
+            VerifyContentSizedViewWithHandler(
+                view => modeChanges++,
+                TwoPaneViewMode.SinglePane, 500,
+                beforeLayout: view => view.SizeChanged += (sender, args) =>
+                    view.MinTallModeHeight = args.NewSize.Height > 300 ? 100 : 600);
+
+            int settledModeChanges = 0;
+            ExecuteOnUIThread(() => settledModeChanges = modeChanges);
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(settledModeChanges, modeChanges, "The mode must not keep switching on later frames."));
+        }
+
+        [TestMethod]
+        public void ReplacingTheHiddenPaneAfterTheClampAppliesTheSplit()
+        {
+            VerifyContentSizedViewWithHandler(
+                view => { },
+                TwoPaneViewMode.Tall, 460,
+                view => view.Pane2 = new Border { Height = 400 });
+        }
+
+        [TestMethod]
+        public void FixingTheHeightAboveTheMaximumAppliesTheSplit()
+        {
+            VerifyContentSizedViewWithHandler(
+                view => { },
+                TwoPaneViewMode.Tall, 500,
+                view => view.Height = 600,
+                view => view.MaxHeight = 500);
+        }
+
+        [TestMethod]
+        public void SizeChangedHandlerChangingPane1LengthStillSettles()
+        {
+            VerifyContentSizedViewWithHandler(
+                view => { },
+                TwoPaneViewMode.SinglePane, 500,
+                beforeLayout: view => view.SizeChanged += (sender, args) =>
+                    view.Pane1Length = new GridLength(args.NewSize.Height > 300 ? 60 : 61));
+        }
+
+        [TestMethod]
+        public void Pane1LengthSetAfterTheClampAppliesTheSplit()
+        {
+            int modeChanges = 0;
+            VerifyContentSizedViewWithHandler(view =>
+            {
+                if (++modeChanges == 4)
+                {
+                    view.Pane1Length = new GridLength(400);
+                }
+            }, TwoPaneViewMode.Tall, 450);
+        }
+
+        [TestMethod]
+        public void Pane1LengthChangedOnEveryModeChangeStillSettles()
+        {
+            int modeChanges = 0;
+            VerifyContentSizedViewWithHandler(
+                view =>
+                {
+                    modeChanges++;
+                    view.Pane1Length = new GridLength(view.Pane1Length.Value == 60 ? 61 : 60);
+                },
+                TwoPaneViewMode.SinglePane, 500);
+
+            int settledModeChanges = 0;
+            ExecuteOnUIThread(() => settledModeChanges = modeChanges);
+            IdleSynchronizer.Wait();
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(settledModeChanges, modeChanges, "The mode must not keep switching on later frames."));
+        }
+
+        private void VerifyContentSizedViewWithHandler(
+            Action<TwoPaneView> modeChanged,
+            TwoPaneViewMode expectedMode,
+            double expectedHeight,
+            Action<TwoPaneView> afterLayout = null,
+            Action<TwoPaneView> beforeLayout = null)
+        {
+            TwoPaneView view = null;
+            ExecuteOnUIThread(() =>
+            {
+                view = new TwoPaneView
+                {
+                    Width = 200,
+                    Pane1 = new Border { Height = 500 },
+                    Pane2 = new Border { Height = 50 },
+                    Pane1Length = new GridLength(60),
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                view.ModeChanged += (sender, args) => modeChanged(sender);
+                beforeLayout?.Invoke(view);
+                Content = new StackPanel { Children = { view } };
+                Content.UpdateLayout();
+                afterLayout?.Invoke(view);
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteOnUIThread(() =>
+            {
+                Verify.AreEqual(expectedMode, view.Mode);
+                Verify.AreEqual(expectedHeight, Math.Round(view.ActualHeight));
+            });
+        }
+
+        // Along the StackPanel's orientation the view takes the size of its panes. Alone, the priority pane passes
+        // the threshold of 300, but split with its length at 60 the view is only 110 long, so no mode fits.
+        private void VerifyContentSizedViewSettles(
+            Orientation orientation,
+            TwoPaneViewMode splitMode,
+            TwoPaneViewPriority priority = TwoPaneViewPriority.Pane1,
+            Action<TwoPaneView> modeChanged = null)
+        {
+            bool isVertical = orientation == Orientation.Vertical;
+            bool isPane1Priority = priority == TwoPaneViewPriority.Pane1;
+            TwoPaneView view = null;
+            Border priorityPane = null;
+            var events = new List<TwoPaneViewMode>();
+
+            ExecuteOnUIThread(() =>
+            {
+                priorityPane = new Border();
+                var otherPane = new Border();
+                SetLength(priorityPane, 500);
+                SetLength(otherPane, 50);
+
+                view = new TwoPaneView
+                {
+                    Pane1 = isPane1Priority ? priorityPane : otherPane,
+                    Pane2 = isPane1Priority ? otherPane : priorityPane,
+                    PanePriority = priority,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                SetSplitLength(60);
+                if (isVertical)
+                {
+                    view.Width = 200;
+                }
+                else
+                {
+                    view.Height = 200;
+                }
+                view.ModeChanged += (sender, args) =>
+                {
+                    events.Add(sender.Mode);
+                    modeChanged?.Invoke(sender);
+                };
+
+                Content = new StackPanel { Orientation = orientation, Children = { view } };
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4, events.Count, "The view must stop switching after the mode switch cap and settle on SinglePane.");
+                Verify.AreEqual(splitMode, events[0]);
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, events[1]);
+                Verify.AreEqual(splitMode, events[2]);
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, events[3]);
+            });
+            VerifySettled(TwoPaneViewMode.SinglePane, 500);
+
+            // Fixing the view at its current length keeps its size, and the split is now stable.
+            ExecuteOnUIThread(() => SetLength(view, 500));
+            VerifySettled(splitMode, 500);
+
+            ExecuteOnUIThread(() => SetLength(view, double.NaN));
+            VerifySettled(TwoPaneViewMode.SinglePane, 500);
+
+            ExecuteOnUIThread(() => SetLength(priorityPane, 600));
+            VerifySettled(TwoPaneViewMode.SinglePane, 600);
+
+            // A split that is long enough on its own must still apply.
+            ExecuteOnUIThread(() => SetSplitLength(400));
+            VerifySettled(splitMode, 450);
+
+            ExecuteOnUIThread(() => SetSplitLength(60));
+            VerifySettled(TwoPaneViewMode.SinglePane, 600);
+
+            void SetLength(FrameworkElement element, double length)
+            {
+                if (isVertical)
+                {
+                    element.Height = length;
+                }
+                else
+                {
+                    element.Width = length;
+                }
+            }
+
+            void SetSplitLength(double length)
+            {
+                if (isPane1Priority)
+                {
+                    view.Pane1Length = new GridLength(length);
+                }
+                else
+                {
+                    view.Pane2Length = new GridLength(length);
+                }
+            }
+
+            void VerifySettled(TwoPaneViewMode mode, double length)
+            {
+                IdleSynchronizer.Wait();
+                ExecuteOnUIThread(() =>
+                {
+                    Verify.AreEqual(mode, view.Mode);
+                    Verify.AreEqual(length, Math.Round(isVertical ? view.ActualHeight : view.ActualWidth));
+                });
+            }
+        }
+
         private static void RunWithCleanup(Action action, Action cleanup)
         {
             bool completed = false;

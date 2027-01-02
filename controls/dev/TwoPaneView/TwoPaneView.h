@@ -14,6 +14,12 @@ static constexpr double c_defaultMinTallModeHeight{ 641.0 };
 static constexpr winrt::GridLength c_pane1LengthDefault{ 1, winrt::GridUnitType::Auto };
 static constexpr winrt::GridLength c_pane2LengthDefault{ 1, winrt::GridUnitType::Star };
 
+// Allows one switch and back before a layout pass is treated as alternating between modes.
+static constexpr int c_maxModeSwitches{ 2 };
+
+// Bounds the count restarts, in case a handler changes a sizing input on every switch.
+static constexpr int c_maxModeSwitchCountRestarts{ 8 };
+
 enum class ViewMode
 {
     Pane1Only,
@@ -34,6 +40,7 @@ public:
 
     // IFrameworkElement
     void OnApplyTemplate();
+    winrt::Size MeasureOverride(winrt::Size const& availableSize);
 
 
     void OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs const& args);
@@ -44,6 +51,11 @@ private:
 
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void OnXamlRootChanged(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs& args);
+    void OnSizeConstraintChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property);
+
+    void RestartModeSwitchCount();
+    void QueueModeSwitchCountReset();
+    void ResetModeSwitchCount();
 
     void UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo info, winrt::Rect rcControl);
     void UpdateMode();
@@ -54,6 +66,17 @@ private:
     ViewMode m_currentMode { ViewMode::None } ;
 
     bool m_loaded { false };
+
+    // Mode switches since layout last settled or a sizing input changed.
+    int m_modeSwitches { 0 };
+    int m_modeSwitchCountRestarts { 0 };
+    bool m_isModeSwitchCountResetQueued { false };
+    bool m_hasNewSizingInput { false };
+    bool m_isRecheckPending { false };
+    bool m_isRechecking { false };
+    // A split was suppressed and none has been applied since.
+    bool m_isSplitSuppressed { false };
+    winrt::Size m_lastAvailableSize{};
 
     winrt::Control::Loaded_revoker m_pane1LoadedRevoker{};
     winrt::Control::Loaded_revoker m_pane2LoadedRevoker{};

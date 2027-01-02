@@ -27,6 +27,13 @@ TwoPaneView::TwoPaneView()
 
     SizeChanged({ this, &TwoPaneView::OnSizeChanged });
 
+    for (auto&& property : { winrt::FrameworkElement::WidthProperty(), winrt::FrameworkElement::HeightProperty(),
+        winrt::FrameworkElement::MinWidthProperty(), winrt::FrameworkElement::MinHeightProperty(),
+        winrt::FrameworkElement::MaxWidthProperty(), winrt::FrameworkElement::MaxHeightProperty() })
+    {
+        RegisterPropertyChangedCallback(property, { this, &TwoPaneView::OnSizeConstraintChanged });
+    }
+
     EnsureProperties();
 }
 
@@ -90,14 +97,110 @@ void TwoPaneView::OnScrollViewerLoaded(const winrt::IInspectable& sender, const 
     }
 }
 
+winrt::Size TwoPaneView::MeasureOverride(winrt::Size const& availableSize)
+{
+    // Content alone does not change the available size, so a new one, finite or not, comes from the host.
+    // The restart cap still stops a host that sizes itself from the content.
+    if (availableSize != m_lastAvailableSize)
+    {
+        m_lastAvailableSize = availableSize;
+        RestartModeSwitchCount();
+    }
+
+    return __super::MeasureOverride(availableSize);
+}
+
 void TwoPaneView::OnXamlRootChanged(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs& args)
 {
+    // The display regions might have changed, even if the size of the control did not.
+    RestartModeSwitchCount();
     UpdateMode();
 }
 
 void TwoPaneView::OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
 {
     UpdateMode();
+}
+
+void TwoPaneView::OnSizeConstraintChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
+{
+    RestartModeSwitchCount();
+}
+
+// New sizing inputs are not the content-driven feedback that the switch count guards against.
+void TwoPaneView::RestartModeSwitchCount()
+{
+    m_hasNewSizingInput = true;
+
+    if (m_modeSwitches > 0 && m_modeSwitchCountRestarts < c_maxModeSwitchCountRestarts)
+    {
+        ++m_modeSwitchCountRestarts;
+        m_modeSwitches = 0;
+    }
+
+    // The new input can make a suppressed split stable without changing the size, so there might be no
+    // SizeChanged. Check again once it has been laid out.
+    if (m_isSplitSuppressed)
+    {
+        m_isRecheckPending = true;
+        QueueModeSwitchCountReset();
+    }
+}
+
+// LayoutUpdated can't show that this view has settled, because layout in any other tree raises it too.
+// A dispatcher callback runs only after the current layout pass has returned.
+void TwoPaneView::QueueModeSwitchCountReset()
+{
+    if (!m_isModeSwitchCountResetQueued)
+    {
+        if (auto dispatcherQueue = DispatcherQueue())
+        {
+            auto weakThis{ winrt::make_weak(static_cast<winrt::TwoPaneView>(*this)) };
+            m_isModeSwitchCountResetQueued = dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([weakThis]()
+                {
+                    if (auto strongThis = weakThis.get())
+                    {
+                        winrt::get_self<TwoPaneView>(strongThis)->ResetModeSwitchCount();
+                    }
+                }));
+        }
+    }
+}
+
+void TwoPaneView::ResetModeSwitchCount()
+{
+    m_isModeSwitchCountResetQueued = false;
+    m_modeSwitches = 0;
+    m_modeSwitchCountRestarts = 0;
+    m_hasNewSizingInput = false;
+
+    const bool recheck = m_isRecheckPending && m_isSplitSuppressed && !m_isRechecking;
+    m_isRecheckPending = false;
+
+    // XamlRoot is null once the control has left the tree.
+    if (recheck && XamlRoot())
+    {
+        // Lay out here, and drop any recheck asked for meanwhile, so that a host or handler that resizes
+        // on every switch can't have the mode evaluated again on each frame.
+        m_isRechecking = true;
+        const auto rechecking = gsl::finally([this]()
+        {
+            m_isRechecking = false;
+            m_isRecheckPending = false;
+        });
+
+        // Apply pending constraints before reading the size. Handlers can remove the control during
+        // layout or ModeChanged, and UpdateLayout fails outside the tree.
+        UpdateLayout();
+        if (XamlRoot())
+        {
+            UpdateMode();
+        }
+        if (XamlRoot())
+        {
+            UpdateLayout();
+        }
+    }
 }
 
 void TwoPaneView::UpdateMode()
@@ -108,7 +211,8 @@ void TwoPaneView::UpdateMode()
     const double controlWidth = ActualWidth();
     const double controlHeight = ActualHeight();
 
-    ViewMode newMode = (PanePriority() == winrt::TwoPaneViewPriority::Pane1) ? ViewMode::Pane1Only : ViewMode::Pane2Only;
+    const ViewMode singlePaneMode = (PanePriority() == winrt::TwoPaneViewPriority::Pane1) ? ViewMode::Pane1Only : ViewMode::Pane2Only;
+    ViewMode newMode = singlePaneMode;
 
     // Calculate new mode
     const DisplayRegionHelperInfo info = DisplayRegionHelper::GetRegionInfo();
@@ -149,12 +253,35 @@ void TwoPaneView::UpdateMode()
         }
     }
 
+    // A content-sized control can get a size in one mode that asks for another, for example when its tall
+    // content only fits one pane. Layout would then switch back and forth until it fails with a layout
+    // cycle, so keep a single pane until layout settles or a sizing input changes. Only clamp when
+    // actually switching mode so a stable Wide or Tall layout is never forced back to SinglePane.
+    // Every caller counts, because a SizeChanged handler can switch modes through a property change.
+    if (newMode != m_currentMode && newMode != singlePaneMode && m_modeSwitches >= c_maxModeSwitches)
+    {
+        m_isRecheckPending |= m_hasNewSizingInput;
+        m_isSplitSuppressed = true;
+        newMode = singlePaneMode;
+    }
+    else if (newMode != singlePaneMode)
+    {
+        m_isSplitSuppressed = false;
+    }
+
     // Update row/column sizes (this may need to happen even if the mode doesn't change)
     UpdateRowsColumns(newMode, info, rcControl);
 
     // Update mode if necessary
     if (newMode != m_currentMode)
     {
+        if (m_currentMode != ViewMode::None)
+        {
+            ++m_modeSwitches;
+            m_hasNewSizingInput = false;
+            QueueModeSwitchCountReset();
+        }
+
         m_currentMode = newMode;
 
         winrt::TwoPaneViewMode newViewMode = winrt::TwoPaneViewMode::SinglePane;
@@ -288,7 +415,12 @@ void TwoPaneView::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs co
         }
     }
 
-    if (property == s_PanePriorityProperty
+    // The hidden pane doesn't change the size of the control, so a new pane can make a suppressed split stable
+    // without a SizeChanged.
+    const bool isNewPaneForSuppressedSplit = m_isSplitSuppressed && (property == s_Pane1Property || property == s_Pane2Property);
+
+    if (isNewPaneForSuppressedSplit
+        || property == s_PanePriorityProperty
         || property == s_Pane1LengthProperty
         || property == s_Pane2LengthProperty
         || property == s_WideModeConfigurationProperty
@@ -296,6 +428,7 @@ void TwoPaneView::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs co
         || property == s_MinWideModeWidthProperty
         || property == s_MinTallModeHeightProperty)
     {
+        RestartModeSwitchCount();
         UpdateMode();
     }
 }
