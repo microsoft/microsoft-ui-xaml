@@ -253,7 +253,9 @@ CTileBrush::ComputeStretchAndAlignment(
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
-    _Inout_ XRECTF *pDecodeBounds
+    _Inout_ XRECTF *pDecodeBounds,
+    float scaleX,
+    float scaleY
     )
 {
     XRECTF naturalBounds;
@@ -358,6 +360,7 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
         }
 
         // Clamp to natural bounds
+        const XRECTF unclampedBounds = *pDecodeBounds;
         if (!hasIntrinsicSize && (pDecodeBounds->Width > naturalBounds.Width))
         {
             pDecodeBounds->Width = naturalBounds.Width;
@@ -370,6 +373,15 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
             pDecodeBounds->Height = naturalBounds.Height;
 
             pDecodeBounds->Width = naturalBounds.Width;
+        }
+
+        // An element scale below 1 applies after this clamp and would shrink the natural size too, so keep the larger size on
+        // each axis. CImageSource::DecodeToRenderSize clamps after the scale, and takes a size of 0 as the full image.
+        if (!isSvg && (scaleX < 1.0f) && (scaleY < 1.0f) &&
+            (naturalBounds.Width * scaleX >= 1.0f) && (naturalBounds.Height * scaleY >= 1.0f))
+        {
+            pDecodeBounds->Width = std::max(pDecodeBounds->Width, unclampedBounds.Width);
+            pDecodeBounds->Height = std::max(pDecodeBounds->Height, unclampedBounds.Height);
         }
     }
 

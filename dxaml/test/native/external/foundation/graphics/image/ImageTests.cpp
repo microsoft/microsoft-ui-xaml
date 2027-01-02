@@ -1855,6 +1855,103 @@ void ImageTests::DecodeToRenderSizeUnderCollapsedSubtree()
     VERIFY_IS_TRUE(visuals2->Size == 1);
 }
 
+// Fills a rectangle with an ImageBrush whose RelativeTransform zooms and then rotates about the centre, and waits for the
+// image to be decoded at the expected size.
+void ImageTests::VerifyImageBrushDecodeSize(
+    Platform::String^ fileName,
+    wf::Size elementSize,
+    wf::Size elementScale,
+    double brushScale,
+    double brushAngle,
+    int expectedWidth,
+    int expectedHeight,
+    double absoluteAngle)
+{
+    LOG_OUTPUT(L"> Expecting %s to be decoded at %dx%d.", fileName->Data(), expectedWidth, expectedHeight);
+
+    ETWWaiterProxy decodeWaiter(
+        WINDOWS_UI_XAML_ETW_PROVIDER,
+        DecodeToRenderSizeBegin_value,
+        L"@DecodeWidth=" + expectedWidth + L" AND " +
+        L"@DecodeHeight=" + expectedHeight);
+
+    RunOnUIThread([&]()
+    {
+        auto zoom = ref new ScaleTransform();
+        zoom->ScaleX = brushScale;
+        zoom->ScaleY = brushScale;
+        zoom->CenterX = 0.5;
+        zoom->CenterY = 0.5;
+
+        auto rotation = ref new RotateTransform();
+        rotation->Angle = brushAngle;
+        rotation->CenterX = 0.5;
+        rotation->CenterY = 0.5;
+
+        auto brushTransform = ref new TransformGroup();
+        brushTransform->Children->Append(zoom);
+        brushTransform->Children->Append(rotation);
+
+        auto bitmapImage = ref new BitmapImage();
+        bitmapImage->CreateOptions = BitmapCreateOptions::IgnoreImageCache;
+        bitmapImage->UriSource = ref new Uri(GetResourcesPath() + fileName);
+
+        auto brush = ref new ImageBrush();
+        brush->ImageSource = bitmapImage;
+        brush->Stretch = Stretch::Fill;
+        brush->RelativeTransform = brushTransform;
+
+        auto absoluteRotation = ref new RotateTransform();
+        absoluteRotation->Angle = absoluteAngle;
+        brush->Transform = absoluteRotation;
+
+        auto elementTransform = ref new ScaleTransform();
+        elementTransform->ScaleX = elementScale.Width;
+        elementTransform->ScaleY = elementScale.Height;
+
+        auto rectangle = ref new xaml_shapes::Rectangle();
+        rectangle->Width = elementSize.Width;
+        rectangle->Height = elementSize.Height;
+        rectangle->Fill = brush;
+        rectangle->RenderTransform = elementTransform;
+
+        auto canvas = ref new Canvas();
+        canvas->Children->Append(rectangle);
+        TestServices::WindowHelper->WindowContent = canvas;
+    });
+
+    decodeWaiter.WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+}
+
+void ImageTests::ImageBrushDecodeSizeWithTurnedBrush()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
+
+    // The element scale applies after the brush rotation, so this is drawn at 400x400.
+    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(200, 100), wf::Size(1, 2), 2.0, 90.0, 400, 400);
+
+    // In a scaled down element neither axis may drop below the scaled natural size of 40x40. A second rotation doesn't change that.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(160, 20), wf::Size(0.5f, 0.5f), 1.0, 90.0, 80, 40);
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(160, 20), wf::Size(0.5f, 0.5f), 1.0, 90.0, 80, 40, 270.0);
+}
+
+void ImageTests::ImageBrushDecodeSizeWithElementScaleBelowOne()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
+
+    // Drawn at 40 * 4 * 0.5 = 80 pixels, the image's natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(40, 40), wf::Size(0.5f, 0.5f), 4.0, 0.0, 80, 80);
+
+    // Drawn at 120 * 0.5 = 60 pixels, below the natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(120, 120), wf::Size(0.5f, 0.5f), 1.0, 0.0, 60, 60);
+
+    // Drawn at 200 * 0.5 = 100 pixels. The decode stops at the natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(200, 200), wf::Size(0.5f, 0.5f), 1.0, 0.0, 80, 80);
+}
+
 void ImageTests::DontReloadImageFromStream()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);

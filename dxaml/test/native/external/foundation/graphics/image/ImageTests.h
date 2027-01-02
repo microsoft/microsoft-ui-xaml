@@ -456,6 +456,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TEST_METHOD(DecodeToRenderSizeUnderCollapsedSubtree)
 
+            BEGIN_TEST_METHOD(ImageBrushDecodeSizeWithTurnedBrush)
+                TEST_METHOD_PROPERTY(L"Description", L"An ImageBrush with a rotated RelativeTransform isn't decoded smaller than before in a scaled element (GitHub #12807)")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ImageBrushDecodeSizeWithElementScaleBelowOne)
+                TEST_METHOD_PROPERTY(L"Description", L"An ImageBrush drawn above its natural size in a scaled down element isn't decoded below the size it is drawn (GitHub #12807)")
+            END_TEST_METHOD()
+
         private:
             void BaseImageTestEngineInternal(Microsoft::UI::Xaml::Tests::Common::DCompRendering rendering);
             void DecodePixelWidthAndHeightInternal(Microsoft::UI::Xaml::Tests::Common::DCompRendering rendering);
@@ -472,6 +480,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             void BitmapCache(Microsoft::UI::Xaml::Tests::Common::DCompRendering dcompRendering);
 
             void VeryLarge_4640x168_Hardware_And_BitmapCache(Microsoft::UI::Xaml::Tests::Common::DCompRendering dcompRendering);
+
+            void VerifyImageBrushDecodeSize(
+                Platform::String^ fileName,
+                wf::Size elementSize,
+                wf::Size elementScale,
+                double brushScale,
+                double brushAngle,
+                int expectedWidth,
+                int expectedHeight,
+                double absoluteAngle = 0.0);
 
             void DownloadProgressTestHelper(TestImageEnums::LoadApi loadApi);
             void LoadHelper(xaml_imaging::BitmapImage ^bitmapImage, TestImageEnums::LoadApi loadApi);
