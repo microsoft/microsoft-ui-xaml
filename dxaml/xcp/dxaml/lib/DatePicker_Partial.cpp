@@ -35,6 +35,8 @@
 #define DATEPICKER_SENTINELTIME_MINUTE 0
 #define DATEPICKER_SENTINELTIME_SECOND 0
 #define DATEPICKER_WRAP_AROUND_MONTHS_FIRST_INDEX 1
+// A callback that assigns another unusable value on every restore would otherwise recurse without bound.
+#define DATEPICKER_MAX_NESTED_RESTORES 3
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -1150,10 +1152,10 @@ HRESULT
 DatePicker::OnStringTypePropertyChanged(
     _In_ KnownPropertyIndex nPropertyIndex,
     _In_ IInspectable* pOldValue,
-    _In_ IInspectable* pNewValue)
+    _In_ IInspectable* pNewValue,
+    _In_ bool isRestoring)
 {
     HRESULT hr = S_OK;
-    const bool isRestoring = nPropertyIndex == m_restoringProperty;
 
     {
         // A new format that has to be displayed now must be usable, otherwise it is reverted below. A restored
@@ -1166,11 +1168,16 @@ DatePicker::OnStringTypePropertyChanged(
     }
 
 Cleanup:
-    if (FAILED(hr) && !isRestoring)
+    if (FAILED(hr) && !isRestoring && m_nestedRestoreCount < DATEPICKER_MAX_NESTED_RESTORES)
     {
         const KnownPropertyIndex previousRestoringProperty = m_restoringProperty;
-        auto restoreGuard = wil::scope_exit([this, previousRestoringProperty]() { m_restoringProperty = previousRestoringProperty; });
+        auto restoreGuard = wil::scope_exit([this, previousRestoringProperty]()
+        {
+            m_restoringProperty = previousRestoringProperty;
+            --m_nestedRestoreCount;
+        });
         m_restoringProperty = nPropertyIndex;
+        ++m_nestedRestoreCount;
 
         wrl_wrappers::HString strOldValue;
 
@@ -1392,6 +1399,14 @@ _Check_return_
 HRESULT
 DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
+    // Only the restore's own change skips the revert. Consume the marker before any callback runs, so that a value
+    // assigned by a callback during the restore is validated and reverted like any other.
+    const bool isRestoring = args.m_pDP->GetIndex() == m_restoringProperty;
+    if (isRestoring)
+    {
+        m_restoringProperty = KnownPropertyIndex::UnknownType_UnknownProperty;
+    }
+
     IFC_RETURN(DatePickerGenerated::OnPropertyChanged2(args));
 
     bool flyoutButtonContentUpdated = false;
@@ -1499,7 +1514,7 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             ctl::ComPtr<IInspectable> spOldValue, spNewValue;
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, args.m_pDP->GetPropertyType(), &spOldValue));
             IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spNewValue));
-            IFC_RETURN(OnStringTypePropertyChanged(args.m_pDP->GetIndex(), spOldValue.Get(), spNewValue.Get()));
+            IFC_RETURN(OnStringTypePropertyChanged(args.m_pDP->GetIndex(), spOldValue.Get(), spNewValue.Get(), isRestoring));
             }
             break;
 
@@ -1549,10 +1564,12 @@ DatePicker::GetCachedFormatter(
         HRESULT hr = CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter);
 
         // Day/Month/YearFormat can hold an unusable value, set before the template was applied or while it was not
-        // displayed. Show it with the property's default format instead of failing.
+        // displayed. Show it with the property's default format instead of failing. The default is not cached under
+        // strFormat, so that a later strict lookup of the unusable value still fails.
         if (hr == E_INVALIDARG && strDefaultFormat)
         {
-            hr = CreateNewFormatter(strDefaultFormat, strCalendarIdentifier, &spFormatter);
+            IFC_RETURN(CreateNewFormatter(strDefaultFormat, strCalendarIdentifier, ppDateTimeFormatter));
+            return S_OK;
         }
         IFC_RETURN(hr);
 
@@ -2346,8 +2363,8 @@ DatePicker::UpdateState() noexcept
     wf::DateTime maxCalendarDate = {};
     wf::DateTime minCalendarDate = {};
 
-    // Create a calendar with the the current CalendarIdentifier
-    m_tpCalendar.Clear();
+    // Create a calendar with the current CalendarIdentifier. The previous calendar is kept if this fails, so that
+    // an identifier that is not reverted cannot leave m_tpCalendar null.
     IFC(get_CalendarIdentifier(strCalendarIdentifier.GetAddressOf()));
     IFC(CreateNewCalendar(strCalendarIdentifier.Get(), &spCalendar));
 #ifndef _PREFAST_ // PREfast bug DevDiv:554051

@@ -678,6 +678,101 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void DatePickerCoverageIntegrationTests::VerifyFormatRejectedWhenCallbackRefreshesDuringValidation()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->CalendarIdentifier = wg::CalendarIdentifiers::Gregorian;
+            datePicker->DayFormat = L"{day.integer}";
+            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2020, 2, 10));
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto layoutRoot = dynamic_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(picker, L"LayoutRoot"));
+            VERIFY_IS_NOT_NULL(layoutRoot);
+            if (!layoutRoot)
+            {
+                return;
+            }
+            // Applying the new DayFormat sets LayoutRoot back to LeftToRight, which runs the callback.
+            layoutRoot->FlowDirection = xaml::FlowDirection::RightToLeft;
+
+            bool changedMinYear = false;
+            auto token = layoutRoot->RegisterPropertyChangedCallback(xaml::FrameworkElement::FlowDirectionProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (!changedMinYear)
+                    {
+                        changedMinYear = true;
+                        picker->MinYear = MakeDate(2019, 6, 1);
+                    }
+                }));
+            auto unregister = wil::scope_exit([&]()
+            {
+                layoutRoot->UnregisterPropertyChangedCallback(xaml::FrameworkElement::FlowDirectionProperty, token);
+            });
+
+            VERIFY_IS_TRUE(IsAssignmentRejected([&]() { picker->DayFormat = L"{bogus}"; }));
+            VERIFY_IS_TRUE(changedMinYear);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"{day.integer}"), picker->DayFormat);
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer}");
+        });
+    }
+
+    void DatePickerCoverageIntegrationTests::VerifyInvalidCalendarAssignedDuringRevertIsReverted()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadDatePicker([](xaml_controls::DatePicker^ datePicker)
+        {
+            datePicker->CalendarIdentifier = wg::CalendarIdentifiers::Gregorian;
+            datePicker->DayFormat = L"{day.integer}";
+            datePicker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2020, 2, 10));
+        });
+
+        RunOnUIThread([&]()
+        {
+            int callbackCount = 0;
+            bool assignAlways = false;
+            auto token = picker->RegisterPropertyChangedCallback(xaml_controls::DatePicker::CalendarIdentifierProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (++callbackCount == 1 || assignAlways)
+                    {
+                        VERIFY_IS_TRUE(IsAssignmentRejected([&]() { picker->CalendarIdentifier = L"AlsoNotACalendar"; }));
+                    }
+                }));
+            auto unregister = wil::scope_exit([&]()
+            {
+                picker->UnregisterPropertyChangedCallback(xaml_controls::DatePicker::CalendarIdentifierProperty, token);
+            });
+
+            LOG_OUTPUT(L"The callback assigns another invalid calendar while the first one is reverted.");
+            VERIFY_IS_TRUE(IsAssignmentRejected([&]() { picker->CalendarIdentifier = L"NotACalendar"; }));
+            VERIFY_ARE_EQUAL(wg::CalendarIdentifiers::Gregorian, picker->CalendarIdentifier);
+            picker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2021, 3, 4));
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer}");
+
+            LOG_OUTPUT(L"A callback that assigns an invalid calendar on every change does not recurse without bound.");
+            callbackCount = 0;
+            assignAlways = true;
+            VERIFY_IS_TRUE(IsAssignmentRejected([&]() { picker->CalendarIdentifier = L"NotACalendar"; }));
+            VERIFY_IS_TRUE(callbackCount < 10);
+
+            assignAlways = false;
+            picker->CalendarIdentifier = wg::CalendarIdentifiers::Gregorian;
+            picker->SelectedDate = ref new Platform::Box<wf::DateTime>(MakeDate(2021, 3, 5));
+            VerifyDateText(picker, L"DayTextBlock", L"{day.integer}");
+        });
+    }
+
     void DatePickerCoverageIntegrationTests::VerifyUnusableFormatsShowDefaultFormats()
     {
         TestCleanupWrapper cleanup;

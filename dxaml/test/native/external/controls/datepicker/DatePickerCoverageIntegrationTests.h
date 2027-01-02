@@ -41,6 +41,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"An invalid CalendarIdentifier or Day/Month/YearFormat fails and the property keeps its last valid value.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyFormatRejectedWhenCallbackRefreshesDuringValidation)
+            TEST_METHOD_PROPERTY(L"Description", L"An invalid DayFormat is still reverted when a FlowDirection callback changes MinYear while it is applied.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInvalidCalendarAssignedDuringRevertIsReverted)
+            TEST_METHOD_PROPERTY(L"Description", L"An invalid CalendarIdentifier assigned by a callback during a revert is reverted too, without unbounded recursion, and date changes still work.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyUnusableFormatsShowDefaultFormats)
             TEST_METHOD_PROPERTY(L"Description", L"Unusable Day/Month/YearFormat set without a SelectedDate open and then display with the default formats, also on a DatePickerFlyout; valid formats still apply.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

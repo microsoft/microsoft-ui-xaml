@@ -146,7 +146,8 @@ namespace DirectUI
             _Check_return_ HRESULT OnStringTypePropertyChanged(
                 _In_ KnownPropertyIndex nPropertyIndex,
                 _In_ IInspectable* pOldValue,
-                _In_ IInspectable* pNewValue);
+                _In_ IInspectable* pNewValue,
+                _In_ bool isRestoring);
 
             // Reacts to changes in Date property. Day may have changed programmatically or end user may have changed the
             // selection of one of our selectors causing a change in Date.
@@ -398,6 +399,9 @@ namespace DirectUI
             // The format property whose new value is being applied. Its formatter does not fall back to the default.
             KnownPropertyIndex m_strictFormatProperty{ KnownPropertyIndex::UnknownType_UnknownProperty };
             // The string property being restored after a failed change, so that the restore is not reverted again.
+            // OnPropertyChanged2 consumes it when the restore's change arrives.
             KnownPropertyIndex m_restoringProperty{ KnownPropertyIndex::UnknownType_UnknownProperty };
+            // Restores on the stack. It exceeds one when a callback assigns an unusable value during a restore.
+            UINT8 m_nestedRestoreCount{ 0 };
     };
 }
