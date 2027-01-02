@@ -1876,6 +1876,16 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(SynchronizedInputType);
 
+    enum class TaskbarItemProgressState : uint8_t
+    {
+        None = 0,
+        Indeterminate = 1,
+        Normal = 2,
+        Error = 3,
+        Paused = 4,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(TaskbarItemProgressState);
+
     enum class TextAlignment : uint8_t
     {
         Center = 0,

@@ -1643,6 +1643,15 @@ extern __declspec(selectany) const XTABLE satSynchronizedInputType[] =
     { XSTRING_PTR_STORAGE(L"RightMouseDown"), 32 },
 };
 
+extern __declspec(selectany) const XTABLE satTaskbarItemProgressState[] =
+{
+    { XSTRING_PTR_STORAGE(L"None"), 0 },
+    { XSTRING_PTR_STORAGE(L"Indeterminate"), 1 },
+    { XSTRING_PTR_STORAGE(L"Normal"), 2 },
+    { XSTRING_PTR_STORAGE(L"Error"), 3 },
+    { XSTRING_PTR_STORAGE(L"Paused"), 4 },
+};
+
 extern __declspec(selectany) const XTABLE satTextAlignment[] =
 {
     { XSTRING_PTR_STORAGE(L"Center"), 0 },

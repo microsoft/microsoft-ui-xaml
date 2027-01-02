@@ -30,6 +30,8 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value);
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value);
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value);
+        _Check_return_ HRESULT get_TaskbarItemInfoImpl(_Outptr_result_maybenull_ xaml::ITaskbarItemInfo** ppValue);
+        _Check_return_ HRESULT put_TaskbarItemInfoImpl(_In_opt_ xaml::ITaskbarItemInfo* pValue);
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -132,8 +134,13 @@ namespace DirectUI
         void SetHasSizeOverrides(bool hasSizeOverrides);
         void SetShrinkApplicationViewVisibleBounds(bool enabled);
 
+        // Tracked owning reference for DesktopWindowImpl's TaskbarItemInfo so GC cycles are broken.
+        void SetTaskbarItemInfoTracker(_In_opt_ TaskbarItemInfo* pInfo);
+        TaskbarItemInfo* GetTaskbarItemInfoTrackerNoRef() const;
+
     private:
         std::shared_ptr<WindowImpl> m_spWindowImpl;
+        TrackerPtr<TaskbarItemInfo> m_tpTaskbarItemInfo;
         // Flag is used to balance peg/ unpeg DesktopWindow only.
         bool m_peggedForHWNDLifetime{ false };
     };
