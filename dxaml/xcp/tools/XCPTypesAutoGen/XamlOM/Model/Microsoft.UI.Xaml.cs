@@ -3589,6 +3589,14 @@ namespace Microsoft.UI.Xaml
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)
         {
         }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [OptionalReturnValue]
+        public static Microsoft.UI.Xaml.Window GetWindow(Microsoft.UI.Xaml.DependencyObject dependencyObject)
+        {
+            return null;
+        }
     }
 
     [CodeGen(partial: true)]

@@ -2347,6 +2347,48 @@ _Check_return_ HRESULT DesktopWindowImpl::GetLayoutBounds(_Out_  XRECTF* pLayout
     return E_NOTIMPL;
 }
 
+VisualTree* DesktopWindowImpl::GetVisualTreeNoRef() const
+{
+    if (m_bIsClosed || !m_desktopWindowXamlSource || m_desktopWindowXamlSource->IsClosed())
+    {
+        return nullptr;
+    }
+
+    if (xaml_hosting::IXamlIslandRoot* ixamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef())
+    {
+        ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
+        if (SUCCEEDED(ctl::do_query_interface(xamlIslandRoot, ixamlIslandRoot)) && xamlIslandRoot)
+        {
+            if (CXamlIslandRoot* cXamlIslandRoot = static_cast<CXamlIslandRoot*>(xamlIslandRoot->GetHandle()))
+            {
+                return cXamlIslandRoot->GetVisualTreeNoRef();
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+CDependencyObject* DesktopWindowImpl::GetContentHandleNoRef() const
+{
+    if (m_bIsClosed || !m_windowChrome)
+    {
+        return nullptr;
+    }
+
+    ctl::ComPtr<IInspectable> content;
+    if (SUCCEEDED(m_windowChrome->get_Content(content.ReleaseAndGetAddressOf())) && content)
+    {
+        ctl::ComPtr<DependencyObject> contentDO;
+        if (SUCCEEDED(ctl::do_query_interface(contentDO, content.Get())) && contentDO)
+        {
+            return contentDO->GetHandle();
+        }
+    }
+
+    return nullptr;
+}
+
 //-----------------------------------------------------------------------------
 //
 // HasBounds() checks whether it's currently valid to call get_Bounds().
@@ -2382,8 +2424,13 @@ _Check_return_ HRESULT DesktopWindowImpl::GetVisibleBounds(_In_ bool ignoreIHM, 
 
 _Check_return_ HRESULT DesktopWindowImpl::GetRootScrollViewer(_Outptr_result_maybenull_ IScrollViewer** rootScrollViewer)
 {
-    ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
+    *rootScrollViewer = nullptr;
     ctl::ComPtr<xaml_hosting::IXamlIslandRoot> IXamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef();
+    if (!IXamlIslandRoot)
+    {
+        return S_OK;
+    }
+    ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
     IFC_RETURN(IXamlIslandRoot.As(&xamlIslandRoot));
     *rootScrollViewer = xamlIslandRoot->GetRootScrollViewer();
     AddRefInterface(*rootScrollViewer);
@@ -2987,10 +3034,24 @@ _Check_return_ HRESULT DesktopWindowImpl::put_SystemBackdropImpl(_In_opt_ xaml::
 
 _Check_return_ HRESULT DesktopWindowImpl::SetXamlIslandRootBackground(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush, xaml::Media::ISystemBackdrop* systemBackdrop)
 {
-    ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
+    if (!m_desktopWindowXamlSource)
+    {
+        return S_OK;
+    }
+
     ctl::ComPtr<xaml_hosting::IXamlIslandRoot> ixamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef();
+    if (!ixamlIslandRoot)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
     IFC_RETURN(ixamlIslandRoot.As(&xamlIslandRoot));
     CXamlIslandRoot* cXamlIslandRoot = static_cast<CXamlIslandRoot*>(xamlIslandRoot->GetHandle());
+    if (!cXamlIslandRoot)
+    {
+        return S_OK;
+    }
 
     if (systemBackdrop || systemBackdropBrush)
     {

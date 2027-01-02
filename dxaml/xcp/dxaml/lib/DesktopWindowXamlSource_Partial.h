@@ -32,6 +32,7 @@ namespace DirectUI
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* iSystemBackdrop);
 
         _Check_return_ xaml_hosting::IXamlIslandRoot* GetXamlIslandRootNoRef();
+        bool IsClosed() const { return m_bClosed; }
         void PrepareToClose() { m_xamlIsland->PrepareToClose(); }
         _Check_return_ HRESULT UpdateContentIsland(bool initialize);
 
