@@ -228,7 +228,7 @@ jobs:
     inputs:
       targetType: filePath
       filePath: Helix\common\pipeline\UpdateUnreliableTests-Pipeline.ps1
-      arguments: -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} -TestRunTitle $(testRunTitle) -SubResultsDirPath $(uploadRootInner)
+      arguments: -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} -TestRunTitle $(testRunTitle) -SubResultsDirPath $(uploadRootInner) -TestResultsDirPath "$(Build.SourcesDirectory)\build\PipelineScripts"
 
   - task: PowerShell@2
     displayName: Edit the artifactStatus variable
