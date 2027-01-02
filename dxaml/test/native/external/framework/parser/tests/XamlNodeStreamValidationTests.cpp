@@ -204,6 +204,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void XamlNodeStreamValidationTests::WhitespaceIsRejectedOnBothRoutes()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnBothParserRoutes([&]()
+        {
+            // The parser strips the first two completely, but not the other two.
+            VerifyLoadFailsWithMessage(L"\r\n\r\n", { L"[Line: 1 Position: 1]" });
+            VerifyLoadFailsWithMessage(L"\t\t", { L"[Line: 1 Position: 1]" });
+            VerifyLoadFailsWithMessage(L" ", { L"[Line: 1 Position: 2]" });
+            VerifyLoadFailsWithMessage(L"\n", { L"[Line: 2 Position: 1]" });
+        });
+    }
+
     void XamlNodeStreamValidationTests::PropertyElementAtDocumentRootIsRejectedOnBothRoutes()
     {
         TestCleanupWrapper cleanup;

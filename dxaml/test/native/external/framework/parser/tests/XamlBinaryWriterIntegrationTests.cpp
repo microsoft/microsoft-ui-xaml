@@ -5,10 +5,15 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <CustomTypeMetadataProvider.h>
+#include <ParserTests.CustomButton.h>
 #include <collection.h>
+#include <ppltasks.h>
+#include <algorithm>
 #include <climits>
 #include <memory>
 #include <string>
+#include <vector>
 #include "XamlBinaryWriterIntegrationTests.h"
 
 using namespace Platform;
@@ -19,8 +24,11 @@ using namespace test_infra;
 
 using ::Windows::Foundation::AsyncStatus;
 using ::Windows::Foundation::Collections::IVector;
+using ::Windows::Storage::Streams::DataReader;
+using ::Windows::Storage::Streams::DataWriter;
 using ::Windows::Storage::Streams::IBuffer;
 using ::Windows::Storage::Streams::IInputStream;
+using ::Windows::Storage::Streams::InMemoryRandomAccessStream;
 using ::Windows::Storage::Streams::IOutputStream;
 using ::Windows::Storage::Streams::IRandomAccessStream;
 using ::Windows::Storage::Streams::InputStreamOptions;
@@ -337,6 +345,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return vector;
         }
 
+        const wchar_t c_page[] = L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Hello'/></Grid>";
+
+        // Waits for the stream, so it must not be called on the UI thread.
+        IRandomAccessStream^ MakeTextStream(const std::wstring& text)
+        {
+            auto stream = ref new InMemoryRandomAccessStream();
+            auto writer = ref new DataWriter(stream);
+            writer->WriteString(ref new String(text.c_str()));
+            concurrency::create_task(writer->StoreAsync()).wait();
+            writer->DetachStream();
+            return stream;
+        }
+
+        // Checks the start of the binary form ("XBF" and a zero, the sizes of the two parts that follow, the version of the
+        // format) and returns all of it. Waits for the stream, so it must not be called on the UI thread.
+        std::vector<unsigned char> VerifyBinaryXaml(IRandomAccessStream^ stream)
+        {
+            VERIFY_IS_GREATER_THAN(stream->Size, 20ull);
+            auto reader = ref new DataReader(stream->GetInputStreamAt(0));
+            concurrency::create_task(reader->LoadAsync(static_cast<unsigned int>(stream->Size))).wait();
+            auto bytes = ref new Array<unsigned char>(reader->UnconsumedBufferLength);
+            reader->ReadBytes(bytes);
+
+            const auto header = reinterpret_cast<const unsigned int*>(bytes->Data);
+            VERIFY_ARE_EQUAL(0x00464258u, header[0]);
+            VERIFY_ARE_EQUAL(stream->Size, 12ull + header[1] + header[2]);
+            VERIFY_ARE_EQUAL(2u, header[3]);
+            return std::vector<unsigned char>(bytes->begin(), bytes->end());
+        }
+
         typedef void (WINAPI *PfnOverrideXamlMetadataProvider)(_In_opt_ IXamlMetadataProvider^);
 
         // Write installs the given provider as the process-wide metadata provider override for the duration of
@@ -555,6 +593,132 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VerifyOutputUntouched(*outputLog);
             }
         });
+    }
+
+    void XamlBinaryWriterIntegrationTests::VerifyWriteGivesBinaryXaml()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A dictionary, a style, a template and visual states each have an encoding of their own.
+        const wchar_t pageWithResources[] =
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Grid.Resources>"
+            L"    <SolidColorBrush x:Key='Fill' Color='Red'/>"
+            L"    <Style x:Key='Big' TargetType='Button'>"
+            L"      <Setter Property='Template'>"
+            L"        <Setter.Value>"
+            L"          <ControlTemplate TargetType='Button'>"
+            L"            <Border x:Name='Root' Background='{StaticResource Fill}'>"
+            L"              <VisualStateManager.VisualStateGroups>"
+            L"                <VisualStateGroup x:Name='CommonStates'>"
+            L"                  <VisualState x:Name='Normal'/>"
+            L"                  <VisualState x:Name='Disabled'>"
+            L"                    <VisualState.Setters><Setter Target='Root.Opacity' Value='0.5'/></VisualState.Setters>"
+            L"                  </VisualState>"
+            L"                </VisualStateGroup>"
+            L"              </VisualStateManager.VisualStateGroups>"
+            L"              <ContentPresenter Content='{TemplateBinding Content}'/>"
+            L"            </Border>"
+            L"          </ControlTemplate>"
+            L"        </Setter.Value>"
+            L"      </Setter>"
+            L"    </Style>"
+            L"  </Grid.Resources>"
+            L"  <Button x:Name='First' Style='{StaticResource Big}' Content='{Binding Name}'/>"
+            L"</Grid>";
+
+        auto firstInput = MakeTextStream(c_page);
+        auto secondInput = MakeTextStream(pageWithResources);
+        auto firstOutput = ref new InMemoryRandomAccessStream();
+        auto secondOutput = ref new InMemoryRandomAccessStream();
+
+        RunOnUIThread([&]()
+        {
+            auto restoreProvider = wil::scope_exit([]() { RestoreTestMetadataProvider(); });
+            VerifySucceededWithNoError(L"two pages",
+                InvokeWrite(MakeStreams({ firstInput, secondInput }), MakeStreams({ firstOutput, secondOutput }), ref new XbwEmptyMetadataProvider()));
+        });
+
+        const auto first = VerifyBinaryXaml(firstOutput);
+        const std::wstring text = L"Hello";
+        const auto textBytes = reinterpret_cast<const unsigned char*>(text.data());
+        VERIFY_IS_TRUE(std::search(first.begin(), first.end(), textBytes, textBytes + text.size() * sizeof(wchar_t)) != first.end());
+        VERIFY_IS_GREATER_THAN(VerifyBinaryXaml(secondOutput).size(), first.size());
+    }
+
+    void XamlBinaryWriterIntegrationTests::VerifyWriteReportsWhereXamlIsWrong()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        struct WrongXaml
+        {
+            std::wstring text;
+            unsigned int line;
+            unsigned int position;
+        };
+
+        auto inGrid = [](const wchar_t* secondLine)
+        {
+            return std::wstring(L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>\n  ") + secondLine + L"\n</Grid>";
+        };
+        const WrongXaml cases[] =
+        {
+            { inGrid(L"<Nowhere/>"), 2, 4 },
+            { inGrid(L"<local:Nowhere xmlns:local='using:Nowhere'/>"), 2, 18 },
+            { inGrid(L"<TextBlock Txt='Hello'/>"), 2, 14 },
+            { inGrid(L"<TextBlock Text='{Foo}'/>"), 2, 14 },
+            { inGrid(L"<TextBlock Text='Hello'><TextBlock.Text>Hello</TextBlock.Text></TextBlock>"), 2, 28 },
+            { inGrid(L"<TextBlock>"), 3, 3 },
+            { L"Hello", 1, 1 },
+            { L"", 1, 1 },
+        };
+
+        for (const auto& wrong : cases)
+        {
+            LOG_OUTPUT(L"A right page and then this one: %s", wrong.text.c_str());
+            auto rightInput = MakeTextStream(c_page);
+            auto wrongInput = MakeTextStream(wrong.text);
+            auto rightOutput = ref new InMemoryRandomAccessStream();
+            auto wrongOutput = ref new InMemoryRandomAccessStream();
+            WriteOutcome outcome;
+
+            RunOnUIThread([&]()
+            {
+                auto restoreProvider = wil::scope_exit([]() { RestoreTestMetadataProvider(); });
+                outcome = InvokeWrite(MakeStreams({ rightInput, wrongInput }), MakeStreams({ rightOutput, wrongOutput }), ref new XbwEmptyMetadataProvider());
+            });
+
+            VERIFY_IS_FALSE(outcome.threw);
+            VERIFY_ARE_EQUAL(1u, outcome.info.InputStreamIndex);
+            VERIFY_ARE_EQUAL(wrong.line, outcome.info.LineNumber);
+            VERIFY_ARE_EQUAL(wrong.position, outcome.info.LinePosition);
+            VerifyBinaryXaml(rightOutput);
+            VERIFY_ARE_EQUAL(0ull, wrongOutput->Size);
+        }
+    }
+
+    void XamlBinaryWriterIntegrationTests::VerifyAppTypesStayUsableAfterWrite()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t xaml[] = L"<local:AwesomeParserButton xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+            L" xmlns:local='using:Tests.Native.External.Framework.Parser.Control' Content='Hello'/>";
+        auto input = MakeTextStream(xaml);
+        auto output = ref new InMemoryRandomAccessStream();
+
+        RunOnUIThread([&]()
+        {
+            auto restoreProvider = wil::scope_exit([]() { RestoreTestMetadataProvider(); });
+            // Write is the first one that looks for this type, and the framework keeps what it found.
+            VerifySucceededWithNoError(L"app type", InvokeWrite(MakeStreams({ input }), MakeStreams({ output }), ref new MetadataProvider()));
+
+            auto button = dynamic_cast<::Tests::Native::External::Framework::Parser::Control::AwesomeParserButton^>(XamlReader::Load(ref new String(xaml)));
+            VERIFY_IS_NOT_NULL(button);
+            VERIFY_ARE_EQUAL(StringReference(L"Hello"), safe_cast<String^>(button->Content));
+        });
+
+        VerifyBinaryXaml(output);
     }
 
 } } } } } }

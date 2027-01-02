@@ -49,6 +49,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"A public XAML load rejects a DTD with the parser error on both parser routes, while the same markup without the DTD loads.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(WhitespaceIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A text of nothing but whitespace fails with a parse error, also when the parser strips all of it before the XML reader gets it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(PropertyElementAtDocumentRootIsRejectedOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"A valid nested property element loads, while a property element at the document root fails with the specific parser error.")
         END_TEST_METHOD()

@@ -38,8 +38,8 @@ CWinReader::SetInput(
 {
     void *pvGlob;
     HGLOBAL hGlob;
-    // Create an HGLOBAL large enough for the whole block and copy to it.
-    hGlob = GlobalAlloc(GMEM_MOVEABLE, cBuffer);
+    // Create an HGLOBAL large enough for the whole block and copy to it. One of size 0 can't be locked.
+    hGlob = GlobalAlloc(GMEM_MOVEABLE, cBuffer > 0 ? cBuffer : 1);
     IFCOOMFAILFAST(hGlob);
     pvGlob = GlobalLock(hGlob);
     // We have to check for a NULL return from the GlobalLock because GlobalAlloc can give us
