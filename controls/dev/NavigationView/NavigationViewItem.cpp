@@ -85,6 +85,15 @@ void NavigationViewItem::OnNavigationViewItemBaseIsSelectedChanged()
 
 void NavigationViewItem::OnNavigationViewItemBaseParentChanged()
 {
+    // The children of a moved item still use the previous NavigationView's item template and handlers.
+    if (m_repeater)
+    {
+        auto const navigationView = GetNavigationView();
+        if (navigationView && navigationView != m_menuItemsHostOwner.get())
+        {
+            HookMenuItemsHost(navigationView);
+        }
+    }
     UpdateRepeaterItemsSource();
 }
 
@@ -174,7 +183,7 @@ void NavigationViewItem::LoadMenuItemsHost()
         return; 
     }
 
-    if (auto nvImpl = TryGetSelf<NavigationView>(GetNavigationView()))
+    if (auto const navigationView = GetNavigationView())
     {
         if (auto repeater = GetTemplateChildT<winrt::ItemsRepeater>(c_repeater, *this))
         {
@@ -186,13 +195,30 @@ void NavigationViewItem::LoadMenuItemsHost()
                 stackLayoutImpl->IsVirtualizationEnabled(false);
             }
 
-            // Primary element setup happens in NavigationView
-            m_repeaterElementPreparedRevoker = repeater.ElementPrepared(winrt::auto_revoke, { nvImpl,  &NavigationView::OnRepeaterElementPrepared });
-            m_repeaterElementClearingRevoker = repeater.ElementClearing(winrt::auto_revoke, { nvImpl, &NavigationView::OnRepeaterElementClearing });
-
-            repeater.ItemTemplate(*(nvImpl->GetNavigationViewItemsFactory()));
+            HookMenuItemsHost(navigationView);
         }
     }
+}
+
+void NavigationViewItem::HookMenuItemsHost(const winrt::NavigationView& navigationView)
+{
+    auto const repeater = m_repeater.get();
+    auto const nvImpl = winrt::get_self<NavigationView>(navigationView);
+
+    // A NavigationView that is gone can't handle the clearing of the old children.
+    if (!m_menuItemsHostOwner.get())
+    {
+        m_repeaterElementPreparedRevoker.revoke();
+        m_repeaterElementClearingRevoker.revoke();
+    }
+
+    // Changing the factory clears the old children, so do it while the previous NavigationView still handles them.
+    repeater.ItemTemplate(*(nvImpl->GetNavigationViewItemsFactory()));
+
+    // Primary element setup happens in NavigationView. Replacing the revokers unhooks the previous NavigationView.
+    m_repeaterElementPreparedRevoker = repeater.ElementPrepared(winrt::auto_revoke, { nvImpl,  &NavigationView::OnRepeaterElementPrepared });
+    m_repeaterElementClearingRevoker = repeater.ElementClearing(winrt::auto_revoke, { nvImpl, &NavigationView::OnRepeaterElementClearing });
+    m_menuItemsHostOwner = winrt::make_weak(navigationView);
 }
 
 void NavigationViewItem::OnLoaded(winrt::IInspectable const&, winrt::RoutedEventArgs const&)

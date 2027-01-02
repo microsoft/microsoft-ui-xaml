@@ -80,6 +80,11 @@ public:
     void CreatedByNavigationViewItemsFactory(bool createdByNavigationViewItemsFactory) { m_createdByNavigationViewItemsFactory = createdByNavigationViewItemsFactory; };
     bool CreatedByNavigationViewItemsFactory() { return m_createdByNavigationViewItemsFactory; };
 
+    // The app supplied this container as a menu item, possibly one a template or NavigationViewItemsFactory made earlier.
+    // It is removed from its template's recycle pool and must never be pooled again.
+    void MarkAsAppItem();
+    bool IsAppItem() const { return m_isAppItem; };
+
     void IsInNavigationViewOwnedRepeater(bool isInNavigationViewOwnedRepeater) { m_isInNavigationViewOwnedRepeater = isInNavigationViewOwnedRepeater; };
     bool IsInNavigationViewOwnedRepeater() const { return m_isInNavigationViewOwnedRepeater; };
 
@@ -100,6 +105,7 @@ private:
     // Flag to keep track of whether this item was created by the custom internal NavigationViewItemsFactory.
     // This is required in order to achieve proper recycling
     bool m_createdByNavigationViewItemsFactory{ false };
+    bool m_isAppItem{ false };
     bool m_isInNavigationViewOwnedRepeater{ false };
 
     // Whether the IsSelected setter ran since NavigationViewItemsFactory handed out this container for its current item.

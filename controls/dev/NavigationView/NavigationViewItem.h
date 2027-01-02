@@ -144,6 +144,7 @@ private:
     void PrepNavigationViewItem(const winrt::SplitView& splitView);
     void LoadElementsForDisplayingChildren();
     void LoadMenuItemsHost();
+    void HookMenuItemsHost(const winrt::NavigationView& navigationView);
 
     // Needed for scenarios where NavigationView needs to force collapse top level items when the pane closes.
     void ForceCollapse();
@@ -176,6 +177,8 @@ private:
     tracker_ref<winrt::NavigationViewItemPresenter> m_navigationViewItemPresenter{ this };
     tracker_ref<winrt::IInspectable> m_suggestedToolTipContent{ this };
     tracker_ref<winrt::ItemsRepeater> m_repeater{ this };
+    // The NavigationView whose item template and handlers m_repeater uses.
+    winrt::weak_ref<winrt::NavigationView> m_menuItemsHostOwner{ nullptr };
     tracker_ref<winrt::ItemsSourceView> m_itemsSourceView{ this };
     tracker_ref<winrt::Grid> m_flyoutContentGrid{ this };
     tracker_ref<winrt::Grid> m_rootGrid{ this };

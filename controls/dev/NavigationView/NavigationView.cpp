@@ -872,7 +872,6 @@ void NavigationView::UpdateFooterRepeaterItemsSource(bool sourceCollectionReset,
             m_settingsItem.set(winrt::make < ::NavigationViewItem>());
             auto settingsItem = m_settingsItem.get();
             settingsItem.Name(L"SettingsItem");
-            m_navigationViewItemsFactory.get()->SettingsItem(settingsItem);
         }
 
         if (sourceCollectionReset)

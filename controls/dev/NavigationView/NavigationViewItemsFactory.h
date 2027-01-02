@@ -13,7 +13,6 @@ public:
     ForwardRefToBaseReferenceTracker(ElementFactory)
 
     void UserElementFactory(winrt::IInspectable const& newValue);
-    void SettingsItem(winrt::NavigationViewItemBase const& settingsItem);
 
 #pragma region IElementFactoryOverrides
     winrt::UIElement GetElementCore(winrt::ElementFactoryGetArgs const& args);
@@ -22,7 +21,6 @@ public:
 
 private:
     winrt::IElementFactory m_itemTemplateWrapper{ nullptr };
-    winrt::NavigationViewItemBase m_settingsItem{ nullptr };
     std::vector<winrt::NavigationViewItem> navigationViewItemPool;
 
     void UnlinkElementFromParent(winrt::ElementFactoryRecycleArgs const& args);
