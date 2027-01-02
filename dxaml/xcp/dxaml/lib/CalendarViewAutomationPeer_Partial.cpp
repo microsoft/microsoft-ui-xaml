@@ -115,7 +115,11 @@ _Check_return_ HRESULT CalendarViewAutomationPeer::get_CanSelectMultipleImpl(_Ou
     xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_None;
     IFC_RETURN(spOwner.Cast<CalendarView>()->get_SelectionMode(&selectionMode));
 
-    if (selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Multiple)
+    if (selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_Multiple
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        || selectionMode == xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_SingleRange
+#endif
+        )
     {
         *pValue = TRUE;
     }

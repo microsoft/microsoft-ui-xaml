@@ -29,17 +29,26 @@ namespace XamlGen.Templates.Code.Core.Headers
         public override string TransformText()
         {
             this.Write(this.ToStringHelper.ToStringWithCulture(IncludeTemplate<Copyright>()));
-            this.Write("\r\n\r\n#pragma once\r\n\r\n");
+            this.Write("\r\n\r\n#pragma once\r\n\r\n#include <FeatureFlags.h>\r\n\r\n");
  foreach (var type in Model.GetTypeTableEnums().Where(e => e.GenerateInCore)) { 
             this.Write("extern __declspec(selectany) const XTABLE ");
             this.Write(this.ToStringHelper.ToStringWithCulture(type.ValueTableArrayName));
             this.Write("[] =\r\n{\r\n");
-     foreach (var value in type.Values) { 
+     foreach (var value in type.Values) {
+         bool hasVelocityFeature = !string.IsNullOrEmpty(value.VelocityFeatureName);
+         if (hasVelocityFeature) {
+            this.Write("#if WI_IS_FEATURE_PRESENT(");
+            this.Write(this.ToStringHelper.ToStringWithCulture(value.VelocityFeatureName));
+            this.Write(")\r\n");
+         }
             this.Write("    { ");
             this.Write(this.ToStringHelper.ToStringWithCulture(AsStringStorage(value.Name)));
             this.Write(", ");
             this.Write(this.ToStringHelper.ToStringWithCulture((type.XamlEnumFlags.AreValuesFlags && value.Value >= 0 ? string.Format("0x{0:X}", value.Value) : value.Value == int.MinValue ? "(-2147483647 - 1)" : value.Value.ToString())));
             this.Write(" },\r\n");
+         if (hasVelocityFeature) {
+            this.Write("#endif\r\n");
+         }
      } 
             this.Write("};\r\n\r\n");
  } 

@@ -167,6 +167,7 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Controls2")]
     [EnumFlags(HasTypeConverter = true, IsExcludedFromNative = true)]
     [TypeTable(IsExcludedFromCore = true)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public enum CalendarViewSelectionMode
     {
         [NativeValueName("CalendarViewSelectionModeNone")]
@@ -177,6 +178,10 @@ namespace Microsoft.UI.Xaml.Controls
 
         [NativeValueName("CalendarViewSelectionModeMultiple")]
         Multiple = 2,
+
+        [NativeValueName("CalendarViewSelectionModeSingleRange")]
+        [VelocityFeature("Feature_ExperimentalApi")]
+        SingleRange = 3,
     }
 
     [FrameworkTypePattern]
