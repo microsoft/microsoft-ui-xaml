@@ -113,6 +113,10 @@ public:
         _In_ CContentControl *pContentControl
     ) override;
 
+    _Check_return_ HRESULT GridPostChildrenRender(
+        _In_ CGrid *pGrid
+    ) override;
+
     _Check_return_ HRESULT BorderLikeElementPostChildrenRender(
         _In_ CFrameworkElement *element
     ) override;

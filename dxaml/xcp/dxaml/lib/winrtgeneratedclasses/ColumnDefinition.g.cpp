@@ -31,6 +31,12 @@ HRESULT DirectUI::ColumnDefinition::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinition*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::DependencyObject::QueryInterfaceImpl(iid, ppObject));
@@ -63,6 +69,19 @@ IFACEMETHODIMP DirectUI::ColumnDefinition::put_MinWidth(DOUBLE value)
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_MinWidth, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ColumnDefinition::get_Offset(_Out_ DOUBLE* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_Offset, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ColumnDefinition::get_SharedSizeGroup(_Out_ HSTRING* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_SharedSizeGroup, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ColumnDefinition::put_SharedSizeGroup(_In_opt_ HSTRING value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_SharedSizeGroup, value));
+}
 IFACEMETHODIMP DirectUI::ColumnDefinition::get_Width(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ColumnDefinition_Width, pValue));
@@ -83,6 +102,12 @@ HRESULT DirectUI::ColumnDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -107,6 +132,11 @@ IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_MaxWidthProperty(_Out_ ABI
 IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_MinWidthProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_MinWidth, ppValue));
+}
+
+IFACEMETHODIMP DirectUI::ColumnDefinitionFactory::get_SharedSizeGroupProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ColumnDefinition_SharedSizeGroup, ppValue));
 }
 
 

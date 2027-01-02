@@ -20,6 +20,8 @@ public:
 
     _Check_return_ HRESULT RenderShape(_In_ CShape* pShapeElement) override;
 
+    _Check_return_ HRESULT GridPostChildrenRender(_In_ CGrid* pGrid) override;
+
     wrl::ComPtr<WUComp::ICompositor5> GetCompositor5() const;
 
     _Check_return_ HRESULT PopulateVisual(
@@ -122,7 +124,7 @@ private:
         _In_opt_ CBrush* brush2,
         _In_ WUComp::IVisual* visual);
 
-    void UnparentVisual(_In_ WUComp::IVisual* visual);
+    void UnparentVisual(_In_ WUComp::IVisual* visual) const;
 
     void UnlinkVisual(_In_ WUComp::IVisual* visual);
 

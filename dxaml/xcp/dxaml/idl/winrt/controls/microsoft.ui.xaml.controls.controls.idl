@@ -1354,6 +1354,16 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty WidthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaxWidthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MinWidthProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionFeature_ExperimentalApi")]
+        {
+            String SharedSizeGroup;
+            Double Offset{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SharedSizeGroupProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -1389,6 +1399,16 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaxHeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MinHeightProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IRowDefinitionStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IRowDefinitionFeature_ExperimentalApi")]
+        {
+            String SharedSizeGroup;
+            Double Offset{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SharedSizeGroupProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -1847,6 +1867,18 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ColumnSpanProperty{ get; };
         static Int32 GetColumnSpan(Microsoft.UI.Xaml.FrameworkElement element);
         static void SetColumnSpan(Microsoft.UI.Xaml.FrameworkElement element, Int32 value);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IGridStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IGridFeature_ExperimentalApi")]
+        {
+            Boolean ShowGridLines;
+            static Microsoft.UI.Xaml.DependencyProperty ShowGridLinesProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsSharedSizeScopeProperty{ get; };
+            static Boolean GetIsSharedSizeScope(Microsoft.UI.Xaml.UIElement element);
+            static void SetIsSharedSizeScope(Microsoft.UI.Xaml.UIElement element, Boolean value);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
