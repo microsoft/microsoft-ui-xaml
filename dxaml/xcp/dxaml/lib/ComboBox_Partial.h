@@ -444,6 +444,10 @@ namespace DirectUI
             _In_ xaml::IRoutedEventArgs* pArgs,
             _Out_ BOOLEAN* pIsEventSourceChildOfTarget);
 
+        _Check_return_ HRESULT IsEventSourceInHeaderOrDescription(
+            _In_ xaml::IRoutedEventArgs* pArgs,
+            _Out_ bool* pIsInHeaderOrDescription);
+
         // The "target" area of a ComboBox excludes the header. Pointer and focus events will only
         // have effect if they originate from an element within the target area. This is a
         // helper function to make that determination.

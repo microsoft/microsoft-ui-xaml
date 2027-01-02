@@ -41,6 +41,7 @@
 #include "ComboBoxTextSubmittedEventArgs.h"
 #include "ElevationHelper.h"
 #include "ElementSoundPlayerService_Partial.h"
+#include "FlyoutPresenter.g.h"
 #include <PhoneImports.h>
 
 using namespace DirectUI;
@@ -2726,6 +2727,31 @@ _Check_return_ HRESULT ComboBox::OnKeyDownPrivate(
 
     BOOLEAN bIsDropDownOpen = FALSE;
     IFC_RETURN(get_IsDropDownOpen(&bIsDropDownOpen));
+
+    ctl::ComPtr<IRoutedEventArgs> spRoutedArgs;
+    bool isInHeaderOrDescription = false;
+    IFC_RETURN(ctl::do_query_interface(spRoutedArgs, pArgs));
+    IFC_RETURN(IsEventSourceInHeaderOrDescription(spRoutedArgs.Get(), &isInHeaderOrDescription));
+
+    if (isInHeaderOrDescription)
+    {
+        // Only the keys that close an open drop-down work from the header and the description too.
+        wsy::VirtualKeyModifiers modifierKeys = wsy::VirtualKeyModifiers_None;
+        IFC_RETURN(CoreImports::Input_GetKeyboardModifiers(&modifierKeys));
+
+        const bool isClosingKey =
+            key == wsy::VirtualKey_Escape ||
+            key == wsy::VirtualKey_Tab ||
+            key == wsy::VirtualKey_F4 ||
+            ((originalKey == wsy::VirtualKey_Up || originalKey == wsy::VirtualKey_Down) && 0 != (modifierKeys & wsy::VirtualKeyModifiers_Menu));
+
+        if (!bIsDropDownOpen || !isClosingKey)
+        {
+            m_handledGamepadOrRemoteKeyDown = false;
+            return S_OK;
+        }
+    }
+
     if (bIsDropDownOpen)
     {
         IFC_RETURN(PopupKeyDown(pArgs));
@@ -3887,6 +3913,16 @@ _Check_return_ HRESULT ComboBox::OnCharacterReceived(_In_ IUIElement* pSender, _
 {
     if (IsTextSearchEnabled())
     {
+        ctl::ComPtr<IRoutedEventArgs> spRoutedArgs;
+        bool isInHeaderOrDescription = false;
+        IFC_RETURN(ctl::do_query_interface(spRoutedArgs, pArgs));
+        IFC_RETURN(IsEventSourceInHeaderOrDescription(spRoutedArgs.Get(), &isInHeaderOrDescription));
+
+        if (isInHeaderOrDescription)
+        {
+            return S_OK;
+        }
+
         WCHAR keyCode;
         pArgs->get_Character(&keyCode);
 
@@ -4625,6 +4661,82 @@ _Check_return_ HRESULT ComboBox::IsEventSourceTarget(
 
 Cleanup:
     RRETURN(hr);
+}
+
+// Keys pressed on an element in the header or the description bubble up to the ComboBox, but they are meant
+// for that element. IsEventSourceTarget can't be used for keys: it counts the description as part of the target
+// area, and it doesn't recognize the items of the open drop-down.
+_Check_return_ HRESULT ComboBox::IsEventSourceInHeaderOrDescription(
+    _In_ IRoutedEventArgs* pArgs,
+    _Out_ bool* pIsInHeaderOrDescription)
+{
+    *pIsInHeaderOrDescription = false;
+
+    ctl::ComPtr<IInspectable> spOriginalSource;
+    IFC_RETURN(pArgs->get_OriginalSource(&spOriginalSource));
+
+    ctl::ComPtr<IDependencyObject> spOriginalSourceAsDO = spOriginalSource.AsOrNull<IDependencyObject>();
+    if (!spOriginalSourceAsDO)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> spHeader;
+    IFC_RETURN(get_Header(&spHeader));
+
+    ctl::ComPtr<IInspectable> spDescription;
+    IFC_RETURN(get_Description(&spDescription));
+
+    // GetTemplatePart loads a deferred presenter, so leave it alone while it isn't loaded.
+    ctl::ComPtr<IDependencyObject> spDescriptionPresenter;
+    if (!DXamlCore::GetCurrent()->GetHandle()->GetDeferredElementIfExists(
+        XSTRING_PTR_EPHEMERAL(L"DescriptionPresenter"), GetHandle(), Jupiter::NameScoping::NameScopeType::TemplateNameScope))
+    {
+        IFC_RETURN(GetTemplatePart<IDependencyObject>(STR_LEN_PAIR(L"DescriptionPresenter"), spDescriptionPresenter.ReleaseAndGetAddressOf()));
+    }
+
+    const auto getHandle = [](const ctl::ComPtr<IDependencyObject>& object) -> CDependencyObject*
+    {
+        return object ? object.Cast<DependencyObject>()->GetHandle() : nullptr;
+    };
+
+    CDependencyObject* const pHeaderPresenterNoRef = getHandle(m_tpHeaderContentPresenterPart.AsOrNull<IDependencyObject>());
+    CDependencyObject* const pDescriptionPresenterNoRef = getHandle(spDescriptionPresenter);
+
+    // A custom template can give the presenters other names, so fall back to the Header and Description values only
+    // when the named presenter is missing. When a presenter is present, a HeaderTemplate can display a separate caption
+    // while Header itself holds an element (such as a ComboBoxItem in Items).
+    CDependencyObject* const headerAndDescription[] =
+    {
+        pHeaderPresenterNoRef ? pHeaderPresenterNoRef : getHandle(spHeader.AsOrNull<IDependencyObject>()),
+        pDescriptionPresenterNoRef ? pDescriptionPresenterNoRef : getHandle(spDescription.AsOrNull<IDependencyObject>()),
+    };
+
+    // Go from the source up to the ComboBox the way key events are routed: through the core tree, so that text
+    // elements such as a Hyperlink are found, and from a transient flyout to the element it was opened on.
+    CDependencyObject* pCurrentNoRef = spOriginalSourceAsDO.Cast<DependencyObject>()->GetHandle();
+
+    while (pCurrentNoRef && pCurrentNoRef != GetHandle())
+    {
+        for (CDependencyObject* pTargetNoRef : headerAndDescription)
+        {
+            if (pCurrentNoRef == pTargetNoRef)
+            {
+                *pIsInHeaderOrDescription = true;
+                return S_OK;
+            }
+        }
+
+        CDependencyObject* pParentNoRef = nullptr;
+        if (pCurrentNoRef->OfTypeByIndex<KnownTypeIndex::FlyoutPresenter>())
+        {
+            IFC_RETURN(FlyoutPresenter::GetTargetIfOpenedAsTransientStatic(pCurrentNoRef, &pParentNoRef));
+        }
+
+        pCurrentNoRef = pParentNoRef ? pParentNoRef : pCurrentNoRef->GetParentInternal(false /* publicParentOnly */);
+    }
+
+    return S_OK;
 }
 
 // Used to determine if DropDown arrow was hit on Editable mode

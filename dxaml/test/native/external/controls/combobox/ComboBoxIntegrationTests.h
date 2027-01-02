@@ -157,6 +157,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the f4 key closes the combobox dropdown.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(KeysOnButtonInHeaderDoNotChangeComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that keys pressed on a button in the Header don't change the selection or open the ComboBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeysOnButtonInDescriptionDoNotChangeComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that keys pressed on a button in the Description don't change the selection or open the ComboBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeysInHeaderAndDescriptionTemplatesDoNotChangeComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that keys pressed on a button, a hyperlink or in a transient flyout made by a template of the Header or Description don't change the selection or open the ComboBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeysInRenamedHeaderAndDescriptionPresentersDoNotChangeComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that keys pressed on a button in the Header or Description don't change the selection or open a ComboBox whose template gives the two presenters other names.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeysOnPopupItemReferencedByHeaderWithHeaderTemplateStillWork)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Down and Enter still work on a popup ComboBoxItem even when Header refers to that item and HeaderTemplate renders a separate caption.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AltGamepadDPadDownInEditableDescriptionDoesNotChangeText)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Alt + Gamepad D-pad Down from an element in Description does not change editable ComboBox text.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateKeyboardInteraction)
             TEST_METHOD_PROPERTY(L"Description", L"Uses the keyboard to open a ComboBox, change the selection and close the ComboBox.")
         END_TEST_METHOD()
@@ -476,6 +500,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ValidateComboBoxItemPadding(xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);
 
         void CanCloseComboBoxWithKeySequence(Platform::String^ keySequence);
+
+        void KeysOnInnerButtonDoNotChangeComboBox(Platform::String^ propertyName);
 
         void DoValidatePosition(int itemCount, ComboBoxHelper::OpenMethod openMethod, bool addMouseOpenMethod, bool isVerticalAlignment = true);
         void ValidatePosition(xaml::HorizontalAlignment horizontalAlign, xaml::VerticalAlignment verticalAlignment, xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);
