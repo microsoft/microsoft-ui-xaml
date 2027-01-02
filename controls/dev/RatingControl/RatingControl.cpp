@@ -578,7 +578,8 @@ void RatingControl::ChangeRatingBy(double change, bool originatedFromMouse)
         }
         else
         {
-            ratingValue = InitialSetValue();
+            // 0 or a negative InitialSetValue is not a rating. Only an increase starts from 1 star then.
+            ratingValue = change > 0.0 ? std::max(1, InitialSetValue()) : InitialSetValue();
         }
 
         SetRatingTo(ratingValue, originatedFromMouse);
@@ -1150,7 +1151,7 @@ void RatingControl::EnterGamepadEngagementMode()
 
     if (currentValue == c_noValueSetSentinel)
     {
-        Value(InitialSetValue());
+        Value(std::max(1, InitialSetValue()));
         // Notify that the Value has changed
         m_valueChangedEventSource(*this, nullptr);
         currentValue = InitialSetValue();
