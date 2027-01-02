@@ -290,32 +290,37 @@ void PersonPicture::UpdateIfReady()
 
 void PersonPicture::UpdateBadge()
 {
-    if (BadgeImageSource())
+    const bool showImage = static_cast<bool>(BadgeImageSource());
+    const bool showNumber = !showImage && BadgeNumber() != 0;
+    const bool showGlyph = !showImage && !showNumber && !BadgeGlyph().empty();
+
+    // The number, glyph and image are drawn on top of each other, so empty the parts that are not shown.
+    if (auto badgeNumberTextBlock = m_badgeNumberTextBlock.get(); badgeNumberTextBlock && !showNumber)
+    {
+        badgeNumberTextBlock.Text(L"");
+    }
+
+    if (auto badgeGlyphIcon = m_badgeGlyphIcon.get(); badgeGlyphIcon && !showGlyph)
+    {
+        badgeGlyphIcon.Glyph(L"");
+    }
+
+    if (showImage)
     {
         UpdateBadgeImageSource();
     }
-    else if (BadgeNumber() != 0)
+    else if (showNumber)
     {
         UpdateBadgeNumber();
     }
-    else if (!BadgeGlyph().empty())
+    else if (showGlyph)
     {
         UpdateBadgeGlyph();
     }
-    // No badge properties set, so clear the badge XAML
+    // No badge properties set, so hide the badge
     else
     {
         winrt::VisualStateManager::GoToState(*this, L"NoBadge", false);
-
-        if (auto badgeNumberTextBlock = m_badgeNumberTextBlock.get())
-        {
-            badgeNumberTextBlock.Text(L"");
-        }
-
-        if (auto badgeGlyphIcon = m_badgeGlyphIcon.get())
-        {
-            badgeGlyphIcon.Glyph(L"");
-        }
     }
 
     UpdateAutomationName();
