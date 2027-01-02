@@ -49,6 +49,13 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
             _In_ HSTRING strCalendarIdentifier,
             _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter);
 
+        // Like CreateNewFormatter, but uses strDefaultFormat when strFormat is not a valid format.
+        _Check_return_ HRESULT CreateNewFormatterOrDefault(
+            _In_ HSTRING strFormat,
+            _In_ HSTRING strDefaultFormat,
+            _In_ HSTRING strCalendarIdentifier,
+            _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter);
+
         // Returns the cached DateTimeFormatter for the given Calendar - Format pair for generating the strings
         // representing the years in our date range. If there isn't a cached DateTimeFormatter instance,
         // creates one and caches it to be returned for the following calls with the same pair.
