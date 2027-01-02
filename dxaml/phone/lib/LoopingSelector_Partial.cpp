@@ -569,12 +569,6 @@ _Check_return_ HRESULT LoopingSelector::OnKeyDownImpl(
             bHandled = FALSE;
         }
 
-        if (bHandled)
-        {
-            // Keyboard navigation selects what it scrolls to, even after a UIA ScrollItem.
-            _skipSelectionChangeUntilFinalViewChanged = false;
-        }
-
         IFC(pEventArgs->put_Handled(bHandled));
     }
 
@@ -594,6 +588,8 @@ _Check_return_ HRESULT LoopingSelector::SelectNextItem()
     if (index < (INT32)_itemCount - 1 || shouldLoop)
     {
         DOUBLE pixelsToMove = _scaledItemHeight;
+        // Navigation selects what it scrolls to, even after a UIA ScrollItem. Clear only when
+        // scrolling, or a pending ScrollItem's ViewChanged would select the item that was only read.
         _skipSelectionChangeUntilFinalViewChanged = false;
         IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
         IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
@@ -626,6 +622,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageDownKeyPress()
 {
     DOUBLE viewportHeight = _unpaddedExtentBottom - _unpaddedExtentTop;
     DOUBLE pixelsToMove = viewportHeight / 2;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
 
@@ -636,6 +633,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageUpKeyPress()
 {
     DOUBLE viewportHeight = _unpaddedExtentBottom - _unpaddedExtentTop;
     DOUBLE pixelsToMove = -1 * viewportHeight / 2;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, TRUE /* use animation */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
 
@@ -645,6 +643,7 @@ _Check_return_ HRESULT LoopingSelector::HandlePageUpKeyPress()
 _Check_return_ HRESULT LoopingSelector::HandleHomeKeyPress()
 {
     DOUBLE pixelsToMove = -1 * _realizedMidpointIdx * _scaledItemHeight;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, FALSE /* use animation */));
     IFC_RETURN(Balance(TRUE /* isOnSnapPoint */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
@@ -656,6 +655,7 @@ _Check_return_ HRESULT LoopingSelector::HandleEndKeyPress()
 {
     INT idxMovement = (_itemCount -1) - _realizedMidpointIdx;
     DOUBLE pixelsToMove = idxMovement * _scaledItemHeight;
+    _skipSelectionChangeUntilFinalViewChanged = false;
     IFC_RETURN(SetScrollPosition(_unpaddedExtentTop + pixelsToMove, FALSE /* use animation */));
     IFC_RETURN(Balance(TRUE /* isOnSnapPoint */));
     IFC_RETURN(RequestInteractionSound(xaml::ElementSoundKind_Focus));
@@ -2121,7 +2121,11 @@ _Check_return_ HRESULT LoopingSelector::AutomationScrollToVisualIdx(_In_ INT vis
             IFC(UpdateSelectedItem(ignoreScrollingState));
 
             // Don't leave the flag set for the next arrow key when no ViewChanged will clear it.
-            _skipSelectionChangeUntilFinalViewChanged = _skipSelectionChangeUntilFinalViewChanged && wasViewChangePending;
+            // Select already cleared it, and its SelectionChanged handler may have set it again.
+            if (!ignoreScrollingState)
+            {
+                _skipSelectionChangeUntilFinalViewChanged = _skipSelectionChangeUntilFinalViewChanged && wasViewChangePending;
+            }
         }
     }
 
