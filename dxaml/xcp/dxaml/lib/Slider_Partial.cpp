@@ -19,6 +19,7 @@
 #include "TextBlock.g.h"
 #include "Binding.g.h"
 #include "KeyRoutedEventArgs.g.h"
+#include "FlyoutPresenter.g.h"
 #include "InputServices.h"
 #include <microsoft.ui.text.h>
 
@@ -294,6 +295,36 @@ IFACEMETHODIMP Slider::OnKeyDown(
     if (!enabled)
     {
         goto Cleanup;
+    }
+
+    if (m_tpHeaderPresenter)
+    {
+        ctl::ComPtr<IInspectable> spOriginalSource;
+        IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalSource(&spOriginalSource));
+        if (auto spOriginalSourceDO = spOriginalSource.AsOrNull<xaml::IDependencyObject>())
+        {
+            CDependencyObject* const pThisHandle = GetHandle();
+            CDependencyObject* const pHeaderHandle = m_tpHeaderPresenter.Cast<UIElement>()->GetHandle();
+            for (CDependencyObject* pCurrent = spOriginalSourceDO.Cast<DependencyObject>()->GetHandle();
+                 pCurrent != nullptr && pCurrent != pThisHandle; )
+            {
+                if (pCurrent == pHeaderHandle)
+                {
+                    goto Cleanup;
+                }
+
+                CDependencyObject* pNext = nullptr;
+                if (pCurrent->OfTypeByIndex<KnownTypeIndex::FlyoutPresenter>())
+                {
+                    IFC(FlyoutPresenter::GetTargetIfOpenedAsTransientStatic(pCurrent, &pNext));
+                }
+                if (!pNext)
+                {
+                    pNext = pCurrent->GetParentInternal(false /* fPublic */);
+                }
+                pCurrent = pNext;
+            }
+        }
     }
 
     IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&key));
