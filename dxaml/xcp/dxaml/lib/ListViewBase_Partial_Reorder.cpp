@@ -626,8 +626,11 @@ _Check_return_ HRESULT ListViewBase::GetDraggedItems(
     IFC(pOriginatingItem->get_IsSelected(&isOriginatingItemSelected));
     IFC(IndexFromContainer(pOriginatingItem, &originatingItemIndex));
 
+    bool isTreeViewOwnedSelection = false;
+    IFC(IsTreeViewOwnedSelection(&isTreeViewOwnedSelection));
+
     // If the item belongs to the selection, we reorder all selected items
-    if (isOriginatingItemSelected)
+    if (isOriginatingItemSelected && !isTreeViewOwnedSelection)
     {
         ContainerType::iterator originatingItem;
 

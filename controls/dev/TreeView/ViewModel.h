@@ -48,6 +48,9 @@ public:
     winrt::event_token NodeCollapsed(const winrt::TypedEventHandler<winrt::TreeViewNode, winrt::IInspectable>& handler);
     void NodeCollapsed(const winrt::event_token token);
     void SelectAll();
+    void DeselectAll();
+    void SelectItems(winrt::IIterable<winrt::IInspectable> const& items);
+    void DeselectItems(winrt::IIterable<winrt::IInspectable> const& items);
     void SelectSingleItem(winrt::IInspectable const& item);
     void SelectNode(const winrt::TreeViewNode& node, bool isSelected);
     void SelectByIndex(int index, TreeNodeSelectionState const& state);
@@ -119,6 +122,8 @@ private:
     tracker_ref<winrt::TreeViewNode> m_originNode{ this };
     bool m_isContentMode{ false };
     bool m_isInSingleSelectionMode{ true };
+    bool m_isSelectAllActive{ false };
+    bool m_trackOriginChildrenForCleanup{ false };
     tracker_ref<winrt::IVector<winrt::IInspectable>> m_selectedItems{ this };
     std::vector<winrt::weak_ref<winrt::IInspectable>> m_addedSelectedItems;
     std::vector<winrt::IInspectable> m_removedSelectedItems;
@@ -148,10 +153,11 @@ private:
     void UpdateSelectionStateOfDescendants(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState);
     void UpdateSelectionStateOfAncestors(winrt::TreeViewNode const& targetNode);
     TreeNodeSelectionState SelectionStateBasedOnChildren(winrt::TreeViewNode const& node);
+    void SuppressBoundSelectionForSubtree(winrt::TreeViewNode const& node);
     void RemoveDetachedSelectedNodes();
     void ClearEventTokenVectors();
-    void BeginSelectionChanges();
-    void EndSelectionChanges();
+    bool BeginSelectionChanges();
+    void EndSelectionChanges(bool didBegin);
 };
 
 

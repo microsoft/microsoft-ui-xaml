@@ -45,6 +45,9 @@ public:
     void OnApplyTemplate();
     void UpdateSelection(bool isSelected);
     void UpdateSelectionVisual(TreeNodeSelectionState const& state);
+    void SyncIsSelectedFromNode(bool targetIsSelected);
+    void OnContainerCleared();
+    bool ConsumeInitialSelection();
 
 private:
     template <typename T> T GetAncestorView();
@@ -57,6 +60,13 @@ private:
     bool m_expansionCycled{ false };
     // True while UpdateSelectionVisual sets the CheckBox from the selection.
     bool m_isUpdatingSelectionBox{ false };
+    // True while syncing TreeViewItem.IsSelected from the node's selection state.
+    bool m_isUpdatingIsSelected{ false };
+    bool m_expectedIsSelectedValue{ false };
+    bool m_hasPendingIsSelectedChange{ false };
+    bool m_pendingIsSelectedValue{ false };
+    bool m_hasConsumedInitialSelection{ false };
+    bool m_isRecycledContainer{ false };
     tracker_ref<winrt::UIElement> m_expandCollapseChevron{ this };
     winrt::event_token m_expandCollapseChevronPointerPressedToken{};
 

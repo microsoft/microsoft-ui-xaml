@@ -366,6 +366,34 @@ void TreeViewList::PrepareContainerForItemOverride(winrt::DependencyObject const
     {
         ListViewModel()->UpdateSelection(*itemNodeImplNoRef, selectionState);
     }
+
+    auto treeViewItem = winrt::get_self<TreeViewItem>(itemContainer);
+    const bool initialSelection = treeViewItem->ConsumeInitialSelection();
+    if (IsMultiselect())
+    {
+        const bool hasBoundSelection = !itemNodeImplNoRef->SuppressBoundSelection() &&
+            itemContainer.GetBindingExpression(winrt::SelectorItem::IsSelectedProperty()) &&
+            itemContainer.IsSelected();
+        if ((initialSelection || hasBoundSelection) && itemNodeImplNoRef->SelectionState() == TreeNodeSelectionState::UnSelected)
+        {
+            ListViewModel()->UpdateSelection(*itemNodeImplNoRef, TreeNodeSelectionState::Selected);
+        }
+        itemNodeImplNoRef->SuppressBoundSelection(true);
+        treeViewItem->UpdateSelectionVisual(itemNodeImplNoRef->SelectionState());
+    }
+    else if (SelectionMode() == winrt::ListViewSelectionMode::None && itemContainer.IsSelected())
+    {
+        treeViewItem->SyncIsSelectedFromNode(false);
+    }
+}
+
+void TreeViewList::ClearContainerForItemOverride(winrt::DependencyObject const& element, winrt::IInspectable const& item)
+{
+    __super::ClearContainerForItemOverride(element, item);
+    if (auto const itemContainer = element.try_as<winrt::TreeViewItem>())
+    {
+        winrt::get_self<TreeViewItem>(itemContainer)->OnContainerCleared();
+    }
 }
 
 winrt::DependencyObject TreeViewList::GetContainerForItemOverride()

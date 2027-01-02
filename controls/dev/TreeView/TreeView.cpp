@@ -22,7 +22,15 @@ TreeView::TreeView()
     SetDefaultStyleKey(this);
 
     m_rootNode.set(winrt::TreeViewNode());
-    m_pendingSelectedNodes.set(winrt::make<Vector<winrt::TreeViewNode>>());
+    auto pendingNodes = winrt::make<Vector<winrt::TreeViewNode, MakeVectorParam<VectorFlag::Observable>()>>();
+    m_pendingSelectedNodes.set(pendingNodes);
+    m_pendingSelectedNodesChangedRevoker = pendingNodes.as<winrt::IObservableVector<winrt::TreeViewNode>>().VectorChanged(
+        winrt::auto_revoke, { this, &TreeView::OnPendingSelectedNodesChanged });
+
+    auto pendingItems = winrt::make<Vector<winrt::IInspectable, MakeVectorParam<VectorFlag::Observable>()>>();
+    m_pendingSelectedItems.set(pendingItems);
+    m_pendingSelectedItemsChangedRevoker = pendingItems.as<winrt::IObservableVector<winrt::IInspectable>>().VectorChanged(
+        winrt::auto_revoke, { this, &TreeView::OnPendingSelectedItemsChanged });
 }
 
 winrt::IVector<winrt::TreeViewNode> TreeView::RootNodes()
@@ -78,14 +86,31 @@ winrt::DependencyObject TreeView::ContainerFromNode(winrt::TreeViewNode const& n
 
 void TreeView::SelectedNode(winrt::TreeViewNode const& node)
 {
-    const auto selectedNodes = SelectedNodes();
-    if (selectedNodes.Size() > 0)
+    if (ListControl())
     {
-        selectedNodes.Clear();
+        ++m_pendingReplayGeneration;
+        const auto selectedNodes = SelectedNodes();
+        if (selectedNodes.Size() > 0)
+        {
+            selectedNodes.Clear();
+        }
+        if (node)
+        {
+            selectedNodes.Append(node);
+        }
+        return;
     }
+
+    ClearPendingSelectionState();
+    m_pendingSelectionOps.push_back({ PendingSelectionOpKind::DeselectAll, nullptr });
     if (node)
     {
-        selectedNodes.Append(node);
+        const bool wasUpdating = m_isUpdatingPendingVectors;
+        m_isUpdatingPendingVectors = true;
+        auto restore = gsl::finally([this, wasUpdating]() { m_isUpdatingPendingVectors = wasUpdating; });
+        m_pendingSelectedNodes.get().Append(node);
+        m_pendingSelectedNodesMirror.push_back(node);
+        m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectItem, node });
     }
 }
 
@@ -120,7 +145,7 @@ winrt::IVector<winrt::IInspectable> TreeView::SelectedItems()
         }
     }
 
-    return nullptr;
+    return m_pendingSelectedItems.get();
 }
 
 void TreeView::UpdateSelection(winrt::TreeViewNode const& node, bool isSelected)
@@ -149,10 +174,234 @@ void TreeView::Collapse(winrt::TreeViewNode const& value)
     vm->CollapseNode(value);
 }
 
+template <typename T>
+void TreeView::HandlePendingVectorChanged(winrt::IObservableVector<T> const& sender, winrt::IVectorChangedEventArgs const& args, std::vector<T>& mirror)
+{
+    if (m_isUpdatingPendingVectors) { return; }
+    const auto index = args.Index();
+    switch (args.CollectionChange())
+    {
+    case winrt::CollectionChange::ItemInserted:
+    {
+        const auto item = sender.GetAt(index);
+        if (index <= mirror.size()) { mirror.insert(mirror.begin() + index, item); } else { mirror.push_back(item); }
+        if (item) { m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectItem, item }); }
+        break;
+    }
+    case winrt::CollectionChange::ItemRemoved:
+        if (index < mirror.size())
+        {
+            const auto removed = mirror[index];
+            mirror.erase(mirror.begin() + index);
+            if (removed) { m_pendingSelectionOps.push_back({ PendingSelectionOpKind::DeselectItem, removed }); }
+        }
+        break;
+    case winrt::CollectionChange::ItemChanged:
+    {
+        const auto item = sender.GetAt(index);
+        if (index < mirror.size())
+        {
+            const auto removed = mirror[index];
+            mirror[index] = item;
+            if (removed) { m_pendingSelectionOps.push_back({ PendingSelectionOpKind::DeselectItem, removed }); }
+        }
+        if (item) { m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectItem, item }); }
+        break;
+    }
+    case winrt::CollectionChange::Reset:
+        for (auto const& removed : mirror) { if (removed) { m_pendingSelectionOps.push_back({ PendingSelectionOpKind::DeselectItem, removed }); } }
+        mirror.clear();
+        break;
+    }
+}
+
+void TreeView::OnPendingSelectedNodesChanged(winrt::IObservableVector<winrt::TreeViewNode> const& sender, winrt::IVectorChangedEventArgs const& args)
+{
+    HandlePendingVectorChanged(sender, args, m_pendingSelectedNodesMirror);
+}
+
+void TreeView::OnPendingSelectedItemsChanged(winrt::IObservableVector<winrt::IInspectable> const& sender, winrt::IVectorChangedEventArgs const& args)
+{
+    HandlePendingVectorChanged(sender, args, m_pendingSelectedItemsMirror);
+}
+
+void TreeView::ClearPendingSelectionState()
+{
+    const bool wasUpdating = m_isUpdatingPendingVectors;
+    m_isUpdatingPendingVectors = true;
+    auto restore = gsl::finally([this, wasUpdating]() { m_isUpdatingPendingVectors = wasUpdating; });
+
+    if (m_pendingSelectedNodes)
+    {
+        m_pendingSelectedNodes.get().Clear();
+    }
+    if (m_pendingSelectedItems)
+    {
+        m_pendingSelectedItems.get().Clear();
+    }
+    m_pendingSelectedNodesMirror.clear();
+    m_pendingSelectedItemsMirror.clear();
+    m_pendingSelectionOps.clear();
+}
+
 void TreeView::SelectAll()
 {
-    const auto vm = ListControl()->ListViewModel();
-    vm->SelectAll();
+    if (SelectionMode() != winrt::TreeViewSelectionMode::Multiple)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->SelectAll();
+            return;
+        }
+    }
+
+    m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectAll, nullptr });
+}
+
+void TreeView::DeselectAll()
+{
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            ++m_pendingReplayGeneration;
+            vm->DeselectAll();
+            return;
+        }
+    }
+
+    ClearPendingSelectionState();
+}
+
+void TreeView::SelectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items || SelectionMode() == winrt::TreeViewSelectionMode::None)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->SelectItems(items);
+            return;
+        }
+    }
+
+    // Snapshot input before mutating pending selection collections (handles aliasing with SelectedItems/SelectedNodes).
+    std::vector<winrt::IInspectable> snapshot;
+    for (auto const& item : items)
+    {
+        if (item)
+        {
+            snapshot.push_back(item);
+        }
+    }
+
+    if (snapshot.empty())
+    {
+        return;
+    }
+
+    const bool wasUpdating = m_isUpdatingPendingVectors;
+    m_isUpdatingPendingVectors = true;
+    auto restore = gsl::finally([this, wasUpdating]() { m_isUpdatingPendingVectors = wasUpdating; });
+
+    if (SelectionMode() == winrt::TreeViewSelectionMode::Single)
+    {
+        const auto lastItem = snapshot.back();
+        m_pendingSelectedNodes.get().Clear();
+        m_pendingSelectedItems.get().Clear();
+        m_pendingSelectedNodesMirror.clear();
+        m_pendingSelectedItemsMirror.clear();
+        m_pendingSelectionOps.clear();
+        m_pendingSelectedItems.get().Append(lastItem);
+        m_pendingSelectedItemsMirror.push_back(lastItem);
+        m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectItem, lastItem });
+    }
+    else
+    {
+        const auto pendingSelectedItems = m_pendingSelectedItems.get();
+        for (auto const& item : snapshot)
+        {
+            uint32_t index = 0;
+            if (!pendingSelectedItems.IndexOf(item, index))
+            {
+                pendingSelectedItems.Append(item);
+                m_pendingSelectedItemsMirror.push_back(item);
+            }
+            m_pendingSelectionOps.push_back({ PendingSelectionOpKind::SelectItem, item });
+        }
+    }
+}
+
+void TreeView::DeselectItems(winrt::IIterable<winrt::IInspectable> const& items)
+{
+    if (!items)
+    {
+        return;
+    }
+
+    if (const auto listControl = ListControl())
+    {
+        if (const auto vm = listControl->ListViewModel())
+        {
+            vm->DeselectItems(items);
+            return;
+        }
+    }
+
+    // Snapshot input before mutating pending selection collections (handles aliasing with SelectedItems/SelectedNodes).
+    std::vector<winrt::IInspectable> snapshot;
+    for (auto const& item : items)
+    {
+        if (item)
+        {
+            snapshot.push_back(item);
+        }
+    }
+
+    if (snapshot.empty())
+    {
+        return;
+    }
+
+    const bool wasUpdating = m_isUpdatingPendingVectors;
+    m_isUpdatingPendingVectors = true;
+    auto restore = gsl::finally([this, wasUpdating]() { m_isUpdatingPendingVectors = wasUpdating; });
+
+    const auto pendingSelectedItems = m_pendingSelectedItems.get();
+    const auto pendingSelectedNodes = m_pendingSelectedNodes.get();
+    for (auto const& item : snapshot)
+    {
+        uint32_t index = 0;
+        if (pendingSelectedItems.IndexOf(item, index))
+        {
+            pendingSelectedItems.RemoveAt(index);
+            if (index < m_pendingSelectedItemsMirror.size())
+            {
+                m_pendingSelectedItemsMirror.erase(m_pendingSelectedItemsMirror.begin() + index);
+            }
+        }
+        if (auto const node = item.try_as<winrt::TreeViewNode>())
+        {
+            if (pendingSelectedNodes.IndexOf(node, index))
+            {
+                pendingSelectedNodes.RemoveAt(index);
+                if (index < m_pendingSelectedNodesMirror.size())
+                {
+                    m_pendingSelectedNodesMirror.erase(m_pendingSelectedNodesMirror.begin() + index);
+                }
+            }
+        }
+        m_pendingSelectionOps.push_back({ PendingSelectionOpKind::DeselectItem, item });
+    }
 }
 
 
@@ -488,7 +737,8 @@ void TreeView::OnListControlSelectionChanged(const winrt::IInspectable& sender, 
 void TreeView::UpdateItemsSelectionMode(bool isMultiSelect)
 {
     const auto listControl = ListControl();
-    if (listControl->IsMultiselect() != isMultiSelect)
+    const bool wasMultiSelect = listControl->IsMultiselect();
+    if (wasMultiSelect != isMultiSelect)
     {
         winrt::get_self<TreeViewList>(m_listControl.get())->EnableMultiselect(isMultiSelect);
     }
@@ -517,6 +767,10 @@ void TreeView::UpdateItemsSelectionMode(bool isMultiSelect)
             }
             else
             {
+                if (wasMultiSelect && updateContainer.IsSelected())
+                {
+                    winrt::get_self<TreeViewItem>(updateContainer)->SyncIsSelectedFromNode(false);
+                }
                 winrt::VisualStateManager::GoToState(updateContainer, L"TreeViewMultiSelectDisabled", false);
             }
         }
@@ -586,14 +840,65 @@ void TreeView::OnApplyTemplate()
         m_dragItemsCompletedRevoker = listControl.DragItemsCompleted(winrt::auto_revoke, { this, &TreeView::OnListControlDragItemsCompleted });
         m_selectionChangedRevoker = listControl.SelectionChanged(winrt::auto_revoke, { this, &TreeView::OnListControlSelectionChanged });
 
-        if (m_pendingSelectedNodes && m_pendingSelectedNodes.get().Size() > 0)
+        if (!m_pendingSelectionOps.empty())
         {
-            const auto selectedNodes = viewModel->GetSelectedNodes();
-            for (auto&& node : m_pendingSelectedNodes.get())
+            auto pendingOps = std::move(m_pendingSelectionOps);
+            ClearPendingSelectionState();
+
+            const uint64_t replayGeneration = m_pendingReplayGeneration;
+            size_t i = 0;
+            while (i < pendingOps.size() && m_pendingReplayGeneration == replayGeneration)
             {
-                selectedNodes.Append(node);
+                const auto kind = pendingOps[i].kind;
+                switch (kind)
+                {
+                case PendingSelectionOpKind::SelectAll:
+                    if (SelectionMode() == winrt::TreeViewSelectionMode::Multiple)
+                    {
+                        viewModel->SelectAll();
+                    }
+                    ++i;
+                    break;
+                case PendingSelectionOpKind::DeselectAll:
+                    viewModel->DeselectAll();
+                    ++i;
+                    break;
+                case PendingSelectionOpKind::SelectItem:
+                {
+                    auto batch = winrt::make<Vector<winrt::IInspectable>>();
+                    while (i < pendingOps.size() && pendingOps[i].kind == PendingSelectionOpKind::SelectItem)
+                    {
+                        if (pendingOps[i].item)
+                        {
+                            batch.Append(pendingOps[i].item);
+                        }
+                        ++i;
+                    }
+                    if (batch.Size() > 0)
+                    {
+                        viewModel->SelectItems(batch);
+                    }
+                    break;
+                }
+                case PendingSelectionOpKind::DeselectItem:
+                {
+                    auto batch = winrt::make<Vector<winrt::IInspectable>>();
+                    while (i < pendingOps.size() && pendingOps[i].kind == PendingSelectionOpKind::DeselectItem)
+                    {
+                        if (pendingOps[i].item)
+                        {
+                            batch.Append(pendingOps[i].item);
+                        }
+                        ++i;
+                    }
+                    if (batch.Size() > 0)
+                    {
+                        viewModel->DeselectItems(batch);
+                    }
+                    break;
+                }
+                }
             }
-            m_pendingSelectedNodes.get().Clear();
         }
     }
 }

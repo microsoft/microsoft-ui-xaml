@@ -40,6 +40,8 @@ public:
     void ItemsSource(winrt::IInspectable const& value);
     TreeNodeSelectionState SelectionState();
     void SelectionState(TreeNodeSelectionState const& state);
+    bool SuppressBoundSelection() const { return m_suppressBoundSelection; }
+    void SuppressBoundSelection(bool value) { m_suppressBoundSelection = value; }
 
 // Enable "ToString" on TreeViewNode to show stringable data correctly
 #pragma region ICustomPropertyProvider
@@ -69,6 +71,7 @@ private:
     void AddToChildrenNodes(int index, int count);
     void RemoveFromChildrenNodes(int index, int count);
     bool m_isContentMode{ false };
+    bool m_suppressBoundSelection{ false };
     TreeNodeSelectionState m_multiSelectionState{ TreeNodeSelectionState::UnSelected };
     hstring GetContentAsString();
 
