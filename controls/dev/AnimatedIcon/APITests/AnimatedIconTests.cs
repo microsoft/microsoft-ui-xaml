@@ -551,6 +551,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(1.0, GetMirrorScaleX(icon));
         }
 
+        [TestMethod]
+        public void ClearingFallbackIconSourceRemovesPreviousFallbackChild()
+        {
+            var icon = CreateLoadedIcon(null, fallbackSymbol: Symbol.Back);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var rootPanel = VisualTreeHelper.GetChild(icon, 0) as Panel;
+                Verify.IsNotNull(rootPanel, "AnimatedIcon visual tree must have a root Panel child.");
+                Verify.AreEqual(2, rootPanel.Children.Count, "RootPanel should hold primary placeholder plus fallback icon.");
+
+                // Clearing FallbackIconSource must remove the previous fallback child.
+                icon.FallbackIconSource = null;
+                icon.UpdateLayout();
+                Verify.AreEqual(1, rootPanel.Children.Count, "Clearing FallbackIconSource must remove the stale fallback child.");
+
+                // Assigning a new FallbackIconSource afterwards must render the new fallback icon.
+                icon.FallbackIconSource = new SymbolIconSource { Symbol = Symbol.Home };
+                icon.UpdateLayout();
+                Verify.AreEqual(2, rootPanel.Children.Count, "Assigning a new FallbackIconSource must append a new fallback child.");
+                var symbolIcon = rootPanel.Children[1] as SymbolIcon;
+                Verify.IsNotNull(symbolIcon);
+                Verify.AreEqual(Symbol.Home, symbolIcon.Symbol);
+            });
+        }
+
         // Scenario: Creates an icon with a red Foreground and a recording source, then sets Source, loads it, changes
         // the brush to blue, replaces it with a green brush, changes the old brush, and switches to a gradient brush.
         // Expected: the source receives SetColorProperty("Foreground", ...) for red, blue and green, one call per
