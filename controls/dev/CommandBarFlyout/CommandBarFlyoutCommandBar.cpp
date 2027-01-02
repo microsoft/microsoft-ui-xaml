@@ -72,8 +72,8 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
             }
 
             TryConnectSystemBackdrop();
-            // If we have a SystemBackdrop, it should be connected by now.
-            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop);
+            // If we have a live SystemBackdrop and remain in a XamlRoot, it should be connected by now.
+            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop.get() || !XamlRoot());
         }
     });
 
@@ -177,9 +177,7 @@ CommandBarFlyoutCommandBar::~CommandBarFlyoutCommandBar()
     {
         if (auto systemBackdrop = m_systemBackdrop.get())
         {
-            auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
-            systemBackdropOverrides.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-            systemBackdropOverrides.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            TryDisconnectSystemBackdrop(systemBackdrop);
         }
     }
 }
@@ -1609,10 +1607,7 @@ void CommandBarFlyoutCommandBar::OnPropertyChanged(const winrt::DependencyProper
 
             if (oldSystemBackdrop)
             {
-                auto oldSystemBackdropOverrides = oldSystemBackdrop.as<winrt::ISystemBackdropOverrides>();
-                oldSystemBackdropOverrides.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-                oldSystemBackdropOverrides.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
-                m_registeredWithSystemBackdrop = false;
+                TryDisconnectSystemBackdrop(oldSystemBackdrop);
             }
 
             m_systemBackdrop = newSystemBackdrop;
@@ -1637,23 +1632,83 @@ void CommandBarFlyoutCommandBar::OnPropertyChanged(const winrt::DependencyProper
     }
 }
 
+void CommandBarFlyoutCommandBar::TryDisconnectSystemBackdrop(const winrt::SystemBackdrop& systemBackdrop)
+{
+    const bool disconnectPrimary = m_backdropTargetConnected;
+    const bool disconnectOverflow = m_overflowBackdropTargetConnected;
+    m_backdropTargetConnected = false;
+    m_overflowBackdropTargetConnected = false;
+    m_registeredWithSystemBackdrop = false;
+    m_systemBackdropXamlRoot = nullptr;
+
+    if (!systemBackdrop)
+    {
+        return;
+    }
+
+    const auto backdropTarget = (disconnectPrimary && m_backdropLink) ? m_backdropLink.SystemBackdropTarget() : nullptr;
+    const auto overflowBackdropTarget = (disconnectOverflow && m_overflowPopupBackdropLink) ? m_overflowPopupBackdropLink.SystemBackdropTarget() : nullptr;
+
+    if (backdropTarget || overflowBackdropTarget)
+    {
+        auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
+        if (backdropTarget)
+        {
+            systemBackdropOverrides.OnTargetDisconnected(backdropTarget);
+        }
+
+        if (overflowBackdropTarget)
+        {
+            systemBackdropOverrides.OnTargetDisconnected(overflowBackdropTarget);
+        }
+    }
+}
+
 void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 {
-    if (!m_registeredWithSystemBackdrop)
+    const auto systemBackdrop = m_systemBackdrop.get();
+    const auto xamlRoot = XamlRoot();
+
+    if (systemBackdrop && xamlRoot && (!m_registeredWithSystemBackdrop || m_systemBackdropXamlRoot.get() != xamlRoot))
     {
-        if (auto systemBackdrop = m_systemBackdrop.get())
+        MUX_ASSERT(m_backdropLink);
+        MUX_ASSERT(m_overflowPopupBackdropLink);
+
+        if (m_registeredWithSystemBackdrop)
         {
-            MUX_ASSERT(m_backdropLink);
-            MUX_ASSERT(m_overflowPopupBackdropLink);
+            TryDisconnectSystemBackdrop(systemBackdrop);
 
-            auto xamlRoot = XamlRoot();
-
-            if (xamlRoot)
+            // OnTargetDisconnected runs app code and may clear or replace SystemBackdrop, links, or XamlRoot.
+            if (m_systemBackdrop.get() != systemBackdrop || !m_backdropLink || !m_overflowPopupBackdropLink ||
+                XamlRoot() != xamlRoot || m_registeredWithSystemBackdrop)
             {
-                auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
-                systemBackdropOverrides.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
-                systemBackdropOverrides.OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), xamlRoot);
-                m_registeredWithSystemBackdrop = true;
+                return;
+            }
+        }
+
+        const auto backdropTarget = m_backdropLink.SystemBackdropTarget();
+        const auto overflowBackdropTarget = m_overflowPopupBackdropLink.SystemBackdropTarget();
+        auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
+        m_systemBackdropXamlRoot = xamlRoot;
+        m_registeredWithSystemBackdrop = true;
+        m_backdropTargetConnected = true;
+        systemBackdropOverrides.OnTargetConnected(backdropTarget, xamlRoot);
+        if (m_systemBackdrop.get() == systemBackdrop && m_registeredWithSystemBackdrop)
+        {
+            if (XamlRoot() != xamlRoot)
+            {
+                TryDisconnectSystemBackdrop(systemBackdrop);
+            }
+            else if (m_overflowPopupBackdropLink &&
+                m_overflowPopupBackdropLink.SystemBackdropTarget() == overflowBackdropTarget &&
+                !m_overflowBackdropTargetConnected)
+            {
+                m_overflowBackdropTargetConnected = true;
+                systemBackdropOverrides.OnTargetConnected(overflowBackdropTarget, xamlRoot);
+                if (m_systemBackdrop.get() == systemBackdrop && m_registeredWithSystemBackdrop && XamlRoot() != xamlRoot)
+                {
+                    TryDisconnectSystemBackdrop(systemBackdrop);
+                }
             }
         }
     }

@@ -597,7 +597,26 @@ AppBarButton::get_IsSubMenuOpenImpl(_Out_ BOOLEAN* pValue)
 
     if (flyout)
     {
-        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(pValue));
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            ctl::ComPtr<IFrameworkElement> target;
+            IFC_RETURN(flyout->get_Target(&target));
+            if (!target || ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+            {
+                *pValue = TRUE;
+            }
+            else if (!ctl::is<xaml_controls::IAppBarButton>(target.Get()))
+            {
+                const auto myXamlRoot = XamlRoot::GetImplementationForElementStatic(this);
+                const auto targetXamlRoot = XamlRoot::GetImplementationForElementStatic(target.Cast<FrameworkElement>());
+                if (myXamlRoot && myXamlRoot == targetXamlRoot)
+                {
+                    *pValue = TRUE;
+                }
+            }
+        }
     }
 
     return S_OK;
@@ -633,14 +652,21 @@ AppBarButton::PrepareSubMenuImpl()
         return S_OK;
     }
 
-    ctl::ComPtr<DependencyObject> flyoutAsDO;
-    IFC_RETURN(flyout.As(&flyoutAsDO));
+    // Do not mutate a shared flyout that cannot open in this button's window (for example open on
+    // another target in another window or pinned to another window via XamlRoot).
+    bool canShow = false;
+    IFC_RETURN(flyout.Cast<FlyoutBase>()->CanShowOnVisualTreeOf(GetHandle(), &canShow));
+    if (!canShow)
+    {
+        return S_OK;
+    }
 
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(flyoutAsDO.Get()))
+    // The flyout can still belong to another window, where it was open last.
+    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
     {
         ctl::ComPtr<IUIElement> rootVisual;
         IFC_RETURN(xamlRoot->get_ContentImpl(&rootVisual));
-        IFC_RETURN(flyout.Cast<FlyoutBase>()->put_OverlayInputPassThroughElement(rootVisual.Cast<UIElement>()));
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->SetSubMenuOverlayInputPassThroughElement(rootVisual.Cast<UIElement>()));
     }
 
     if (const auto flyoutAsMenu = flyout.AsOrNull<IMenu>())
@@ -665,6 +691,13 @@ AppBarButton::OpenSubMenuImpl(wf::Point position)
 
     if (flyout)
     {
+        bool canShow = false;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->CanShowOnVisualTreeOf(GetHandle(), &canShow));
+        if (!canShow)
+        {
+            return S_OK;
+        }
+
         ctl::ComPtr<FlyoutShowOptions> showOptions;
         IFC_RETURN(ctl::make(&showOptions));
 
@@ -754,6 +787,19 @@ AppBarButton::CloseSubMenuImpl()
 
     if (flyout)
     {
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            BOOLEAN isSubMenuOpen = FALSE;
+            IFC_RETURN(get_IsSubMenuOpenImpl(&isSubMenuOpen));
+            if (!isSubMenuOpen)
+            {
+                // Shared flyout is open on another button or in another window; do not steal focus or hide it.
+                return S_OK;
+            }
+        }
+
         // If the sub-menu flyout has the current keyboard focus, then we'll
         // move keyboard focus to this button in order to avoid having a period
         // where XAML keyboard focus is nowhere.

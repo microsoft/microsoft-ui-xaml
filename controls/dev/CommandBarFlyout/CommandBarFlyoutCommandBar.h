@@ -69,6 +69,7 @@ private:
     void SetPresenterName(winrt::FlyoutPresenter const& presenter);
 
     void TryConnectSystemBackdrop();
+    void TryDisconnectSystemBackdrop(const winrt::SystemBackdrop& systemBackdrop);
 
     template<class TCommand>
     bool HasVisibleLabel(TCommand const& command)
@@ -159,6 +160,11 @@ private:
     // a SystemBackdrop object set without being in the tree, in which case there's no XamlRoot so we can't register
     // yet. We'll wait for the Loaded event to register.
     bool m_registeredWithSystemBackdrop{ false };
+    bool m_backdropTargetConnected{ false };
+    bool m_overflowBackdropTargetConnected{ false };
+
+    // The XamlRoot that we registered with. It changes when the flyout opens in another window.
+    weak_ref<winrt::XamlRoot> m_systemBackdropXamlRoot{ nullptr };
 
     // Localized string caches. Looking these up from MRTCore is expensive, so we don't want to put the lookups in a
     // loop. Instead, look them up once, cache them, use the cached values, then clear the cache. The values in these

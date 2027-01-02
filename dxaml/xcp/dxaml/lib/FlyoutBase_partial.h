@@ -18,6 +18,9 @@
 #include "Popup.g.h"
 #include "TransitionCollection.g.h"
 #include "FlyoutMetadata.h"
+#include <weakref_ptr.h>
+
+class VisualTree;
 
 namespace DirectUI
 {
@@ -112,7 +115,9 @@ namespace DirectUI
 
         virtual _Check_return_ HRESULT OnProcessKeyboardAcceleratorsImpl(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs);
 
-        _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget);
+        _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget, bool canMove = true);
+        _Check_return_ HRESULT SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value);
+        _Check_return_ HRESULT CanShowOnVisualTreeOf(_In_ CDependencyObject* placementTarget, _Out_ bool* canShow);
 
         _Check_return_ xaml_controls::IControl* GetPresenter() const
         {
@@ -190,6 +195,8 @@ namespace DirectUI
 
     private:
         _Check_return_ HRESULT ApplyTargetPosition();
+
+        _Check_return_ HRESULT MoveToVisualTreeOf(_In_ CDependencyObject* placementTarget);
 
         // Calculate bounding rectangle of the placement target taking into consideration whether target is on AppBar.
         // Placement mode is adjusted if target is on AppBar.
@@ -377,6 +384,7 @@ namespace DirectUI
         bool m_shouldHideIfPointerMovesAway{ false };
         bool m_shouldOverlayPassThroughAllInput{ false };
         bool m_ownsOverlayInputPassThroughElement{ false };
+        bool m_ownsSubMenuOverlayInputPassThroughElement{ false };
         bool m_isPositionedForDateTimePicker{ false };
 
         bool m_hasPlacementOverride{ false };
@@ -387,5 +395,8 @@ namespace DirectUI
         ctl::WeakRefPtr m_wrRootVisual;
 
         bool m_openingCanceled{ false };
+
+        // The window that the app has chosen by setting XamlRoot. The choice ends when that window is closed.
+        xref::weakref_ptr<VisualTree> m_treeChosenByAppWeak;
     };
 }
