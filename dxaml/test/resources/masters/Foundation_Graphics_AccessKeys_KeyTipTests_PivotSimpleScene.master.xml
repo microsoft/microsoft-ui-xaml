@@ -250,7 +250,7 @@
                                                         <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                                           <Properties>
                                                             <Property Name="Background" Value="#00FFFFFF" />
-                                                            <Property Name="Canvas.Left" Value="152" />
+                                                            <Property Name="Canvas.Left" Value="142" />
                                                             <Property Name="Canvas.Top" Value="0" />
                                                             <Property Name="CharacterSpacing" Value="-25" />
                                                             <Property Name="Content" Value="Pivot Item 123" />
@@ -324,7 +324,7 @@
                                                         <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                                           <Properties>
                                                             <Property Name="Background" Value="#00FFFFFF" />
-                                                            <Property Name="Canvas.Left" Value="329" />
+                                                            <Property Name="Canvas.Left" Value="307" />
                                                             <Property Name="Canvas.Top" Value="0" />
                                                             <Property Name="CharacterSpacing" Value="-25" />
                                                             <Property Name="Content" Value="Pivot Item R" />
@@ -1424,7 +1424,7 @@
         <Properties>
           <Property Name="Child" Value="[Microsoft.UI.Xaml.Controls.Border]" />
           <Property Name="HighContrastAdjustment" Value="0" />
-          <Property Name="HorizontalOffset" Value="398" />
+          <Property Name="HorizontalOffset" Value="371.5" />
           <Property Name="IsHitTestVisible" Value="False" />
           <Property Name="IsOpen" Value="True" />
           <Property Name="VerticalOffset" Value="94" />
@@ -1465,7 +1465,7 @@
         <Properties>
           <Property Name="Child" Value="[Microsoft.UI.Xaml.Controls.Border]" />
           <Property Name="HighContrastAdjustment" Value="0" />
-          <Property Name="HorizontalOffset" Value="67" />
+          <Property Name="HorizontalOffset" Value="62" />
           <Property Name="IsHitTestVisible" Value="False" />
           <Property Name="IsOpen" Value="True" />
           <Property Name="VerticalOffset" Value="94" />
@@ -1506,7 +1506,7 @@
         <Properties>
           <Property Name="Child" Value="[Microsoft.UI.Xaml.Controls.Border]" />
           <Property Name="HighContrastAdjustment" Value="0" />
-          <Property Name="HorizontalOffset" Value="225.5" />
+          <Property Name="HorizontalOffset" Value="209.5" />
           <Property Name="IsHitTestVisible" Value="False" />
           <Property Name="IsOpen" Value="True" />
           <Property Name="VerticalOffset" Value="94" />

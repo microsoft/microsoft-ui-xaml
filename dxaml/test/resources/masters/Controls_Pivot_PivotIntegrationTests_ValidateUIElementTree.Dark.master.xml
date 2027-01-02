@@ -133,7 +133,6 @@
                           <Property Name="ActualWidth" Value="150" />
                           <Property Name="Clip" Value="[Microsoft.UI.Xaml.Media.RectangleGeometry]" />
                           <Property Name="Content" Value="[Microsoft.UI.Xaml.Controls.Grid]" />
-                          <Property Name="FocusState" Value="1" />
                           <Property Name="Grid.Column" Value="1" />
                           <Property Name="HorizontalContentAlignment" Value="3" />
                           <Property Name="Name" Value="HeaderClipper" />
@@ -167,15 +166,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -188,21 +187,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -212,14 +211,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -229,7 +229,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -237,16 +237,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -259,21 +259,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -282,14 +282,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -315,9 +316,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -330,21 +331,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -353,14 +354,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -871,15 +873,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -892,21 +894,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -916,14 +918,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -933,7 +936,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -941,16 +944,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -963,21 +966,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -987,14 +990,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -1020,9 +1024,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -1035,21 +1039,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -1058,14 +1062,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -1576,15 +1581,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -1597,21 +1602,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -1621,14 +1626,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -1638,7 +1644,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -1646,16 +1652,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -1668,21 +1674,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -1692,14 +1698,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -1725,9 +1732,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -1740,21 +1747,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -1763,14 +1770,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -2306,15 +2314,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -2327,21 +2335,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -2351,14 +2359,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -2368,7 +2377,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -2376,7 +2385,7 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                       <Property Name="Visibility" Value="1" />
                                     </Element>
@@ -2384,9 +2393,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -2399,21 +2408,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -2423,14 +2432,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -2456,9 +2466,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -2471,21 +2481,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -2495,14 +2505,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3037,15 +3048,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -3058,21 +3069,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3082,14 +3093,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3099,7 +3111,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -3107,16 +3119,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -3129,21 +3141,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform  X=40 )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3153,14 +3165,15 @@
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="Opacity" Value="0" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3186,9 +3199,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -3201,21 +3214,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform  X=40 )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3225,14 +3238,15 @@
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="Opacity" Value="0" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3749,15 +3763,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -3770,21 +3784,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3794,14 +3808,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3811,7 +3826,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -3819,16 +3834,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -3841,21 +3856,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3864,14 +3879,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -3897,9 +3913,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -3912,21 +3928,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -3935,14 +3951,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -4453,15 +4470,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -4474,21 +4491,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -4498,14 +4515,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -4515,7 +4533,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -4523,16 +4541,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -4545,21 +4563,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -4568,14 +4586,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -4601,9 +4620,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -4616,21 +4635,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -4639,14 +4658,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -5157,15 +5177,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -5178,21 +5198,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -5202,14 +5222,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -5219,7 +5240,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -5227,16 +5248,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -5249,21 +5270,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -5272,14 +5293,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -5305,9 +5327,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -5320,21 +5342,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -5343,14 +5365,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -5885,15 +5908,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -5906,21 +5929,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -5930,14 +5953,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -5947,7 +5971,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -5955,16 +5979,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -5977,21 +6001,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -6000,14 +6024,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -6033,9 +6058,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -6048,21 +6073,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -6071,14 +6096,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -6589,15 +6615,15 @@
                               </Element>
                               <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderPanel">
                                 <Property Name="ActualHeight" Value="48" />
-                                <Property Name="ActualWidth" Value="297" />
+                                <Property Name="ActualWidth" Value="273" />
                                 <Property Name="Name" Value="Header" />
-                                <Property Name="RenderSize" Value="297x48" />
+                                <Property Name="RenderSize" Value="273x48" />
                                 <Property Name="RenderTransform" Value="CompositeTransform( Name=HeaderTranslateTransform )" />
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="89" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49500" />
+                                  <Property Name="Canvas.Left" Value="45502" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem1" />
@@ -6610,21 +6636,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="89x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="89" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="89x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Content" Value="PItem1" />
                                       <Property Name="DataContext" Value="PItem1" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -6634,14 +6660,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="65x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="64.4633" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="65x32" />
                                         <Property Name="Text" Value="PItem1" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -6651,7 +6678,7 @@
                                     </Element>
                                     <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
                                       <Property Name="ActualHeight" Value="3" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="65" />
                                       <Property Name="Fill" Value="#FF76B9ED" />
                                       <Property Name="Height" Value="3" />
                                       <Property Name="HorizontalAlignment" Value="3" />
@@ -6659,16 +6686,16 @@
                                       <Property Name="Name" Value="SelectedPipe" />
                                       <Property Name="RadiusX" Value="1.5" />
                                       <Property Name="RadiusY" Value="1.5" />
-                                      <Property Name="RenderSize" Value="75x3" />
+                                      <Property Name="RenderSize" Value="65x3" />
                                       <Property Name="VerticalAlignment" Value="2" />
                                     </Element>
                                   </Element>
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49599" />
+                                  <Property Name="Canvas.Left" Value="45591" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem2" />
@@ -6681,21 +6708,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem2" />
                                       <Property Name="DataContext" Value="PItem2" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -6704,14 +6731,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.6267" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem2" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
@@ -6737,9 +6765,9 @@
                                 </Element>
                                 <Element Type="Microsoft.UI.Xaml.Controls.Primitives.PivotHeaderItem">
                                   <Property Name="ActualHeight" Value="48" />
-                                  <Property Name="ActualWidth" Value="99" />
+                                  <Property Name="ActualWidth" Value="92" />
                                   <Property Name="Background" Value="#00FFFFFF" />
-                                  <Property Name="Canvas.Left" Value="49698" />
+                                  <Property Name="Canvas.Left" Value="45683" />
                                   <Property Name="Canvas.Top" Value="0" />
                                   <Property Name="CharacterSpacing" Value="-25" />
                                   <Property Name="Content" Value="PItem3" />
@@ -6752,21 +6780,21 @@
                                   <Property Name="Height" Value="48" />
                                   <Property Name="IsTabStop" Value="False" />
                                   <Property Name="Padding" Value="12,0,12,0" />
-                                  <Property Name="RenderSize" Value="99x48" />
+                                  <Property Name="RenderSize" Value="92x48" />
                                   <Property Name="Template" Value="[Microsoft.UI.Xaml.Controls.ControlTemplate]" />
                                   <Property Name="UseSystemFocusVisuals" Value="False" />
                                   <Property Name="VerticalContentAlignment" Value="1" />
                                   <Element Type="Microsoft.UI.Xaml.Controls.Grid">
                                     <Property Name="ActualHeight" Value="48" />
-                                    <Property Name="ActualWidth" Value="99" />
+                                    <Property Name="ActualWidth" Value="92" />
                                     <Property Name="Background" Value="#00FFFFFF" />
                                     <Property Name="Name" Value="Grid" />
                                     <Property Name="Padding" Value="12,0,12,0" />
-                                    <Property Name="RenderSize" Value="99x48" />
+                                    <Property Name="RenderSize" Value="92x48" />
                                     <Property Name="RenderTransform" Value="TranslateTransform( Name=ContentPresenterTranslateTransform )" />
                                     <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                                       <Property Name="ActualHeight" Value="32" />
-                                      <Property Name="ActualWidth" Value="75" />
+                                      <Property Name="ActualWidth" Value="68" />
                                       <Property Name="Content" Value="PItem3" />
                                       <Property Name="DataContext" Value="PItem3" />
                                       <Property Name="FontFamily" Value="Segoe UI" />
@@ -6775,14 +6803,15 @@
                                       <Property Name="HorizontalAlignment" Value="1" />
                                       <Property Name="Name" Value="ContentPresenter" />
                                       <Property Name="OpticalMarginAlignment" Value="1" />
-                                      <Property Name="RenderSize" Value="75x32" />
+                                      <Property Name="RenderSize" Value="68x32" />
                                       <Property Name="VerticalAlignment" Value="1" />
                                       <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
-                                        <Property Name="ActualHeight" Value="31.9219" />
-                                        <Property Name="ActualWidth" Value="74.1211" />
+                                        <Property Name="ActualHeight" Value="31.9233" />
+                                        <Property Name="ActualWidth" Value="67.1467" />
                                         <Property Name="HorizontalAlignment" Value="0" />
+                                        <Property Name="Inlines" Value="[Microsoft.UI.Xaml.Documents.InlineCollection]" />
                                         <Property Name="OpticalMarginAlignment" Value="1" />
-                                        <Property Name="RenderSize" Value="75x32" />
+                                        <Property Name="RenderSize" Value="68x32" />
                                         <Property Name="Text" Value="PItem3" />
                                         <Property Name="VerticalAlignment" Value="0" />
                                         <Element Type="Microsoft.UI.Xaml.Documents.Run">
