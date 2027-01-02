@@ -21,6 +21,7 @@
 #include <CustomPropertySupport.h>
 #include <WUCRenderingScopeGuard.h>
 #include <FocusTestHelper.h>
+#include <GuardedUIThreadHelpers.h>
 #include "KeyboardInjectionOverride.h"
 #include <Utils.h>
 #include <InputRoutingHelper.h>
@@ -496,6 +497,141 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Validate High-Contrast Colors.");
             TestServices::Utilities->VerifyOutputFileHighContrastColors("HC", HighContrastTheme::Test);
         }
+    }
+
+    void ComboBoxIntegrationTests::ValidateFocusedColorsInHighContrast()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct FocusedState
+        {
+            const wchar_t* commonState;
+            const wchar_t* focusState;
+            const wchar_t* expectedColors;
+        };
+
+        const FocusedState focusedStates[] =
+        {
+            { L"Normal", L"Focused", L"ButtonText on ButtonFace" },
+            { L"PointerOver", L"Focused", L"ButtonText on Window" },
+            { L"Pressed", L"Focused", L"ButtonText on ButtonFace" },
+            { L"Pressed", L"FocusedPressed", L"ButtonText on ButtonFace" },
+        };
+
+        xaml_controls::ComboBox^ defaultStyleComboBox = nullptr;
+        xaml_controls::ComboBox^ ownStyleComboBox = nullptr;
+
+        Guarded::RunOnUIThread([&]()
+        {
+            TestServices::ThemingHelper->HighContrastTheme = HighContrastTheme::Test;
+
+            // The style has neither BasedOn nor Template, so the template comes from generic.xaml, but the colors still come from XamlControlsResources.
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <ComboBox x:Name="defaultStyleComboBox" Margin="20" SelectedIndex="0">
+                            <ComboBoxItem Content="Default style" />
+                        </ComboBox>
+                        <StackPanel>
+                            <StackPanel.Resources>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="Margin" Value="20" />
+                                </Style>
+                            </StackPanel.Resources>
+                            <ComboBox x:Name="ownStyleComboBox" SelectedIndex="0">
+                                <ComboBoxItem Content="Own style" />
+                            </ComboBox>
+                        </StackPanel>
+                    </StackPanel>)"));
+
+            defaultStyleComboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"defaultStyleComboBox"));
+            ownStyleComboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"ownStyleComboBox"));
+            VERIFY_IS_NOT_NULL(defaultStyleComboBox);
+            VERIFY_IS_NOT_NULL(ownStyleComboBox);
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // These colors are all different in HighContrastTheme::Test.
+        auto getColorName = [](xaml_media::Brush^ brush) -> Platform::String^
+        {
+            auto solidColorBrush = dynamic_cast<xaml_media::SolidColorBrush^>(brush);
+            if (!solidColorBrush)
+            {
+                return L"no color";
+            }
+
+            const auto color = solidColorBrush->Color;
+            const auto argb = (static_cast<unsigned int>(color.A) << 24) | (static_cast<unsigned int>(color.R) << 16) | (static_cast<unsigned int>(color.G) << 8) | color.B;
+            switch (argb)
+            {
+                case 0xFF00FF00: return L"ButtonText";
+                case 0xFF952AAB: return L"ButtonFace";
+                case 0xFF00007F: return L"Window";
+                case 0xFFFF0066: return L"Highlight";
+                case 0xFFC0C0C0: return L"HighlightText";
+                default: return ref new Platform::String(WEX::Common::String().Format(L"#%08X", argb));
+            }
+        };
+
+        // The elements come from top to bottom, so this is the background of the topmost visible Border at the point.
+        auto getBackgroundAt = [&](xaml_controls::ComboBox^ comboBox, wf::Point point) -> Platform::String^
+        {
+            for (auto element : xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(point, comboBox))
+            {
+                auto border = dynamic_cast<xaml_controls::Border^>(element);
+                if (border && border->Opacity > 0)
+                {
+                    return getColorName(border->Background);
+                }
+            }
+            return L"nothing";
+        };
+
+        auto validateFocusedColors = [&](xaml_controls::ComboBox^ comboBox, const wchar_t* style)
+        {
+            FocusTestHelper::EnsureFocus(comboBox, FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+
+            for (const auto& state : focusedStates)
+            {
+                Guarded::RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(VisualStateManager::GoToState(comboBox, ref new Platform::String(state.commonState), false));
+                    VERIFY_IS_TRUE(VisualStateManager::GoToState(comboBox, ref new Platform::String(state.focusState), false));
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                Guarded::RunOnUIThread([&]()
+                {
+                    auto text = dynamic_cast<xaml_controls::ContentPresenter^>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
+                    auto arrow = dynamic_cast<xaml_controls::IconElement^>(TreeHelper::GetVisualChildByName(comboBox, L"DropDownGlyph"));
+                    auto face = TreeHelper::GetVisualChildByName(comboBox, L"Background");
+                    VERIFY_IS_NOT_NULL(text);
+                    VERIFY_IS_NOT_NULL(arrow);
+                    VERIFY_IS_NOT_NULL(face);
+                    VERIFY_ARE_EQUAL(FocusState::Keyboard, comboBox->FocusState);
+
+                    WEX::Common::String message;
+                    message.Format(L"%s, %s and %s", style, state.commonState, state.focusState);
+                    auto expectedColors = ref new Platform::String(state.expectedColors);
+
+                    auto textColors = getColorName(text->Foreground) + L" on " + getBackgroundAt(comboBox, ControlHelper::GetCenterOfElement(text));
+                    VERIFY_ARE_EQUAL(expectedColors, textColors, message);
+
+                    auto arrowColors = getColorName(arrow->Foreground) + L" on " + getBackgroundAt(comboBox, ControlHelper::GetCenterOfElement(arrow));
+                    VERIFY_ARE_EQUAL(expectedColors, arrowColors, message);
+
+                    const auto faceBounds = ControlHelper::GetBounds(face);
+                    auto colorBesideFace = getBackgroundAt(comboBox, wf::Point(faceBounds.X - 2, faceBounds.Y + faceBounds.Height / 2));
+                    VERIFY_ARE_EQUAL(ref new Platform::String(L"Highlight"), colorBesideFace, message);
+                });
+            }
+        };
+
+        validateFocusedColors(defaultStyleComboBox, L"Default style");
+        validateFocusedColors(ownStyleComboBox, L"Style without BasedOn or Template");
     }
 
     void ComboBoxIntegrationTests::ValidateVeryWideComboBoxItems()

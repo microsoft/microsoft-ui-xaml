@@ -62,6 +62,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateFocusedColorsInHighContrast)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the text and the arrow of a focused ComboBox can be read in a contrast theme: they have the button text color on the box itself, and the highlight color is only around the box.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateVeryWideComboBoxItems)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the ComboBox behaves correctly, even when very long items are added to it.")
         END_TEST_METHOD()
