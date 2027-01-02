@@ -87,6 +87,18 @@ namespace MUXControlsTestApp
             KeyHandlingRating.HandleKeyDown = HandleKeyDownCheckBox.IsChecked == true;
         }
 
+        private int _valueChangedCount;
+
+        private void OnValueChangedRatingValueChanged(RatingControl sender, object args)
+        {
+            ValueChangedCount.Text = (++_valueChangedCount).ToString();
+        }
+
+        private void OnUnclearableChanged(object sender, RoutedEventArgs e)
+        {
+            ValueChangedRating.IsClearEnabled = UnclearableCheckBox.IsChecked != true;
+        }
+
         private static DependencyObject FindDescendantByName(DependencyObject root, string name)
         {
             int count = VisualTreeHelper.GetChildrenCount(root);
