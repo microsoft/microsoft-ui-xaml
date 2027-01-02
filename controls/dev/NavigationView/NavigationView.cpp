@@ -1485,6 +1485,13 @@ winrt::Size NavigationView::MeasureOverride(winrt::Size const& availableSize)
 {
     if (IsTopNavigationView() && IsTopPrimaryListVisible())
     {
+        // Remove the limit that ShrinkTopNavigationSize set in an earlier pass, because the items are measured at their full width below.
+        if (m_topNavRepeater.get().MaxWidth() == m_topNavItemsMaxWidth)
+        {
+            m_topNavRepeater.get().ClearValue(winrt::FrameworkElement::MaxWidthProperty());
+            m_topNavItemsMaxWidth = -1.0;
+        }
+
         if (availableSize.Width == std::numeric_limits<float>::infinity())
         {
             // We have infinite space, so move all items to primary list
@@ -4019,6 +4026,12 @@ void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEve
     if (m_topNavigationMode != TopNavigationViewLayoutState::Uninitialized)
     {
         m_topDataProvider.MoveAllItemsToPrimaryList();
+        auto const topNavRepeater = m_topNavRepeater.get();
+        // The limit was computed for the old items. Without a new layout it would cut the new ones.
+        if (topNavRepeater && topNavRepeater.MaxWidth() == m_topNavItemsMaxWidth)
+        {
+            InvalidateTopNavPrimaryLayout();
+        }
     }
 
     m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
@@ -4656,6 +4669,31 @@ void NavigationView::ShrinkTopNavigationSize(float desiredWidth, winrt::Size con
         // There should be no item is virtualized in this step
         MUX_ASSERT(!m_topDataProvider.HasInvalidWidth(itemToBeRemoved));
         m_topDataProvider.MoveItemsOutOfPrimaryList(itemToBeRemoved);
+    }
+
+    // The item that has to stay can still be too wide. It gets less room then, so that the overflow button after it stays in view.
+    auto const overflowButton = m_topNavOverflowButton.get();
+    if (overflowButton && HasTopNavigationViewItemNotInPrimaryList())
+    {
+        auto const topNavGrid = m_topNavGrid.get();
+        auto const columns = topNavGrid.ColumnDefinitions();
+        double widthToBeCut = MeasureTopNavigationViewDesiredWidth(LayoutUtils::c_infSize) - availableSize.Width;
+        for (auto const& child : topNavGrid.Children())
+        {
+            // An item is not cut for what comes after the button, such as the search box.
+            auto const column = winrt::Grid::GetColumn(child.as<winrt::FrameworkElement>());
+            if (column > winrt::Grid::GetColumn(overflowButton) && column < static_cast<int>(columns.Size()))
+            {
+                widthToBeCut -= std::max<double>(child.DesiredSize().Width, columns.GetAt(column).MinWidth());
+            }
+        }
+        auto const topNavRepeater = m_topNavRepeater.get();
+        if (widthToBeCut > 0 && topNavRepeater.ReadLocalValue(winrt::FrameworkElement::MaxWidthProperty()) == winrt::DependencyProperty::UnsetValue())
+        {
+            // Not 0, because the ScrollViewer around the items cannot handle a viewport without a width.
+            topNavRepeater.MaxWidth(std::max(1.0, topNavRepeater.DesiredSize().Width - widthToBeCut));
+            m_topNavItemsMaxWidth = topNavRepeater.MaxWidth();
+        }
     }
 }
 
