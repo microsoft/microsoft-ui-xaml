@@ -142,6 +142,20 @@ namespace Microsoft.UI.Xaml.Controls
         Secondary,
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum DatePickerFieldOrder
+    {
+        Default,
+        MonthDayYear,
+        DayMonthYear,
+        YearMonthDay,
+        YearDayMonth,
+        MonthYearDay,
+        DayYearMonth,
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     enum SplitViewDisplayMode
@@ -362,6 +376,20 @@ namespace Microsoft.UI.Xaml.Controls
         Print = 59209,
         XboxOneConsole = 59792,
     };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum TimePickerFieldOrder
+    {
+        Default,
+        HourMinutePeriod,
+        PeriodHourMinute,
+        MinuteHourPeriod,
+        PeriodMinuteHour,
+        HourPeriodMinute,
+        MinutePeriodHour,
+    };
 }
 namespace Microsoft.UI.Xaml.Controls.Primitives
 {
@@ -399,9 +427,11 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.ContentDialogButton>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.ContentDialogPlacement>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.ContentDialogResult>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.DatePickerFieldOrder>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.SplitViewDisplayMode>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.SplitViewPanePlacement>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.Symbol>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.TimePickerFieldOrder>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.Primitives.ListViewItemPresenterCheckMode>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.Primitives.ListViewItemPresenterSelectionIndicatorMode>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventHandler>;
@@ -1307,6 +1337,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty LightDismissOverlayModeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectedDateProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IDatePickerStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IDatePickerFeature_ExperimentalApi")]
+        {
+            Microsoft.UI.Xaml.Controls.DatePickerFieldOrder FieldOrder;
+            static Microsoft.UI.Xaml.DependencyProperty FieldOrderProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.IDatePickerStaticsFeature_HeaderPlacement")]
@@ -1673,6 +1712,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty TimeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty LightDismissOverlayModeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectedTimeProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.ITimePickerStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.ITimePickerFeature_ExperimentalApi")]
+        {
+            Microsoft.UI.Xaml.Controls.TimePickerFieldOrder FieldOrder;
+            static Microsoft.UI.Xaml.DependencyProperty FieldOrderProperty{ get; };
+        }
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]

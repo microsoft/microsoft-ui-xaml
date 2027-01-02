@@ -566,6 +566,17 @@ extern __declspec(selectany) const XTABLE satDataPackageOperation[] =
     { XSTRING_PTR_STORAGE(L"DataPackageOperation_BackgroundTarget"), 536870912 },
 };
 
+extern __declspec(selectany) const XTABLE satDatePickerFieldOrder[] =
+{
+    { XSTRING_PTR_STORAGE(L"Default"), 0 },
+    { XSTRING_PTR_STORAGE(L"MonthDayYear"), 1 },
+    { XSTRING_PTR_STORAGE(L"DayMonthYear"), 2 },
+    { XSTRING_PTR_STORAGE(L"YearMonthDay"), 3 },
+    { XSTRING_PTR_STORAGE(L"YearDayMonth"), 4 },
+    { XSTRING_PTR_STORAGE(L"MonthYearDay"), 5 },
+    { XSTRING_PTR_STORAGE(L"DayYearMonth"), 6 },
+};
+
 extern __declspec(selectany) const XTABLE satDayOfWeek[] =
 {
     { XSTRING_PTR_STORAGE(L"Sunday"), 0 },
@@ -1718,6 +1729,17 @@ extern __declspec(selectany) const XTABLE satTickPlacement[] =
     { XSTRING_PTR_STORAGE(L"BottomRight"), 2 },
     { XSTRING_PTR_STORAGE(L"Outside"), 3 },
     { XSTRING_PTR_STORAGE(L"Inline"), 4 },
+};
+
+extern __declspec(selectany) const XTABLE satTimePickerFieldOrder[] =
+{
+    { XSTRING_PTR_STORAGE(L"Default"), 0 },
+    { XSTRING_PTR_STORAGE(L"HourMinutePeriod"), 1 },
+    { XSTRING_PTR_STORAGE(L"PeriodHourMinute"), 2 },
+    { XSTRING_PTR_STORAGE(L"MinuteHourPeriod"), 3 },
+    { XSTRING_PTR_STORAGE(L"PeriodMinuteHour"), 4 },
+    { XSTRING_PTR_STORAGE(L"HourPeriodMinute"), 5 },
+    { XSTRING_PTR_STORAGE(L"MinutePeriodHour"), 6 },
 };
 
 extern __declspec(selectany) const XTABLE satToggleState[] =

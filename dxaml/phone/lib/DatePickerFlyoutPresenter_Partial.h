@@ -313,6 +313,9 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
          wrl_wrappers::HString _dayFormat;
          wrl_wrappers::HString _monthFormat;
          wrl_wrappers::HString _yearFormat;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+         xaml_controls::DatePickerFieldOrder _fieldOrder{ xaml_controls::DatePickerFieldOrder_Default };
+#endif
 
          static const WCHAR _firstPickerHostName[];
          static const WCHAR _secondPickerHostName[];

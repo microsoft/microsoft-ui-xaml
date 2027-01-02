@@ -18,7 +18,26 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __TimePicker_GUID "a7c4ae46-6dae-4d6e-a957-eb1fa53f3049"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->template This_helper<impl_type>(); }
+        IFACEMETHOD(get_FieldOrder)(_Out_ ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder* pValue) override { return This()->get_FieldOrder(pValue); }
+        IFACEMETHOD(put_FieldOrder)(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value) override { return This()->put_FieldOrder(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -28,6 +47,9 @@ namespace DirectUI
     class __declspec(novtable) TimePickerGenerated:
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::ITimePicker
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi, TimePickerGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_HeaderPlacement
 #endif
@@ -38,6 +60,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(TimePickerGenerated, DirectUI::Control)
             INTERFACE_ENTRY(TimePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ITimePicker)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(TimePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TimePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_HeaderPlacement)
 #endif
@@ -64,6 +89,8 @@ namespace DirectUI
         // Properties.
         IFACEMETHOD(get_ClockIdentifier)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_ClockIdentifier)(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value);
         IFACEMETHOD(get_Header)(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHOD(put_Header)(_In_opt_ IInspectable* pValue) override;
         IFACEMETHOD(get_HeaderPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
@@ -115,6 +142,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITimePickerFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITimePickerStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_HeaderPlacement
 #endif
@@ -122,6 +152,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(TimePickerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(TimePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFactory)
             INTERFACE_ENTRY(TimePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(TimePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TimePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_HeaderPlacement)
 #endif
@@ -142,6 +175,7 @@ namespace DirectUI
         IFACEMETHOD(get_LightDismissOverlayModeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_SelectedTimeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_FieldOrderProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
 

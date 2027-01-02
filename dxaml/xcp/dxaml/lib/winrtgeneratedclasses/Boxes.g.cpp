@@ -68,6 +68,7 @@ REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::ContentDialogRes
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement, L"Microsoft.UI.Xaml.Controls.ControlHeaderPlacement");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::UI::Core::CoreCursorType, L"Windows.UI.Core.CoreCursorType");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation, L"Windows.ApplicationModel.DataTransfer.DataPackageOperation");
+REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder, L"Microsoft.UI.Xaml.Controls.DatePickerFieldOrder");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::Globalization::DayOfWeek, L"Windows.Globalization.DayOfWeek");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Media::Imaging::DecodePixelType, L"Microsoft.UI.Xaml.Media.Imaging.DecodePixelType");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::DisabledFormattingAccelerators, L"Microsoft.UI.Xaml.Controls.DisabledFormattingAccelerators");
@@ -179,6 +180,7 @@ REFERENCE_ELEMENT_NAME_IMPL(DirectUI::TextRenderingMode, L"");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::TextTrimming, L"Microsoft.UI.Xaml.TextTrimming");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::TextWrapping, L"Microsoft.UI.Xaml.TextWrapping");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement, L"Microsoft.UI.Xaml.Controls.Primitives.TickPlacement");
+REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder, L"Microsoft.UI.Xaml.Controls.TimePickerFieldOrder");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Automation::ToggleState, L"Microsoft.UI.Xaml.Automation.ToggleState");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::UI::Xaml::Interop::TypeKind, L"Windows.UI.Xaml.Interop.TypeKind");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle, L"Microsoft.UI.Xaml.Documents.UnderlineStyle");
@@ -938,6 +940,19 @@ __declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_DataPackageOperation(_In
     ABI::Windows::Foundation::IReference<ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation>* ptr = nullptr;
     IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
     ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation value;
+    IFC(ptr->get_Value(&value));
+    *pnValue = static_cast<uint32_t>(value);
+Cleanup:
+    ReleaseInterfaceNoNULL(ptr);
+    return hr;
+}
+
+__declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_DatePickerFieldOrder(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
+{
+    HRESULT hr = S_OK;
+    ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>* ptr = nullptr;
+    IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
+    ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value;
     IFC(ptr->get_Value(&value));
     *pnValue = static_cast<uint32_t>(value);
 Cleanup:
@@ -2388,6 +2403,19 @@ Cleanup:
     return hr;
 }
 
+__declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_TimePickerFieldOrder(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
+{
+    HRESULT hr = S_OK;
+    ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>* ptr = nullptr;
+    IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
+    ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value;
+    IFC(ptr->get_Value(&value));
+    *pnValue = static_cast<uint32_t>(value);
+Cleanup:
+    ReleaseInterfaceNoNULL(ptr);
+    return hr;
+}
+
 __declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_ToggleState(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
 {
     HRESULT hr = S_OK;
@@ -2730,6 +2758,8 @@ _Check_return_ HRESULT GetEnumValueFromKnownWinRTBox(_In_ IInspectable* pBox, _I
             return GetValueFor_KnownTypeIndex_CoreCursorType(pBox, typeGuid, pnValue);
         case KnownTypeIndex::DataPackageOperation:
             return GetValueFor_KnownTypeIndex_DataPackageOperation(pBox, typeGuid, pnValue);
+        case KnownTypeIndex::DatePickerFieldOrder:
+            return GetValueFor_KnownTypeIndex_DatePickerFieldOrder(pBox, typeGuid, pnValue);
         case KnownTypeIndex::DayOfWeek:
             return GetValueFor_KnownTypeIndex_DayOfWeek(pBox, typeGuid, pnValue);
         case KnownTypeIndex::DecodePixelType:
@@ -2952,6 +2982,8 @@ _Check_return_ HRESULT GetEnumValueFromKnownWinRTBox(_In_ IInspectable* pBox, _I
             return GetValueFor_KnownTypeIndex_TextWrapping(pBox, typeGuid, pnValue);
         case KnownTypeIndex::TickPlacement:
             return GetValueFor_KnownTypeIndex_TickPlacement(pBox, typeGuid, pnValue);
+        case KnownTypeIndex::TimePickerFieldOrder:
+            return GetValueFor_KnownTypeIndex_TimePickerFieldOrder(pBox, typeGuid, pnValue);
         case KnownTypeIndex::ToggleState:
             return GetValueFor_KnownTypeIndex_ToggleState(pBox, typeGuid, pnValue);
         case KnownTypeIndex::TypeKind:
@@ -3113,6 +3145,8 @@ _Check_return_ HRESULT GetKnownWinRTBoxFromEnumValue(_In_ UINT nValue, _In_ cons
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Windows::UI::Core::CoreCursorType>(static_cast<ABI::Windows::UI::Core::CoreCursorType>(nValue), ppBox);
         case KnownTypeIndex::DataPackageOperation:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation>(static_cast<ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation>(nValue), ppBox);
+        case KnownTypeIndex::DatePickerFieldOrder:
+            return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>(static_cast<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>(nValue), ppBox);
         case KnownTypeIndex::DayOfWeek:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Windows::Globalization::DayOfWeek>(static_cast<ABI::Windows::Globalization::DayOfWeek>(nValue), ppBox);
         case KnownTypeIndex::DecodePixelType:
@@ -3335,6 +3369,8 @@ _Check_return_ HRESULT GetKnownWinRTBoxFromEnumValue(_In_ UINT nValue, _In_ cons
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::TextWrapping>(static_cast<ABI::Microsoft::UI::Xaml::TextWrapping>(nValue), ppBox);
         case KnownTypeIndex::TickPlacement:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement>(static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement>(nValue), ppBox);
+        case KnownTypeIndex::TimePickerFieldOrder:
+            return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>(static_cast<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>(nValue), ppBox);
         case KnownTypeIndex::ToggleState:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Automation::ToggleState>(static_cast<ABI::Microsoft::UI::Xaml::Automation::ToggleState>(nValue), ppBox);
         case KnownTypeIndex::TypeKind:

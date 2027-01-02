@@ -148,6 +148,9 @@ XAMLSTRING XAMLSTRINGS
     30,
     L"Microsoft.UI.Xaml.DataTemplate",
     0,
+    47,
+    L"Microsoft.UI.Xaml.Controls.DatePickerFieldOrder",
+    0,
     27,
     L"Windows.Foundation.DateTime",
     0,
@@ -180,6 +183,9 @@ XAMLSTRING XAMLSTRINGS
     0,
     6,
     L"String",
+    0,
+    47,
+    L"Microsoft.UI.Xaml.Controls.TimePickerFieldOrder",
     0,
     27,
     L"Windows.Foundation.TimeSpan",
@@ -345,6 +351,9 @@ XAMLSTRING XAMLSTRINGS
     0,
     10,
     L"YearFormat",
+    0,
+    10,
+    L"FieldOrder",
     0,
     11,
     L"PrimaryText",
@@ -536,6 +545,7 @@ XAMLTYPENAME XAMLTYPENAMES
     INDEX_CONTENTCONTROL, IDS_Microsoft_UI_Xaml_Controls_ContentControl, SC_SYSTEMTYPE,
     INDEX_CONTROL, IDS_Microsoft_UI_Xaml_Controls_Control, SC_SYSTEMTYPE,
     INDEX_DATATEMPLATE, IDS_Microsoft_UI_Xaml_DataTemplate, SC_SYSTEMTYPE,
+    INDEX_DATEPICKERFIELDORDER, IDS_Microsoft_UI_Xaml_Controls_DatePickerFieldOrder, SC_SYSTEMTYPE,
     INDEX_DATETIME, IDS_Windows_Foundation_DateTime, SC_SYSTEMTYPE,
     INDEX_DEPENDENCYOBJECT, IDS_Microsoft_UI_Xaml_DependencyObject, SC_SYSTEMTYPE,
     INDEX_EVENTARGS, IDS_Microsoft_UI_Xaml_EventArgs, SC_SYSTEMTYPE,
@@ -547,6 +557,7 @@ XAMLTYPENAME XAMLTYPENAMES
     INDEX_OBJECT, IDS_Object, SC_SYSTEMTYPE,
     INDEX_PANEL, IDS_Microsoft_UI_Xaml_Controls_Panel, SC_SYSTEMTYPE,
     INDEX_STRING, IDS_String, SC_SYSTEMTYPE,
+    INDEX_TIMEPICKERFIELDORDER, IDS_Microsoft_UI_Xaml_Controls_TimePickerFieldOrder, SC_SYSTEMTYPE,
     INDEX_TIMESPAN, IDS_Windows_Foundation_TimeSpan, SC_SYSTEMTYPE,
     INDEX_TRANSITION, IDS_Microsoft_UI_Xaml_Media_Animation_Transition, SC_SYSTEMTYPE,
     INDEX_UIELEMENT, IDS_Microsoft_UI_Xaml_UIElement, SC_SYSTEMTYPE,
@@ -629,7 +640,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    20L,  // Index into the MemberIndices[] table
+    21L,  // Index into the MemberIndices[] table
     activate_DatePickerFlyoutItem, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -645,7 +656,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    23L,  // Index into the MemberIndices[] table
+    24L,  // Index into the MemberIndices[] table
     activate_DatePickerFlyoutPresenter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -661,7 +672,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    25L,  // Index into the MemberIndices[] table
+    26L,  // Index into the MemberIndices[] table
     activate_DrillInNavigationTransitionInfo, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -677,7 +688,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    26L,  // Index into the MemberIndices[] table
+    27L,  // Index into the MemberIndices[] table
     activate_EntranceNavigationTransitionInfo, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -693,7 +704,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    28L,  // Index into the MemberIndices[] table
+    29L,  // Index into the MemberIndices[] table
     activate_ItemsPickedEventArgs, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -709,7 +720,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    29L,  // Index into the MemberIndices[] table
+    30L,  // Index into the MemberIndices[] table
     activate_JumpListItemBackgroundConverter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -725,7 +736,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    32L,  // Index into the MemberIndices[] table
+    33L,  // Index into the MemberIndices[] table
     activate_JumpListItemForegroundConverter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -741,7 +752,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    35L,  // Index into the MemberIndices[] table
+    36L,  // Index into the MemberIndices[] table
     activate_ListPickerFlyout, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -757,7 +768,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    44L,  // Index into the MemberIndices[] table
+    45L,  // Index into the MemberIndices[] table
     activate_ListPickerFlyoutPresenter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -789,7 +800,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    45L,  // Index into the MemberIndices[] table
+    46L,  // Index into the MemberIndices[] table
     activate_LoopingSelector, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -805,7 +816,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    53L,  // Index into the MemberIndices[] table
+    54L,  // Index into the MemberIndices[] table
     activate_LoopingSelectorItem, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -821,7 +832,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    54L,  // Index into the MemberIndices[] table
+    55L,  // Index into the MemberIndices[] table
     activate_LoopingSelectorPanel, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -829,7 +840,7 @@ USERTYPEINFO USERTYPES
 
     INDEX_NAVIGATIONTHEMETRANSITION,
     IDS_NavigationThemeTransition,
-    39, // Content Property
+    40, // Content Property
     INDEX_TRANSITION, // Base Type
     -1, // iEnumIndex
     0  + // isArray
@@ -837,7 +848,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    55L,  // Index into the MemberIndices[] table
+    56L,  // Index into the MemberIndices[] table
     activate_NavigationThemeTransition, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -853,7 +864,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    57L,  // Index into the MemberIndices[] table
+    58L,  // Index into the MemberIndices[] table
     activate_PickerConfirmedEventArgs, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -861,7 +872,7 @@ USERTYPEINFO USERTYPES
 
     INDEX_PICKERFLYOUT,
     IDS_PickerFlyout,
-    40, // Content Property
+    41, // Content Property
     INDEX_PICKERFLYOUTBASE, // Base Type
     -1, // iEnumIndex
     0  + // isArray
@@ -869,7 +880,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    58L,  // Index into the MemberIndices[] table
+    59L,  // Index into the MemberIndices[] table
     activate_PickerFlyout, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -885,7 +896,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    61L,  // Index into the MemberIndices[] table
+    62L,  // Index into the MemberIndices[] table
     activate_PickerFlyoutBase, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -901,7 +912,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    63L,  // Index into the MemberIndices[] table
+    64L,  // Index into the MemberIndices[] table
     activate_PickerFlyoutPresenter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -917,7 +928,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    64L,  // Index into the MemberIndices[] table
+    65L,  // Index into the MemberIndices[] table
     activate_Pivot, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -949,7 +960,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    78L,  // Index into the MemberIndices[] table
+    79L,  // Index into the MemberIndices[] table
     activate_PivotHeaderItem, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -965,7 +976,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    79L,  // Index into the MemberIndices[] table
+    80L,  // Index into the MemberIndices[] table
     activate_PivotHeaderPanel, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -981,7 +992,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    80L,  // Index into the MemberIndices[] table
+    81L,  // Index into the MemberIndices[] table
     activate_PivotItem, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1013,7 +1024,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    82L,  // Index into the MemberIndices[] table
+    83L,  // Index into the MemberIndices[] table
     activate_PivotPanel, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1061,7 +1072,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    83L,  // Index into the MemberIndices[] table
+    84L,  // Index into the MemberIndices[] table
     activate_SlideNavigationTransitionInfo, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1077,7 +1088,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    85L,  // Index into the MemberIndices[] table
+    86L,  // Index into the MemberIndices[] table
     activate_SuppressNavigationTransitionInfo, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1093,7 +1104,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    86L,  // Index into the MemberIndices[] table
+    87L,  // Index into the MemberIndices[] table
     activate_TimePickedEventArgs, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1109,7 +1120,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    87L,  // Index into the MemberIndices[] table
+    88L,  // Index into the MemberIndices[] table
     activate_TimePickerFlyout, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1125,7 +1136,7 @@ USERTYPEINFO USERTYPES
     4  + // isConstructable
     0 + // isDictionary
     0, // isMarkupExtension
-    91L,  // Index into the MemberIndices[] table
+    93L,  // Index into the MemberIndices[] table
     activate_TimePickerFlyoutPresenter, // Activator
     EnumBoxer_NULL,  // enumBoxer
     AddToVector_NULL,  // addToVector
@@ -1150,13 +1161,13 @@ USERTYPEINFO USERTYPES
 MEMBERINDICE MEMBERINDICES
 {
     0L, 1L, -1L, 2L, 3L, 4L, 5L, -1L, -1L, 6L, 7L, 8L, 9L, 
-    10L, 11L, 12L, 13L, 14L, 15L, -1L, 16L, 17L, -1L, 18L, -1L, -1L, 
-    19L, -1L, -1L, 20L, 21L, -1L, 22L, 23L, -1L, 24L, 25L, 26L, 27L, 
-    28L, 29L, 30L, 31L, -1L, -1L, 32L, 33L, 34L, 35L, 36L, 37L, 38L, 
-    -1L, -1L, -1L, 39L, -1L, -1L, 40L, 41L, -1L, 42L, -1L, -1L, 43L, 
-    44L, 45L, 46L, 47L, 48L, 49L, 50L, 51L, 52L, 53L, 54L, 55L, -1L, 
-    -1L, -1L, 56L, -1L, -1L, 57L, -1L, -1L, -1L, 58L, 59L, 60L, -1L, 
-    61L, -1L, -1L
+    10L, 11L, 12L, 13L, 14L, 15L, 16L, -1L, 17L, 18L, -1L, 19L, -1L, 
+    -1L, 20L, -1L, -1L, 21L, 22L, -1L, 23L, 24L, -1L, 25L, 26L, 27L, 
+    28L, 29L, 30L, 31L, 32L, -1L, -1L, 33L, 34L, 35L, 36L, 37L, 38L, 
+    39L, -1L, -1L, -1L, 40L, -1L, -1L, 41L, 42L, -1L, 43L, -1L, -1L, 
+    44L, 45L, 46L, 47L, 48L, 49L, 50L, 51L, 52L, 53L, 54L, 55L, 56L, 
+    -1L, -1L, -1L, 57L, -1L, -1L, 58L, -1L, -1L, -1L, 59L, 60L, 61L, 
+    62L, -1L, 63L, -1L, -1L
 }
 
 //--------------------------------------------------------------------------
@@ -1326,6 +1337,16 @@ USERMEMBERINFO USERMEMBERS
     0, // IsReadOnly
     put_DatePickerFlyout_YearFormat,
     get_DatePickerFlyout_YearFormat
+
+    PROPERTYINDEX_DATEPICKERFLYOUT_FIELDORDER,
+    IDS_FieldOrder,
+    INDEX_DATEPICKERFLYOUT, // Target type
+    INDEX_DATEPICKERFIELDORDER, // Type
+    0 + // IsAttachable
+    2 + // IsDP
+    0, // IsReadOnly
+    put_DatePickerFlyout_FieldOrder,
+    get_DatePickerFlyout_FieldOrder
 
     PROPERTYINDEX_DATEPICKERFLYOUTITEM_PRIMARYTEXT,
     IDS_PrimaryText,
@@ -1776,6 +1797,16 @@ USERMEMBERINFO USERMEMBERS
     0, // IsReadOnly
     put_TimePickerFlyout_MinuteIncrement,
     get_TimePickerFlyout_MinuteIncrement
+
+    PROPERTYINDEX_TIMEPICKERFLYOUT_FIELDORDER,
+    IDS_FieldOrder,
+    INDEX_TIMEPICKERFLYOUT, // Target type
+    INDEX_TIMEPICKERFIELDORDER, // Type
+    0 + // IsAttachable
+    2 + // IsDP
+    0, // IsReadOnly
+    put_TimePickerFlyout_FieldOrder,
+    get_TimePickerFlyout_FieldOrder
 
     PROPERTYINDEX_TIMEPICKERFLYOUTPRESENTER_ISDEFAULTSHADOWENABLED,
     IDS_IsDefaultShadowEnabled,

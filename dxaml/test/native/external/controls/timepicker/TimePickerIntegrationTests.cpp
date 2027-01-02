@@ -703,6 +703,311 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TimePickerIntegrationTests::ValidateFieldOrderInlineAndClockIdentifier()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"en-US";
+        auto timePicker = SetupTimePickerTest();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(xaml_controls::TimePicker::FieldOrderProperty);
+            VERIFY_ARE_EQUAL(xaml_controls::TimePickerFieldOrder::Default, timePicker->FieldOrder);
+
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"ThirdPickerHost"));
+            auto hourTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"HourTextBlock"));
+            auto minuteTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"MinuteTextBlock"));
+            auto periodTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"PeriodTextBlock"));
+            VERIFY_IS_NOT_NULL(firstHost);
+            VERIFY_IS_NOT_NULL(secondHost);
+            VERIFY_IS_NOT_NULL(thirdHost);
+            VERIFY_IS_NOT_NULL(hourTextBlock);
+            VERIFY_IS_NOT_NULL(minuteTextBlock);
+            VERIFY_IS_NOT_NULL(periodTextBlock);
+
+            // Default en-US 12-hour order: Hour, Minute, Period
+            VERIFY_ARE_EQUAL(hourTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(minuteTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(periodTextBlock, thirdHost->Child);
+
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::PeriodHourMinute;
+            VERIFY_ARE_EQUAL(periodTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(hourTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(minuteTextBlock, thirdHost->Child);
+
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::MinuteHourPeriod;
+            VERIFY_ARE_EQUAL(minuteTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(hourTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(periodTextBlock, thirdHost->Child);
+
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::HourPeriodMinute;
+            VERIFY_ARE_EQUAL(hourTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(periodTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(minuteTextBlock, thirdHost->Child);
+
+            // 24-hour clock hides Period while preserving relative Hour/Minute order
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::MinuteHourPeriod;
+            timePicker->ClockIdentifier = wg::ClockIdentifiers::TwentyFourHour;
+            VERIFY_ARE_EQUAL(minuteTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(hourTextBlock, secondHost->Child);
+            VERIFY_IS_NULL(thirdHost->Child);
+            VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, thirdHost->Visibility);
+
+            // ClearValue reverts to Default
+            timePicker->ClockIdentifier = wg::ClockIdentifiers::TwelveHour;
+            timePicker->ClearValue(xaml_controls::TimePicker::FieldOrderProperty);
+            VERIFY_ARE_EQUAL(xaml_controls::TimePickerFieldOrder::Default, timePicker->FieldOrder);
+            VERIFY_ARE_EQUAL(hourTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(minuteTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(periodTextBlock, thirdHost->Child);
+
+            // XAML markup parsing
+            auto parsedPicker = safe_cast<xaml_controls::TimePicker^>(xaml_markup::XamlReader::Load(
+                L"<TimePicker xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' FieldOrder='PeriodHourMinute' />"));
+            VERIFY_IS_NOT_NULL(parsedPicker);
+            VERIFY_ARE_EQUAL(xaml_controls::TimePickerFieldOrder::PeriodHourMinute, parsedPicker->FieldOrder);
+        });
+    }
+
+    void TimePickerIntegrationTests::ValidateFieldOrderInlineInRtlLocale()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"ar";
+        auto timePicker = SetupTimePickerTest();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto layoutRoot = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(timePicker, L"LayoutRoot"));
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"ThirdPickerHost"));
+            auto hourTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"HourTextBlock"));
+            auto minuteTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"MinuteTextBlock"));
+            auto periodTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"PeriodTextBlock"));
+            VERIFY_IS_NOT_NULL(layoutRoot);
+            VERIFY_IS_NOT_NULL(firstHost);
+            VERIFY_IS_NOT_NULL(secondHost);
+            VERIFY_IS_NOT_NULL(thirdHost);
+            VERIFY_IS_NOT_NULL(hourTextBlock);
+            VERIFY_IS_NOT_NULL(minuteTextBlock);
+            VERIFY_IS_NOT_NULL(periodTextBlock);
+
+            VERIFY_ARE_EQUAL(xaml::FlowDirection::RightToLeft, layoutRoot->FlowDirection);
+
+            // HourMinutePeriod in RTL swaps hour/minute hosts so left-to-right reads Period, Hour, Minute
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::HourMinutePeriod;
+            VERIFY_ARE_EQUAL(minuteTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(hourTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(periodTextBlock, thirdHost->Child);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto hourTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"HourTextBlock"));
+            auto minuteTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"MinuteTextBlock"));
+            auto periodTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"PeriodTextBlock"));
+            auto hourPos = hourTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+            auto minutePos = minuteTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+            auto periodPos = periodTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+
+            VERIFY_IS_LESS_THAN(periodPos.X, hourPos.X);
+            VERIFY_IS_LESS_THAN(hourPos.X, minutePos.X);
+
+            // PeriodHourMinute in RTL swaps hour/minute hosts so left-to-right reads Hour, Minute, Period
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::PeriodHourMinute;
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(timePicker, L"ThirdPickerHost"));
+            VERIFY_ARE_EQUAL(periodTextBlock, firstHost->Child);
+            VERIFY_ARE_EQUAL(minuteTextBlock, secondHost->Child);
+            VERIFY_ARE_EQUAL(hourTextBlock, thirdHost->Child);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto hourTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"HourTextBlock"));
+            auto minuteTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"MinuteTextBlock"));
+            auto periodTextBlock = safe_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(timePicker, L"PeriodTextBlock"));
+            auto hourPos = hourTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+            auto minutePos = minuteTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+            auto periodPos = periodTextBlock->TransformToVisual(timePicker)->TransformPoint(wf::Point(0, 0));
+
+            VERIFY_IS_LESS_THAN(hourPos.X, minutePos.X);
+            VERIFY_IS_LESS_THAN(minutePos.X, periodPos.X);
+        });
+    }
+
+    void TimePickerIntegrationTests::ValidateFieldOrderPropagatesToFlyout()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"en-US";
+        auto timePicker = SetupTimePickerTest();
+
+        RunOnUIThread([&]()
+        {
+            // Verify standalone TimePickerFlyout.FieldOrder DP default and round-trip
+            VERIFY_IS_NOT_NULL(xaml_controls::TimePickerFlyout::FieldOrderProperty);
+            auto standaloneFlyout = ref new xaml_controls::TimePickerFlyout();
+            VERIFY_ARE_EQUAL(xaml_controls::TimePickerFieldOrder::Default, standaloneFlyout->FieldOrder);
+            standaloneFlyout->FieldOrder = xaml_controls::TimePickerFieldOrder::PeriodHourMinute;
+            VERIFY_ARE_EQUAL(xaml_controls::TimePickerFieldOrder::PeriodHourMinute, standaloneFlyout->FieldOrder);
+
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::PeriodHourMinute;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::OpenDateTimePicker(timePicker);
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = TreeHelper::GetVisualChildByTypeFromOpenPopups<xaml_controls::TimePickerFlyoutPresenter>(timePicker);
+            VERIFY_IS_NOT_NULL(presenter);
+
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"ThirdPickerHost"));
+            VERIFY_IS_NOT_NULL(firstHost);
+            VERIFY_IS_NOT_NULL(secondHost);
+            VERIFY_IS_NOT_NULL(thirdHost);
+
+            auto firstSelector = safe_cast<xaml::FrameworkElement^>(firstHost->Child);
+            auto secondSelector = safe_cast<xaml::FrameworkElement^>(secondHost->Child);
+            auto thirdSelector = safe_cast<xaml::FrameworkElement^>(thirdHost->Child);
+            VERIFY_IS_NOT_NULL(firstSelector);
+            VERIFY_IS_NOT_NULL(secondSelector);
+            VERIFY_IS_NOT_NULL(thirdSelector);
+
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"PeriodLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(firstSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"HourLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(secondSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"MinuteLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(thirdSelector));
+            VERIFY_ARE_EQUAL(0, firstSelector->TabIndex);
+            VERIFY_ARE_EQUAL(1, secondSelector->TabIndex);
+            VERIFY_ARE_EQUAL(2, thirdSelector->TabIndex);
+        });
+
+        ControlHelper::ClickFlyoutCloseButton(timePicker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::MinuteHourPeriod;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::OpenDateTimePicker(timePicker);
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = TreeHelper::GetVisualChildByTypeFromOpenPopups<xaml_controls::TimePickerFlyoutPresenter>(timePicker);
+            VERIFY_IS_NOT_NULL(presenter);
+
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"ThirdPickerHost"));
+            VERIFY_IS_NOT_NULL(firstHost);
+            VERIFY_IS_NOT_NULL(secondHost);
+            VERIFY_IS_NOT_NULL(thirdHost);
+
+            auto firstSelector = safe_cast<xaml::FrameworkElement^>(firstHost->Child);
+            auto secondSelector = safe_cast<xaml::FrameworkElement^>(secondHost->Child);
+            auto thirdSelector = safe_cast<xaml::FrameworkElement^>(thirdHost->Child);
+            VERIFY_IS_NOT_NULL(firstSelector);
+            VERIFY_IS_NOT_NULL(secondSelector);
+            VERIFY_IS_NOT_NULL(thirdSelector);
+
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"MinuteLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(firstSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"HourLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(secondSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"PeriodLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(thirdSelector));
+            VERIFY_ARE_EQUAL(0, firstSelector->TabIndex);
+            VERIFY_ARE_EQUAL(1, secondSelector->TabIndex);
+            VERIFY_ARE_EQUAL(2, thirdSelector->TabIndex);
+        });
+
+        ControlHelper::ClickFlyoutCloseButton(timePicker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void TimePickerIntegrationTests::ValidateFieldOrderFlyoutInRtlLocale()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"ar";
+        auto timePicker = SetupTimePickerTest();
+
+        RunOnUIThread([&]()
+        {
+            timePicker->FieldOrder = xaml_controls::TimePickerFieldOrder::HourMinutePeriod;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::OpenDateTimePicker(timePicker);
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = TreeHelper::GetVisualChildByTypeFromOpenPopups<xaml_controls::TimePickerFlyoutPresenter>(timePicker);
+            VERIFY_IS_NOT_NULL(presenter);
+
+            auto contentPanel = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"ContentPanel"));
+            auto firstHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"FirstPickerHost"));
+            auto secondHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"SecondPickerHost"));
+            auto thirdHost = safe_cast<xaml_controls::Border^>(TreeHelper::GetVisualChildByName(presenter, L"ThirdPickerHost"));
+            VERIFY_IS_NOT_NULL(contentPanel);
+            VERIFY_IS_NOT_NULL(firstHost);
+            VERIFY_IS_NOT_NULL(secondHost);
+            VERIFY_IS_NOT_NULL(thirdHost);
+
+            VERIFY_ARE_EQUAL(xaml::FlowDirection::RightToLeft, contentPanel->FlowDirection);
+
+            auto firstSelector = safe_cast<xaml::FrameworkElement^>(firstHost->Child);
+            auto secondSelector = safe_cast<xaml::FrameworkElement^>(secondHost->Child);
+            auto thirdSelector = safe_cast<xaml::FrameworkElement^>(thirdHost->Child);
+            VERIFY_IS_NOT_NULL(firstSelector);
+            VERIFY_IS_NOT_NULL(secondSelector);
+            VERIFY_IS_NOT_NULL(thirdSelector);
+
+            // In RTL, HourMinutePeriod swaps hour/minute hosts so left-to-right reads Period, Hour, Minute
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"MinuteLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(firstSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"HourLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(secondSelector));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"PeriodLoopingSelector"), xaml_automation::AutomationProperties::GetAutomationId(thirdSelector));
+
+            auto minutePos = firstSelector->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(firstSelector->ActualWidth / 2.0), 0));
+            auto hourPos = secondSelector->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(secondSelector->ActualWidth / 2.0), 0));
+            auto periodPos = thirdSelector->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(thirdSelector->ActualWidth / 2.0), 0));
+            VERIFY_IS_LESS_THAN(periodPos.X, hourPos.X);
+            VERIFY_IS_LESS_THAN(hourPos.X, minutePos.X);
+        });
+
+        ControlHelper::ClickFlyoutCloseButton(timePicker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
     void TimePickerIntegrationTests::SetTime(xaml_controls::TimePicker^ timePicker, wf::TimeSpan time)
     {
 #if WI_IS_FEATURE_PRESENT(Feature_DateTimePickerNullVisualization)

@@ -505,6 +505,11 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         break;
 #endif
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    case KnownPropertyIndex::TimePicker_FieldOrder:
+        IFC_RETURN(UpdateOrderAndLayout());
+        break;
+#endif
     default:
         break;
     }
@@ -1657,6 +1662,56 @@ TimePicker::GetOrder(
             std::swap(*hourOrder, *minuteOrder);
         }
     }
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    {
+        xaml_controls::TimePickerFieldOrder fieldOrder = xaml_controls::TimePickerFieldOrder_Default;
+        IFC(get_FieldOrder(&fieldOrder));
+        bool hasExplicitOrder = true;
+        switch (fieldOrder)
+        {
+            case xaml_controls::TimePickerFieldOrder_HourMinutePeriod:
+                *hourOrder = 0;
+                *minuteOrder = 1;
+                *periodOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_PeriodHourMinute:
+                *periodOrder = 0;
+                *hourOrder = 1;
+                *minuteOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_MinuteHourPeriod:
+                *minuteOrder = 0;
+                *hourOrder = 1;
+                *periodOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_PeriodMinuteHour:
+                *periodOrder = 0;
+                *minuteOrder = 1;
+                *hourOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_HourPeriodMinute:
+                *hourOrder = 0;
+                *periodOrder = 1;
+                *minuteOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_MinutePeriodHour:
+                *minuteOrder = 0;
+                *periodOrder = 1;
+                *hourOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_Default:
+            default:
+                hasExplicitOrder = false;
+                break;
+        }
+
+        if (hasExplicitOrder && *isRTL)
+        {
+            std::swap(*hourOrder, *minuteOrder);
+        }
+    }
+#endif
 
 Cleanup:
     RRETURN(hr);

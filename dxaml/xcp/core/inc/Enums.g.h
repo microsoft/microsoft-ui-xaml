@@ -354,6 +354,12 @@ public:
     static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
 };
 
+class CDatePickerFieldOrder final : public CEnumerated
+{
+public:
+    static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
+};
+
 class CDayOfWeek final : public CEnumerated
 {
 public:
@@ -1015,6 +1021,12 @@ public:
 };
 
 class CTickPlacement final : public CEnumerated
+{
+public:
+    static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
+};
+
+class CTimePickerFieldOrder final : public CEnumerated
 {
 public:
     static _Check_return_ HRESULT Create(_Outptr_ CDependencyObject** ppObject, _In_ CREATEPARAMETERS* pCreate);
