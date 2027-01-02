@@ -29,6 +29,7 @@
 
     <ItemGroup>
         <ClCompile Include="Stubs.cpp"/>
+        <ClCompile Include="..\lib\AllocationTags.cpp" Condition="'$(AllocationTagTracking)'=='true'"/>
     </ItemGroup>
 
     <Import Project="$([MSBuild]::GetPathOfFileAbove(Microsoft.UI.Xaml.Build.targets))" />

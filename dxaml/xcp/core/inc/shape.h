@@ -18,6 +18,10 @@ WUComp::CompositionStrokeLineJoin GetCompLineJoinFromXcpLineJoin(XcpLineJoin xcp
 
 class CShape : public CFrameworkElement
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     KnownTypeIndex GetTypeIndex() const override
     {

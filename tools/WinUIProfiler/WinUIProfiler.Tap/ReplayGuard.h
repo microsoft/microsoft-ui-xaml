@@ -3,17 +3,28 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
-#include <vector>
+#include <new>
 
 namespace WinUIProfiler::Tap
 {
     // Never evict identities: replay detection has no false negatives. A fixed
     // 8 MiB Bloom filter avoids a connection request cap (and unbounded memory).
     // False positives reject conservatively; at 1M requests p is about 1e-7.
+    // Only the pages that requests touch enter the target's working set.
     class ReplayGuard final
     {
     public:
-        ReplayGuard() : words(BitCount / 64) {}
+        ReplayGuard()
+            : words(static_cast<uint64_t*>(VirtualAlloc(nullptr, BitCount / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)))
+        {
+            if (!words)
+            {
+                throw std::bad_alloc();
+            }
+        }
+        ~ReplayGuard() { VirtualFree(words, 0, MEM_RELEASE); }
+        ReplayGuard(const ReplayGuard&) = delete;
+        ReplayGuard& operator=(const ReplayGuard&) = delete;
         bool Insert(const GUID& request)
         {
             std::array<uint64_t, 2> identity{};
@@ -41,6 +52,6 @@ namespace WinUIProfiler::Tap
             value *= 0x94d049bb133111eb;
             return value ^ (value >> 31);
         }
-        std::vector<uint64_t> words;
+        uint64_t* const words;
     };
 }

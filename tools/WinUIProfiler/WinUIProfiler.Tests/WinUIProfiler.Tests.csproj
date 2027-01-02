@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\WinUIProfiler.App\ViewModels\SnapshotViewerViewModel.cs" Link="ViewModels\SnapshotViewerViewModel.cs" />
@@ -19,5 +20,6 @@
     <ProjectReference Include="..\..\..\perf\tooling\XamlTimeline\XamlTimeline.csproj" />
     <Content Include="..\..\..\perf\profiles\XAML.regions.complete.with.startup.xml"
              Link="XAML.regions.complete.with.startup.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="MemoryMapSamples\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

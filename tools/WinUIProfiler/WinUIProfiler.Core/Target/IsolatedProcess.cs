@@ -10,7 +10,8 @@ namespace WinUIProfiler.Engine.Target;
 [SupportedOSPlatform("windows")]
 internal static class IsolatedProcess
 {
-    internal static Process Start(string executable, string arguments, string directory)
+    // beforeResume gets the process ID before the process has run any code. If it fails, the process is ended.
+    internal static Process Start(string executable, string arguments, string directory, Action<int>? beforeResume = null)
     {
         var security = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), InheritHandle = true };
         using var input = CreateFileW("NUL", 0x80000000, 3, ref security, 3, 0, IntPtr.Zero);
@@ -40,20 +41,29 @@ internal static class IsolatedProcess
                 Attributes = attributes
             };
             var command = new StringBuilder($"\"{executable}\" {arguments}");
-            if (!CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, true, 0x08080000,
+            if (!CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, true, 0x08080000 | (beforeResume is null ? 0 : CreateSuspended),
                 IntPtr.Zero, directory, ref startup, out var created))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Starting the isolated target failed.");
             using var processHandle = new SafeProcessHandle(created.Process, true);
             using var threadHandle = new SafeWaitHandle(created.Thread, true);
-            var process = Process.GetProcessById(checked((int)created.ProcessId));
+            Process? process = null;
             try
             {
+                process = Process.GetProcessById(checked((int)created.ProcessId));
                 _ = process.SafeHandle;
+                if (beforeResume is not null)
+                {
+                    beforeResume(process.Id);
+                    if (ResumeThread(threadHandle) == uint.MaxValue)
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Starting the suspended target failed.");
+                }
+
                 return process;
             }
             catch
             {
-                process.Dispose();
+                if (beforeResume is not null) _ = TerminateProcess(processHandle, 1);
+                process?.Dispose();
                 throw;
             }
         }
@@ -66,6 +76,8 @@ internal static class IsolatedProcess
             GC.KeepAlive(output);
         }
     }
+
+    private const uint CreateSuspended = 0x4;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SecurityAttributes
@@ -116,6 +128,15 @@ internal static class IsolatedProcess
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, nuint attribute, IntPtr value, nuint size,
         IntPtr previous, IntPtr returnedSize);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint ResumeThread(SafeWaitHandle thread);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(SafeProcessHandle process, uint exitCode);
 
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

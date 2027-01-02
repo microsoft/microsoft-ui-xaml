@@ -10,6 +10,7 @@ using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Processing;
 using WinUIProfiler.Engine.Storage;
+using WinUIProfiler.Engine.Symbols;
 
 namespace WinUIProfiler.Engine.Target;
 
@@ -28,7 +29,11 @@ long? ExpectedCreationTimeFileTime = null,
     string? SessionDirectory = null,
     IReadOnlyList<MarkerProviderSettings>? MarkerProviders = null,
     PrivateRuntimeLaunch? PrivateRuntime = null,
-    bool IsolateLaunchedStandardHandles = false);
+    bool IsolateLaunchedStandardHandles = false,
+    // Records the call stack of every heap allocation, to name memory no allocation tag names. Slows the target down.
+    bool HeapStacks = false,
+    // Where to look for the PDBs that name code in memory ledgers, written as for WPA. Null shows addresses.
+    string? SymbolPath = null);
 public sealed record ConnectionProgress(string State, string Detail);
 // FromProcessStart is true when the session was listening before the target was created, so its startup is
 // included; otherwise the counts start when the profiler connected.
@@ -62,6 +67,16 @@ public sealed class TargetConnection : IAsyncDisposable
     private volatile string state = "Preparing";
     private volatile string detail = "";
     private long lastHelloTicks;
+    // How long a memory walk waits for the ntdll symbols, from the start of the connection; without them heaps are not split.
+    private static readonly TimeSpan SymbolWait = TimeSpan.FromSeconds(5);
+    private long symbolStart;
+    private Task<NtdllSymbols>? ntdllSymbols;
+    private string metricLibrary = "";
+    private string[] injectedLibraries = [];
+    private readonly PendingMemory firstMemory = new();
+    private HeapTrace? heapTrace;
+    private string? noHeapStacks;
+    private ICodeNames codeNames = new AddressNames();
     public event EventHandler? Changed;
     public SessionScope? Scope
     {
@@ -143,6 +158,11 @@ public sealed class TargetConnection : IAsyncDisposable
             throw new ArgumentException("Select another running process using its positive PID.");
         }
 
+        if (options.HeapStacks && (options.Kind != TargetLaunchKind.Unpackaged || options.PrivateRuntime is not null))
+        {
+            throw new ArgumentException("Heap call stacks can be recorded only for an unpackaged app that the profiler launches with its own WinUI DLLs.");
+        }
+
         if (options.PrivateRuntime is { } runtime)
         {
             if (options.Kind == TargetLaunchKind.Attach)
@@ -184,6 +204,7 @@ public sealed class TargetConnection : IAsyncDisposable
             var failure = error is OperationCanceledException && !token.IsCancellationRequested
                 ? new TimeoutException("Connecting to the target exceeded the 45-second deadline.", error) : error;
             connection.Failure = failure;
+            await connection.stop.CancelAsync().ConfigureAwait(false);
             await connection.CleanupAsync().ConfigureAwait(false);
             if (connection.Recording is { } recording) failure.Data["RecordingPath"] = recording.Path;
             if (connection.EtwError is { } etwError) failure.Data["EtwError"] = etwError;
@@ -211,6 +232,12 @@ public sealed class TargetConnection : IAsyncDisposable
         deadline.CancelAfter(TimeSpan.FromSeconds(45));
         var token = deadline.Token;
         token.ThrowIfCancellationRequested();
+        symbolStart = Stopwatch.GetTimestamp();
+        ntdllSymbols = MemoryLedgerCollector.FindSymbolsAsync(stop.Token);
+        metricLibrary = Path.GetFullPath(Path.Combine(options.PayloadDirectory, "..", "WinUIProfiler.Native.dll"));
+        if (options.SymbolPath is { } symbolPath) codeNames = new CodeNames(symbolPath, CodeNames.DefaultBudget);
+        noHeapStacks = options.HeapStacks ? null : options.Kind == TargetLaunchKind.Attach
+            ? MemoryHeapStacks.StartedEarlier : MemoryHeapStacks.NotTurnedOn;
         Report("Launching", options.Target);
         var launchExecutables = GetLaunchExecutables(options);
         var markers = options.MarkerProviders ?? [];
@@ -237,7 +264,7 @@ public sealed class TargetConnection : IAsyncDisposable
             target = options.Kind switch
             {
                 TargetLaunchKind.Unpackaged => TargetLauncher.LaunchUnpackaged(options.Target, options.Arguments, options.WorkingDirectory,
-                    options.IsolateLaunchedStandardHandles),
+                    options.IsolateLaunchedStandardHandles, options.HeapStacks ? StartHeapTrace : null),
                 TargetLaunchKind.Packaged => TargetLauncher.LaunchPackaged(options.Target, options.Arguments),
                 TargetLaunchKind.Attach => Process.GetProcessById(int.Parse(options.Target, CultureInfo.InvariantCulture)),
                 _ => throw new ArgumentOutOfRangeException(nameof(options))
@@ -286,6 +313,11 @@ public sealed class TargetConnection : IAsyncDisposable
         }
 
         RuntimePath = runtime;
+        injectedLibraries = nativeLaunch is null ? [payloads.Tap]
+            : [payloads.Tap, Path.Combine(nativeLaunch.Directory, "native", "ProfilerRedirect.dll")];
+        Report("Measuring memory", $"PID {target.Id}; suspending the target briefly, before the TAP is injected.");
+        firstMemory.Set(await MeasureMemoryAsync(MemoryLedger.BeforeInjection, await GetSymbolsAsync(token).ConfigureAwait(false), token)
+            .ConfigureAwait(false));
         var resolved = InjectorResolver.Resolve(Scope.Process, new(payloads.Helper, payloads.Tap, runtime, udk), true);
         var pipe = TapClient.CreatePipeName();
         var nonce = RandomNumberGenerator.GetBytes(TapProtocol.NonceBytes);
@@ -317,8 +349,7 @@ public sealed class TargetConnection : IAsyncDisposable
         Interlocked.Exchange(ref lastHelloTicks, DateTime.UtcNow.Ticks);
         Changed?.Invoke(this, EventArgs.Empty);
         History = new(Scope.Process, Stopwatch.Frequency);
-        sampling = new(Path.GetFullPath(Path.Combine(options.PayloadDirectory, "..", "WinUIProfiler.Native.dll")),
-            Scope.Process, History, reading => recordings?.PostMetric(reading));
+        sampling = new(metricLibrary, Scope.Process, History, reading => recordings?.PostMetric(reading));
         sampling.Start();
         var first = await Task.WhenAny(sampling.FirstSample, sampling.Completion).WaitAsync(token).ConfigureAwait(false);
         await first.ConfigureAwait(false);
@@ -592,10 +623,21 @@ public sealed class TargetConnection : IAsyncDisposable
         var token = cancellation.Token;
         var sessionPath = recordings?.SnapshotRecordingPath;
         TreeSnapshotDocument snapshot;
+        MemoryMeasurement measurement;
+        var symbols = await GetSymbolsAsync(token).ConfigureAwait(false);
         await targetCommands.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            measurement = firstMemory.Take() ??
+                await MeasureMemoryAsync(MemoryLedger.AfterInjection, symbols, token).ConfigureAwait(false);
             snapshot = await client.TakeSnapshotAsync(TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+        }
+        catch (TargetNotResumedException error)
+        {
+            // The target may never answer again, so end the connection before the next command can use the pipe.
+            Failure = error;
+            await stop.CancelAsync().ConfigureAwait(false);
+            throw;
         }
         finally
         {
@@ -603,6 +645,11 @@ public sealed class TargetConnection : IAsyncDisposable
         }
 
         token.ThrowIfCancellationRequested();
+        var memory = await Task.Run(() =>
+        {
+            lock (codeNames) return MemoryLedgerCollector.Build(measurement, injectedLibraries, token, codeNames, snapshot.XamlNodes);
+        }, token).ConfigureAwait(false);
+        snapshot = TreeSnapshotCodec.WithMemory(snapshot, memory.Ledger);
         Directory.CreateDirectory(directory);
         var path = outputPath ?? Path.Combine(directory, $"tree-{snapshot.ProcessId}-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{snapshot.CaptureId:N}.json");
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".partial";
@@ -615,16 +662,28 @@ public sealed class TargetConnection : IAsyncDisposable
             {
                 created = true;
                 await TreeSnapshotCodec.WriteAsync(output, snapshot, token).ConfigureAwait(false);
+                if (output.Length > TreeSnapshotCodec.MaximumSavedSnapshotBytes)
+                {
+                    // Such a file can't be opened again. The memory must not be what makes the trees unreadable.
+                    memory = new(MemoryLedgerCollector.Summarize(memory.Ledger), null);
+                    snapshot = TreeSnapshotCodec.WithMemory(snapshot, memory.Ledger);
+                    output.SetLength(0);
+                    await TreeSnapshotCodec.WriteAsync(output, snapshot, token).ConfigureAwait(false);
+                }
             }
             token.ThrowIfCancellationRequested();
             File.Move(temporary, path);
             committed = true;
+            string? stored = null;
             if (recordings is { } group)
             {
-                await group.SaveSnapshotAsync(snapshot, path, token).ConfigureAwait(false);
+                stored = await group.SaveSnapshotAsync(snapshot, path, token, memory.Detail).ConfigureAwait(false);
             }
+            var ledger = memory.Ledger;
             return new(path, snapshot.CaptureId, snapshot.Roots.Count, snapshot.XamlNodes.Count,
-                snapshot.CompositionNodes.Count, snapshot.Correlations.Count, sessionPath);
+                snapshot.CompositionNodes.Count, snapshot.Correlations.Count, sessionPath,
+                new(ledger.Status, ledger.Reason, ledger.HeapDetail, ledger.HeapDetailReason, ledger.TotalBytes, ledger.VisibleBytes,
+                    ledger.CounterBefore, ledger.SuspendedMs, stored));
         }
         finally
         {
@@ -636,6 +695,102 @@ public sealed class TargetConnection : IAsyncDisposable
                     Trace.TraceError($"Removing incomplete tree snapshot '{temporary}' failed: {error}");
                 }
             }
+        }
+    }
+
+    private async Task<NtdllSymbols> GetSymbolsAsync(CancellationToken token)
+    {
+        var left = SymbolWait - Stopwatch.GetElapsedTime(symbolStart);
+        try
+        {
+            return await ntdllSymbols!.WaitAsync(left > TimeSpan.Zero ? left : TimeSpan.Zero, token).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return new(null, null, "The ntdll symbols were still being downloaded.");
+        }
+    }
+
+    // For tests: runs at the start of each memory measurement, to make it fail.
+    internal Action? MemoryFault { get; set; }
+
+    private Task<MemoryMeasurement> MeasureMemoryAsync(string phase, NtdllSymbols symbols, CancellationToken token)
+    {
+        var process = Scope!.Process;
+        var (utc, qpc) = (DateTime.UtcNow, Stopwatch.GetTimestamp());
+        return Task.Run(async () =>
+        {
+            heapTrace?.Hold();
+            try
+            {
+                MemoryFault?.Invoke();
+                var measurement = MemoryLedgerCollector.Measure(metricLibrary, process, symbols, phase, token);
+                if (measurement.Native is not { } native) return measurement with { NoStacksReason = noHeapStacks };
+                measurement = await AddObjectsAsync(AddWarp(measurement, native, token), native, token).ConfigureAwait(false);
+                if (heapTrace is null) return measurement with { NoStacksReason = noHeapStacks };
+                try
+                {
+                    return measurement with { Stacks = await heapTrace.TakeAsync(checked((long)native.Summary.EndQpc), token).ConfigureAwait(false) };
+                }
+                catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    // The page measurement is complete and doesn't need the stacks.
+                    Trace.TraceWarning($"Reading heap call stacks failed: {error}");
+                    return measurement with { NoStacksReason = $"The heap events could not be read: {error.Message}" };
+                }
+            }
+            catch (Exception error) when (error is not (OutOfMemoryException or TargetNotResumedException) && !token.IsCancellationRequested)
+            {
+                // The tree snapshot doesn't need the memory; the ledger then says why it is missing.
+                Trace.TraceWarning($"Measuring memory failed: {error}");
+                return new MemoryMeasurement(process, phase, symbols, utc, qpc, null, error.Message);
+            }
+            finally
+            {
+                heapTrace?.Release();
+            }
+        }, token);
+    }
+
+    private static MemoryMeasurement AddWarp(MemoryMeasurement measurement, NativeLedgerCapture native, CancellationToken token)
+    {
+        try
+        {
+            return measurement with { Warp = WarpMemoryCheck.Read(measurement.Target, native, token) };
+        }
+        catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+        {
+            // The memory then stays unknown.
+            Trace.TraceWarning($"Looking for WARP memory failed: {error}");
+            return measurement;
+        }
+    }
+
+    private static async Task<MemoryMeasurement> AddObjectsAsync(MemoryMeasurement measurement, NativeLedgerCapture native, CancellationToken token)
+    {
+        try
+        {
+            var tagged = MemoryMapReader.Tagged(native);
+            if (tagged.Length == 0) return measurement; // a build without allocation tags
+            return measurement with { Objects = await MemoryMapReader.ReadAsync(measurement.Target, native.Tags, tagged, token).ConfigureAwait(false) };
+        }
+        catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+        {
+            Trace.TraceWarning($"Reading memory objects failed: {error}");
+            return measurement with { NoObjectsReason = error.Message };
+        }
+    }
+
+    private void StartHeapTrace(int processId)
+    {
+        try
+        {
+            heapTrace = new(processId);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Trace.TraceWarning($"Recording heap call stacks failed to start: {error}");
+            noHeapStacks = HeapTrace.StartProblem(error);
         }
     }
 
@@ -665,6 +820,7 @@ public sealed class TargetConnection : IAsyncDisposable
                 await targetCommands.WaitAsync(stop.Token).ConfigureAwait(false);
                 try
                 {
+                    firstMemory.DropStale();
                     await tap!.HelloAsync(TimeSpan.FromSeconds(5), stop.Token).ConfigureAwait(false);
                 }
                 finally
@@ -701,6 +857,7 @@ public sealed class TargetConnection : IAsyncDisposable
     private async Task CleanupAsync(bool targetExited = false)
     {
         var errors = new List<Exception>();
+        firstMemory.Take();
         // Disconnect from the TAP first. The heartbeat has stopped, and the TAP closes the pipe when no request comes for
         // 30 seconds (PipeServer OperationMilliseconds); closing a large recording can take longer than that, and a
         // Disconnect sent after it then fails with "Pipe is broken".
@@ -736,6 +893,16 @@ public sealed class TargetConnection : IAsyncDisposable
             // Stop the source before the pipeline so nothing is posted to a finished queue, and the pipeline before the
             // recorder so every processed event is stored.
             etw?.Dispose();
+        }
+        catch (Exception error)
+        {
+            errors.Add(error);
+        }
+
+        try
+        {
+            heapTrace?.Dispose();
+            lock (codeNames) (codeNames as IDisposable)?.Dispose();
         }
         catch (Exception error)
         {

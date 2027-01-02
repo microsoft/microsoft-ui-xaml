@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 #include "DCompSurfaceMonitor.h"
 #include "DCompSurfaceFactoryManager.h"
 #include "FrameworkApplication.g.h"
@@ -256,7 +257,11 @@ BOOL WINAPI
 DllMain(
     _In_ HINSTANCE hinstDLL,
     _In_ unsigned int fdwReason,
+#ifdef ALLOCATION_TAG_TRACKING
+    _In_opt_ void* processExit
+#else
     _In_opt_ void *
+#endif
 )
 {
     BOOL fRetVal = TRUE;
@@ -283,7 +288,17 @@ DllMain(
             break;
 
         case DLL_PROCESS_DETACH:
+#ifdef ALLOCATION_TAG_TRACKING
+            // At process exit the other threads are already gone and may have held a table lock, so stop first.
+            if (processExit)
+            {
+                AllocationTags::Stop();
+            }
+#endif
             DeinitializeDll();
+#ifdef ALLOCATION_TAG_TRACKING
+            AllocationTags::Stop();
+#endif
             break;
 
         case DLL_THREAD_DETACH:

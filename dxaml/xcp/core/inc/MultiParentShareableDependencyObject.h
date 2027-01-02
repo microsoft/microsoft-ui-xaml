@@ -5,9 +5,16 @@
 
 #include "NoParentShareableDependencyObject.h"
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // Base typed SHARED objects that hold a list of parents.
 class CMultiParentShareableDependencyObject : public CNoParentShareableDependencyObject
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
 
 public:
     _Ret_maybenull_ CDependencyObject* GetMentor() final;

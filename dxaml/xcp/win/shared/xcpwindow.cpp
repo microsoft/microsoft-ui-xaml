@@ -2,6 +2,10 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
+#ifdef ALLOCATION_TAG_TRACKING
+#include "XamlMemoryMap.h"
+#endif
 #include "MetadataAPI.h"
 #include "wrlhelper.h"
 #include <FeatureFlags.h>
@@ -115,6 +119,7 @@ CDeferredInvoke::QueueDeferredInvoke(
         return E_OUTOFMEMORY;
     }
 
+    ALLOCATION_TAG_ADD(pInvoke, sizeof(DeferredInvoke), ALLOCATION_TAG_KIND_HEAP, "DeferredInvoke");
     pInvoke->Next       = NULL;
     pInvoke->Prev       = NULL;
     pInvoke->Msg        = nMsg;
@@ -123,6 +128,7 @@ CDeferredInvoke::QueueDeferredInvoke(
 
     if (!Enqueue(pInvoke, isFirstItem))
     {
+        ALLOCATION_TAG_REMOVE(pInvoke);
         free(pInvoke);
         return E_OUTOFMEMORY;
     }
@@ -144,6 +150,7 @@ void CDeferredInvoke::DispatchQueuedMessage(_Out_ bool* dispatchedWork, _Out_ bo
             pInvoke->LParam);
 
         // Free resources
+        ALLOCATION_TAG_REMOVE(pInvoke);
         free(pInvoke);
 
         *dispatchedWork = true;
@@ -602,6 +609,9 @@ void CXcpDispatcher::ProcessMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_SCRIPT_SYNC_CALL_BACK:
         case WM_EXECUTE_ON_UI_CALLBACK:
         case WM_EXECUTE_ON_UI_CALLBACK_BLOCK_REENTRANCY:
+#ifdef ALLOCATION_TAG_TRACKING
+        case XamlMemoryMapMessage:
+#endif
         {
             OnReentrancyProtectedWindowMessage(
                             msg, wParam, lParam);
@@ -727,6 +737,19 @@ CXcpDispatcher::OnReentrancyProtectedWindowMessage(
                 }
             }
             break;
+
+#ifdef ALLOCATION_TAG_TRACKING
+        case XamlMemoryMapMessage:
+            {
+                PauseNewDispatch deferReentrancy(this);
+                CCoreServices* core = m_pBH ? m_pBH->GetContextInterface() : nullptr;
+                if (core)
+                {
+                    XamlMemoryMapRunWalk(core, wParam);
+                }
+            }
+            break;
+#endif
 
         case WM_EXECUTE_ON_UI_CALLBACK:
             {

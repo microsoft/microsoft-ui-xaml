@@ -146,6 +146,12 @@ internal static class SnapshotDiffTests
                 node.GetProperty("after").GetProperty("properties").ValueKind == JsonValueKind.Null,
                 "Changed-only JSON must distinguish a missing property from an explicitly captured JSON null.");
         }
+        using (var json = Invoke("snapshot", "memory", before.Saved.Path, "--json"))
+        {
+            Require(json.RootElement.GetProperty("status").GetString() == "notCaptured" &&
+                json.RootElement.GetProperty("note").GetString() == MemoryLedger.NotCaptured &&
+                json.RootElement.GetProperty("ledger").ValueKind == JsonValueKind.Null, "An older snapshot must say that memory was not captured.");
+        }
         var sessionPath = prefix + ".sqlite";
         try
         {
@@ -245,7 +251,7 @@ internal static class SnapshotDiffTests
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         return new(new(path, document.CaptureId, document.Roots.Count, document.XamlNodes.Count,
             document.CompositionNodes.Count, document.Correlations.Count),
-            new(document.ProcessId, document.CreationTimeFileTime, Guid.NewGuid()), DateTimeOffset.UtcNow, "Test", "");
+            new(document.ProcessId, document.CreationTimeFileTime, Guid.NewGuid()), DateTimeOffset.UtcNow, "Test", "", "");
     }
 
     private static void Require(bool condition, string message)

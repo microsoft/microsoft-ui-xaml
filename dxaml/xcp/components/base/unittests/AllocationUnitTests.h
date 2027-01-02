@@ -17,6 +17,48 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"Classification", L"Integration")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
+
+#ifdef ALLOCATION_TAG_TRACKING
+        BEGIN_TEST_METHOD(TagsRecordAllocateResizeAndFree)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsKeepEntryWhenResizeFails)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsHandleFreeFromAnotherThread)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsCountFreeOfUnknownBlock)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsReplaceEntryForReusedAddress)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsRecordStackForLargeBlocks)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsKeepLastError)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TagsMatchAllocationCountersAfterConcurrentUse)
+            TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+#endif
     };
 
 } } } } }

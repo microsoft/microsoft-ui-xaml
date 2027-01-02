@@ -7,9 +7,17 @@
 
 class CD2DFactory;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // This is the AlphaMask used for drop shadows (and potentially other composition based effects)
 class AlphaMask final
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     AlphaMask();
     ~AlphaMask();
@@ -34,4 +42,8 @@ private:
     class Impl;
 
     std::unique_ptr<Impl> m_pImpl;
+
+#ifdef ALLOCATION_TAG_TRACKING
+    const DCompSurface* GetBackingSurface() const;
+#endif
 };

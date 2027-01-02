@@ -519,9 +519,17 @@ void _xvector_base_get_item_at(
     val = *location;
 }
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 template <typename T>
 class _xvector_base
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 private:
     // Poison constructors
     _xvector_base& operator=(_In_ const _xvector_base& other);

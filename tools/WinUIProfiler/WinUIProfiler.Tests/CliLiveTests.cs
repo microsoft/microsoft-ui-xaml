@@ -21,6 +21,29 @@ internal static class CliLiveTests
             catch (ArgumentException) { return Task.CompletedTask; }
             throw new InvalidOperationException("Packaged activation must reject an ignored working directory.");
         });
+        await Check("heap stacks and symbol path", () =>
+        {
+            var exe = Path.Combine(Path.GetTempPath(), "target.exe");
+            string[] consent = ["--trust-local-binaries"];
+            var plain = LiveCommands.Parse(["live", "--exe", exe, .. consent]).Connection;
+            var full = LiveCommands.Parse(["live", "--exe", exe, "--heap-stacks", "--symbol-path", @"C:\symbols", .. consent]).Connection;
+            Require(!plain.HeapStacks && plain.SymbolPath is null && full.HeapStacks && full.SymbolPath == @"C:\symbols;srv*C:\symbols*C:\symbols",
+                "Heap stacks and the symbol path must reach the connection, and must be off by default.");
+            Require(LiveCommands.Parse(["live", "--pid", "4", "--symbol-path", @"C:\symbols", .. consent]).Connection.SymbolPath is not null,
+                "A running app's code can be named too.");
+            foreach (string[] invalid in new string[][]
+            {
+                ["live", "--pid", "4", "--heap-stacks"], ["live", "--aumid", "Test!App", "--heap-stacks"],
+                ["live", "--exe", exe, "--heap-stacks", "--private-runtime", @"C:\R", "--runtime-source", @"C:\S", "--launch-directory", @"C:\L"],
+                ["live", "--exe", exe, "--symbol-path", ";"]
+            })
+            {
+                try { LiveCommands.Parse([.. invalid, .. consent]); }
+                catch (ArgumentException problem) when (problem.Message.Contains(invalid.Contains("--heap-stacks") ? "--heap-stacks" : "--symbol-path")) { continue; }
+                throw new InvalidOperationException($"These options must be rejected: {string.Join(' ', invalid)}");
+            }
+            return Task.CompletedTask;
+        });
         await Check("default markers", () =>
         {
             var path = MarkerConfig.UserPath;

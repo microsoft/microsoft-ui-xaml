@@ -1,0 +1,576 @@
+{
+ "complete": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ],
+   [
+    100663296,
+    6220854,
+    2
+   ],
+   [
+    117440512,
+    6220854,
+    2
+   ],
+   [
+    134217728,
+    6220854,
+    2
+   ],
+   [
+    65536,
+    700,
+    2
+   ],
+   [
+    65792,
+    700,
+    2
+   ],
+   [
+    66048,
+    700,
+    2
+   ],
+   [
+    66304,
+    700,
+    2
+   ],
+   [
+    487424,
+    64,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 2800,
+    "shared": 24883416,
+    "none": 64
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536
+     ]
+    },
+    "262400": {
+     "bytes": 6220854,
+     "users": [
+      65792
+     ]
+    },
+    "262656": {
+     "bytes": 6220854,
+     "users": [
+      66048
+     ]
+    },
+    "262912": {
+     "bytes": 6220854,
+     "users": [
+      66304
+     ]
+    }
+   },
+   "ownedBy": {
+    "65536": 700,
+    "65792": 700,
+    "66048": 700,
+    "66304": 700
+   },
+   "textures": [],
+   "stale": []
+  }
+ },
+ "shared-image": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536,
+      65792,
+      66048,
+      66304,
+      66560,
+      66816,
+      67072,
+      67328,
+      67584,
+      67840
+     ]
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "no-users": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": []
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "two-caches-one-buffer": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536,
+      65792
+     ]
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "blocked-thread": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "partial"
+   },
+   "notes": [
+    "Microsoft.ui.xaml.dll: 1 of 2 targets did not answer"
+   ],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536
+     ]
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "zero-threads": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 0,
+    "none": 6220854
+   },
+   "shared": {},
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "overlap": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536
+     ]
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "too-many": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "partial"
+   },
+   "notes": [
+    "Microsoft.ui.xaml.dll: too many"
+   ],
+   "totals": {
+    "owned": 0,
+    "shared": 0,
+    "none": 6220854
+   },
+   "shared": {},
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "closed-target": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "partial"
+   },
+   "notes": [
+    "Microsoft.ui.xaml.dll: target 1001 ended with status 1"
+   ],
+   "totals": {
+    "owned": 0,
+    "shared": 0,
+    "none": 6220854
+   },
+   "shared": {},
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "lost-events": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "partial"
+   },
+   "notes": [
+    "Microsoft.ui.xaml.dll: target 1001 lost events"
+   ],
+   "totals": {
+    "owned": 0,
+    "shared": 6220854,
+    "none": 0
+   },
+   "shared": {
+    "262144": {
+     "bytes": 6220854,
+     "users": [
+      65536
+     ]
+    }
+   },
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "controls-peer": {
+  "tags": [
+   [
+    65536,
+    700,
+    2
+   ],
+   [
+    589824,
+    1200,
+    3
+   ],
+   [
+    655360,
+    80,
+    3
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 1900,
+    "shared": 0,
+    "none": 80
+   },
+   "shared": {},
+   "ownedBy": {
+    "65536": 1900
+   },
+   "textures": [],
+   "stale": []
+  }
+ },
+ "texture-before-attach": {
+  "tags": [
+   [
+    397312,
+    480,
+    4
+   ]
+  ],
+  "tagged": [
+   "dcompi.dll"
+  ],
+  "result": {
+   "status": {
+    "dcompi.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 480,
+    "none": 0
+   },
+   "shared": {
+    "397312": {
+     "bytes": 480,
+     "users": []
+    }
+   },
+   "ownedBy": {},
+   "textures": [
+    401408,
+    401920
+   ],
+   "stale": []
+  }
+ },
+ "stale-block": {
+  "tags": [
+   [
+    83886080,
+    4096,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 0,
+    "shared": 0,
+    "none": 4096
+   },
+   "shared": {},
+   "ownedBy": {},
+   "textures": [],
+   "stale": [
+    83886080
+   ]
+  }
+ },
+ "no-answer": {
+  "tags": [
+   [
+    83886080,
+    6220854,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll",
+   "dcompi.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "partial",
+    "dcompi.dll": "partial"
+   },
+   "notes": [
+    "Microsoft.ui.xaml.dll: no answer",
+    "dcompi.dll: no answer"
+   ],
+   "totals": {
+    "owned": 0,
+    "shared": 0,
+    "none": 6220854
+   },
+   "shared": {},
+   "ownedBy": {},
+   "textures": [],
+   "stale": []
+  }
+ },
+ "shared-deep": {
+  "tags": [
+   [
+    339968,
+    4096,
+    2
+   ],
+   [
+    348160,
+    256,
+    2
+   ]
+  ],
+  "tagged": [
+   "Microsoft.ui.xaml.dll"
+  ],
+  "result": {
+   "status": {
+    "Microsoft.ui.xaml.dll": "complete"
+   },
+   "notes": [],
+   "totals": {
+    "owned": 256,
+    "shared": 4096,
+    "none": 0
+   },
+   "shared": {
+    "327680": {
+     "bytes": 4096,
+     "users": [
+      65536
+     ]
+    }
+   },
+   "ownedBy": {
+    "65536": 256
+   },
+   "textures": [],
+   "stale": []
+  }
+ }
+}

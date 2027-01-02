@@ -7,6 +7,9 @@
 #include "ConcurrencySal.h"
 #include <vadefs.h>
 #include "ReaderString.h"
+#ifdef ALLOCATION_TAG_TRACKING
+#include "AllocationTags.h"
+#endif
 
 class WindowsGraphicsDeviceManager;
 
@@ -141,6 +144,9 @@ public:
 
     XUINT32 GetSize()    const final  { return m_cBuffer; }
     void   *GetAddress() const final { return (void*)m_pBuffer; }
+#ifdef ALLOCATION_TAG_TRACKING
+    const void* GetAllocation() const final { return m_fOwnsBuffer ? m_pBuffer : nullptr; }
+#endif
 
 private:
     XUINT32          m_cBuffer;
@@ -224,10 +230,19 @@ private:
     // indirectly use WinClock to obtain timestamps for debug messages.
     __declspec(allocator) void *__cdecl operator new(size_t cSize)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        void* const pAddress = HeapAlloc(GetProcessHeap(), 0, cSize);
+        ALLOCATION_TAG_ADD(pAddress, cSize, ALLOCATION_TAG_KIND_HEAP, "CWinClock");
+        return pAddress;
+#else
         return HeapAlloc(GetProcessHeap(), 0, cSize);
+#endif
     }
     void __cdecl operator delete(void *pAddress)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        ALLOCATION_TAG_REMOVE(pAddress);
+#endif
         HeapFree(GetProcessHeap(), 0, pAddress);
     }
 #endif
@@ -572,7 +587,13 @@ public:
     // from the Win32 Heap.
     __declspec(allocator) void *__cdecl operator new(size_t cSize, int, int)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        void* const pAddress = HeapAlloc(GetProcessHeap(), 0, cSize);
+        ALLOCATION_TAG_ADD(pAddress, cSize, ALLOCATION_TAG_KIND_HEAP, "CWinThreadMonitor");
+        return pAddress;
+#else
         return HeapAlloc(GetProcessHeap(), 0, cSize);
+#endif
     }
 
     CWinThreadMonitor() {m_clocksWhileSuspended = 0; m_threadId = 0;}
@@ -585,10 +606,19 @@ struct CCallingMethod : public ICallingMethod
 {
     __declspec(allocator) void *__cdecl operator new[](size_t cSize)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        void* const pAddress = HeapAlloc(GetProcessHeap(), 0, cSize);
+        ALLOCATION_TAG_ADD(pAddress, cSize, ALLOCATION_TAG_KIND_HEAP, "CCallingMethod");
+        return pAddress;
+#else
         return HeapAlloc(GetProcessHeap(), 0, cSize);
+#endif
     }
     void __cdecl operator delete[](void *pAddress)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        ALLOCATION_TAG_REMOVE(pAddress);
+#endif
         HeapFree(GetProcessHeap(), 0, pAddress);
     }
 };
@@ -644,7 +674,13 @@ public:
     // from the Win32 Heap.
     __declspec(allocator) void *__cdecl operator new(size_t cSize)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        void* const pAddress = HeapAlloc(GetProcessHeap(), 0, cSize);
+        ALLOCATION_TAG_ADD(pAddress, cSize, ALLOCATION_TAG_KIND_HEAP, "CWindowsServices");
+        return pAddress;
+#else
         return HeapAlloc(GetProcessHeap(), 0, cSize);
+#endif
     }
 
     // In deleting an instance of CWindowsServices (expected to be the one that gps
@@ -652,6 +688,9 @@ public:
     // it is necessary to use a CMacServices specific operator delete
     void operator delete(void * pAddress)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        ALLOCATION_TAG_REMOVE(pAddress);
+#endif
         HeapFree(GetProcessHeap(), 0, pAddress);
     }
 

@@ -47,6 +47,8 @@ public sealed partial class SnapshotResourceView : UserControl
 
     public SnapshotResourceView() => InitializeComponent();
 
+    public void Collapse() => ResourceGroup.IsExpanded = false;
+
     public double TableMaxHeight
     {
         get => ResourceTable.MaxHeight;

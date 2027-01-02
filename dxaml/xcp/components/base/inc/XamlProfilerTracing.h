@@ -43,6 +43,10 @@ class CDependencyObject;
 
 uint64_t XamlProfilerGetPeerHandle(_In_opt_ const CDependencyObject* obj) noexcept;
 
+#ifdef ALLOCATION_TAG_TRACKING
+#include "XamlMemoryMap.h"
+#endif
+
 enum class XamlAnimationOperation : uint32_t
 {
     BeginRequested,
@@ -368,12 +372,24 @@ public:
 };
 
 inline void NTAPI XamlProfilerLogging::Callback(
-    const GUID*, ULONG control, UCHAR, ULONGLONG, ULONGLONG, EVENT_FILTER_DESCRIPTOR*, void*)
+    const GUID*, ULONG control, UCHAR,
+#ifdef ALLOCATION_TAG_TRACKING
+    ULONGLONG matchAnyKeyword,
+#else
+    ULONGLONG,
+#endif
+    ULONGLONG, EVENT_FILTER_DESCRIPTOR*, void*)
 {
     if (control == EVENT_CONTROL_CODE_ENABLE_PROVIDER || control == EVENT_CONTROL_CODE_DISABLE_PROVIDER)
     {
         XamlProfilerTracing::SetProfilerEnabled(control == EVENT_CONTROL_CODE_ENABLE_PROVIDER);
     }
+#ifdef ALLOCATION_TAG_TRACKING
+    else if (control == EVENT_CONTROL_CODE_CAPTURE_STATE)
+    {
+        XamlMemoryMap::RequestRundown(matchAnyKeyword);
+    }
+#endif
 }
 
 inline XamlProfilerLogging::~XamlProfilerLogging()

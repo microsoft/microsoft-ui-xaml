@@ -26,6 +26,10 @@ class CImageSource
     friend class HWWalk;
     friend class CImageBrush;
 
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 protected:
     CImageSource(_In_ CCoreServices *pCore);
 

@@ -16,6 +16,10 @@ class HitTestPolygon;
 class CKeyEventArgs;
 class CContentRoot;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 namespace Theming {
     enum class Theme : uint8_t;
 }
@@ -672,6 +676,9 @@ private:
 //------------------------------------------------------------------------
 class CPopupRoot final : public CPanel
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
     friend class HWWalk;
     friend class BaseContentRenderer;
     friend class ThemeShadowGlobalScene;

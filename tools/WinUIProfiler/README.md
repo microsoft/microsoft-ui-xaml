@@ -524,7 +524,7 @@ that path can have.
 
 Each capture also calls the target's private `IXamlDiagnosticsPrivate::GetResourceSnapShot`
 once, before tree enumeration, and saves the result and its QPC interval in the
-snapshot JSON (schema 4, `resourceSnapshot`). The **Resource allocations** view shows
+snapshot JSON (schema 4 and later, `resourceSnapshot`). The **Resource allocations** view shows
 four collapsible groups: **Allocation statistics**, **Composition objects**,
 **D2D objects**, and **WinUI wrappers**. Each allocator metric or populated graphics
 type occupies one row. Composition and raw D2D objects show only creation totals,
@@ -570,8 +570,321 @@ finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
 
-### Understand missing capture data
+### Where the memory went
 
+Each snapshot, including the initial one, also measures the target's private working
+set: the physical memory that only this process uses, as Task Manager reports it. The
+result is saved in the snapshot JSON (schema 5, `memoryLedger`) and, with a recording
+database, in the session file. There is no separate button or command. Read it on
+the **Memory** tab of a snapshot, with `snapshot memory` in the CLI, or with the views below.
+
+The profiler reads the pages from outside the process and pauses the app briefly while
+it does. It stops the walk after 2 seconds, always resumes the app, and doesn't inject
+anything for this. The walk for the initial snapshot runs before the profiler loads its
+own DLL into the app; later walks run after that. The snapshot records the pause.
+
+Each private resident byte is in exactly one row per level: the top rows sum to the
+total, and children sum to their parent.
+
+| Row | Contents |
+| --- | --- |
+| Heap | Windows heaps, split into blocks in use, headers and rounding, and free space in resident pages |
+| Stacks | Thread stacks and shadow stacks, per thread |
+| Image | Private pages of loaded DLLs and EXEs, per file |
+| Mapped | Private pages of mapped files and sections |
+| Managed heap | Large reservations in a .NET process. An estimate from their size, not read from the runtime |
+| Process and thread data | The PEB and TEBs |
+| Other | Other `VirtualAlloc` memory, per allocation |
+| Profiler | Pages of the profiler's DLLs in the app, and stacks of threads that started in them |
+| Not visible | What Windows charges to the process but no page shows: the counter minus the pages found |
+| Unknown | Heap memory whose layout wasn't understood, with its address ranges |
+
+Know these limits before you compare numbers:
+
+- **Heap detail needs the symbols of the app's `ntdll.dll`,** from the symbol path or the
+  Microsoft symbol server. The profiler waits up to 5 seconds for them while it connects.
+  Without them, the heap split is unavailable, heap memory is part of **Private**, and
+  the snapshot says why.
+- **Blocks in use** are those the heap marks as in use. Some may already be freed but not
+  processed by the heap yet; for segment heaps, blocks of variable size have their own
+  row because of this.
+- **Blocks on pages outside the working set** are reported as `nonResidentLiveBytes`.
+  They aren't part of the private working set and are never added to it.
+- **The profiler reads only pages that are in the working set,** so a snapshot doesn't raise the
+  next one. If the heap's own structures are on other pages, the memory that only they
+  describe is **Unknown**, and a note has the number of pages. If they hold the links to other parts of
+  a heap, those parts can be in **Other**. If only a block's size is missing, the block counts
+  as completely used. A page can still leave just before it is read and come back:
+  `pagesFaultedByRead` counts these for heaps and allocation tags, but not for the WARP and
+  object checks that follow.
+- **The profiler's heap allocations in the app can't be told apart** from the app's own in
+  these rows. Only the initial snapshot is free of them.
+- **An initial snapshot during startup** can differ more from the Windows counter, because
+  the app is still allocating.
+- **Heap detail is tested on x64 only.** It's unavailable when the app's processor
+  architecture differs from the profiler's.
+
+A failed measurement is stored with its reason and never fails the connection or the
+snapshot. There is one exception: if Windows doesn't confirm that the app was resumed,
+the profiler ends the connection and says so. Snapshots from before schema 5 still open and
+say "Memory was not captured."
+
+#### Which code uses it
+
+The same snapshot also splits the total by layer (app, XAML, compositor, input, DirectX,
+Windows App SDK, .NET, Windows), then by C++ type, function, call site or a named kind of
+memory. This second list sums to the total too. The names come from three sources:
+
+| Source | What it names | When it's available |
+| --- | --- | --- |
+| Allocation tags | Heap blocks and `VirtualAlloc` memory of a DLL that exports `AllocationTagTableV1` | Only in builds of the WinUI and composition DLLs with tags turned on; also when attaching |
+| Heap call stacks | Heap blocks of all other code | `--exe` launches with `--heap-stacks`, or **Record heap call stacks** in the app |
+| The kind of memory | DLL pages, stacks, free heap space, heap headers | Always |
+
+```powershell
+& $cli live --exe 'C:\Apps\MyApp\MyApp.exe' --trust-local-binaries --heap-stacks `
+    --symbol-path 'C:\MyApp\pdbs;srv*C:\Symbols*https://msdl.microsoft.com/download/symbols' `
+    --snapshot-directory C:\Captures --snapshot-interval 20 --duration 60
+& $cli snapshot memory C:\Captures\tree-1234-20260101-120000-....json
+```
+
+- **`--symbol-path`** is written as for WPA. Without it, code is shown as
+  `module.dll+0x1234`. One snapshot opens PDBs for about 15 seconds, for the
+  modules with the most memory first; the next snapshot continues with the rest. This is not a hard
+  limit: a PDB that is already being read is finished, even if you cancel. That usually
+  adds a few seconds, and more if its disk or server is slow. A download that takes longer than that starts over each time, so fill the symbol cache
+  before you compare runs. The snapshot lists the modules without symbols.
+- **`--heap-stacks`** records a call stack for every heap allocation, from the first one
+  until the profiler disconnects. The app runs slower: its startup took 1.5 to 3 times the
+  CPU time in our tests. Don't use timings from the same run. It needs the right to start
+  ETW sessions, but not an elevated prompt. If Windows loses any heap events, the snapshot
+  says so and doesn't use the call stacks, because they could name the wrong code.
+  Windows allows one heap trace at a time: if another program has one, the app still
+  starts, and the snapshot says why it has no call stacks.
+- **Record heap call stacks** is the same option in the app. It's off by default and only for an .exe that
+  the profiler starts, without private WinUI DLLs. The recording also raises the app's memory use, so don't
+  compare the private working set with that of a run without it.
+- **When attaching** there are no call stacks, because the allocations have already
+  happened. Heap blocks without a tag are then **unnamed**, and the snapshot says why.
+
+Read the list with these points in mind:
+
+- **Unnamed** memory is a separate row per layer, or in **Unknown** when even the layer
+  isn't known. It's never part of another row. The largest pieces are listed with their address.
+- **Shared by all layers** is free space and headers in heaps that several layers use.
+  There's no honest way to divide it. The coverage line shows the layer share with and
+  without it.
+- **WARP textures and related memory (inferred)** is a guess with evidence. Windows allocates this memory in the kernel for
+  the software Direct3D device (WARP), so it has no tag or call stack. The snapshot names it only if
+  exactly one 32 MB allocation has at least eight WARP objects that point into it, and more than
+  other DLLs have. About a tenth of it can be other WARP memory. If the evidence is weaker or two allocations fit,
+  it stays in **Unknown**, marked "probably WARP textures and related memory". The coverage line leaves
+  inferred memory out and has the figures with it in brackets.
+- **The layer of a block with a call stack** is that of the first DLL on the stack that isn't
+  a general runtime or Windows allocation helper. A thread's stack belongs to the layer of the
+  DLL the thread started in.
+- **A name can be wrong when the linker merged identical functions:** the PDB then has the
+  name of only one of them.
+- **Tags must match a live block** by address and size. Tags that don't match are counted, never
+  added. For `VirtualAlloc` memory only the pages in the working set count, not the size asked for.
+  If a table dropped entries, the snapshot says that its totals are incomplete.
+- **The tag tables use memory too.** They have their own **Allocation tracking** row. DLLs
+  with tags are also larger, so don't compare their DLL pages with a normal build.
+- **The first snapshot of a launch is early,** often before the app has finished loading.
+  Use a later one for the settled app; it includes the profiler's own memory in the app.
+
+`snapshot memory` prints the 15 largest names per layer and `--json` prints all that the snapshot
+has. The snapshot keeps the 100 largest names per layer and sums up the rest as smaller names.
+The session file has every name.
+The binaries list gives the path, version and SHA-256 of the WinUI and composition DLLs
+that the app had loaded, to tell which build was measured.
+
+#### Which elements use it
+
+Builds of the WinUI and composition DLLs that have allocation tags can also say which
+element or resource each tagged block belongs to. The profiler asks for this right after it
+has measured the pages, so an attached app works too. With other builds this part is missing and
+the rest of the snapshot is unchanged.
+
+| Part | Contents |
+| --- | --- |
+| Used by one element: elements | Memory that belongs to one element |
+| Used by one element: resources | Resources that several elements could use, but only one does, such as an image shown once |
+| Used by several elements | Resources that several elements use now, such as a glyph atlas |
+| Objects without a user | Objects that no element leads to, such as a resource nothing shows |
+| Tagged memory that no object claims | Tagged blocks that no object named as its own |
+| Freed or changed | Blocks that were gone or different when the objects were read |
+| Memory without a tag | Everything else |
+
+The parts sum to the total. List them with:
+
+```powershell
+& $cli snapshot memory C:\Captures\session.sqlite --shared
+& $cli snapshot memory C:\Captures\session.sqlite --element 0x1A2B3C40
+& $cli snapshot memory C:\Captures\session.sqlite --unmatched
+```
+
+- **A shared resource counts once,** however many elements use it. `--element` lists these
+  resources apart from the element's own memory. Don't add them up over elements.
+- **A resource with one user counts as used by one element.** `--element` lists it separately. It
+  moves to the shared part when a second element uses it. Older snapshots don't separate the two.
+- **An object's memory must match a live tagged block** by address and size. What doesn't match is
+  listed by `--unmatched` and never counted.
+- **`partial`** means that a DLL didn't answer, or that events were lost. The notes say which.
+  A busy or blocked UI thread is the usual reason: the profiler waits up to 5 seconds. Too many events
+  or links have the same effect. `--element` then has `complete: false`, because the element can use more
+  than what is listed.
+- **Reading the objects holds the app's UI thread** for a moment, after the pages were measured. The snapshot
+  has the time for each thread in `producers[].targets[].heldMs`, up to the 32 longest of each DLL.
+- **`droppedLinks`** counts "same memory" links and owners that name a texture or atlas that was already gone. It also counts
+  all links and owners that name an address with a new object since, or an object that two DLLs describe with a different kind or size.
+  They aren't used, and they don't make the snapshot partial.
+- **A DLL that this version doesn't know** can report objects too. They count like the others, and a note
+  names the DLL. `producers` has the DLLs that answered.
+- **The snapshot JSON has the largest objects only,** and the first 16 users of each. The session file has
+  all of them.
+- **Textures of the software renderer** are listed with their sizes as information. They aren't added to
+  the total.
+
+#### The Memory tab
+
+Open a snapshot from **Snapshot history**, which also shows each snapshot's private working set, and select
+**Memory**. The top has the private working set, the total of the rows, their difference and how much is attributed.
+Below it, the same total opens step by step down to a single object. **Group by** has:
+
+| Grouping | Levels |
+| --- | --- |
+| Layer | Layer, then type or function, then object |
+| Type | Type or function, then layer, then object |
+| Element tree | The XAML tree. An element has its own memory, the resources only it uses, and the elements below it. Resources with several users or none, and memory without an element, have rows beside the tree |
+| DLL | The DLL that allocated the memory |
+| Kind of memory | Heap, stacks, DLL pages and so on, as in the first table |
+
+- **Unknown** opens to address ranges with their sizes. The nearest DLLs in memory are a hint, not an owner.
+- **The details of an object** have what it owns, what it refers to, how the profiler knows, the call site if it
+  was recorded, and the chain from the element to the screen, also when the object is a surface or texture in the middle
+  or at the end of it. "Link not recorded" means that the DLLs didn't report that step. At most 32 links are listed,
+  with at least one for each step that has any. References count in the rows of the objects they name, never in this object.
+- **Show in Trees** and **Show in Memory** go between an element and its memory. An element whose address
+  the DLLs didn't report can't be linked.
+- **Smaller items** is what doesn't fit: each grouping lists its 1,500 largest rows and 500 largest address ranges.
+  **Kind of memory** lists the 256 largest rows below each row instead.
+- **CPU memory** and **GPU memory** at the top switch between the private working set and the [GPU memory](#gpu-memory). The
+  textures of the software renderer (WARP) are CPU memory, so they are under **CPU memory**.
+- **The first snapshot has the memory from before the profiler's DLL was loaded,** about half a second after a
+  launch, but its trees are from a few seconds later. A line at the top says so. Take another snapshot for the settled app.
+- **Later snapshots include the profiler's own memory.** Part of it is an 8 MB region under **Unknown**, of which
+  each snapshot uses some more pages.
+- **Snapshot comparison** has a **Memory** tab too, with the largest changes first. Objects are matched by
+  address, which works only within one run of the app, as for the trees.
+
+The CLI has the same rows and details:
+
+```powershell
+& $cli snapshot memory C:\Captures\After.json --group-by layer
+& $cli snapshot memory C:\Captures\session.sqlite --group-by element --json
+& $cli snapshot memory C:\Captures\session.sqlite --object 0x1A2B3C40
+```
+
+`--group-by` takes `layer`, `type`, `element`, `dll` or `region`. Snapshots from before this version have only
+`layer` and `region`. An older profiler can't open a snapshot from this version.
+
+In a session file, start with `MemorySummary`. The Memory views are added when the first
+measurement is stored, so a recording without one doesn't have them:
+
+```sql
+SELECT * FROM MemorySummary ORDER BY EndQpc;
+SELECT RowId, Name, Bytes FROM MemoryRows
+WHERE CaptureId = :capture AND ParentId IS NULL ORDER BY Bytes DESC;
+SELECT RowId, Name, Bytes FROM MemoryRows
+WHERE CaptureId = :capture AND ParentId = 'heap' ORDER BY Bytes DESC;
+SELECT * FROM MemoryRegionList WHERE CaptureId = :capture ORDER BY PrivateResidentBytes DESC;
+SELECT Layer, Kind, Name, SUM(Bytes) AS Bytes FROM MemoryNameList
+WHERE CaptureId = :capture GROUP BY Layer, Kind, Name ORDER BY Bytes DESC LIMIT 100;
+SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+SELECT * FROM MemoryObjectList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+SELECT RowId, ParentId, Kind, Name, Bytes, Count FROM MemoryBreakdownList
+WHERE CaptureId = :capture AND Grouping = 'layer' ORDER BY Position;
+```
+
+`MemoryBreakdownList` has the rows of the **Memory** tab, except the `region` grouping, which is `MemoryRows`.
+
+The GPU memory is in `SnapshotGpuUsage` and `SnapshotGpuAllocations`; see [GPU memory](#gpu-memory).
+
+`MemoryObjectLinks` says which object uses which. This finds every element that uses one
+object, with the `LedgerId` and `ObjectId` from `MemoryObjectList`:
+
+```sql
+WITH RECURSIVE Uses(Id) AS (
+    SELECT :object
+    UNION
+    SELECT l.FromId FROM Uses u JOIN MemoryObjectLinks l ON l.LedgerId = :ledger AND l.ToId = u.Id)
+SELECT Object, TypeName, Name FROM MemoryObjectList
+WHERE LedgerId = :ledger AND Kind = 'element' AND ObjectId IN (SELECT Id FROM Uses);
+```
+
+To list the blocks of an object, join on its use as well. An object can have memory of its own and
+memory that it shares:
+
+```sql
+SELECT o.Object, o.Use, b.* FROM MemoryObjectList o
+JOIN MemoryBlockList b ON b.CaptureId = o.CaptureId AND b.Object = o.Object AND b.ObjectUse = o.Use
+WHERE o.CaptureId = :capture ORDER BY b.ResidentBytes DESC LIMIT 100;
+```
+
+Regions and heap blocks are only in the session file, not in the JSON. When they don't
+fit its size limit, the blocks are left out first, then the regions and objects, then the rows below
+the top level. `StoredDetail` says what was kept (`blocks`, `regions`, `rows` or
+`summary`), and the top rows still sum to the total.
+
+#### GPU memory
+
+`snapshot memory --gpu` and **GPU memory** in the **Memory** tab show the GPU memory that Windows charges the app for, at the
+time of the snapshot:
+
+```powershell
+& $cli snapshot memory C:\Captures\session.sqlite --gpu
+& $cli snapshot memory C:\Captures\session.sqlite --gpu --group-by kind --json
+& $cli snapshot memory C:\Captures\Before.json --gpu --session C:\Captures\session.sqlite
+```
+
+`--group-by` takes `layer`, `kind` or `adapter`. A session file gives its latest snapshot. The GPU memory is only in
+the session file, so a snapshot's JSON file needs `--session`.
+
+The total is what `IDXGIAdapter3::QueryVideoMemoryInfo` returns in the app as `CurrentUsage`: the memory that the app's
+Direct3D devices keep resident. It's split into:
+
+| Part | Contents |
+| --- | --- |
+| Direct3D resources | Textures and buffers with an allocation of their own, under the layer that owns them when it's known |
+| Driver memory | What the graphics driver allocated without a Direct3D resource, such as its own buffers and pools |
+| Unknown | The rest of Windows' figure, or a row's memory that the events didn't identify |
+
+- **Don't add it to the private working set.** The driver's memory for the CPU has addresses in the app, so part of it
+  can be in both. A note gives the size of that part.
+- **It isn't Task Manager's figure.** Task Manager shows the committed memory, which is higher.
+- **Memory that DWM is charged for isn't included,** even if the app's content is in it.
+- **A texture that two Direct3D devices of the app opened counts twice,** because Windows charges for each. The second
+  row says "opened by another device".
+- **Small textures and buffers can be in a driver pool.** Direct3D then gives them no allocation of their own, and Windows
+  doesn't report which pool has which. The pool is one row under driver memory.
+- **An atlas is one row,** not divided over the elements that use it. Its details have how many pixels its surfaces use,
+  the padding around them, what is waiting to be freed and what is free. This needs a build of the composition DLLs that
+  reports it; other builds show "not reported".
+- **Without a GPU,** Direct3D uses the software renderer (WARP), whose memory is in the private working set.
+  The profiler then says that no GPU memory was recorded.
+
+In a session file, the views are added when the first GPU memory is recorded:
+
+```sql
+SELECT * FROM SnapshotGpuUsage WHERE CaptureId = :capture;
+SELECT Allocation, SizeBytes, ResourceKind, ResourceId, OtherDevice FROM SnapshotGpuAllocations
+WHERE CaptureId = :capture ORDER BY SizeBytes DESC;
+```
+
+`SegmentGroup` is 0 for local and 1 for non-local memory. `ResourceId` is a `GraphicsObjectId` in `GraphicsObjects`.
+
+### Understand missing capture data
 Missing data is not a measured zero. Check which feature supplied the data:
 
 | Observation | What remains usable and what to do |
@@ -672,8 +985,8 @@ not SQLite REAL or signed integers. Use `->` to preserve large numeric property
 tokens; calculate full-range unsigned counter deltas with decimal arithmetic
 outside SQLite. Signed allocator counters remain integers, with `-1` unavailable.
 The existing session size limit includes snapshot documents: rolling retention
-can delete whole oldest captures as well as events/samples, but never parts of a
-capture. JSON exports are not deleted. Older databases have no stored snapshots.
+can delete whole oldest captures, with their memory measurement, as well as
+events/samples, but never parts of a capture. JSON exports are not deleted. Older databases have no stored snapshots.
 Snapshot insertion and event/snapshot retention share a main-database
 transaction. CPU retention is staged on its own writer connection and commits
 after main: a rejected main write rolls back both, while a later CPU commit
@@ -787,7 +1100,7 @@ recorded `.etl` file. Each event becomes a `ProfilerEvent`
 | Microsoft.UI.Xaml | `2dc72f6e-e4d1-5f58-3245-09a4243799dd` | The runtime's telemetry events, such as the first UI thread frame (`FirstUiThreadFrameEnd`), D3D device sharing and loss, XAML islands, GC durations and fail-fasts |
 | Microsoft.UI.Xaml.Controls | `21e0ae07-56a7-55b5-12f9-011e6bc08cca` | The controls' telemetry events, such as NavigationView, ink, WebView2 and TableView usage and errors |
 | Microsoft-Windows-Direct3D11 | `db6f6ddb-ac77-4e88-8253-819df9bbf140` | Devices/resources, keywords `0x6`: `Device/Start`, `/Stop`, `/DCStart` (3-5); `Buffer` and `Texture1D/2D/3D` Start/Stop/DCStart (6-17); `D3D11CoreCreateDevice` Start/Stop (20-21), `KMDDeviceCreate` Start/Stop (22-23), and `UMDDeviceCreate` Start/Stop (24-25) |
-| Microsoft-Windows-DxgKrnl | `802ec45a-1e99-4b83-9920-87c98277ba9d` | GPU memory, keyword `0x4`: `VidMmProcessUsageChange` (367) and `VidMmProcessBudgetChange` (366), the process's usage and budget per adapter and memory segment group (`MemorySegmentGroup` 0 is local, 1 is non-local). Allocations, keyword `0x40`: `AdapterAllocation` Start/Stop/DCStart (33-35) and `DeviceAllocation` Start/Stop/DCStart (36-38). Combined keywords: `0x44` |
+| Microsoft-Windows-DxgKrnl | `802ec45a-1e99-4b83-9920-87c98277ba9d` | GPU memory, keyword `0x4`: `VidMmProcessUsageChange` (367) and `VidMmProcessBudgetChange` (366), the process's usage and budget per adapter and memory segment group (`MemorySegmentGroup` 0 is local, 1 is non-local); and `MakeResident` (320), `Evict` (321) and the rundown of what is resident (374). Allocations, keyword `0x40`: `AdapterAllocation` Start/Stop/DCStart (33-35) and `DeviceAllocation` Start/Stop/DCStart (36-38). Combined keywords: `0x44` |
 | Microsoft-Windows-Win32k | `8c416c79-d49b-4f01-a467-e56d3aa8234c` | Window focus changes, keyword `0x2000` at level 4: event 2, the only event with that keyword, once per focus change. Its fields are the thread that lost focus and the thread that got it |
 
 Layout, focus, virtualization, navigation, hit-testing and PasswordBox TraceLogging
@@ -814,6 +1127,10 @@ their `ProcessId` field, which becomes the event's process ID.
 D3D11 events use the event header's process ID. Kernel allocation events use
 their payload's `hProcessId`, not the header PID, which can be System.
 Missing or invalid owners are discarded, not attributed to the writer.
+Residency events have no process field. Windows charges the process that makes
+an allocation resident, which is the header PID of events 320 and 321. The
+rundown (374) is written by whoever requested it, so its owner is the process of
+the same allocation's DCStart (38), and it is discarded without one.
 Both graphics providers are requested to capture state on attach and after
 launch selection, so existing devices, resources and allocations can emit
 DCStart rundown. Rundown identifies existing objects; it does not recover
@@ -1894,6 +2211,10 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --changes added,removed --json
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --tree composition --properties changed --json
 & $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --json
+& $cli snapshot memory C:\Captures\After.json --json
+& $cli snapshot memory C:\Captures\session.sqlite
+& $cli snapshot memory C:\Captures\session.sqlite --shared
+& $cli snapshot memory C:\Captures\After.json --group-by layer
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
 
@@ -1915,7 +2236,10 @@ flags distinguish a missing property from a captured JSON null.
 
 `resources` accepts one snapshot or a before/after pair. Counter values and
 deltas retain full precision; unsupported lifetimes and unavailable captures
-remain explicit rather than becoming zero. `history` resolves a node using
+remain explicit rather than becoming zero. `memory` shows where the private
+working set went (see Where the memory went); for a session file, it reads the
+latest snapshot, and never an older one that has memory data when the latest has
+none. `history` resolves a node using
 its root's capture-end QPC, validated process identity, and the proper XAML or
 composition address domain. A matching session with no retained correlation
 returns `status: "unavailable"` and a null object ID, not an invented match.

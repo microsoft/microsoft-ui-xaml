@@ -32,83 +32,91 @@
             <ProgressRing x:Name="Loading" x:Uid="SnapshotDiffLoading" IsActive="True" Width="28" Height="28" />
             <InfoBar x:Name="LoadError" x:Uid="SnapshotDiffError" Severity="Error" IsClosable="False" />
         </Grid>
-        <Grid x:Name="Viewer" Grid.Row="2" Visibility="Collapsed" RowSpacing="12">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="3*" MinHeight="160" />
-                <RowDefinition Height="2*" MinHeight="160" />
-            </Grid.RowDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <Button x:Uid="SnapshotDiffOpenTrees" Click="OpenTrees_Click" />
-                <TextBlock x:Name="NoDifferences" x:Uid="SnapshotDiffNoDifferences" VerticalAlignment="Center"
-                           Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-            <Grid Grid.Row="1" ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid RowSpacing="8">
+        <TabView x:Name="Tabs" Grid.Row="2" Visibility="Collapsed" IsAddTabButtonVisible="False" TabWidthMode="SizeToContent"
+                 CanDragTabs="False" CanReorderTabs="False">
+            <TabViewItem x:Name="ChangesTab" x:Uid="SnapshotDiffChangesTab" IsClosable="False">
+                <Grid x:Name="Viewer" Margin="0,12,0,0" RowSpacing="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="3*" MinHeight="160" />
+                        <RowDefinition Height="2*" MinHeight="160" />
                     </Grid.RowDefinitions>
-                    <TextBlock x:Uid="SnapshotXamlHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="XamlSummary" x:Uid="SnapshotDiffXamlSummary" Grid.Row="1" TextWrapping="Wrap" />
-                    <TextBlock x:Uid="SnapshotDiffAddedRemovedHeading" Grid.Row="2"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <Grid Grid.Row="3" ColumnSpacing="12" Margin="12,0">
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <Button x:Uid="SnapshotDiffOpenTrees" Click="OpenTrees_Click" />
+                        <TextBlock x:Name="NoDifferences" x:Uid="SnapshotDiffNoDifferences" VerticalAlignment="Center"
+                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Uid="SnapshotDiffTableChange" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock x:Uid="SnapshotDiffTableNode" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Uid="SnapshotXamlHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock x:Name="XamlSummary" x:Uid="SnapshotDiffXamlSummary" Grid.Row="1" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="SnapshotDiffAddedRemovedHeading" Grid.Row="2"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid Grid.Row="3" ColumnSpacing="12" Margin="12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="SnapshotDiffTableChange" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock x:Uid="SnapshotDiffTableNode" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            </Grid>
+                            <ListView x:Name="XamlChanges" x:Uid="SnapshotDiffXamlChanges" Grid.Row="4"
+                                      SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                                      IsItemClickEnabled="True" ItemClick="ChangesTable_ItemClick"
+                                      ItemTemplate="{StaticResource DiffTableTemplate}" />
+                            <TextBlock x:Name="XamlNoAddedRemoved" x:Uid="SnapshotDiffNoAddedRemoved" Grid.Row="4"
+                                       Margin="12,4" Visibility="Collapsed" IsHitTestVisible="False"
+                                       Style="{StaticResource CaptionTextBlockStyle}" />
+                        </Grid>
+                        <Grid Grid.Column="1" RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Uid="SnapshotCompositionHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock x:Name="CompositionSummary" x:Uid="SnapshotDiffCompositionSummary" Grid.Row="1" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="SnapshotDiffAddedRemovedHeading" Grid.Row="2"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <Grid Grid.Row="3" ColumnSpacing="12" Margin="12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Uid="SnapshotDiffTableChange" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock x:Uid="SnapshotDiffTableNode" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            </Grid>
+                            <ListView x:Name="CompositionChanges" x:Uid="SnapshotDiffCompositionChanges" Grid.Row="4"
+                                      SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                                      IsItemClickEnabled="True" ItemClick="ChangesTable_ItemClick"
+                                      ItemTemplate="{StaticResource DiffTableTemplate}" />
+                            <TextBlock x:Name="CompositionNoAddedRemoved" x:Uid="SnapshotDiffNoAddedRemoved" Grid.Row="4"
+                                       Margin="12,4" Visibility="Collapsed" IsHitTestVisible="False"
+                                       Style="{StaticResource CaptionTextBlockStyle}" />
+                        </Grid>
                     </Grid>
-                    <ListView x:Name="XamlChanges" x:Uid="SnapshotDiffXamlChanges" Grid.Row="4"
-                              SelectionMode="Single" HorizontalContentAlignment="Stretch"
-                              IsItemClickEnabled="True" ItemClick="ChangesTable_ItemClick"
-                              ItemTemplate="{StaticResource DiffTableTemplate}" />
-                    <TextBlock x:Name="XamlNoAddedRemoved" x:Uid="SnapshotDiffNoAddedRemoved" Grid.Row="4"
-                               Margin="12,4" Visibility="Collapsed" IsHitTestVisible="False"
-                               Style="{StaticResource CaptionTextBlockStyle}" />
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  HorizontalContentAlignment="Stretch">
+                        <views:SnapshotResourceView x:Name="ResourceSnapshot" />
+                    </ScrollViewer>
                 </Grid>
-                <Grid Grid.Column="1" RowSpacing="8">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock x:Uid="SnapshotCompositionHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="CompositionSummary" x:Uid="SnapshotDiffCompositionSummary" Grid.Row="1" TextWrapping="Wrap" />
-                    <TextBlock x:Uid="SnapshotDiffAddedRemovedHeading" Grid.Row="2"
-                               Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <Grid Grid.Row="3" ColumnSpacing="12" Margin="12,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="100" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Uid="SnapshotDiffTableChange" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock x:Uid="SnapshotDiffTableNode" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    </Grid>
-                    <ListView x:Name="CompositionChanges" x:Uid="SnapshotDiffCompositionChanges" Grid.Row="4"
-                              SelectionMode="Single" HorizontalContentAlignment="Stretch"
-                              IsItemClickEnabled="True" ItemClick="ChangesTable_ItemClick"
-                              ItemTemplate="{StaticResource DiffTableTemplate}" />
-                    <TextBlock x:Name="CompositionNoAddedRemoved" x:Uid="SnapshotDiffNoAddedRemoved" Grid.Row="4"
-                               Margin="12,4" Visibility="Collapsed" IsHitTestVisible="False"
-                               Style="{StaticResource CaptionTextBlockStyle}" />
-                </Grid>
-            </Grid>
-            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                          HorizontalContentAlignment="Stretch">
-                <views:SnapshotResourceView x:Name="ResourceSnapshot" />
-            </ScrollViewer>
-        </Grid>
+            </TabViewItem>
+            <TabViewItem x:Name="MemoryTab" x:Uid="SnapshotMemoryTab" IsClosable="False">
+                <views:SnapshotMemoryDiffView x:Name="Memory" Margin="0,12,0,0" />
+            </TabViewItem>
+        </TabView>
     </Grid>
 </Window>

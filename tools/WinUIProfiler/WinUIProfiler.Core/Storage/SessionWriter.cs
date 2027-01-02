@@ -405,7 +405,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
 
     private sealed record CpuSamplingResult(CpuSamplingSummary? Summary, string? Note);
 
-    internal async Task SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token = default)
+    // Returns how much of the snapshot's memory ledger was stored (see MemoryLedgers.StoredDetail), or null without one.
+    internal async Task<string?> SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token = default,
+        MemoryLedgerDetail? memory = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentException.ThrowIfNullOrWhiteSpace(jsonPath);
@@ -425,10 +427,22 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         // Normalize legacy documents just as the JSON reader does, before exposing them through the shared views.
         if (legacy) bytes = TreeSnapshotCodec.Encode(snapshot);
         var incomingBytes = bytes.LongLength + 4 * pageSize + RowOverheadBytes;
-        if (emptyFileBytes + Interlocked.Read(ref emptyCpuBytes) + incomingBytes > LimitBytes * TrimAt)
+        var available = (long)(LimitBytes * TrimAt) - emptyFileBytes - Interlocked.Read(ref emptyCpuBytes);
+        LedgerWrite? ledgerWrite = null;
+        if (snapshot.MemoryLedger is { } ledger)
+        {
+            ledgerWrite = LedgerWrite.Choose(ledger, memory, available - incomingBytes, LimitBytes, pageSize);
+            if (ledgerWrite.Ledger != ledger)
+            {
+                bytes = TreeSnapshotCodec.Encode(snapshot with { MemoryLedger = ledgerWrite.Ledger });
+                incomingBytes = bytes.LongLength + 4 * pageSize + RowOverheadBytes;
+            }
+            incomingBytes += ledgerWrite.IncomingBytes;
+        }
+        if (incomingBytes > available)
             throw new IOException("The snapshot exceeds the session file's size limit.");
         var request = new SnapshotWrite(snapshot.CaptureId, snapshot.StartQpc, snapshot.EndQpc,
-            DateTime.UtcNow, jsonPath, Encoding.UTF8.GetString(bytes), incomingBytes, token);
+            DateTime.UtcNow, jsonPath, Encoding.UTF8.GetString(bytes), incomingBytes, ledgerWrite, snapshot, token);
         try
         {
             await Task.Run(() => queue.Add(new(0, null, null, request), token), token).ConfigureAwait(false);
@@ -437,13 +451,14 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         {
             throw new ObjectDisposedException(nameof(SessionWriter), ex.Message);
         }
-        await request.Completion.Task.ConfigureAwait(false);
+        return await request.Completion.Task.ConfigureAwait(false);
     }
 
     private sealed record SnapshotWrite(Guid CaptureId, long StartQpc, long EndQpc, DateTime SavedUtc,
-        string JsonPath, string Document, long IncomingBytes, CancellationToken Token)
+        string JsonPath, string Document, long IncomingBytes, LedgerWrite? Memory, TreeSnapshotDocument Source, CancellationToken Token)
     {
-        internal TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        // How much of the memory ledger was stored, or null without one.
+        internal TaskCompletionSource<string?> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private readonly record struct QueueItem(long Sequence, ProfilerEvent? Event, CompletedSample? Sample,
@@ -575,13 +590,14 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                     """, transaction, ("$id", snapshot.CaptureId.ToString("D")),
                     ("$saved", snapshot.SavedUtc.ToString("O", CultureInfo.InvariantCulture)), ("$path", snapshot.JsonPath),
                     ("$start", snapshot.StartQpc), ("$end", snapshot.EndQpc), ("$document", snapshot.Document));
+                var stored = InsertLedger(snapshot, transaction, cpuTransaction);
                 var committedBytes = DatabaseBytes(excludeFreePages: false, transaction, cpuTransaction);
                 // Keep main's capture and event retention atomic. CPU cleanup commits only after its cutoff is visible.
                 transaction.Commit();
                 committed = true;
                 cpuTransaction?.Commit();
                 Interlocked.Exchange(ref fileBytes, committedBytes);
-                snapshot.Completion.TrySetResult();
+                snapshot.Completion.TrySetResult(stored);
             }
             catch (Exception error) when (!committed && !trimmed && (error is SqliteException or IOException))
             {
@@ -604,6 +620,46 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
             }
         }
     }
+
+    // The space a ledger takes is only known once it is written: a long path, for example, takes a page of its own. A form
+    // that doesn't fit is undone and replaced by the next smaller one. The snapshot document has the same rows as the tables.
+    private string? InsertLedger(SnapshotWrite snapshot, SqliteTransaction transaction, SqliteTransaction? cpuTransaction)
+    {
+        if (snapshot.Memory is not { } memory) return null;
+        if (!HasLedgers(transaction)) Sql.Execute(connection, SessionSchema.CreateMemoryLedger, transaction);
+        while (true)
+        {
+            Sql.Execute(connection, "SAVEPOINT MemoryLedger", transaction);
+            try
+            {
+                memory.Insert(connection, snapshot.CaptureId, transaction);
+            }
+            catch (Exception error) when (error is SqliteException { SqliteErrorCode: 19 } or FormatException or OverflowException)
+            {
+                // Rows the tables don't accept. The snapshot document still has the ledger, so only the tables lose it.
+                Trace.TraceError($"Storing the memory of snapshot {snapshot.CaptureId:D} failed: {error}");
+                Sql.Execute(connection, "ROLLBACK TO MemoryLedger; RELEASE MemoryLedger", transaction);
+                if (memory.Smaller() is not { } fallback) return null;
+                memory = fallback;
+                continue;
+            }
+            if (memory.Smaller() is not { } smaller ||
+                DatabaseBytes(excludeFreePages: true, transaction, cpuTransaction) <= LimitBytes * TrimAt)
+            {
+                Sql.Execute(connection, "RELEASE MemoryLedger", transaction);
+                return memory.StoredDetail;
+            }
+            Sql.Execute(connection, "ROLLBACK TO MemoryLedger; RELEASE MemoryLedger", transaction);
+            memory = smaller;
+            if (memory.StoredDetail == LedgerWrite.Summary)
+                Sql.Execute(connection, "UPDATE TreeSnapshots SET Document = $document WHERE CaptureId = $id", transaction,
+                    ("$id", snapshot.CaptureId.ToString("D")), ("$document", Encoding.UTF8.GetString(
+                        TreeSnapshotCodec.Encode(snapshot.Source with { MemoryLedger = memory.Ledger }))));
+        }
+    }
+
+    private bool HasLedgers(SqliteTransaction? transaction) =>
+        Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MemoryLedgers'", transaction) != 0;
 
     private void WriteSamples(List<CompletedSample> samples)
     {
@@ -1021,10 +1077,28 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         return trimmed;
     }
 
-    private void TrimSnapshot(SqliteTransaction? transaction) => Sql.Execute(connection, """
-        DELETE FROM TreeSnapshots WHERE CaptureId =
-            (SELECT CaptureId FROM TreeSnapshots ORDER BY EndQpc, CaptureId LIMIT 1)
-        """, transaction);
+    private void TrimSnapshot(SqliteTransaction? transaction)
+    {
+        const string oldest = "(SELECT CaptureId FROM TreeSnapshots ORDER BY EndQpc, CaptureId LIMIT 1)";
+        const string ledger = $"(SELECT LedgerId FROM MemoryLedgers WHERE CaptureId = {oldest})";
+        var current = transaction ?? connection.BeginTransaction();
+        using var owned = transaction is null ? current : null;
+        if (HasLedgers(current))
+        {
+            Sql.Execute(connection, $"""
+                DELETE FROM MemoryBlocks WHERE LedgerId = {ledger};
+                DELETE FROM MemoryRegions WHERE LedgerId = {ledger};
+                DELETE FROM MemoryNames WHERE LedgerId = {ledger};
+                DELETE FROM MemoryObjects WHERE LedgerId = {ledger};
+                DELETE FROM MemoryObjectLinks WHERE LedgerId = {ledger};
+                DELETE FROM MemoryLedgerRows WHERE LedgerId = {ledger};
+                DELETE FROM MemoryBreakdownRows WHERE LedgerId = {ledger};
+                DELETE FROM MemoryLedgers WHERE CaptureId = {oldest};
+                """, current);
+        }
+        Sql.Execute(connection, $"DELETE FROM TreeSnapshots WHERE CaptureId = {oldest}", current);
+        owned?.Commit();
+    }
 
     private void TrimMetrics(long? firstEvent, SqliteTransaction? transaction)
     {

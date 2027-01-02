@@ -6,6 +6,10 @@
 
 #pragma once
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 //---------------------------------------------------------------------------
 //
 //  DynamicArray
@@ -17,6 +21,10 @@
 //---------------------------------------------------------------------------
 template <class T> class DynamicArray
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     DynamicArray();
     ~DynamicArray();

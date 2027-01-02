@@ -20,6 +20,10 @@ struct IPALDownloadResponse;
 
 class CCoreServices;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 enum class ImageCacheState
 {
     NotDownloaded,
@@ -58,6 +62,10 @@ class ImageCache
     : public IImageDecodeCallback
     , private IInvalidateDecodedImageCacheCallback
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     ImageCache(
         _In_ const xstring_ptr& strCacheKey,

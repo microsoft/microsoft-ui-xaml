@@ -25,9 +25,17 @@ struct is_flags_enum<GetImageOptions>
     static constexpr bool value = true;
 };
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 class ImageProvider : public CXcpObjectBase< >,
                       private IInvalidateImageCacheCallback
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     static _Check_return_ HRESULT Create(
         _In_ CCoreServices* pCore,

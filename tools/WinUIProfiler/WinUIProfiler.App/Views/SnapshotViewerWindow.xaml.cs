@@ -51,6 +51,8 @@ public sealed partial class SnapshotViewerWindow : Window
         try
         {
             InitializeComponent();
+            Closed += (_, _) => Memory.Close();
+            Memory.ShowInTreesRequested += (_, element) => ShowInTrees(element);
             Title = Format("SnapshotViewerTitleFormat", entry.CaptureId);
             AppWindow.Resize(new SizeInt32(1440, 960));
             Root.Loaded += OnLoaded;
@@ -81,8 +83,9 @@ public sealed partial class SnapshotViewerWindow : Window
             AutomationProperties.SetItemStatus(CompositionTree, Data.Composition.Nodes.Count.ToString(CultureInfo.InvariantCulture));
             ResourceSnapshot.Show(null, Data.Document.ResourceSnapshot, false);
             ResourceSnapshot.Visibility = Visibility.Visible;
-            Viewer.Visibility = Visibility.Visible;
-            await Task.WhenAll(ResourceSnapshot.Textures.ShowAsync(null, null, Entry, Data, token),
+            Memory.Show(Data.Memory);
+            Tabs.Visibility = Visibility.Visible;
+            await Task.WhenAll(ShowGpuMemoryAsync(token), ResourceSnapshot.Textures.ShowAsync(null, null, Entry, Data, token),
                 ResourceSnapshot.Composition.ShowAsync(Entry, Data, token));
         }
         catch (OperationCanceledException) when (closed) { }
@@ -91,7 +94,13 @@ public sealed partial class SnapshotViewerWindow : Window
             Trace.TraceError(error.ToString());
             if (!closed) { LoadError.Message = error.Message; LoadError.IsOpen = true; }
         }
-        finally { if (!closed) Loading.IsActive = false; }
+        finally { if (!closed) (Loading.IsActive, Loading.Visibility) = (false, Visibility.Collapsed); }
+    }
+
+    private async Task ShowGpuMemoryAsync(CancellationToken token)
+    {
+        var memory = await Task.Run(() => Data!.ReadGpuMemory(Entry.Saved.SessionPath, token), token);
+        if (!closed) Memory.ShowGpu(memory);
     }
 
     private void AddRoots(TreeView tree, SnapshotTreeKind kind)
@@ -158,7 +167,7 @@ public sealed partial class SnapshotViewerWindow : Window
         if (closed || changingExpansion) return;
         changingExpansion = true;
         Control[] controls = [XamlTree, CompositionTree, Matches, XamlExpandAll, XamlCollapseAll,
-            CompositionExpandAll, CompositionCollapseAll];
+            CompositionExpandAll, CompositionCollapseAll, ShowInMemory];
         try
         {
             foreach (var control in controls) control.IsEnabled = false;
@@ -268,8 +277,38 @@ public sealed partial class SnapshotViewerWindow : Window
 
     private void UpdateDetails()
     {
-        XamlDetails.Text = (XamlTree.SelectedNode?.Content as SnapshotTreeLabel)?.Node?.Details() ?? "";
+        var element = (XamlTree.SelectedNode?.Content as SnapshotTreeLabel)?.Node;
+        XamlDetails.Text = element is null ? "" : $"{Data!.Memory.DescribeElement(element.Id)}{Environment.NewLine}{element.Details()}";
+        ShowInMemory.IsEnabled = element is not null && Data!.Memory.FindElement(element.Id) is not null;
         CompositionDetails.Text = (CompositionTree.SelectedNode?.Content as SnapshotTreeLabel)?.Node?.Details() ?? "";
+    }
+
+    private void ShowInMemory_Click(object sender, RoutedEventArgs args)
+    {
+        if ((XamlTree.SelectedNode?.Content as SnapshotTreeLabel)?.Node is not { } element) return;
+        try
+        {
+            Tabs.SelectedItem = MemoryTab;
+            // A row can only be scrolled to once its tab has been laid out.
+            Tabs.UpdateLayout();
+            Memory.ShowElement(element.Id);
+        }
+        catch (Exception error) { ReportInteractionError(error); }
+    }
+
+    private void ShowInTrees(ulong element)
+    {
+        if (closed || changingExpansion || Data is null || !Data.Xaml.Nodes.ContainsKey(element)) return;
+        try
+        {
+            Tabs.SelectedItem = TreesTab;
+            // Expanded, it can leave no room for the trees.
+            ResourceSnapshot.Collapse();
+            Tabs.UpdateLayout();
+            synchronizedSelections.Remove(XamlTree);
+            XamlTree.SelectedNode = Reveal(SnapshotTreeKind.Xaml, element);
+        }
+        catch (Exception error) { ReportInteractionError(error); }
     }
 
     private void ReportInteractionError(Exception error)

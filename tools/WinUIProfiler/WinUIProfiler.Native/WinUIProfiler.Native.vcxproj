@@ -26,6 +26,14 @@
     <IntDir>$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>WinUIProfiler.Native</TargetName>
   </PropertyGroup>
+  <!-- /p:LedgerTests=true builds a separate test copy with an export that replaces the Windows calls. -->
+  <PropertyGroup Condition="'$(LedgerTests)' == 'true'">
+    <OutDir>$(MSBuildThisFileDirectory)bin\$(Platform)\LedgerTests\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)obj\$(Platform)\LedgerTests\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(LedgerTests)' == 'true'">
+    <ClCompile><PreprocessorDefinitions>WUP_LEDGER_TESTS;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
@@ -50,6 +58,10 @@
     <ClCompile Include="Metrics\CpuSource.cpp" />
     <ClCompile Include="Metrics\CpuCapture.cpp" />
     <ClCompile Include="Metrics\ProcessMemorySampler.cpp" />
+    <ClCompile Include="Metrics\ProcessMemoryLedger.cpp" />
+    <ClCompile Include="Metrics\HeapLedger.cpp" />
+    <ClCompile Include="Metrics\HeapLayout.cpp" />
+    <ClCompile Include="Metrics\TagTables.cpp" />
     <ClCompile Include="Metrics\GpuFoundation.cpp" />
     <ClCompile Include="Metrics\GpuPdhArray.cpp" />
     <ClCompile Include="Metrics\GpuSampler.cpp" />

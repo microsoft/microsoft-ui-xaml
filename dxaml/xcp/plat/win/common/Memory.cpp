@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 
 //------------------------------------------------------------------------
 //
@@ -38,6 +39,7 @@ CMappedMemory::CMappedMemory(
 
 CMappedMemory::~CMappedMemory()
 {
+    ALLOCATION_TAG_REMOVE(m_pMapped);
     UnmapViewOfFile(m_pMapped);
     CloseHandle(m_hMapped);
     ReleaseInterface(m_pOwner);

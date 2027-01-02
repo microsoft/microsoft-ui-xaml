@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "XcpAllocation.h"
+#include "AllocationTags.h"
 #include "XAMLTerminateProcessOnOOM.h"
 #include <cstdlib>
 #include <atomic>
@@ -29,11 +30,35 @@ INT64 g_allocatedMemory = 0;
 // negative).
 static bool g_memoryTrackingEnabled = false;
 
+#ifdef ALLOCATION_TAG_TRACKING
+// A private heap holds only tracked blocks, so tests can compare the tag table with a walk of that heap.
+static bool IsPrivateHeapRequested() noexcept
+{
+    wchar_t text[2];
+    return GetEnvironmentVariableW(L"WINUI_ALLOC_TAGS_PRIVATE_HEAP", text, ARRAYSIZE(text)) == 1 && text[0] == L'1';
+}
+#endif
+
 void EnsureHeap()
 {
     if(ghHeap == nullptr)
     {
+#ifdef ALLOCATION_TAG_TRACKING
+        const DWORD lastError = GetLastError();
+        const HANDLE privateHeap = IsPrivateHeapRequested() ? HeapCreate(0, 0, 0) : nullptr;
+        const HANDLE heap = privateHeap ? privateHeap : GetProcessHeap();
+        if (InterlockedCompareExchangePointer(&ghHeap, heap, nullptr) == nullptr)
+        {
+            AllocationTags::SetHeap(heap, privateHeap != nullptr);
+        }
+        else if (privateHeap)
+        {
+            HeapDestroy(privateHeap);
+        }
+        SetLastError(lastError);
+#else
         ghHeap = GetProcessHeap();
+#endif
     }
 }
 
@@ -58,7 +83,7 @@ std::atomic<size_t> g_outstandingAllocSize = 0;
 
 static bool IsAllocationStatsTrackingEnabled() noexcept
 {
-#if DBG
+#if DBG || defined(ALLOCATION_TAG_TRACKING)
     return true;
 #else
     return XamlProfilerTracing::IsProfilerEnabled();
@@ -152,7 +177,29 @@ void XcpAllocation::UpdateAllocatedMemory(INT64 cSize)
     } while (InterlockedCompareExchange64(&g_allocatedMemory, newValue, oldValue) != oldValue);
 }
 
-_Check_return_ void *XcpAllocation::OSMemoryAllocateFailFast(_In_ size_t cSize)
+#ifdef ALLOCATION_TAG_TRACKING
+_Check_return_ ALLOCATION_TAG_NOINLINE void *XcpAllocation::OSMemoryAllocateFailFast(_In_ size_t cSize)
+{
+    return OSMemoryAllocateFailFast(cSize, _ReturnAddress());
+}
+
+_Check_return_ ALLOCATION_TAG_NOINLINE void *XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(_In_ size_t cSize)
+{
+    return OSMemoryAllocateZeroMemoryFailFast(cSize, _ReturnAddress());
+}
+
+_Check_return_ ALLOCATION_TAG_NOINLINE void *XcpAllocation::OSMemoryAllocateNoFailFast(_In_ size_t cSize)
+{
+    return OSMemoryAllocateNoFailFast(cSize, _ReturnAddress());
+}
+
+_Check_return_ ALLOCATION_TAG_NOINLINE void *XcpAllocation::OSMemoryResize(_Frees_ptr_opt_ void *pAddress, _In_ size_t cSize)
+{
+    return OSMemoryResize(pAddress, cSize, _ReturnAddress());
+}
+#endif
+
+_Check_return_ void *XcpAllocation::OSMemoryAllocateFailFast(_In_ size_t cSize ALLOCATION_TAG_CALLER_PARAMETER)
 {
      void *pAddress = NULL;
 
@@ -163,6 +210,9 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateFailFast(_In_ size_t cSize)
     if (pAddress)
     {
         UpdateAllocatedMemory(cSize);
+#ifdef ALLOCATION_TAG_TRACKING
+        AllocationTags::Add(pAddress, cSize, caller);
+#endif
         if (statsTrackingEnabled)
         {
             RecordOutstandingAllocation(pAddress);
@@ -180,7 +230,7 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateFailFast(_In_ size_t cSize)
     return pAddress;
 }
 
-_Check_return_ void *XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(_In_ size_t cSize)
+_Check_return_ void *XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(_In_ size_t cSize ALLOCATION_TAG_CALLER_PARAMETER)
 {
     void *pAddress = NULL;
 
@@ -191,6 +241,9 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(_In_ size
     if (pAddress)
     {
         UpdateAllocatedMemory(cSize);
+#ifdef ALLOCATION_TAG_TRACKING
+        AllocationTags::Add(pAddress, cSize, caller);
+#endif
         if (statsTrackingEnabled)
         {
             RecordOutstandingAllocation(pAddress);
@@ -208,7 +261,7 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(_In_ size
     return pAddress;
 }
 
-_Check_return_ void *XcpAllocation::OSMemoryAllocateNoFailFast(_In_ size_t cSize)
+_Check_return_ void *XcpAllocation::OSMemoryAllocateNoFailFast(_In_ size_t cSize ALLOCATION_TAG_CALLER_PARAMETER)
 {
     void* pAddress = NULL;
 
@@ -225,6 +278,9 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateNoFailFast(_In_ size_t cSize
     if (pAddress)
     {
         UpdateAllocatedMemory(cSize);
+#ifdef ALLOCATION_TAG_TRACKING
+        AllocationTags::Add(pAddress, cSize, caller);
+#endif
         if (statsTrackingEnabled)
         {
             RecordOutstandingAllocation(pAddress);
@@ -234,7 +290,7 @@ _Check_return_ void *XcpAllocation::OSMemoryAllocateNoFailFast(_In_ size_t cSize
     return pAddress;
 }
 
-_Check_return_ void *XcpAllocation::OSMemoryResize(_Frees_ptr_opt_ void *pAddress, _In_ size_t cSize)
+_Check_return_ void *XcpAllocation::OSMemoryResize(_Frees_ptr_opt_ void *pAddress, _In_ size_t cSize ALLOCATION_TAG_CALLER_PARAMETER)
 {
     EnsureHeap();
     const bool statsTrackingEnabled = IsAllocationStatsTrackingEnabled();
@@ -249,7 +305,21 @@ _Check_return_ void *XcpAllocation::OSMemoryResize(_Frees_ptr_opt_ void *pAddres
         ASSERT(cOldSize != (SIZE_T)-1);
     }
 
+#ifdef ALLOCATION_TAG_TRACKING
+    // Removed first: once the block moves, another thread may be given its old address.
+    const AllocationTagEntry oldEntry = AllocationTags::Remove(pAddress);
+#endif
     void* newAddress = HeapReAlloc(ghHeap, 0, pAddress, cSize);
+#ifdef ALLOCATION_TAG_TRACKING
+    if (newAddress)
+    {
+        AllocationTags::Add(newAddress, cSize, caller);
+    }
+    else
+    {
+        AllocationTags::Restore(oldEntry);
+    }
+#endif
 
     if (!newAddress
         && cSize < 0x0004000)
@@ -304,6 +374,9 @@ void XcpAllocation::OSMemoryFree(_Frees_ptr_opt_ void *pAddress)
         }
     }
 
+#ifdef ALLOCATION_TAG_TRACKING
+    AllocationTags::Remove(pAddress);
+#endif
     HeapFree(ghHeap, 0, pAddress);
 
     if (statsTrackingEnabled)

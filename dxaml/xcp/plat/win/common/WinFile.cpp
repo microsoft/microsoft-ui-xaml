@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 
 //------------------------------------------------------------------------
 //
@@ -198,6 +199,7 @@ CWinFile::MapRange(
 
     pMapped = MapViewOfFile(hMapped, FILE_MAP_READ, DWORD(nOffset >> 32), DWORD(nOffset), DWORD(cRange));
     IFCOOM_RETURN(pMapped);
+    ALLOCATION_TAG_ADD(pMapped, cRange, ALLOCATION_TAG_KIND_MAPPED, "CMappedMemory");
 
 // Now create a mapped memory object to allow the caller to access the memory
 
@@ -218,6 +220,7 @@ CWinFile::MapRange(
 
     if (pMapped != NULL)
     {
+        ALLOCATION_TAG_REMOVE(pMapped);
         UnmapViewOfFile(pMapped);
     }
     if (hMapped != NULL)

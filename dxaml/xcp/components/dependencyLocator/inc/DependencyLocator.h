@@ -11,6 +11,9 @@
 #include <unordered_map>
 #include <memory>
 #include <minerror.h>
+#ifdef ALLOCATION_TAG_TRACKING
+#include "AllocationTags.h"
+#endif
 
 namespace std {
     // A hash specialization for GUID. It will XOR the GUID in size_t chunks to create a size_t
@@ -132,11 +135,17 @@ namespace DependencyLocator
                 {
                     XAML_FAIL_FAST();
                 }
+#ifdef ALLOCATION_TAG_TRACKING
+                ALLOCATION_TAG_ADD(memory, n * sizeof(T), ALLOCATION_TAG_KIND_HEAP, "DependencyLocator");
+#endif
                 return static_cast<T*>(memory);
             }
 
             void deallocate(T* p, std::size_t)
             {
+#ifdef ALLOCATION_TAG_TRACKING
+                ALLOCATION_TAG_REMOVE(p);
+#endif
                 HeapFree(GetProcessHeap(), 0, p);
             }
         };

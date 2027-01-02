@@ -11,6 +11,10 @@
 
 class D2DTextDrawingContext;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 //---------------------------------------------------------------------------
 //
 //  ParagraphDrawingContext
@@ -20,6 +24,10 @@ class D2DTextDrawingContext;
 //---------------------------------------------------------------------------
 class ParagraphDrawingContext : public DrawingContext
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     // Initializes a new instance of the ParagraphDrawingContext class.
     ParagraphDrawingContext(

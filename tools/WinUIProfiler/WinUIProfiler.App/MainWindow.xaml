@@ -61,7 +61,11 @@
                     </ComboBox>
                     <TextBox x:Name="TargetText" x:Uid="Target" Grid.Column="1" TextChanged="Target_TextChanged" />
                     <Button x:Name="Browse" x:Uid="Browse" Grid.Column="2" VerticalAlignment="Bottom" Click="Browse_Click" />
-                    <Grid x:Name="LaunchOptions" Grid.Row="1" Grid.ColumnSpan="3" ColumnSpacing="12">
+                    <Grid x:Name="LaunchOptions" Grid.Row="1" Grid.ColumnSpan="3" ColumnSpacing="12" RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -71,6 +75,11 @@
                         <TextBox x:Name="WorkingDirectoryText" x:Uid="WorkingDirectory" Grid.Column="1" />
                         <NumberBox x:Name="Endpoint" x:Uid="Endpoint" Grid.Column="2" Value="1"
                                    Minimum="1" Maximum="65535" SpinButtonPlacementMode="Compact" />
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="3">
+                            <CheckBox x:Name="HeapStacks" x:Uid="HeapStacks" />
+                            <TextBlock x:Name="HeapStacksNote" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
                     </Grid>
                     <TextBlock x:Name="TrustNotice" x:Uid="TrustNotice" Grid.Row="2" Grid.ColumnSpan="3"
                                TextWrapping="Wrap" />
@@ -128,6 +137,7 @@
                             <StackPanel Spacing="4" Padding="4" ToolTipService.ToolTip="{x:Bind Saved.Path}">
                                 <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
                                 <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind Memory}" TextWrapping="Wrap" />
                             </StackPanel>
                         </DataTemplate>
                     </ListView.ItemTemplate>

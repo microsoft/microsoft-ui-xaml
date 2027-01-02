@@ -15,6 +15,10 @@ struct ID2D1SolidColorBrush;
 class IContentRenderer;
 enum DWRITE_GLYPH_IMAGE_FORMATS;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 //---------------------------------------------------------------------------
 //
 //  D2DTextDrawingContext
@@ -25,6 +29,10 @@ enum DWRITE_GLYPH_IMAGE_FORMATS;
 //---------------------------------------------------------------------------
 class D2DTextDrawingContext final : public RichTextServices::TextDrawingContext
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     // Initializes a new instance of the D2DTextDrawingContext class.
     D2DTextDrawingContext(

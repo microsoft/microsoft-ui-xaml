@@ -46,6 +46,10 @@ namespace VisibleBoundsMotionFlags
 
 class CVirtualSurfaceImageSource final : public CSurfaceImageSource
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     CVirtualSurfaceImageSource(_In_ CCoreServices *pCore);
     ~CVirtualSurfaceImageSource() override;

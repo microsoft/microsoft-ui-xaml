@@ -110,6 +110,21 @@ internal sealed class SymbolResolver : IDisposable
         return result;
     }
 
+    // The local path of the PDB, downloaded if needed, without opening it. Null when no location has it.
+    internal string? Locate(PdbIdentity identity, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        handler.Lookup = cancellationToken;
+        try
+        {
+            return reader.FindSymbolFilePath(Path.GetFileName(identity.PdbName), identity.Guid, identity.Age);
+        }
+        finally
+        {
+            handler.Lookup = default;
+        }
+    }
+
     public void Dispose() => reader.Dispose();
 
     private ModuleSymbols Find(PdbIdentity identity)

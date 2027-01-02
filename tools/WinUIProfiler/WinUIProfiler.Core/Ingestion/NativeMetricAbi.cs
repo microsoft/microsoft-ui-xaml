@@ -254,6 +254,196 @@ internal static class NativeMetricAbi
         public ByteMetric SharedResident;
     }
 
+    internal const uint LedgerVersion = 1;
+    internal const int LedgerSplits = 5;
+    internal enum LedgerRecordKind : uint
+    {
+        Regions = 1,
+        Heaps,
+        Blocks,
+        Threads,
+        Mappings,
+        Unknown,
+        TagTables,
+        TagEntries,
+        TagSites,
+        TagMemory
+    }
+    internal enum LedgerTagKind : uint
+    {
+        Heap,
+        VirtualAlloc,
+        Mapped
+    }
+    internal enum LedgerCategory : uint
+    {
+        Heap = 1,
+        Stack,
+        ShadowStack,
+        Image,
+        Mapped,
+        Managed,
+        Teb,
+        Other,
+        Private
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerRequest
+    {
+        internal uint Size;
+        internal uint Version;
+        internal ProcessIdentity Process;
+        internal char* NtdllPdb;
+        internal ulong CopyLimitBytes;
+        internal uint SuspendLimitMs;
+        internal uint Reserved;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerSummary
+    {
+        internal const int TextLength = 256;
+        internal uint Size;
+        internal uint Version;
+        internal uint Status;
+        internal uint HeapDetail;
+        internal ProcessIdentity Process;
+        internal ulong StartFileTime100ns;
+        internal ulong QpcFrequency;
+        internal ulong StartQpc;
+        internal ulong EndQpc;
+        internal ulong SuspendedQpc;
+        internal ulong CounterBefore;
+        internal ulong CounterAfter;
+        internal ulong CounterAfterReads;
+        internal ulong VisibleBytes;
+        internal ulong FailedPages;
+        internal ulong BlockCount;
+        internal ulong HeapBytesCopied;
+        internal uint ReleaseFailed;
+        internal uint CoreClrLoaded;
+        internal uint TagsRead;
+        internal uint HeapPagesAbsent;
+        internal fixed char Reason[TextLength];
+        internal fixed char HeapReason[TextLength];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerRegion
+    {
+        internal ulong Address;
+        internal ulong Bytes;
+        internal ulong Allocation;
+        internal ulong Owner;
+        internal ulong PrivateResidentBytes;
+        internal ulong ResidentBytes;
+        internal uint Protection;
+        internal uint Type;
+        internal LedgerCategory Category;
+        internal uint Reserved;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerHeap
+    {
+        internal const int ErrorLength = 96;
+        internal ulong Address;
+        internal uint SegmentHeap;
+        internal uint Errors;
+        internal ulong Blocks;
+        internal ulong RequestedBytes;
+        internal fixed ulong ResidentBytes[LedgerSplits];
+        internal fixed ulong NonResidentBytes[LedgerSplits];
+        internal fixed char FirstError[ErrorLength];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerBlock
+    {
+        internal ulong Address;
+        internal ulong RequestedBytes;
+        internal ulong ResidentBytes;
+        internal uint HeapIndex;
+        internal ushort Backend;
+        internal ushort SizeUnknown;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerThread
+    {
+        internal uint ThreadId;
+        internal uint TebAbsent;
+        internal ulong Teb;
+        internal ulong StartAddress;
+        internal ulong StackAllocation;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerMapping
+    {
+        internal const int PathLength = 520;
+        internal ulong Address;
+        internal ulong Bytes;
+        internal fixed char Path[PathLength];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerUnknownRange
+    {
+        internal ulong Address;
+        internal ulong Length;
+        internal ulong Bytes;
+        internal ulong Allocation;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerTagTable
+    {
+        internal const int LabelLength = 32;
+        internal const int ProblemLength = 96;
+        internal ulong Module;
+        internal ulong Address;
+        internal ulong Entries;
+        internal ulong Inner;
+        internal ulong Repeated;
+        internal ulong Dropped;
+        internal ulong Replaced;
+        internal ulong UntrackedFrees;
+        internal uint SiteOverflows;
+        internal uint BusyShards;
+        internal uint Layer;
+        internal uint Flags;
+        internal uint StackThreshold;
+        internal uint Reserved;
+        internal fixed byte Label[LabelLength];
+        internal fixed char Problem[ProblemLength];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerTagEntry
+    {
+        internal const uint NoSite = uint.MaxValue;
+        internal ulong Address;
+        internal ulong Bytes;
+        internal ulong Caller;
+        internal LedgerTagKind Kind;
+        internal uint SizeInMib;
+        internal uint Table;
+        internal uint Site;
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct LedgerTagSite
+    {
+        internal const int FrameLimit = 14;
+        internal const int NameLength = 64;
+        internal uint Table;
+        internal uint PoolTag;
+        internal uint FrameCount;
+        internal uint Reserved;
+        internal fixed ulong Frames[FrameLimit];
+        internal fixed byte Name[NameLength];
+    }
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct LedgerTagMemory
+    {
+        internal ulong Address;
+        internal ulong Bytes;
+        internal uint Table;
+        internal uint Reserved;
+    }
+
     internal static uint SizeOf<T>()
         where T : unmanaged => checked((uint)Unsafe.SizeOf<T>());
     internal static CaptureRequest Request(ProcessInstanceKey target, uint version)

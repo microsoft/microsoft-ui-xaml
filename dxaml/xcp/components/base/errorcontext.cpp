@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 
 #include <ErrorContext.h>
 #include <DependencyLocator.h>
@@ -117,6 +118,7 @@ ErrorContext* AllocateErrorContext()
     if (pContext)
     {
         InitializeErrorContext(pContext);
+        ALLOCATION_TAG_ADD(pContext, sizeof(ErrorContext), ALLOCATION_TAG_KIND_HEAP, "ErrorContext");
     }
 
     return pContext;
@@ -134,6 +136,7 @@ WarningContext* AllocateWarningContext()
     if (context)
     {
         InitializeWarningContext(context);
+        ALLOCATION_TAG_ADD(context, sizeof(WarningContext), ALLOCATION_TAG_KIND_HEAP, "WarningContext");
     }
 
     return context;
@@ -142,12 +145,14 @@ WarningContext* AllocateWarningContext()
 // Deallocates an ErrorContext that was allocated by AllocateErrorContext().
 BOOL DeallocateErrorContext(ErrorContext* pContext)
 {
+    ALLOCATION_TAG_REMOVE(pContext);
     return HeapFree(GetProcessHeap(), 0, pContext);
 }
 
 // Deallocates a WarningContext that was allocated by AllocateWarningContext().
 BOOL DeallocateWarningContext(WarningContext* context)
 {
+    ALLOCATION_TAG_REMOVE(context);
     return HeapFree(GetProcessHeap(), 0, context);
 }
 
@@ -1416,6 +1421,8 @@ void GetStowedExceptionsForFailFast(
 
         if (*pppStowedExceptions)
         {
+            ALLOCATION_TAG_ADD(*pppStowedExceptions, sizeof(**pppStowedExceptions) * (MAX_ERROR_CONTEXTS + warningsCount),
+                ALLOCATION_TAG_KIND_HEAP, "StowedExceptions");
             while (errorContext && *pcStowedExceptions < MAX_ERROR_CONTEXTS)
             {
                 FillInStowedException(errorContext);

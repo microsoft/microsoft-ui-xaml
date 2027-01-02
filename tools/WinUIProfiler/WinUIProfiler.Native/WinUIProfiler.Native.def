@@ -5,3 +5,8 @@ EXPORTS
     WupCaptureProcessMemory
     WupCaptureGpu
     WupNormalizeGpu
+    WupLedgerCreate
+    WupLedgerCapture
+    WupLedgerAbort
+    WupLedgerRead
+    WupLedgerClose

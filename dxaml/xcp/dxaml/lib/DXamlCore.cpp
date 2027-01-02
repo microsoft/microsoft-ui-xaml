@@ -945,6 +945,21 @@ _Check_return_ HRESULT DXamlCore::CommonShutdown()
         coreServices->SetIsUsingGenericXamlFilePath(false);
     }
 
+#ifdef ALLOCATION_TAG_TRACKING
+    // Posted walks are about to be purged, so answer for them now. An idle core can be initialized again.
+    if (coreServices)
+    {
+        if (m_state == DXamlCore::Deinitializing)
+        {
+            XamlMemoryMap::Unregister(coreServices);
+        }
+        else
+        {
+            XamlMemoryMap::Pause(coreServices);
+        }
+    }
+#endif
+
     // Disable the XAML dispatcher, so that no more messages are posted to it.
     // Only do so right now if we are fully shutting down.
     if (m_spDispatcherImpl && m_state == DXamlCore::Deinitializing)
@@ -2908,6 +2923,10 @@ _Check_return_ HRESULT DXamlCore::InitializeImpl(_In_ InitializationType initial
         {
             IFC_RETURN(ReferenceTrackerManager::RegisterCore(pCore));
         }
+
+#ifdef ALLOCATION_TAG_TRACKING
+        XamlMemoryMapRegisterCore(pCore->GetHandle());
+#endif
 
         // Initialize simple property callbacks for CUIElement.  This needs to happen regardless of initialization type,
         // including from idle, since when the core is deinitialized to idle it destroys all simple properties and their callback tables.

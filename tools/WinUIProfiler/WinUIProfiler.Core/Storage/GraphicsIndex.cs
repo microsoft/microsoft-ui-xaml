@@ -4,6 +4,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Ingestion;
 
 namespace WinUIProfiler.Engine.Storage;
 
@@ -104,11 +105,12 @@ internal sealed class GraphicsIndex : IDisposable
     private readonly SqliteCommand endLink;
     private readonly SqliteCommand disjointLinks;
     private readonly SqliteCommand[] commands;
+    private (SqliteCommand Residency, SqliteCommand Usage)? memoryState; // null until its tables exist
     private long objectCount;
 
     // Allow room for lifetime metadata, evidence and correlation rows before the writer trims a batch.
     internal static int EstimatedBytes(ProfilerEvent data) =>
-        TypeOf(data) is not null ? 1_000 : WinUICompositionName(data) is not null ? 300 : 0;
+        TypeOf(data) is not null ? 1_000 : WinUICompositionName(data) is not null || IsMemoryState(data) ? 300 : 0;
 
     internal GraphicsIndex(SqliteConnection connection)
     {
@@ -190,11 +192,13 @@ internal sealed class GraphicsIndex : IDisposable
                 hThunkResource = NULLIF(COALESCE($thunkResource, hThunkResource), '0x0000000000000000'),
                 hDxgResource = NULLIF(COALESCE($kernel, hDxgResource), '0x0000000000000000'),
                 hDxgSharedResource = NULLIF(COALESCE($shared, hDxgSharedResource), '0x0000000000000000'),
-                SizeBytes = COALESCE($size, SizeBytes)
+                pVirtualAddress = NULLIF(COALESCE($address, pVirtualAddress), '0x0000000000000000'),
+                SizeBytes = COALESCE($size, SizeBytes), Flags = COALESCE($flags, Flags)
             WHERE GraphicsObjectId = $id
             """, ("$id", SqliteType.Integer), ("$adapter", SqliteType.Text), ("$device", SqliteType.Text),
             ("$global", SqliteType.Text), ("$thunkAllocation", SqliteType.Text), ("$thunkResource", SqliteType.Text),
-            ("$kernel", SqliteType.Text), ("$shared", SqliteType.Text), ("$size", SqliteType.Text));
+            ("$kernel", SqliteType.Text), ("$shared", SqliteType.Text), ("$size", SqliteType.Text),
+            ("$address", SqliteType.Text), ("$flags", SqliteType.Integer));
         composition = Sql.Prepare(connection, """
             UPDATE GraphicsObjects SET channelHandle = COALESCE(channelHandle, $creationChannel),
                 releaseChannelHandle = COALESCE(releaseChannelHandle, $releaseChannel),
@@ -240,6 +244,11 @@ internal sealed class GraphicsIndex : IDisposable
             Set(winUICreation, ("$seq", sequence), ("$qpc", data.TimestampQpc), ("$thread", data.ThreadId),
                 ("$kind", data.Fields.FirstOrDefault(field => field.Name == "ResourceKind").Value), ("$name", name));
             winUICreation.ExecuteNonQuery();
+            return;
+        }
+        if (IsMemoryState(data))
+        {
+            AddMemoryState(sequence, data, transaction);
             return;
         }
         var shape = ShapeOf(typeId, data);
@@ -308,7 +317,8 @@ internal sealed class GraphicsIndex : IDisposable
                 ("$device", shape.HandleText(data, "hDevice")), ("$global", shape.HandleText(data, "hVidMmGlobalAlloc")),
                 ("$thunkAllocation", shape.HandleText(data, "hThunkAllocation")), ("$thunkResource", shape.HandleText(data, "hThunkResource")),
                 ("$kernel", shape.HandleText(data, "hDxgResource")), ("$shared", shape.HandleText(data, "hDxgSharedResource")),
-                ("$size", UnsignedDecimal(shape.Value(data, "allocSize"))));
+                ("$size", UnsignedDecimal(shape.Value(data, "allocSize"))), ("$address", shape.HandleText(data, "pVirtualAddress")),
+                ("$flags", shape.Value(data, "Flags")));
             allocation.ExecuteNonQuery();
         }
 
@@ -372,6 +382,56 @@ internal sealed class GraphicsIndex : IDisposable
         (XamlProvider.DirectComposition, 30) => (Kind.CompositionResource, Phase.Stop),
         _ => null
     };
+
+    // The events that tell how much GPU memory the process is charged for, and for which allocations.
+    private static bool IsMemoryState(ProfilerEvent data) =>
+        data is { Provider: XamlProvider.DxgKrnl, EventId: { } id } && (id == UsageChange || XamlEventSubscription.IsResidencyEvent(id));
+
+    private const int UsageChange = 367;
+
+    private void AddMemoryState(long sequence, ProfilerEvent data, SqliteTransaction transaction)
+    {
+        object? Value(string name) => data.Fields.FirstOrDefault(field => field.Name == name).Value;
+        var isUsage = data.EventId == UsageChange;
+        // Without these the event says nothing. It is still in the raw tables.
+        if (Address(Value(isUsage ? "pDxgAdapter" : "pVidMmAlloc")) is not { } handle ||
+            Number(Value(isUsage ? "NewUsage" : "ResidencyCount")) is not { } amount) return;
+        var (residency, usage) = memoryState ??= CreateMemoryState(transaction);
+        var command = isUsage ? usage : residency;
+        command.Transaction = transaction;
+        if (isUsage)
+        {
+            Set(command, ("$seq", sequence), ("$qpc", data.TimestampQpc), ("$adapter", handle), ("$bytes", amount),
+                ("$physical", Number(Value("PhysicalAdapterIndex")) ?? 0), ("$group", Number(Value("MemorySegmentGroup")) ?? 0));
+        }
+        else Set(command, ("$seq", sequence), ("$qpc", data.TimestampQpc), ("$handle", handle), ("$count", amount));
+        command.ExecuteNonQuery();
+
+        static string? Address(object? value) => value switch
+        {
+            ulong number => Hex(number),
+            uint number => Hex(number),
+            long number => Hex(unchecked((ulong)number)),
+            int number => Hex(unchecked((uint)number)),
+            _ => null
+        };
+
+        // Null for a value that is negative or too large to be stored exactly.
+        static long? Number(object? value) => value is byte small ? small :
+            long.TryParse(UnsignedDecimal(value), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+    }
+
+    private (SqliteCommand Residency, SqliteCommand Usage) CreateMemoryState(SqliteTransaction transaction)
+    {
+        Sql.Execute(connection, SessionSchema.CreateGpuMemory, transaction);
+        return (Sql.Prepare(connection, "INSERT INTO GpuResidency (Seq, Qpc, Handle, ResidencyCount) VALUES ($seq, $qpc, $handle, $count)",
+                ("$seq", SqliteType.Integer), ("$qpc", SqliteType.Integer), ("$handle", SqliteType.Text), ("$count", SqliteType.Integer)),
+            Sql.Prepare(connection, """
+                INSERT INTO GpuUsage (Seq, Qpc, Adapter, PhysicalAdapter, SegmentGroup, UsageBytes)
+                VALUES ($seq, $qpc, $adapter, $physical, $group, $bytes)
+                """, ("$seq", SqliteType.Integer), ("$qpc", SqliteType.Integer), ("$adapter", SqliteType.Text),
+                ("$physical", SqliteType.Integer), ("$group", SqliteType.Integer), ("$bytes", SqliteType.Integer)));
+    }
 
     private static string? WinUICompositionName(ProfilerEvent data)
     {
@@ -698,6 +758,17 @@ internal sealed class GraphicsIndex : IDisposable
                 }
             }
         }
+        // What was true at the cutoff stays, because it can still be true. An allocation that is no longer known can't be resident.
+        if (memoryState is not null)
+            Sql.Execute(connection, """
+                DELETE FROM GpuResidency WHERE Seq < $cutoff AND EXISTS (SELECT 1 FROM GpuResidency n
+                    WHERE n.Handle = GpuResidency.Handle AND (n.Qpc, n.Seq) > (GpuResidency.Qpc, GpuResidency.Seq) AND n.Seq < $cutoff);
+                DELETE FROM GpuUsage WHERE Seq < $cutoff AND EXISTS (SELECT 1 FROM GpuUsage n
+                    WHERE n.Adapter = GpuUsage.Adapter AND n.PhysicalAdapter = GpuUsage.PhysicalAdapter AND n.SegmentGroup = GpuUsage.SegmentGroup
+                        AND (n.Qpc, n.Seq) > (GpuUsage.Qpc, GpuUsage.Seq) AND n.Seq < $cutoff);
+                DELETE FROM GpuResidency WHERE Seq < $cutoff AND NOT EXISTS (SELECT 1 FROM GraphicsObjects g
+                    WHERE g.Kind = 'DeviceAllocation' AND g.Handle = GpuResidency.Handle);
+                """, transaction, ("$cutoff", cutoff));
         foreach (var (identity, retained) in globalHistory.ToArray())
             if (retained.References == 0 && retained.LastSeq < cutoff &&
                 !active.ContainsKey(new(IdentitySpace.AdapterAllocation, identity.Allocation, identity.Adapter)))
@@ -723,5 +794,7 @@ internal sealed class GraphicsIndex : IDisposable
     public void Dispose()
     {
         foreach (var command in commands) command.Dispose();
+        memoryState?.Residency.Dispose();
+        memoryState?.Usage.Dispose();
     }
 }

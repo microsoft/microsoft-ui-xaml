@@ -45,6 +45,10 @@ public:
 
     void Hide();
 
+#ifdef ALLOCATION_TAG_TRACKING
+    const DCompSurface* GetBackingSurface() const { return m_spBackingSurface.Get(); }
+#endif
+
     bool IsPresent() const
     {
         return (m_spCompositionSurfaceBrush != nullptr);
@@ -119,6 +123,13 @@ bool AlphaMask::IsPresent() const
 {
     return m_pImpl->IsPresent();
 }
+
+#ifdef ALLOCATION_TAG_TRACKING
+const DCompSurface* AlphaMask::GetBackingSurface() const
+{
+    return m_pImpl->GetBackingSurface();
+}
+#endif
 
 wrl::ComPtr<WUComp::ICompositionBrush> AlphaMask::GetCompositionBrush()
 {

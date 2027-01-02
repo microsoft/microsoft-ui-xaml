@@ -86,6 +86,10 @@ private:
 class ImageSurfaceWrapper : public CXcpObjectBase<>,
                         IPLMListener
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     static _Check_return_ HRESULT
     Create(

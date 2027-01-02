@@ -94,6 +94,12 @@
       <MultiProcessorCompilation Condition="'$(TF_BUILD)'=='True' AND $(NUMBER_OF_PROCESSORS) &lt;= 4">false</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(AllocationTagTracking)'=='true'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(MSBuildThisFileDirectory)..\..\..\dxaml\xcp\components\allocation\inc</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>ALLOCATION_TAG_TRACKING=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
     <Midl>
       <PreprocessorDefinitions>%(PreprocessorDefinitions);DEBUG;DBG</PreprocessorDefinitions>
@@ -173,6 +179,7 @@
     <ClCompile Include="CommandingHelpers.cpp" />
     <ClCompile Include="MUXControlsFactory.cpp" />
     <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="AllocationTagHooks.cpp" Condition="'$(AllocationTagTracking)'=='true'" />
     <ClCompile Include="DoubleUtil.cpp" />
     <ClCompile Include="FloatUtil.cpp" />
     <ClCompile Include="RegUtil.cpp" />

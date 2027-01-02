@@ -24,6 +24,10 @@ class CLoadedImageSurface
     , private IPLMListener
     , private IImageViewListener
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 protected:
     CLoadedImageSurface(_In_ CCoreServices* core);
     ~CLoadedImageSurface() override;

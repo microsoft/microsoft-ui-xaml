@@ -39,7 +39,7 @@
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
-    <Expander x:Uid="SnapshotResourceHeading" HorizontalAlignment="Stretch"
+    <Expander x:Name="ResourceGroup" x:Uid="SnapshotResourceHeading" HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Stretch" IsExpanded="True">
         <StackPanel Spacing="6">
             <TextBlock x:Name="Status" x:Uid="SnapshotResourceStatus" TextWrapping="Wrap"

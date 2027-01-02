@@ -19,6 +19,7 @@
         <ClCompile Include="XamlProfilerTracing.cpp"/>
         <ClCompile Include="HighContrastTracingHelper.cpp"/>
         <ClCompile Include="RuntimeProfiler.cpp"/>
+        <ClCompile Condition="'$(AllocationTagTracking)'=='true'" Include="XamlMemoryMap.cpp"/>
     </ItemGroup>
 
     <PropertyGroup>

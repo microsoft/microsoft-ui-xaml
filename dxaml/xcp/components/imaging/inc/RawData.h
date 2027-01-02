@@ -10,6 +10,11 @@ public:
 
     virtual const uint8_t* GetData() const = 0;
     virtual size_t GetSize() const = 0;
+
+#ifdef ALLOCATION_TAG_TRACKING
+    // The start of the heap block that holds the data, or null if there is none or it isn't known.
+    virtual const void* GetAllocation() const { return nullptr; }
+#endif
 };
 
 class RawData final : public IRawData
@@ -34,6 +39,9 @@ public:
     uint8_t* GetData() { return m_pData.get(); }
     const uint8_t* GetData() const override { return m_pData.get(); }
     size_t GetSize() const override { return m_size; }
+#ifdef ALLOCATION_TAG_TRACKING
+    const void* GetAllocation() const override { return m_pData.get(); }
+#endif
 
 private:
 

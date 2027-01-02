@@ -19,6 +19,9 @@ public:
     // IRawData
     const uint8_t* GetData() const override { return reinterpret_cast<uint8_t*>(m_palMemory->GetAddress()); }
     size_t GetSize() const override { return m_palMemory->GetSize(); }
+#ifdef ALLOCATION_TAG_TRACKING
+    const void* GetAllocation() const override { return m_palMemory->GetAllocation(); }
+#endif
 
 private:
     xref_ptr<IPALMemory> m_palMemory;

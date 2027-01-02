@@ -46,6 +46,16 @@ internal static class XamlEventSubscription
 
     internal static bool IsAllocationEvent(int eventId) => eventId is >= 33 and <= 38;
 
+    // DxgKrnl MakeResident Start and DCStart (320, 374) and Evict (321): how often a device allocation is resident now.
+    // VidMm charges a process for each device allocation it made resident, so these explain its usage (367).
+    internal static bool IsResidencyEvent(int eventId) => eventId is 320 or 321 or ResidencyRundown;
+
+    private const int ResidencyRundown = 374;
+
+    // Whether a DxgKrnl event is about a process's GPU memory as a whole, not one allocation. Those are the events that are counted.
+    internal static bool IsMemoryTotalEvent(int? eventId) =>
+        eventId is not { } id || !IsAllocationEvent(id) && !IsResidencyEvent(id);
+
     // The fields that identify an allocation across its events, as GraphicsIndex keys its lifetime.
     internal static (string Handle, string Qualifier) AllocationIdentityFields(int eventId) =>
         eventId >= 36 ? ("hVidMmAlloc", "hDevice") : ("hVidMmGlobalAlloc", "pDxgAdapter");
@@ -262,6 +272,53 @@ internal static class XamlEventSubscription
         }
     }
 
+    // Finds the target process of each residency rundown event (374). Its header names the process that asked for the rundown
+    // and it has no process field, so the allocation's own rundown event (38) tells the owner. Its creation (36) doesn't: CSRSS
+    // makes a window's surface in the app's name and is charged for it. After a creation, 320 and 321 tell all there is to
+    // know, so rundown events are dropped until a 38 names the owner. Kernel buffers can arrive out of order, so an event whose allocation isn't known yet is kept for the reorder window.
+    // Not thread-safe: TraceEvent calls it on the thread that reads the events.
+    internal sealed class ResidencyOwners<T>
+    {
+        // Null drops the events: the process isn't a target, or only the creation was seen.
+        private readonly Dictionary<ulong, (int? Target, double Time)> owners = [];
+        private readonly Dictionary<ulong, (T Event, double Time)> waiting = [];
+        private double nextSweep = double.MinValue;
+
+        internal int Waiting => waiting.Count;
+
+        // An allocation was created or reported. Returns whether an event was waiting for it.
+        internal bool Allocated(ulong allocation, int? target, double milliseconds, out T? waited)
+        {
+            waited = default;
+            if (allocation == 0 || owners.TryGetValue(allocation, out var known) && known.Time > milliseconds) return false;
+            owners[allocation] = (target, milliseconds);
+            if (!waiting.Remove(allocation, out var found) || target is null) return false;
+            waited = found.Event;
+            return true;
+        }
+
+        internal void Freed(ulong allocation, double milliseconds)
+        {
+            if (owners.TryGetValue(allocation, out var known) && known.Time <= milliseconds) owners.Remove(allocation);
+        }
+
+        // The process to give the event to, or null. copy is called when the event has to wait.
+        internal int? Reported(ulong allocation, double milliseconds, Func<T> copy)
+        {
+            if (allocation == 0) return null;
+            if (milliseconds >= nextSweep)
+            {
+                foreach (var old in waiting.Where(item => item.Value.Time < milliseconds - GpuAllocationOwners.ReorderWindowMilliseconds)
+                    .Select(item => item.Key).ToArray()) waiting.Remove(old);
+                nextSweep = milliseconds + GpuAllocationOwners.ReorderWindowMilliseconds / 2;
+            }
+
+            if (owners.TryGetValue(allocation, out var known)) return known.Target;
+            waiting[allocation] = (copy(), milliseconds);
+            return null;
+        }
+    }
+
     // Microsoft-Windows-Win32k's one event with the Focus keyword (0x2000): a window focus change, with the thread
     // that lost focus and the one that got it.
     internal const int FocusChange = 2;
@@ -319,6 +376,7 @@ internal static class XamlEventSubscription
 
         var allocations = new GpuAllocationOwners();
         var owners = new List<int>();
+        var residency = new ResidencyOwners<TraceEvent>();
         bool IsTarget(int process, TraceEvent data) =>
             processId is { } target ? process == target : targets?.Invoke(process, data) ?? true;
 
@@ -358,6 +416,16 @@ internal static class XamlEventSubscription
                 // writer's PID. An allocation's Stop goes to the targets that held the allocation, whichever process
                 // wrote it; the stored event keeps its hProcessId, the writer.
                 var eventId = (int)data.ID;
+                if (IsResidencyEvent(eventId))
+                {
+                    // The header of 320 and 321 names the process that is charged, which can differ from the allocation's:
+                    // CSRSS makes a window's surface resident. In a rundown, it names the process that asked for it.
+                    var charged = eventId != ResidencyRundown ? data.ProcessID
+                        : residency.Reported(PayloadHandle(data, "pVidMmAlloc"), data.TimeStampRelativeMSec, data.Clone);
+                    if (charged is { } resident && IsTarget(resident, data)) match(data, XamlProvider.DxgKrnl, null, resident);
+                    return;
+                }
+
                 if (DxgKrnlProcessField(eventId) is not { } field)
                 {
                     return;
@@ -382,6 +450,19 @@ internal static class XamlEventSubscription
                     {
                         match(data, XamlProvider.DxgKrnl, null, owner);
                     }
+                }
+
+                if (eventId is 36 or 38 && named is { } holder)
+                {
+                    if (residency.Allocated(PayloadHandle(data, "hVidMmAlloc"), eventId == 38 && IsTarget(holder, data) ? holder : null,
+                        data.TimeStampRelativeMSec, out var waited))
+                    {
+                        match(waited!, XamlProvider.DxgKrnl, null, holder);
+                    }
+                }
+                else if (eventId == 37)
+                {
+                    residency.Freed(PayloadHandle(data, "hVidMmAlloc"), data.TimeStampRelativeMSec);
                 }
 
                 return;

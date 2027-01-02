@@ -6,5 +6,7 @@
   <PropertyGroup>
     <!-- Enable Spectre Mitigation for all projects unless they explictly opt out -->
     <SpectreMitigation Condition="'$(SpectreMitigation)'==''" >Spectre</SpectreMitigation>
+    <!-- Special build that records every live XAML allocation for a memory profiler. See AllocationTags.h. 64-bit only. -->
+    <AllocationTagTracking Condition="'$(AllocationTagTracking)'==''">false</AllocationTagTracking>
   </PropertyGroup>
 </Project>

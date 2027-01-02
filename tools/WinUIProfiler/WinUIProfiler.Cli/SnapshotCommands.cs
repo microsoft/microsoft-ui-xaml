@@ -30,7 +30,7 @@ internal static class SnapshotCommands
                 return 0;
             }
             if (args.Length < 2 || args[0] != "snapshot")
-                throw new ArgumentException("Expected snapshot list|tree|node|matches|diff|resources|history.");
+                throw new ArgumentException("Expected snapshot list|tree|node|matches|diff|resources|memory|history.");
             var command = args[1];
             var allowed = command switch
             {
@@ -38,6 +38,7 @@ internal static class SnapshotCommands
                 "node" or "matches" => ["--tree", "--node"],
                 "diff" => ["--tree", "--node", "--side", "--changes", "--properties"],
                 "resources" => [],
+                "memory" => ["--group-by", "--object", "--element", "--shared", "--unmatched", "--gpu", "--session"],
                 "list" => [],
                 "history" => ["--tree", "--node", "--session"],
                 _ => throw new ArgumentException($"Unknown snapshot command '{command}'.")
@@ -55,6 +56,10 @@ internal static class SnapshotCommands
                     (command == "resources" ? " (or two to compare)." : "."));
             if (command == "list")
                 return await ListAsync(options.Files[0], options.Json, output, error, cancellationToken).ConfigureAwait(false);
+            if (command == "memory")
+                return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, options.Get("--group-by"),
+                    options.Get("--object"), options.Get("--element"),
+                    options.Has("--shared"), options.Has("--unmatched"), options.Has("--gpu"), options.Get("--session"), output, cancellationToken).ConfigureAwait(false);
             var kind = options.Get("--tree") switch
             {
                 null or "xaml" => SnapshotTreeKind.Xaml,
@@ -262,9 +267,18 @@ internal static class SnapshotCommands
               [--changes all|unchanged|added,removed,properties,moved,reordered] [--properties all|changed] [--json]
             snapshot resources <file.json> [<after.json>] [--json]
             snapshot history <file.json> --node ID --session <session.sqlite> [--tree xaml|composition] [--json]
+            snapshot memory <file.json|session.sqlite> [--group-by layer|type|element|dll|region|--object ID|
+              --element 0xADDRESS|--shared|--unmatched] [--json]
+              --group-by lists the rows of the viewer's Memory tab; --object the details of one object in them;
+              --element shows what one element uses; --shared lists what several elements can use;
+              --unmatched lists memory without an element.
+            snapshot memory <session.sqlite> --gpu [--group-by layer|kind|adapter] [--json]
+            snapshot memory <file.json> --gpu --session <session.sqlite> [--group-by layer|kind|adapter] [--json]
+              --gpu shows the GPU memory that Windows charges the app for, which is not part of the private working set.
             Node IDs are decimal, local to a capture and tree; diff --node defaults to the after side.
             Depth 0 shows only the selected node(s); the default is unlimited. JSON trees/diffs are flat.
             Diff filters retain ancestor context and cross-tree matches. Null means unavailable, not zero.
+            Memory shows where the private working set went; for a session file, that of its latest snapshot.
             History requires matching PID and known process creation time; a missing event correlation is unavailable.
             """);
     }
@@ -300,7 +314,7 @@ internal static class SnapshotCommands
     }
     private static string Number(decimal? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "unavailable";
     private static string Label(SnapshotTreeNode node) => $"{node.Type} {node.Name} ({node.VisualAddress ?? node.ObjectAddress})";
-    private static void WriteJson(TextWriter output, object value) => output.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
+    internal static void WriteJson(TextWriter output, object value) => output.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
     private static void RequireNode(SnapshotTreeData tree, ulong id)
     {
         if (!tree.Nodes.ContainsKey(id)) throw new InvalidDataException($"Node {id} does not exist in the selected snapshot tree.");
@@ -492,6 +506,7 @@ internal static class SnapshotCommands
         private readonly Dictionary<string, string?> values = new(StringComparer.Ordinal);
         internal bool Json => values.ContainsKey("--json");
         internal bool Help => values.ContainsKey("--help");
+        internal bool Has(string name) => values.ContainsKey(name);
         internal string? Get(string name) => values.GetValueOrDefault(name);
 
         internal static Options Parse(IEnumerable<string> arguments, string[] allowed)
@@ -513,6 +528,7 @@ internal static class SnapshotCommands
                 if (result.values.ContainsKey(arg)) throw new ArgumentException($"Duplicate option {arg}.");
                 if (arg is "--json" or "--help") { result.values.Add(arg, null); continue; }
                 if (!allowed.Contains(arg, StringComparer.Ordinal)) throw new ArgumentException($"Unknown option {arg}.");
+                if (arg is "--shared" or "--unmatched" or "--gpu") { result.values.Add(arg, null); continue; }
                 if (!iterator.MoveNext() || iterator.Current.StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"{arg} requires a value.");
                 result.values.Add(arg, iterator.Current);

@@ -203,12 +203,18 @@ Rules:
 
 ## What the tools can't answer
 
-These aren't stored, so say so, and don't estimate them from other data:
+These aren't stored, or the tools don't read them, so say so, and don't estimate them from other data:
 
 - the events' field values, and counts of raw events by provider;
-- the process's GPU memory use, or an element's share of it: `gpu` gives the
-  textures an element showed and their allocations, which every element
-  linked to a texture shares;
+- the process's GPU memory use at a snapshot, and what it consists of: name the CLI's
+  `snapshot memory <session.sqlite> --gpu`. Never add it to the private working set;
+- an element's share of the GPU memory: `gpu` gives the textures an element showed and their allocations,
+  which every element linked to a texture shares;
+- how much memory the process used, what it held and which layer, type or function
+  allocated it, and which elements use it. The session file has this when a snapshot was taken, but the tools don't
+  read it: name the CLI's `snapshot memory <session.sqlite>`, which reads the latest
+  snapshot (`--group-by layer` for the rows of the app's **Memory** tab, `--element 0xADDRESS`
+  or `--shared` for elements);
 - CPU samples and call stacks beyond one tick's or region's `attribution`;
   context switches, wait reasons and the threads that readied a waiting UI
   thread (the CLI's `attribution --scheduling` reads them from a trace's

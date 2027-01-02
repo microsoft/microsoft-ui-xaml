@@ -17,6 +17,10 @@ class CRenderTargetBitmap final
     , public IRenderTargetElement
     , public IRenderTargetBitmapExecutorControl
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 protected:
     CRenderTargetBitmap(_In_ CCoreServices* core);
 

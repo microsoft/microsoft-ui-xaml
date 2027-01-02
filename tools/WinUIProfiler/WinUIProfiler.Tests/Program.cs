@@ -47,6 +47,15 @@ if (args is ["--metric-integration", var metricTarget, var metricPayloads, var m
     return;
 }
 
+if (args is ["--memory-snapshot-integration", var memoryTarget, var memoryPayloads, var memoryArtifacts, var memoryArguments, .. var memoryOptions] &&
+    memoryOptions is [] or ["--heap-stacks"])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Memory integration requires Windows.");
+    await MemorySnapshotIntegration.RunAsync(Path.GetFullPath(memoryTarget), Path.GetFullPath(memoryPayloads), Path.GetFullPath(memoryArtifacts),
+        memoryArguments, memoryOptions.Length > 0);
+    return;
+}
+
 if (args is ["--metric-tests"])
 {
     await MetricHistoryTests.RunAsync();
@@ -92,8 +101,29 @@ if (args is ["--cli-tests", var suite])
     {
         await SnapshotDiffTests.RunAsync();
         await SnapshotStorageTests.RunAsync();
+        await MemoryLedgerTests.RunAsync();
     }
     else throw new ArgumentException("Use --cli-tests live|queries|snapshots.");
+    return;
+}
+
+if (args is ["--memory-ledger-tests"])
+{
+    await MemoryLedgerTests.RunAsync();
+    return;
+}
+
+if (args is ["--memory-ledger-child"])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The memory ledger requires Windows.");
+    MemoryLedgerTests.RunLiveChild();
+    return;
+}
+
+if (args is ["--memory-ledger", var ledgerPid, var ledgerPath])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The memory ledger requires Windows.");
+    await MemoryLedgerIntegration.RunAsync(uint.Parse(ledgerPid, System.Globalization.CultureInfo.InvariantCulture), Path.GetFullPath(ledgerPath));
     return;
 }
 
@@ -175,6 +205,7 @@ LatencyTests.Run();
 AnimationTests.Run();
 await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
+await MemoryLedgerTests.RunAsync();
 
 const long element = 0x1234;
 RunComparisonTests.Run();
@@ -1293,6 +1324,11 @@ Console.WriteLine("Passed: D3D11 resource/device coverage and DxgKrnl allocation
         counter.Process(id, new(id, id, 10, 7, XamlProvider.DxgKrnl, false, "Allocation", 0, [], EventId: id));
         tally.Count(XamlProvider.DxgKrnl, id, id);
     }
+    foreach (var id in new[] { 320, 321, 374 })
+    {
+        counter.Process(id, new(id, id, 10, 7, XamlProvider.DxgKrnl, false, "Residency", 0, [], EventId: id));
+        tally.Count(XamlProvider.DxgKrnl, id, id);
+    }
     Expect(counter.GpuMemoryEvents == 0 && tally.GpuMemoryEvents == 0 && tally.XamlEvents == 0 && tally.ProfilerEvents == 0,
         "Allocation-only capture must not report GPU usage/budget events or turn allocations into XAML events.");
     foreach (var id in new int?[] { 366, 367, null })
@@ -1366,7 +1402,7 @@ foreach (var failure in new Guid?[] { null, XamlProviders.Direct3D11, XamlProvid
     List<string> calls = [];
     var enabled = LiveEtwSource.EnableDirect3D(() => { });
     var gpuEnabled = LiveEtwSource.EnableGpuMemory(options =>
-        Expect(options.EventIDsToEnable.SequenceEqual([33, 34, 35, 36, 37, 38, 366, 367]) &&
+        Expect(options.EventIDsToEnable.SequenceEqual([33, 34, 35, 36, 37, 38, 320, 321, 366, 367, 374]) &&
             options.ProcessIDFilter is null && options.ProcessNameFilter is null,
             "The kernel provider must enable only allocation/rundown and memory IDs, without filtering event-header ownership."));
     LiveEtwSource.CaptureGraphicsState((provider, _) =>
@@ -1571,6 +1607,7 @@ CliQueryTests.Run();
 await SnapshotDiffTests.RunAsync();
 await SnapshotStorageTests.RunAsync();
 SnapshotTextureTests.Run();
+SnapshotGpuMemoryTests.Run();
 UsageTelemetryTests.Run();
 Expect(WinUIProfiler.Tests.Mcp.McpTestRunner.Run(Console.Out) == 0, "The MCP server's tests must pass.");
 Console.WriteLine("Passed: the MCP server's tools, plugin manifests and skills.");

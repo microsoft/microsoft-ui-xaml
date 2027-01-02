@@ -6,6 +6,7 @@ using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Processing;
+using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Engine.Storage;
 
@@ -148,12 +149,14 @@ internal sealed class ProcessRecordingGroup : IDisposable
 
     internal string? SnapshotRecordingPath => Volatile.Read(ref startupFailed) == 0 ? Primary.Recording?.Path : null;
 
-    internal async Task SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token)
+    // Returns how much of the snapshot's memory ledger the session stored, or null when it stored none.
+    internal async Task<string?> SaveSnapshotAsync(TreeSnapshotDocument snapshot, string jsonPath, CancellationToken token,
+        MemoryLedgerDetail? memory = null)
     {
-        if (Volatile.Read(ref startupFailed) != 0 || recordings[primaryProcessId].Writer is not { } writer) return;
+        if (Volatile.Read(ref startupFailed) != 0 || recordings[primaryProcessId].Writer is not { } writer) return null;
         try
         {
-            await writer.SaveSnapshotAsync(snapshot, jsonPath, token).ConfigureAwait(false);
+            return await writer.SaveSnapshotAsync(snapshot, jsonPath, token, memory).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException or
             ObjectDisposedException or SqliteException)

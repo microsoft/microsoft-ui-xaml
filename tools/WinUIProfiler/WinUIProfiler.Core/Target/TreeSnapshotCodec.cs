@@ -29,14 +29,20 @@ public static class TreeSnapshotCodec
 
     public static TreeSnapshotDocument Decode(ReadOnlyMemory<byte> bytes, ProcessInstanceKey? target = null,
         Guid? captureId = null, CancellationToken token = default)
-        => DecodeCore(bytes, TapProtocol.MaximumSnapshotBytes, MaximumPropertyBytes, target, captureId, token);
+        => DecodeCore(bytes, TapProtocol.MaximumSnapshotBytes, MaximumPropertyBytes, saved: false, target, captureId, token);
 
     // Files carry their own identity; callers loading a saved capture may additionally pin the expected identity.
     internal static TreeSnapshotDocument DecodeSaved(ReadOnlyMemory<byte> bytes, ProcessInstanceKey? target = null,
         Guid? captureId = null, CancellationToken token = default)
-        => DecodeCore(bytes, MaximumSavedSnapshotBytes, 6 * MaximumPropertyBytes, target, captureId, token);
+        => DecodeCore(bytes, MaximumSavedSnapshotBytes, 6 * MaximumPropertyBytes, saved: true, target, captureId, token);
 
-    private static TreeSnapshotDocument DecodeCore(ReadOnlyMemory<byte> bytes, int maximumBytes, int maximumPropertyBytes,
+    internal const int MemoryLedgerSchemaVersion = 5;
+
+    // Schema 5 is schema 4 plus the memory ledger. Only the profiler writes it; the target must not send one.
+    internal static TreeSnapshotDocument WithMemory(TreeSnapshotDocument snapshot, MemoryLedger ledger) =>
+        snapshot with { SchemaVersion = MemoryLedgerSchemaVersion, MemoryLedger = ledger };
+
+    private static TreeSnapshotDocument DecodeCore(ReadOnlyMemory<byte> bytes, int maximumBytes, int maximumPropertyBytes, bool saved,
         ProcessInstanceKey? target, Guid? captureId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -44,7 +50,7 @@ public static class TreeSnapshotCodec
         Check(bytes.Length > 0 && bytes.Length <= maximumBytes, "Snapshot size is invalid.");
         var value = JsonSerializer.Deserialize<TreeSnapshotDocument>(bytes.Span, Options)
             ?? throw new InvalidDataException("Snapshot document is null.");
-        Check(value.SchemaVersion is 1 or 2 or 3 or 4 && value.CaptureId != Guid.Empty &&
+        Check((value.SchemaVersion is 1 or 2 or 3 or 4 || saved && value.SchemaVersion == MemoryLedgerSchemaVersion) && value.CaptureId != Guid.Empty &&
             (!captureId.HasValue || value.CaptureId == captureId),
             "Snapshot capture/schema identity disagrees with its request.");
         Check(value.ProcessId > 0 && value.CreationTimeFileTime > 0 &&
@@ -54,6 +60,12 @@ public static class TreeSnapshotCodec
             "Snapshot belongs to a different process instance.");
         Check(value.QpcFrequency > 0 && value.StartQpc >= 0 && value.EndQpc >= value.StartQpc,
             "Snapshot clock interval is invalid.");
+        Check(value.MemoryLedger is not null == (value.SchemaVersion == MemoryLedgerSchemaVersion),
+            "Snapshot memory ledger disagrees with its schema.");
+        if (value.MemoryLedger is { } ledger)
+        {
+            MemoryLedgerCodec.Validate(ledger);
+        }
         if (value.SchemaVersion == 2)
         {
             Check(value.ResourceSnapshot is null && value.LegacyMemorySnapshot is not null,

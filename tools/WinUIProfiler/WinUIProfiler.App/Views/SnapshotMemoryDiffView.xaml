@@ -1,0 +1,77 @@
+<UserControl
+    x:Class="WinUIProfiler.App.Views.SnapshotMemoryDiffView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:local="using:WinUIProfiler.App.Views">
+    <UserControl.Resources>
+        <!-- Rows fill the tree's width, so the number columns line up at the right at any depth. -->
+        <Style x:Key="MemoryTreeItemStyle" TargetType="TreeViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <DataTemplate x:Key="MemoryChangeTemplate" x:DataType="controls:TreeViewNode">
+            <Grid ColumnSpacing="8" Margin="0,0,8,0" ToolTipService.ToolTip="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).ToolTip}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).Before}" Grid.Column="1" TextAlignment="Right" />
+                <TextBlock Text="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).After}" Grid.Column="2" TextAlignment="Right" />
+                <TextBlock Text="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).Change}" Grid.Column="3" TextAlignment="Right" />
+                <TextBlock Text="{x:Bind ((local:SnapshotMemoryChangeLabel)Content).Count}" Grid.Column="4" TextAlignment="Right" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <SelectorBar x:Name="Domain" x:Uid="SnapshotMemoryDomain" SelectionChanged="Domain_SelectionChanged">
+            <SelectorBarItem x:Uid="SnapshotMemoryCpu" IsSelected="True" />
+            <SelectorBarItem x:Name="GpuDomain" x:Uid="SnapshotMemoryGpu" />
+        </SelectorBar>
+        <TextBlock x:Name="MissingText" Grid.Row="1" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+        <Grid x:Name="Body" Grid.Row="1" RowSpacing="12" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="Totals" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SnapshotMemoryDiffScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock x:Name="EarlyText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+                <Expander x:Name="Notes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock x:Name="NotesText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </ScrollViewer>
+                </Expander>
+            </StackPanel>
+            <ComboBox x:Name="GroupBy" x:Uid="SnapshotMemoryGroupBy" Grid.Row="1" MinWidth="220" SelectionChanged="GroupBy_SelectionChanged" />
+            <Grid Grid.Row="2" ColumnSpacing="8" Padding="12,0,12,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="SnapshotMemoryNameColumn" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SnapshotMemoryBeforeColumn" Grid.Column="1" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SnapshotMemoryAfterColumn" Grid.Column="2" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SnapshotMemoryChangeColumn" Grid.Column="3" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Uid="SnapshotMemoryCountChangeColumn" Grid.Column="4" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            </Grid>
+            <TreeView x:Name="Rows" x:Uid="SnapshotMemoryDiffRows" Grid.Row="3" SelectionMode="Single" CanDragItems="False"
+                      CanReorderItems="False" ItemTemplate="{StaticResource MemoryChangeTemplate}"
+                      ItemContainerStyle="{StaticResource MemoryTreeItemStyle}" Expanding="Rows_Expanding" />
+        </Grid>
+    </Grid>
+</UserControl>

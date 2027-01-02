@@ -209,6 +209,9 @@
 
 // internal definitions
 #include "xhashmap.h"
+#ifdef ALLOCATION_TAG_TRACKING
+#include "AllocationTags.h"
+#endif
 #include <roerrorapi.h>
 
 #include <string.h>
@@ -2385,6 +2388,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             {
                 LifetimeTraits::Destroy(&paT[i]);
             }
+#ifdef ALLOCATION_TAG_TRACKING
+            ALLOCATION_TAG_REMOVE(paT);
+#endif
             ::free(paT);
         }
     }
@@ -3180,6 +3186,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             else
             {
                 size = 0;
+#ifdef ALLOCATION_TAG_TRACKING
+                ALLOCATION_TAG_ADD(paT, count * sizeof(T_storage), ALLOCATION_TAG_KIND_HEAP, "XWinRT::Vector");
+#endif
                 capacity = count;
             }
         }
@@ -3231,6 +3240,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
             {
                 LifetimeTraits::Destroy(&paT[index]);
             }
+#ifdef ALLOCATION_TAG_TRACKING
+            ALLOCATION_TAG_REMOVE(paT);
+#endif
             ::free(paT);
             paT = nullptr;
         }
@@ -3291,6 +3303,9 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
     {
         HRESULT hr = S_OK;
         T_storage *pAllocatedMemory;
+#ifdef ALLOCATION_TAG_TRACKING
+        const AllocationTagEntry oldEntry = AllocationTags::Remove(_paT);
+#endif
         if (nullptr == _paT)
         {
             pAllocatedMemory = static_cast<T_storage*>( ::malloc(newSize * sizeof(T_storage)) );
@@ -3299,6 +3314,16 @@ namespace Windows { namespace Foundation { namespace Collections { namespace Int
         {
             pAllocatedMemory = static_cast<T_storage*>( ::realloc(_paT, newSize * sizeof (T_storage)) );
         }
+#ifdef ALLOCATION_TAG_TRACKING
+        if (pAllocatedMemory)
+        {
+            ALLOCATION_TAG_ADD(pAllocatedMemory, newSize * sizeof(T_storage), ALLOCATION_TAG_KIND_HEAP, "XWinRT::Vector");
+        }
+        else
+        {
+            AllocationTags::Restore(oldEntry);
+        }
+#endif
 
         if (!pAllocatedMemory)
         {

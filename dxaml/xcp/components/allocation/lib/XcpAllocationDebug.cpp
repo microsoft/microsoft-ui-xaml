@@ -6,6 +6,7 @@
 #if XCP_MONITOR
 
 #include "XcpAllocation.h"
+#include "AllocationTags.h"
 #include "XcpAllocationDebug.h"
 
 // Guards g_RootCheckBlock links, g_pLastFreedMemory, and per-block AddRef lists.
@@ -95,6 +96,7 @@ bool XcpDebugIsStressModeEnabled();
 __declspec(allocator) void* AllocateCheckedMemory(
     size_t               cSize,        // Size excluding check blocks
     DebugAllocationClass allocationClass
+    ALLOCATION_TAG_CALLER_PARAMETER
 )
 {
     XUINT32 fUseTrailer = TRUE;
@@ -123,7 +125,7 @@ __declspec(allocator) void* AllocateCheckedMemory(
 
     // Allocate the checked memory
 
-    pHeader = (DebugMemoryCheckBlock*)XcpAllocation::OSMemoryAllocateFailFast(checkedSize);
+    pHeader = (DebugMemoryCheckBlock*)XcpAllocation::OSMemoryAllocateFailFast(checkedSize ALLOCATION_TAG_CALLER_ARGUMENT);
 
     if (!pHeader)
     {
@@ -242,14 +244,34 @@ __declspec(allocator) void* AllocateCheckedMemory(
 _Check_return_ __declspec(allocator) void *XcpDebugAllocate(
     size_t               cSize,
     DebugAllocationClass allocationClass
+    ALLOCATION_TAG_CALLER_PARAMETER
 )
 {
-    void *pNewMemory = AllocateCheckedMemory(cSize, allocationClass);
+    void *pNewMemory = AllocateCheckedMemory(cSize, allocationClass ALLOCATION_TAG_CALLER_ARGUMENT);
 
     XcpDebugTrace(MonitorAllocation, allocationClass, pNewMemory, cSize);
 
     return pNewMemory;
 }
+
+#ifdef ALLOCATION_TAG_TRACKING
+_Check_return_ ALLOCATION_TAG_NOINLINE __declspec(allocator) void *XcpDebugAllocate(
+    size_t               cSize,
+    DebugAllocationClass allocationClass
+)
+{
+    return XcpDebugAllocate(cSize, allocationClass, _ReturnAddress());
+}
+
+_Check_return_ ALLOCATION_TAG_NOINLINE __declspec(allocator) void *XcpDebugResize(
+    _In_ void            *pAddress,
+    size_t                cSize,
+    DebugAllocationClass  allocationClass
+)
+{
+    return XcpDebugResize(pAddress, cSize, allocationClass, _ReturnAddress());
+}
+#endif
 
 void XcpDebugFreeStackTrace(void* pCallers)
 {
@@ -617,9 +639,10 @@ _Check_return_ __declspec(allocator) void *XcpDebugResize(
     _In_ void            *pAddress,
     size_t                cSize,
     DebugAllocationClass  allocationClass
+    ALLOCATION_TAG_CALLER_PARAMETER
 )
 {
-    void *pNewMemory = XcpDebugAllocate(cSize, allocationClass);
+    void *pNewMemory = XcpDebugAllocate(cSize, allocationClass ALLOCATION_TAG_CALLER_ARGUMENT);
 
     if (pAddress)
     {

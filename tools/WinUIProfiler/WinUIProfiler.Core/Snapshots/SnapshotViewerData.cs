@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
+using WinUIProfiler.Engine.Storage;
 using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Engine.Snapshots;
@@ -58,6 +60,7 @@ public sealed class SnapshotViewerData
     public TreeSnapshotDocument Document { get; }
     public SnapshotTreeData Xaml { get; }
     public SnapshotTreeData Composition { get; }
+    public SnapshotMemoryData Memory { get; }
     private readonly IReadOnlyDictionary<ulong, ulong[]> xamlToVisual;
     private readonly IReadOnlyDictionary<ulong, ulong[]> visualToXaml;
 
@@ -72,7 +75,20 @@ public sealed class SnapshotViewerData
             .ToDictionary(g => g.Key, g => g.Select(c => c.VisualNodeId).Order().ToArray());
         visualToXaml = document.Correlations.GroupBy(c => c.VisualNodeId)
             .ToDictionary(g => g.Key, g => g.Select(c => c.XamlNodeId).Order().ToArray());
+        Memory = new(document.MemoryLedger);
         token.ThrowIfCancellationRequested();
+    }
+
+    // Read when it is shown and not with the snapshot, because its events arrive after the snapshot is saved.
+    public SnapshotMemoryData ReadGpuMemory(string? sessionPath, CancellationToken token = default)
+    {
+        GpuMemory gpu;
+        try { gpu = SessionFile.ReadGpuMemory(sessionPath, Document, token); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException or FormatException)
+        {
+            gpu = new($"The session of the snapshot could not be read: {error.Message}", [], []);
+        }
+        return new(gpu, Document.MemoryLedger);
     }
 
     public static async Task<SnapshotViewerData> LoadAsync(string path, CancellationToken token = default,

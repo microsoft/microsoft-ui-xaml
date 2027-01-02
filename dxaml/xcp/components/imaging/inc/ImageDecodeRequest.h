@@ -13,8 +13,16 @@ class ImageDecodeParams;
 struct IImageAvailableCallback;
 struct IImageAvailableResponse;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk;
+#endif
+
 class ImageDecodeRequest final : public CXcpObjectBase<IAbortableImageOperation>
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     explicit ImageDecodeRequest(_In_opt_ CCoreServices* core);
     ImageDecodeRequest(_In_opt_ CCoreServices* core, xref_ptr<ImageCache> imageCache);

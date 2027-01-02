@@ -220,6 +220,168 @@ uint32_t WupCaptureGpu(void* process_handle, const WupGpuRequest* request,
 uint32_t WupNormalizeGpu(const WupGpuSnapshot* previous, const WupGpuSnapshot* current,
     WupGpuResult* output, uint32_t output_size) WUP_ABI_NOEXCEPT;
 
+/* Memory ledger: a page walk of one briefly suspended process. Counters use UINT64_MAX when unknown. */
+#define WUP_LEDGER_VERSION 1u
+#define WUP_LEDGER_TEXT 256u
+#define WUP_LEDGER_PATH 520u
+#define WUP_LEDGER_FRAMES 14u
+#define WUP_LEDGER_NO_SITE UINT32_MAX
+enum { WupLedgerComplete = 0, WupLedgerPartial = 1, WupLedgerFailed = 2 };
+enum {
+    WupLedgerHeap = 1, WupLedgerStack = 2, WupLedgerShadowStack = 3, WupLedgerImage = 4, WupLedgerMapped = 5,
+    WupLedgerManaged = 6, WupLedgerTeb = 7, WupLedgerOther = 8, WupLedgerPrivate = 9
+};
+/* VS blocks are separate: a freed VS block under one page can still be marked in use. */
+enum {
+    WupLedgerLive = 0, WupLedgerLiveVs = 1, WupLedgerLiveVsSmall = 2, WupLedgerOverhead = 3, WupLedgerFree = 4,
+    WupLedgerSplits = 5
+};
+enum {
+    WupLedgerNt = 1, WupLedgerNtLfh = 2, WupLedgerNtLarge = 3, WupLedgerPageRange = 4, WupLedgerLfh = 5,
+    WupLedgerVs = 6, WupLedgerLarge = 7
+};
+enum {
+    WupLedgerRegions = 1, WupLedgerHeaps = 2, WupLedgerBlocks = 3, WupLedgerThreads = 4, WupLedgerMappings = 5,
+    WupLedgerUnknown = 6, WupLedgerTagTables = 7, WupLedgerTagEntries = 8, WupLedgerTagSites = 9, WupLedgerTagMemories = 10
+};
+typedef struct WupLedgerRequest {
+    uint32_t size;
+    uint32_t version;
+    WupProcessIdentity process;
+    const wchar_t* ntdll_pdb; /* null: region ledger only */
+    uint64_t copy_limit_bytes;
+    uint32_t suspend_limit_ms;
+    uint32_t reserved;
+} WupLedgerRequest;
+typedef struct WupLedgerSummary {
+    uint32_t size;
+    uint32_t version;
+    uint32_t status;
+    uint32_t heap_detail;
+    WupProcessIdentity process;
+    uint64_t start_filetime_100ns;
+    uint64_t qpc_frequency;
+    uint64_t start_qpc;
+    uint64_t end_qpc; /* end of the page walk */
+    uint64_t suspended_qpc;
+    uint64_t counter_before;
+    uint64_t counter_after;
+    uint64_t counter_after_reads;
+    uint64_t visible_bytes;
+    uint64_t failed_pages;
+    uint64_t block_count;
+    uint64_t heap_bytes_copied;
+    uint32_t release_failed;
+    uint32_t coreclr_loaded;
+    uint32_t tags_read; /* 0: the limits ended the search for allocation tag tables early; 2: pages that can hold a table were absent */
+    uint32_t heap_pages_absent; /* pages with heap structures that were outside the working set, so they were not read */
+    wchar_t reason[WUP_LEDGER_TEXT];
+    wchar_t heap_reason[WUP_LEDGER_TEXT];
+} WupLedgerSummary;
+/* owner: heap or module base, or thread ID for a stack. */
+typedef struct WupLedgerRegion {
+    uint64_t address;
+    uint64_t bytes;
+    uint64_t allocation;
+    uint64_t owner;
+    uint64_t private_resident_bytes;
+    uint64_t resident_bytes;
+    uint32_t protection;
+    uint32_t type;
+    uint32_t category;
+    uint32_t reserved;
+} WupLedgerRegion;
+typedef struct WupLedgerHeapRecord {
+    uint64_t address;
+    uint32_t segment_heap;
+    uint32_t errors;
+    uint64_t blocks;
+    uint64_t requested_bytes;
+    uint64_t resident_bytes[WupLedgerSplits];
+    uint64_t non_resident_bytes[WupLedgerSplits];
+    wchar_t first_error[96];
+} WupLedgerHeapRecord;
+typedef struct WupLedgerBlock {
+    uint64_t address;
+    uint64_t requested_bytes;
+    uint64_t resident_bytes;
+    uint32_t heap_index;
+    uint16_t backend;
+    uint16_t size_unknown; /* the page with the size is outside the working set, so requested_bytes is the block's capacity */
+} WupLedgerBlock;
+typedef struct WupLedgerThread {
+    uint32_t thread_id;
+    uint32_t teb_absent; /* the TEB is outside the working set, so the stack is not known */
+    uint64_t teb;
+    uint64_t start_address;
+    uint64_t stack_allocation;
+} WupLedgerThread;
+typedef struct WupLedgerMapping {
+    uint64_t address;
+    uint64_t bytes;
+    wchar_t path[WUP_LEDGER_PATH];
+} WupLedgerMapping;
+typedef struct WupLedgerUnknownRange {
+    uint64_t address;
+    uint64_t length;
+    uint64_t bytes;
+    uint64_t allocation;
+} WupLedgerUnknownRange;
+/* One module's allocation tag table. inner entries lie in memory another block covers, so they are only counted. */
+typedef struct WupLedgerTagTable {
+    uint64_t module;
+    uint64_t address;
+    uint64_t entries;
+    uint64_t inner;
+    uint64_t repeated;
+    uint64_t dropped;
+    uint64_t replaced;
+    uint64_t untracked_frees;
+    uint32_t site_overflows;
+    uint32_t busy_shards;
+    uint32_t layer;
+    uint32_t flags;
+    uint32_t stack_threshold;
+    uint32_t reserved;
+    char label[32];
+    wchar_t problem[96];
+} WupLedgerTagTable;
+/* kind: 0 heap, 1 VirtualAlloc, 2 mapped view. caller: absolute return address, or 0 when unknown.
+   site: index into the site records, or WUP_LEDGER_NO_SITE. */
+typedef struct WupLedgerTagEntry {
+    uint64_t address;
+    uint64_t bytes;
+    uint64_t caller;
+    uint32_t kind;
+    uint32_t size_in_mib;
+    uint32_t table;
+    uint32_t site;
+} WupLedgerTagEntry;
+typedef struct WupLedgerTagSite {
+    uint32_t table;
+    uint32_t pool_tag;
+    uint32_t frame_count;
+    uint32_t reserved;
+    uint64_t frames[WUP_LEDGER_FRAMES]; /* absolute return addresses, innermost first */
+    char name[64];
+} WupLedgerTagSite;
+/* A buffer the table says it owns. It may already be freed, so check it against the regions. */
+typedef struct WupLedgerTagMemory {
+    uint64_t address;
+    uint64_t bytes;
+    uint32_t table;
+    uint32_t reserved;
+} WupLedgerTagMemory;
+/* One capture per handle. Abort is safe from another thread until Close; Close only after Capture returned. */
+uint32_t WupLedgerCreate(void** ledger) WUP_ABI_NOEXCEPT;
+uint32_t WupLedgerCapture(void* ledger, const WupLedgerRequest* request, WupLedgerSummary* output,
+    uint32_t output_size) WUP_ABI_NOEXCEPT;
+void WupLedgerAbort(void* ledger) WUP_ABI_NOEXCEPT;
+/* The records stay valid until Close. */
+uint32_t WupLedgerRead(void* ledger, uint32_t kind, const void** records, uint64_t* count,
+    uint32_t* record_size) WUP_ABI_NOEXCEPT;
+void WupLedgerClose(void* ledger) WUP_ABI_NOEXCEPT;
+
 #ifdef __cplusplus
 }
 
@@ -238,6 +400,18 @@ static_assert(sizeof(WupGpuRawEngine) == 56);
 static_assert(sizeof(WupGpuSnapshot) == 14424);
 static_assert(sizeof(WupGpuEngineUsage) == 32);
 static_assert(sizeof(WupGpuResult) == 8336);
+static_assert(sizeof(WupLedgerRequest) == 48);
+static_assert(sizeof(WupLedgerSummary) == 1168);
+static_assert(sizeof(WupLedgerRegion) == 64);
+static_assert(sizeof(WupLedgerHeapRecord) == 304);
+static_assert(sizeof(WupLedgerBlock) == 32);
+static_assert(sizeof(WupLedgerThread) == 32);
+static_assert(sizeof(WupLedgerMapping) == 1056);
+static_assert(sizeof(WupLedgerUnknownRange) == 32);
+static_assert(sizeof(WupLedgerTagTable) == 312);
+static_assert(sizeof(WupLedgerTagEntry) == 40);
+static_assert(sizeof(WupLedgerTagSite) == 192);
+static_assert(sizeof(WupLedgerTagMemory) == 24);
 #endif
 
 #pragma pack(pop)

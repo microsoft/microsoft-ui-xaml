@@ -1,0 +1,3 @@
+{"time": 100.1, "pid": 4242, "tid": 1, "provider": "", "event": "$request", "data": {}}
+{"time": 100.2, "pid": 4242, "tid": 77, "provider": "Microsoft-Windows-XAML-Profiler", "event": "MemoryMapAnnounce", "data": {"Version": 1, "RundownId": 8589934593, "Layer": 2, "Producer": "Microsoft.ui.xaml.dll", "Targets": 1, "Status": 0}}
+{"time": 100.3, "pid": 4242, "tid": 1001, "provider": "Microsoft-Windows-XAML-Profiler", "event": "MemoryMapEnd", "data": {"RundownId": 8589934593, "TargetId": 1001, "Objects": 0, "Blocks": 0, "Links": 0, "Textures": 0, "Status": 1, "HResult": 0}}

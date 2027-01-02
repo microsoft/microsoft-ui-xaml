@@ -30,6 +30,11 @@ struct IPALMemory
     // Direct access to the entire memory block
     virtual _Check_return_ void   *GetAddress() const = 0;
     virtual XUINT32 GetSize()    const = 0;
+
+#ifdef ALLOCATION_TAG_TRACKING
+    // The start of the heap block that holds the data, or null if there is none or it isn't known.
+    virtual const void* GetAllocation() const { return nullptr; }
+#endif
 };
 
 struct IPALFile : public IPALWaitable
