@@ -2005,6 +2005,10 @@ CFrameworkElement::ArrangeCore(XRECTF finalRect)
         innerInkSize.width = LayoutRound(innerInkSize.width);
         innerInkSize.height = LayoutRound(innerInkSize.height);
     }
+
+    // App code that ran during the override, such as a ViewChanged handler, can have removed this element from the
+    // tree, which drops its layout storage.
+    IFC_RETURN(EnsureLayoutStorage());
     RenderSize = innerInkSize;
 
     if (!IsSameSize(oldRenderSize, innerInkSize))

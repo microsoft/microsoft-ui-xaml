@@ -486,6 +486,9 @@ Cleanup:
     // we should just throw everything away.
     m_sizeChangedQueue.clear();
 
+    // Nothing is measured or arranged any more, so the elements that were removed meanwhile can go away.
+    m_elementsRemovedDuringLayout.clear();
+
     m_isInUpdateLayout = FALSE;
 
     XamlTelemetry::LayoutEnd(pRoot);

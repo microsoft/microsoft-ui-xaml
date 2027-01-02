@@ -32,6 +32,9 @@ public:
     // of the stack.
     void PropagateAncestorDirtyFromCurrentLayoutElement(CUIElement* targetAncestor);
 
+    // Holds an element that was removed from the tree while Measure or Arrange may still be using it.
+    void KeepAliveUntilLayoutCompletes(_In_ CDependencyObject* element) { m_elementsRemovedDuringLayout.emplace_back(element); }
+
     XCP_FORCEINLINE CUIElement* GetTransitioningElement() { return m_pTransitioningElement; }
     XCP_FORCEINLINE void SetTransitioningElement(_In_ CUIElement* pElement) { m_pTransitioningElement = pElement; }
 
@@ -166,6 +169,8 @@ private:
     // stack of elements going through measure/arrange
     // elements are pushed/popped from the front
     std::deque<CUIElement*> m_layoutElementStack;
+
+    std::vector<xref_ptr<CDependencyObject>> m_elementsRemovedDuringLayout;
 
     std::deque<xref_ptr<CDependencyObject>>  m_deferredRealizedElementInsertions;
 

@@ -1257,6 +1257,18 @@ _Check_return_ void*
 CUIElementCollection::RemoveAt(_In_ XUINT32 nIndex)
 {
     CDependencyObject *pRemove = static_cast<CDependencyObject*>(GetItemWithAddRef(nIndex));
+
+    // The collection is locked while a child is measured or arranged. App code that runs there can remove that very
+    // child, and layout goes on with pointers to it that hold no reference.
+    if (pRemove && IsLocked())
+    {
+        CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
+        if (pLayoutManager)
+        {
+            pLayoutManager->KeepAliveUntilLayoutCompletes(pRemove);
+        }
+    }
+
     CDependencyObject *pDO = Remove(nIndex, pRemove);
     ReleaseInterface(pRemove);
     return pDO;
