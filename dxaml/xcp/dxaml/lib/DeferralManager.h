@@ -88,6 +88,12 @@ namespace DirectUI
             m_deferralCount(0)
         { }
 
+        // True from Prepare() until the generation completes.
+        bool IsInProgress() const
+        {
+            return m_deferralCount != 0;
+        }
+
         // Call to begin a deferral generation
         _Check_return_ HRESULT Prepare(
             _Out_ ULONG* pDeferralGeneration,
