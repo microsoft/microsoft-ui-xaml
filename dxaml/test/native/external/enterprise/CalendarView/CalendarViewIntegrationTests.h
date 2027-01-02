@@ -688,6 +688,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that CalendarView doesn't navigate dates for a day item key that the app already handled, nor for a key that comes from an element that isn't a calendar item.")
         END_TEST_METHOD()
 
+#ifdef MUX_PRERELEASE
+        BEGIN_TEST_METHOD(VerifyMonthItemBlackoutBlocksPointerKeyboardAndUiaInvoke)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify blacking out a month item in Year mode applies blackout visuals and blocks pointer tap, keyboard Space/Enter, and UIA Invoke while non-blackout months still drill in.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyYearItemBlackoutBlocksPointerKeyboardAndUiaInvoke)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify blacking out a year item in Decade mode applies blackout visuals and blocks pointer tap, keyboard Space/Enter, and UIA Invoke while non-blackout years still drill in.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyMonthYearItemBlackoutResetsOnContainerRecycle)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify CalendarViewItem.IsBlackout is cleared when a month/year container is recycled and reused.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDayItemBlackoutUnaffectedByMonthYearItemChanging)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify existing CalendarViewDayItem.IsBlackout and CalendarViewDayItemChanging behavior remains intact alongside CalendarViewItemChanging.")
+        END_TEST_METHOD()
+#endif // MUX_PRERELEASE
+
 #define VerifyAllTimeZonesPartDecl(i) \
         BEGIN_TEST_METHOD(VerifyAllTimeZonesPart##i)\
             TEST_METHOD_PROPERTY(L"Description", L"CalendarView days and selected dates are in incorrect offset when timezone is on half hour.")\

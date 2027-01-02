@@ -90,6 +90,7 @@ public:
     bool IsHovered() const;
     bool IsPressed() const;
     bool IsToday() const;
+    bool IsBlackout() const { return m_isBlackout; }
 
 #pragma region framework overrides
     // Returns true if this FE already has an expanded template in its tree.

@@ -7133,6 +7133,570 @@ VerifyAllTimeZonesPartImpl(19, 20)
             VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Month, cv->DisplayMode);
         });
     }
+
+#ifdef MUX_PRERELEASE
+    void CalendarViewIntegrationTests::VerifyMonthItemBlackoutBlocksPointerKeyboardAndUiaInvoke()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        const auto minDate = ConvertToDateTime(1, 2025, 1, 1);
+        const auto maxDate = ConvertToDateTime(1, 2025, 12, 31);
+        auto cal = ref new ::Windows::Globalization::Calendar();
+        cal->ChangeCalendarSystem(::Windows::Globalization::CalendarIdentifiers::Gregorian);
+
+        xaml_primitives::CalendarViewItem^ marchItem = nullptr;
+        xaml_primitives::CalendarViewItem^ aprilItem = nullptr;
+        bool sawYearDisplayModeEvent = false;
+
+        auto itemChangingRegistration = CreateSafeEventRegistration(xaml_controls::CalendarView, CalendarViewItemChanging);
+
+        RunOnUIThread([&]()
+        {
+            cv->CalendarIdentifier = ::Windows::Globalization::CalendarIdentifiers::Gregorian;
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->BlackoutForeground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Magenta);
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Year;
+            cv->SetDisplayDate(minDate);
+
+            itemChangingRegistration.Attach(
+                cv,
+                ref new ::Windows::Foundation::TypedEventHandler<xaml_controls::CalendarView^, xaml_controls::CalendarViewItemChangingEventArgs^>(
+                    [&](xaml_controls::CalendarView^ /*sender*/, xaml_controls::CalendarViewItemChangingEventArgs^ e)
+                    {
+                        if (!e->InRecycleQueue && e->DisplayMode == xaml_controls::CalendarViewDisplayMode::Year)
+                        {
+                            sawYearDisplayModeEvent = true;
+                            cal->SetDateTime(e->Item->Date);
+                            if (cal->Year == 2025 && cal->Month == 3)
+                            {
+                                e->Item->IsBlackout = true;
+                                marchItem = e->Item;
+                            }
+                            else if (cal->Year == 2025 && cal->Month == 4)
+                            {
+                                aprilItem = e->Item;
+                            }
+                        }
+                    }));
+
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(sawYearDisplayModeEvent);
+            VERIFY_IS_NOT_NULL(marchItem);
+            VERIFY_IS_NOT_NULL(aprilItem);
+            VERIFY_IS_TRUE(marchItem->IsBlackout);
+            VERIFY_IS_FALSE(aprilItem->IsBlackout);
+
+            // Verify CalendarViewItem::IsBlackoutProperty works as a real DependencyProperty
+            auto isBlackoutDp = xaml_primitives::CalendarViewItem::IsBlackoutProperty;
+            VERIFY_IS_NOT_NULL(isBlackoutDp);
+            VERIFY_IS_TRUE(safe_cast<bool>(marchItem->GetValue(isBlackoutDp)));
+            VERIFY_IS_FALSE(safe_cast<bool>(aprilItem->GetValue(isBlackoutDp)));
+
+            int dpChangedCount = 0;
+            int64 dpToken = aprilItem->RegisterPropertyChangedCallback(
+                isBlackoutDp,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^ sender, xaml::DependencyProperty^ dp)
+                {
+                    VERIFY_ARE_EQUAL(isBlackoutDp, dp);
+                    VERIFY_IS_TRUE(AreSameObject(aprilItem, sender));
+                    dpChangedCount++;
+                }));
+
+            aprilItem->SetValue(isBlackoutDp, true);
+            VERIFY_IS_TRUE(aprilItem->IsBlackout);
+            VERIFY_IS_TRUE(safe_cast<bool>(aprilItem->GetValue(isBlackoutDp)));
+            VERIFY_ARE_EQUAL(1, dpChangedCount);
+
+            aprilItem->ClearValue(isBlackoutDp);
+            VERIFY_IS_FALSE(aprilItem->IsBlackout);
+            VERIFY_IS_FALSE(safe_cast<bool>(aprilItem->GetValue(isBlackoutDp)));
+            VERIFY_ARE_EQUAL(2, dpChangedCount);
+            aprilItem->UnregisterPropertyChangedCallback(isBlackoutDp, dpToken);
+
+            // Verify runtime class name and Control projection in prerelease build
+            auto marchControl = dynamic_cast<xaml_controls::Control^>(marchItem);
+            VERIFY_IS_NOT_NULL(marchControl);
+            HSTRING runtimeClassName = nullptr;
+            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(marchItem)->GetRuntimeClassName(&runtimeClassName));
+            auto classNameStr = ref new Platform::String(runtimeClassName);
+            ::WindowsDeleteString(runtimeClassName);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem"), classNameStr);
+
+            // Verify blackout visual foreground applied via CCalendarViewBaseItemChrome
+            auto marchTextBlock = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(marchItem);
+            VERIFY_IS_NOT_NULL(marchTextBlock);
+            auto marchFg = dynamic_cast<xaml_media::SolidColorBrush^>(marchTextBlock->Foreground);
+            VERIFY_IS_NOT_NULL(marchFg);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Magenta, marchFg->Color);
+
+            // Verify UIA IsEnabled is false and Invoke throws UIA_E_ELEMENTNOTENABLED on blacked-out month
+            auto marchPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(marchItem);
+            VERIFY_IS_NOT_NULL(marchPeer);
+            VERIFY_IS_FALSE(marchPeer->IsEnabled());
+            auto marchInvoke = safe_cast<xaml_automation::Provider::IInvokeProvider^>(
+                marchPeer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(marchInvoke);
+
+            bool threwElementNotEnabled = false;
+            try
+            {
+                marchInvoke->Invoke();
+            }
+            catch (Platform::COMException^ ex)
+            {
+                threwElementNotEnabled = (ex->HResult == static_cast<int>(0x80040200)); // UIA_E_ELEMENTNOTENABLED
+            }
+            VERIFY_IS_TRUE(threwElementNotEnabled);
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+
+            auto aprilPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(aprilItem);
+            VERIFY_IS_NOT_NULL(aprilPeer);
+            VERIFY_IS_TRUE(aprilPeer->IsEnabled());
+        });
+
+        // Pointer tap on blacked-out March must not drill into Month view
+        TestServices::InputHelper->Tap(marchItem);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+            VERIFY_IS_TRUE(marchItem->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Keyboard Space and Enter on blacked-out March must not drill into Month view
+        TestServices::KeyboardHelper->Space();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+        });
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+        });
+
+        // Ctrl+Down on blacked-out March must not drill into Month view
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_down#$u$_down#$u$_ctrl");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+            VERIFY_IS_TRUE(aprilItem->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Ctrl+Down on non-blackout April must drill into Month view normally
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_down#$u$_down#$u$_ctrl");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Month, cv->DisplayMode);
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Year;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Pointer tap on non-blackout April must drill into Month view normally
+        TestServices::InputHelper->Tap(aprilItem);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Month, cv->DisplayMode);
+        });
+    }
+
+    void CalendarViewIntegrationTests::VerifyYearItemBlackoutBlocksPointerKeyboardAndUiaInvoke()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        const auto minDate = ConvertToDateTime(1, 2020, 1, 1);
+        const auto maxDate = ConvertToDateTime(1, 2029, 12, 31);
+        auto cal = ref new ::Windows::Globalization::Calendar();
+        cal->ChangeCalendarSystem(::Windows::Globalization::CalendarIdentifiers::Gregorian);
+
+        xaml_primitives::CalendarViewItem^ year2025Item = nullptr;
+        xaml_primitives::CalendarViewItem^ year2026Item = nullptr;
+        bool sawDecadeDisplayModeEvent = false;
+
+        auto itemChangingRegistration = CreateSafeEventRegistration(xaml_controls::CalendarView, CalendarViewItemChanging);
+
+        RunOnUIThread([&]()
+        {
+            cv->CalendarIdentifier = ::Windows::Globalization::CalendarIdentifiers::Gregorian;
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->BlackoutForeground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::OrangeRed);
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Decade;
+            cv->SetDisplayDate(ConvertToDateTime(1, 2025, 1, 1));
+
+            itemChangingRegistration.Attach(
+                cv,
+                ref new ::Windows::Foundation::TypedEventHandler<xaml_controls::CalendarView^, xaml_controls::CalendarViewItemChangingEventArgs^>(
+                    [&](xaml_controls::CalendarView^ /*sender*/, xaml_controls::CalendarViewItemChangingEventArgs^ e)
+                    {
+                        if (!e->InRecycleQueue && e->DisplayMode == xaml_controls::CalendarViewDisplayMode::Decade)
+                        {
+                            sawDecadeDisplayModeEvent = true;
+                            cal->SetDateTime(e->Item->Date);
+                            if (cal->Year == 2025)
+                            {
+                                e->Item->IsBlackout = true;
+                                year2025Item = e->Item;
+                            }
+                            else if (cal->Year == 2026)
+                            {
+                                year2026Item = e->Item;
+                            }
+                        }
+                    }));
+
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(sawDecadeDisplayModeEvent);
+            VERIFY_IS_NOT_NULL(year2025Item);
+            VERIFY_IS_NOT_NULL(year2026Item);
+            VERIFY_IS_TRUE(year2025Item->IsBlackout);
+            VERIFY_IS_FALSE(year2026Item->IsBlackout);
+
+            auto year2025TextBlock = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(year2025Item);
+            VERIFY_IS_NOT_NULL(year2025TextBlock);
+            auto fg = dynamic_cast<xaml_media::SolidColorBrush^>(year2025TextBlock->Foreground);
+            VERIFY_IS_NOT_NULL(fg);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Colors::OrangeRed, fg->Color);
+
+            auto peer2025 = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(year2025Item);
+            VERIFY_IS_NOT_NULL(peer2025);
+            VERIFY_IS_FALSE(peer2025->IsEnabled());
+            auto invoke2025 = safe_cast<xaml_automation::Provider::IInvokeProvider^>(
+                peer2025->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invoke2025);
+
+            bool threwElementNotEnabled = false;
+            try
+            {
+                invoke2025->Invoke();
+            }
+            catch (Platform::COMException^ ex)
+            {
+                threwElementNotEnabled = (ex->HResult == static_cast<int>(0x80040200)); // UIA_E_ELEMENTNOTENABLED
+            }
+            VERIFY_IS_TRUE(threwElementNotEnabled);
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Decade, cv->DisplayMode);
+        });
+
+        // Pointer tap on blacked-out 2025 must not drill into Year view
+        TestServices::InputHelper->Tap(year2025Item);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Decade, cv->DisplayMode);
+            VERIFY_IS_TRUE(year2025Item->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Keyboard Space and Enter on blacked-out 2025 must not drill into Year view
+        TestServices::KeyboardHelper->Space();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Decade, cv->DisplayMode);
+        });
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Decade, cv->DisplayMode);
+        });
+
+        // Ctrl+Down on blacked-out 2025 must not drill into Year view
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_down#$u$_down#$u$_ctrl");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Decade, cv->DisplayMode);
+            VERIFY_IS_TRUE(year2026Item->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Ctrl+Down on non-blackout 2026 must drill into Year view normally
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_down#$u$_down#$u$_ctrl");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Decade;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // UIA Invoke on non-blackout 2026 must drill into Year view normally
+        RunOnUIThread([&]()
+        {
+            auto peer2026 = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(year2026Item);
+            VERIFY_IS_NOT_NULL(peer2026);
+            VERIFY_IS_TRUE(peer2026->IsEnabled());
+            auto invoke2026 = safe_cast<xaml_automation::Provider::IInvokeProvider^>(
+                peer2026->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invoke2026);
+            invoke2026->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+        });
+    }
+
+    void CalendarViewIntegrationTests::VerifyMonthYearItemBlackoutResetsOnContainerRecycle()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        const auto minDate = ConvertToDateTime(1, 1950, 1, 1);
+        const auto maxDate = ConvertToDateTime(1, 2150, 12, 31);
+        auto cal = ref new ::Windows::Globalization::Calendar();
+        cal->ChangeCalendarSystem(::Windows::Globalization::CalendarIdentifiers::Gregorian);
+
+        auto verifyRecycleForMode = [&](xaml_controls::CalendarViewDisplayMode mode)
+        {
+            CalendarHelper::CalendarViewHelper helper;
+            xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+            auto itemChangingRegistration = CreateSafeEventRegistration(xaml_controls::CalendarView, CalendarViewItemChanging);
+            std::vector<xaml_primitives::CalendarViewItem^> initialContainers;
+            bool sawInRecycleQueueCleared = false;
+            auto recycledEvent = std::make_shared<Event>();
+
+            RunOnUIThread([&]()
+            {
+                cv->CalendarIdentifier = ::Windows::Globalization::CalendarIdentifiers::Gregorian;
+                cv->MinDate = minDate;
+                cv->MaxDate = maxDate;
+                cv->DisplayMode = mode;
+                cv->SetDisplayDate(minDate);
+
+                itemChangingRegistration.Attach(
+                    cv,
+                    ref new ::Windows::Foundation::TypedEventHandler<xaml_controls::CalendarView^, xaml_controls::CalendarViewItemChangingEventArgs^>(
+                        [&](xaml_controls::CalendarView^ /*sender*/, xaml_controls::CalendarViewItemChangingEventArgs^ e)
+                        {
+                            if (e->DisplayMode != mode)
+                            {
+                                return;
+                            }
+                            auto isInitial = [&]()
+                            {
+                                for (auto c : initialContainers)
+                                {
+                                    if (AreSameObject(e->Item, c)) { return true; }
+                                }
+                                return false;
+                            };
+
+                            if (e->InRecycleQueue)
+                            {
+                                VERIFY_IS_FALSE(e->Item->IsBlackout);
+                                if (isInitial()) { sawInRecycleQueueCleared = true; }
+                            }
+                            else
+                            {
+                                cal->SetDateTime(e->Item->Date);
+                                const bool inInitialBatch = (mode == xaml_controls::CalendarViewDisplayMode::Year)
+                                    ? (cal->Year == 1950 && cal->Month <= 4)
+                                    : (cal->Year >= 1950 && cal->Year <= 1965);
+                                if (inInitialBatch)
+                                {
+                                    e->Item->IsBlackout = true;
+                                    if (!isInitial()) { initialContainers.push_back(e->Item); }
+                                }
+                                else if (isInitial())
+                                {
+                                    VERIFY_IS_FALSE(e->Item->IsBlackout);
+                                    recycledEvent->Set();
+                                }
+                            }
+                        }));
+
+                rootPanel->Children->Clear();
+                rootPanel->Children->Append(cv);
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(!initialContainers.empty());
+                VERIFY_IS_TRUE(initialContainers.front()->IsBlackout);
+                cv->SetDisplayDate(maxDate);
+            });
+
+            recycledEvent->WaitForDefault();
+            VERIFY_IS_TRUE(recycledEvent->HasFired());
+            VERIFY_IS_TRUE(sawInRecycleQueueCleared);
+        };
+
+        verifyRecycleForMode(xaml_controls::CalendarViewDisplayMode::Year);
+        verifyRecycleForMode(xaml_controls::CalendarViewDisplayMode::Decade);
+    }
+
+    void CalendarViewIntegrationTests::VerifyDayItemBlackoutUnaffectedByMonthYearItemChanging()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        const auto minDate = ConvertToDateTime(1, 2025, 1, 1);
+        const auto maxDate = ConvertToDateTime(1, 2025, 12, 31);
+        const auto blackoutDay = ConvertToDateTime(1, 2025, 1, 15);
+        const auto normalDay = ConvertToDateTime(1, 2025, 1, 16);
+        auto cal = ref new ::Windows::Globalization::Calendar();
+        cal->ChangeCalendarSystem(::Windows::Globalization::CalendarIdentifiers::Gregorian);
+
+        xaml_controls::CalendarViewDayItem^ day15Item = nullptr;
+        xaml_controls::CalendarViewDayItem^ day16Item = nullptr;
+        xaml_primitives::CalendarViewItem^ febItem = nullptr;
+        xaml_primitives::CalendarViewItem^ janItem = nullptr;
+
+        auto dayChangingRegistration = CreateSafeEventRegistration(xaml_controls::CalendarView, CalendarViewDayItemChanging);
+        auto itemChangingRegistration = CreateSafeEventRegistration(xaml_controls::CalendarView, CalendarViewItemChanging);
+
+        RunOnUIThread([&]()
+        {
+            cv->CalendarIdentifier = ::Windows::Globalization::CalendarIdentifiers::Gregorian;
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::Single;
+            cv->SetDisplayDate(minDate);
+
+            dayChangingRegistration.Attach(
+                cv,
+                ref new ::Windows::Foundation::TypedEventHandler<xaml_controls::CalendarView^, xaml_controls::CalendarViewDayItemChangingEventArgs^>(
+                    [&](xaml_controls::CalendarView^ /*sender*/, xaml_controls::CalendarViewDayItemChangingEventArgs^ e)
+                    {
+                        if (!e->InRecycleQueue)
+                        {
+                            cal->SetDateTime(e->Item->Date);
+                            if (cal->Year == 2025 && cal->Month == 1 && cal->Day == 15)
+                            {
+                                e->Item->IsBlackout = true;
+                                day15Item = e->Item;
+                            }
+                            else if (cal->Year == 2025 && cal->Month == 1 && cal->Day == 16)
+                            {
+                                day16Item = e->Item;
+                            }
+                        }
+                    }));
+
+            itemChangingRegistration.Attach(
+                cv,
+                ref new ::Windows::Foundation::TypedEventHandler<xaml_controls::CalendarView^, xaml_controls::CalendarViewItemChangingEventArgs^>(
+                    [&](xaml_controls::CalendarView^ /*sender*/, xaml_controls::CalendarViewItemChangingEventArgs^ e)
+                    {
+                        if (!e->InRecycleQueue && e->DisplayMode == xaml_controls::CalendarViewDisplayMode::Year)
+                        {
+                            cal->SetDateTime(e->Item->Date);
+                            if (cal->Year == 2025 && cal->Month == 2)
+                            {
+                                e->Item->IsBlackout = true;
+                                febItem = e->Item;
+                            }
+                            else if (cal->Year == 2025 && cal->Month == 1)
+                            {
+                                janItem = e->Item;
+                            }
+                        }
+                    }));
+
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(day15Item);
+            VERIFY_IS_NOT_NULL(day16Item);
+            VERIFY_IS_TRUE(day15Item->IsBlackout);
+            VERIFY_IS_FALSE(day16Item->IsBlackout);
+        });
+
+        // Tapping blacked-out day 15 does not select it; tapping day 16 selects it.
+        TestServices::InputHelper->Tap(day15Item);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0u, cv->SelectedDates->Size);
+        });
+
+        TestServices::InputHelper->Tap(day16Item);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, cv->SelectedDates->Size);
+            cal->SetDateTime(cv->SelectedDates->GetAt(0));
+            VERIFY_ARE_EQUAL(16, cal->Day);
+
+            // Switch to Year mode and verify month blackout works alongside day blackout
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Year;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(febItem);
+            VERIFY_IS_NOT_NULL(janItem);
+            VERIFY_IS_TRUE(febItem->IsBlackout);
+            VERIFY_IS_FALSE(janItem->IsBlackout);
+        });
+
+        TestServices::InputHelper->Tap(febItem);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Year, cv->DisplayMode);
+        });
+
+        TestServices::InputHelper->Tap(janItem);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Month, cv->DisplayMode);
+        });
+    }
+#endif // MUX_PRERELEASE
 } } } } } } // Microsoft::UI::Xaml::Tests::Enterprise::CalendarView
 
 

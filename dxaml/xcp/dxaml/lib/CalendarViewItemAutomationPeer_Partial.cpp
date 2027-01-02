@@ -44,8 +44,34 @@ IFACEMETHODIMP CalendarViewItemAutomationPeer::GetAutomationControlTypeCore(_Out
     return S_OK;
 }
 
+IFACEMETHODIMP CalendarViewItemAutomationPeer::IsEnabledCore(_Out_ BOOLEAN* pReturnValue)
+{
+    IFCPTR_RETURN(pReturnValue);
+
+    ctl::ComPtr<xaml::IUIElement> spOwner;
+    IFC_RETURN(get_Owner(&spOwner));
+
+    if (spOwner.Cast<CalendarViewItem>()->IsBlackout())
+    {
+        *pReturnValue = FALSE;
+    }
+    else
+    {
+        IFC_RETURN(CalendarViewItemAutomationPeerGenerated::IsEnabledCore(pReturnValue));
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CalendarViewItemAutomationPeer::InvokeImpl()
 {
+    BOOLEAN isEnabled = FALSE;
+    IFC_RETURN(IsEnabled(&isEnabled));
+    if (!isEnabled)
+    {
+        IFC_RETURN(static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED));
+    }
+
     ctl::ComPtr<xaml::IUIElement> spOwner;
     IFC_RETURN(get_Owner(&spOwner));
     

@@ -27,6 +27,12 @@ HRESULT DirectUI::CalendarViewItemGenerated::QueryInterfaceImpl(_In_ REFIID iid,
     {
         *ppObject = static_cast<DirectUI::CalendarViewItem*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::CalendarViewBaseItem::QueryInterfaceImpl(iid, ppObject));
@@ -37,7 +43,7 @@ HRESULT DirectUI::CalendarViewItemGenerated::QueryInterfaceImpl(_In_ REFIID iid,
 }
 
 // Properties.
-_Check_return_ HRESULT DirectUI::CalendarViewItemGenerated::get_Date(_Out_ ABI::Windows::Foundation::DateTime* pValue)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarViewItemGenerated::get_Date(_Out_ ABI::Windows::Foundation::DateTime* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewItem_Date, pValue));
 }
@@ -46,12 +52,62 @@ _Check_return_ HRESULT DirectUI::CalendarViewItemGenerated::put_Date(ABI::Window
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarViewItem_Date, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarViewItemGenerated::get_IsBlackout(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarViewItem_IsBlackout, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarViewItemGenerated::put_IsBlackout(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarViewItem_IsBlackout, value));
+}
 
 // Events.
 
 // Methods.
 
+HRESULT DirectUI::CalendarViewItemFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItemStatics)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItemStatics*>(this);
+    }
+    else
+#endif
+    {
+        RRETURN(ctl::AbstractActivationFactory::QueryInterfaceImpl(iid, ppObject));
+    }
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    AddRefOuter();
+    RRETURN(S_OK);
+#endif
+}
+
+
+// Factory methods.
+
+// Dependency properties.
+IFACEMETHODIMP DirectUI::CalendarViewItemFactory::get_DateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewItem_Date, ppValue));
+}
+IFACEMETHODIMP DirectUI::CalendarViewItemFactory::get_IsBlackoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarViewItem_IsBlackout, ppValue));
+}
+
+// Attached properties.
+
+// Static properties.
+
+// Static methods.
 
 namespace DirectUI
 {
+    _Check_return_ IActivationFactory* CreateActivationFactory_CalendarViewItem()
+    {
+        RRETURN(ctl::ActivationFactoryCreator<CalendarViewItemFactory>::CreateActivationFactory());
+    }
 }

@@ -21,15 +21,26 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [CodeGen(partial: true)]
     [DXamlIdlGroup("Controls2")]
     [NativeName("CCalendarViewItemChrome")]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
     [Guids(ClassGuid = "274b7c18-04f5-411a-8e73-25bea5e12a79")]
-    internal class CalendarViewItem
+    public sealed class CalendarViewItem
      : CalendarViewBaseItem
     {
+        internal CalendarViewItem() { }
+
         [PropertyFlags(IsSetterImplVirtual = true)]
         public Windows.Foundation.DateTime Date
         {
             get;
             internal set;
+        }
+
+        public Windows.Foundation.Boolean IsBlackout
+        {
+            get;
+            set;
         }
     }
 
@@ -227,12 +238,18 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Controls2")]
     [InstanceCountTelemetry]
     [NativeName("CCalendarView")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "75e4fc5d-5fba-49e5-a2e5-6bf05427e18c")]
     public class CalendarView
      : Microsoft.UI.Xaml.Controls.Control
     {
         [EventHandlerType(EventHandlerKind.TypedSenderAndArgs)]
         public event Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventHandler CalendarViewDayItemChanging;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.Idl)]
+        [TypeTable(IsExcludedFromDXaml = true, IsExcludedFromCore = true)]
+        public event Windows.Foundation.TypedEventHandler<CalendarView, CalendarViewItemChangingEventArgs> CalendarViewItemChanging;
 
         [EventHandlerType(EventHandlerKind.TypedSenderAndArgs)]
         public event Microsoft.UI.Xaml.Controls.SelectedDatesChangedEventHandler SelectedDatesChanged;
@@ -948,6 +965,41 @@ namespace Microsoft.UI.Xaml.Controls
 
     [DXamlIdlGroup("Controls2")]
     public delegate void CalendarViewDayItemChangingEventHandler(CalendarView sender, Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs e);
+
+    [DXamlIdlGroup("Controls2")]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "1433c5aa-aede-4600-b2dd-15b589215354")]
+    public sealed class CalendarViewItemChangingEventArgs
+     : Windows.Foundation.Object
+    {
+        internal CalendarViewItemChangingEventArgs()
+        {
+        }
+
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem Item
+        {
+            get;
+            internal set;
+        }
+
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Microsoft.UI.Xaml.Controls.CalendarViewDisplayMode DisplayMode
+        {
+            get;
+            internal set;
+        }
+
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.Boolean InRecycleQueue
+        {
+            get;
+            internal set;
+        }
+    }
 
     [DXamlIdlGroup("Controls2")]
     [TypeFlags(IsCreateableFromXAML = false)]

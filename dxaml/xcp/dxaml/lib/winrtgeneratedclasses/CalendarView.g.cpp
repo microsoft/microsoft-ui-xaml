@@ -35,6 +35,12 @@ HRESULT DirectUI::CalendarViewGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Ou
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarView*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarViewFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Control::QueryInterfaceImpl(iid, ppObject));

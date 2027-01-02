@@ -120,6 +120,11 @@ _Check_return_ HRESULT CalendarView::OnSelectMonthYearItem(
     HRESULT hr = S_OK;
     wf::DateTime date = {};
 
+    if (pItem->IsBlackout())
+    {
+        return S_OK;
+    }
+
     xaml_controls::CalendarViewDisplayMode displayMode = xaml_controls::CalendarViewDisplayMode_Month;
 
     IFC(get_DisplayMode(&displayMode));
