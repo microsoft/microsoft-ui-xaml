@@ -16,6 +16,7 @@
 #include <WUCRenderingScopeGuard.h>
 #include <ChangeDPI.h>
 #include <TestComparisonGuards.h>
+#include <ElementPixelCapture.h>
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Text;
@@ -1486,6 +1487,271 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             // App should not crash.
             TestServices::WindowHelper->WaitForIdle();
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that multi-line Text takes its reading direction and
+        // DetectFromContent alignment from the first line that has a letter, as
+        // the same text in Runs does.
+        //------------------------------------------------------------------------
+        void TextBlockTests::TextReadingDirectionFromFirstLetterOnAnyLine()
+        {
+            TestCleanupWrapper cleanup;
+
+            // Without TextReadingOrderFromAllLines, Text keeps the direction of its first line, and the flow direction
+            // when that line has no letter.
+            WEX::Common::String optionalChanges;
+            const bool allLines = FAILED(WEX::TestExecution::TestData::TryGetValue(L"XamlOptionalChanges", optionalChanges)) ||
+                std::wstring(static_cast<const wchar_t*>(optionalChanges)).find(L"TextReadingOrderFromAllLines:false") == std::wstring::npos;
+            LOG_OUTPUT(L"TextReadingOrderFromAllLines: %s", allLines ? L"enabled" : L"disabled");
+
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' HorizontalAlignment='Left'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='32'/>"
+                    L"      <Setter Property='Width' Value='300'/>"
+                    L"      <Setter Property='TextAlignment' Value='DetectFromContent'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='hebrewText'/>"
+                    L"  <TextBlock x:Name='hebrewCrLfText'/>"
+                    L"  <TextBlock x:Name='hebrewRuns'><Run Text='123'/><LineBreak/><Run x:Name='hebrewRun'/></TextBlock>"
+                    L"  <TextBlock x:Name='englishText' FlowDirection='RightToLeft'/>"
+                    L"  <TextBlock x:Name='englishRuns' FlowDirection='RightToLeft'><Run Text='09/12/2026'/><LineBreak/><Run Text='Meeting moved.'/></TextBlock>"
+                    L"</StackPanel>"));
+
+                Platform::String^ hebrew = L"שלום עולם.";
+                safe_cast<TextBlock^>(rootPanel->FindName(L"hebrewText"))->Text = ref new Platform::String(L"123\r") + hebrew;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"hebrewCrLfText"))->Text = ref new Platform::String(L"123\r\n") + hebrew;
+                safe_cast<Run^>(rootPanel->FindName(L"hebrewRun"))->Text = hebrew;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"englishText"))->Text = L"09/12/2026\rMeeting moved.";
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // The ink of the first line, as a fraction of the width: the columns with ink in the top quarter.
+            auto firstLineInk = [&](Platform::String^ name)
+            {
+                UIElement^ element = nullptr;
+                RunOnUIThread([&]()
+                {
+                    element = safe_cast<UIElement^>(rootPanel->FindName(name));
+                });
+                const CapturedPixels captured = CaptureElement(element);
+                VERIFY_IS_GREATER_THAN(captured.width, 0);
+                int left = captured.width;
+                int right = -1;
+                for (int y = 0; y < captured.height / 4; y++)
+                {
+                    for (int x = 0; x < captured.width; x++)
+                    {
+                        if ((captured.At(x, y) >> 24) > 64)
+                        {
+                            left = (std::min)(left, x);
+                            right = (std::max)(right, x);
+                        }
+                    }
+                }
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(right, left, L"The first line has ink");
+                const float leftFraction = static_cast<float>(left) / captured.width;
+                const float rightFraction = static_cast<float>(right + 1) / captured.width;
+                LOG_OUTPUT(L"%s: %dx%d pixels, first line ink %d..%d (%f..%f of the width)",
+                    name->Data(), captured.width, captured.height, left, right, leftFraction, rightFraction);
+                return std::make_pair(leftFraction, rightFraction);
+            };
+
+            // A left-to-right TextBlock whose first letter is Hebrew: both lines at the right edge.
+            VERIFY_IS_GREATER_THAN(firstLineInk(L"hebrewRuns").first, 0.5f, L"Runs: the first line is at the right edge");
+            for (const wchar_t* nameText : { L"hebrewText", L"hebrewCrLfText" })
+            {
+                Platform::String^ name = ref new Platform::String(nameText);
+                if (allLines)
+                {
+                    VERIFY_IS_GREATER_THAN(firstLineInk(name).first, 0.5f, L"The first line is at the right edge");
+                }
+                else
+                {
+                    VERIFY_IS_LESS_THAN(firstLineInk(name).first, 0.1f, L"The first line starts at the left edge");
+                }
+            }
+
+            // A right-to-left TextBlock whose first letter is Latin: both lines start at the left edge (a right-aligned
+            // date would start near the middle).
+            VERIFY_IS_LESS_THAN(firstLineInk(L"englishRuns").first, 0.1f, L"Runs: the first line starts at the left edge");
+            if (allLines)
+            {
+                VERIFY_IS_LESS_THAN(firstLineInk(L"englishText").first, 0.1f, L"The first line starts at the left edge");
+            }
+            else
+            {
+                VERIFY_IS_GREATER_THAN(firstLineInk(L"englishText").first, 0.1f, L"The first line is right aligned");
+            }
+        }
+
+        void TextBlockTests::TextReadingDirectionFromAnyLineOrdersFirstLine()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+            Platform::String^ hebrew = L"שלום עולם.";
+
+            // Name, text (or nullptr for Runs: first line, LineBreak, hebrew), first line for Runs.
+            struct Block
+            {
+                const wchar_t* name;
+                Platform::String^ text;
+                Platform::String^ runFirstLine;
+            };
+
+            std::vector<Block> blocks;
+            blocks.push_back({ L"timeText", ref new Platform::String(L"10:00 - 11:00\r") + hebrew, nullptr });
+            blocks.push_back({ L"timeRuns", nullptr, L"10:00 - 11:00" });
+            blocks.push_back({ L"timeAsWritten", L"10:00 - 11:00", nullptr });
+            blocks.push_back({ L"timeSwapped", L"11:00 - 10:00", nullptr });
+            blocks.push_back({ L"phoneText", ref new Platform::String(L"555 1234\r") + hebrew, nullptr });
+            blocks.push_back({ L"phoneRuns", nullptr, L"555 1234" });
+            blocks.push_back({ L"phoneAsWritten", L"555 1234", nullptr });
+            blocks.push_back({ L"phoneSwapped", L"1234 555", nullptr });
+            blocks.push_back({ L"dotsText", ref new Platform::String(L"123\r") + hebrew + ref new Platform::String(L"............"), nullptr });
+            blocks.push_back({ L"dotsRuns", nullptr, L"123" });
+
+            std::vector<TextBlock^> elements; // in the order of blocks
+            RunOnUIThread([&]()
+            {
+                rootPanel = ref new StackPanel();
+                rootPanel->HorizontalAlignment = Microsoft::UI::Xaml::HorizontalAlignment::Left;
+                for (const Block& block : blocks)
+                {
+                    // TextAlignment Left keeps every line at the left edge whatever the reading direction, so only the
+                    // order within the lines shows the direction.
+                    auto textBlock = ref new TextBlock();
+                    textBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                    textBlock->FontSize = 32;
+                    textBlock->Width = 300;
+                    textBlock->TextAlignment = TextAlignment::Left;
+                    if (block.text != nullptr)
+                    {
+                        textBlock->Text = block.text;
+                    }
+                    else
+                    {
+                        auto first = ref new Run();
+                        first->Text = block.runFirstLine;
+                        auto second = ref new Run();
+                        second->Text = std::wstring(block.name) == L"dotsRuns" ? hebrew + ref new Platform::String(L"............") : hebrew;
+                        textBlock->Inlines->Append(first);
+                        textBlock->Inlines->Append(ref new LineBreak());
+                        textBlock->Inlines->Append(second);
+                    }
+                    elements.push_back(textBlock);
+                    rootPanel->Children->Append(textBlock);
+                }
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // The columns with ink in rows [top, bottom), given in DIPs, from the first inked column on.
+            auto inkColumns = [&](const wchar_t* name, float top, float bottom, int* firstColumn)
+            {
+                TextBlock^ element = nullptr;
+                for (size_t i = 0; i < blocks.size(); i++)
+                {
+                    if (std::wstring(blocks[i].name) == name)
+                    {
+                        element = elements[i];
+                    }
+                }
+                VERIFY_IS_NOT_NULL(element);
+                const CapturedPixels captured = CaptureElement(element);
+                VERIFY_IS_GREATER_THAN(captured.width, 0);
+                double height = 0;
+                RunOnUIThread([&]()
+                {
+                    height = element->ActualHeight;
+                });
+                const float scale = static_cast<float>(captured.height / height);
+                const int pixelTop = static_cast<int>(top * scale);
+                const int pixelBottom = (std::min)(static_cast<int>(bottom * scale), captured.height);
+                std::vector<bool> columns(captured.width, false);
+                for (int y = pixelTop; y < pixelBottom; y++)
+                {
+                    for (int x = 0; x < captured.width; x++)
+                    {
+                        if ((captured.At(x, y) >> 24) > 64)
+                        {
+                            columns[x] = true;
+                        }
+                    }
+                }
+                int first = 0;
+                while (first < captured.width && !columns[first])
+                {
+                    first++;
+                }
+                VERIFY_IS_LESS_THAN(first, captured.width, L"The rows have ink");
+                *firstColumn = first;
+                return std::make_pair(std::vector<bool>(columns.begin() + first, columns.end()), captured.width);
+            };
+
+            // The first line (its upper half) compared with the same line as written and with its two numbers swapped,
+            // both laid out left to right: the number of ink columns that differ from each.
+            auto firstLineOrder = [&](const wchar_t* name, const wchar_t* asWritten, const wchar_t* swapped)
+            {
+                int unused = 0;
+                const auto line = inkColumns(name, 0, 21, &unused).first;
+                auto distance = [&](const wchar_t* reference)
+                {
+                    const auto other = inkColumns(reference, 0, 21, &unused).first;
+                    int count = 0;
+                    for (size_t x = 0; x < (std::max)(line.size(), other.size()); x++)
+                    {
+                        const bool a = x < line.size() && line[x];
+                        const bool b = x < other.size() && other[x];
+                        count += (a != b) ? 1 : 0;
+                    }
+                    return count;
+                };
+                const int toWritten = distance(asWritten);
+                const int toSwapped = distance(swapped);
+                LOG_OUTPUT(L"%s: first line differs from '%s' in %d columns, from '%s' in %d columns",
+                    name, asWritten, toWritten, swapped, toSwapped);
+                return std::make_pair(toWritten, toSwapped);
+            };
+
+            // A left-to-right TextBlock whose first letter is Hebrew reads right to left, so the numbers of its first line
+            // are laid out right to left: "10:00 - 11:00" shows as "11:00 - 10:00", for Text as for Runs.
+            // Left aligned, a right-to-left second line puts its trailing periods first, so the Hebrew starts away from the
+            // left edge. The rows are the upper half of the second line, where the periods have no ink.
+            // Lines of Segoe UI 32 are about 42.5 DIPs apart.
+            auto secondLineStart = [&](const wchar_t* name)
+            {
+                int firstColumn = 0;
+                const auto columns = inkColumns(name, 43, 64, &firstColumn);
+                const float start = static_cast<float>(firstColumn) / columns.second;
+                LOG_OUTPUT(L"%s: second line's Hebrew starts at %f of the width", name, start);
+                return start;
+            };
+
+            // Every block is measured before the checks, so each value is logged.
+            const auto timeRuns = firstLineOrder(L"timeRuns", L"timeAsWritten", L"timeSwapped");
+            const auto timeText = firstLineOrder(L"timeText", L"timeAsWritten", L"timeSwapped");
+            const auto phoneRuns = firstLineOrder(L"phoneRuns", L"phoneAsWritten", L"phoneSwapped");
+            const auto phoneText = firstLineOrder(L"phoneText", L"phoneAsWritten", L"phoneSwapped");
+            const float dotsRuns = secondLineStart(L"dotsRuns");
+            const float dotsText = secondLineStart(L"dotsText");
+
+            VERIFY_IS_LESS_THAN(timeRuns.second * 2, timeRuns.first, L"Runs: the first line's numbers are laid out right to left");
+            VERIFY_IS_LESS_THAN(timeText.second * 2, timeText.first, L"Text: the first line's numbers are laid out right to left");
+            VERIFY_IS_LESS_THAN(phoneRuns.second * 2, phoneRuns.first, L"Runs: the first line's numbers are laid out right to left");
+            VERIFY_IS_LESS_THAN(phoneText.second * 2, phoneText.first, L"Text: the first line's numbers are laid out right to left");
+            VERIFY_IS_GREATER_THAN(dotsRuns, 0.2f, L"Runs: the second line reads right to left");
+            VERIFY_IS_GREATER_THAN(dotsText, 0.2f, L"Text: the second line reads right to left");
         }
 
         void TextBlockTests::StartEndHorizontalTextAlignment()
