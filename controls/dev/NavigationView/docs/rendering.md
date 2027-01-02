@@ -25,7 +25,7 @@ Note that the settings item will be rendered as an element in the FooterMenu ite
 These are the necessary control templates used for both displaymodes and how they are used in code behind.
 
 * `RootGrid`: Template root, used for keyboard navigation
-* `PaneToggleButtonGrid`: Not used
+* `PaneToggleButtonGrid`: In left modes, moved down by the height of `TopNavContentOverlayAreaGrid` so the pane buttons don't cover `ContentOverlay`
 * `TogglePaneTopPadding`: Referenced to adjust padding
 * `ButtonHolderGrid`: Not used
 * `NavigationViewBackButton`: Allows the BackRequested event
@@ -88,4 +88,4 @@ For displaymode Top the following parts are used:
 * `TopPaneAutoSuggestBoxPresenter`: Renders the AutoSuggestBox
 * `TopFooterMenuItemsHost`: Renders the footer menu items
 * `PaneFooterOnTopPane`: Shows the panefooter
-* `TopNavContentOverlayAreaGrid`: Used for content overlays
+* `TopNavContentOverlayAreaGrid`: Used for content overlays, in all pane display modes. Its height offsets `PaneToggleButtonGrid` in left modes

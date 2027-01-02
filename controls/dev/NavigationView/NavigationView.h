@@ -279,6 +279,8 @@ private:
     void OnItemsContainerSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void OnRootSplitViewSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void UpdateRootSplitViewClip(winrt::Size const& size);
+    void OnTopNavContentOverlayAreaSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
+    void UpdatePaneToggleButtonGridOffset();
     void OnLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& e);
     void UpdateAdaptiveLayout(double width, bool forceSetDisplayMode = false);
     void UpdateOpenPaneLength(double width);
@@ -395,6 +397,8 @@ private:
     tracker_ref<winrt::ItemsRepeater> m_topNavRepeaterOverflowView{ this };
     tracker_ref<winrt::Grid> m_topNavGrid{ this };
     tracker_ref<winrt::Border> m_topNavContentOverlayAreaGrid{ this };
+    tracker_ref<winrt::FrameworkElement> m_paneToggleButtonGrid{ this };
+    double m_paneToggleButtonGridOverlayOffset{ 0.0 };
     tracker_ref<winrt::Grid> m_shadowCaster{ this };
     tracker_ref<winrt::Storyboard> m_shadowCasterEaseOutStoryboard{ this };
 
@@ -448,6 +452,7 @@ private:
     winrt::FrameworkElement::SizeChanged_revoker m_paneTitleHolderFrameworkElementSizeChangedRevoker{};
     winrt::FrameworkElement::SizeChanged_revoker m_itemsContainerSizeChangedRevoker{};
     winrt::FrameworkElement::SizeChanged_revoker m_rootSplitViewSizeChangedRevoker{};
+    winrt::FrameworkElement::SizeChanged_revoker m_topNavContentOverlayAreaGridSizeChangedRevoker{};
     winrt::AutoSuggestBox::QuerySubmitted_revoker m_autoSuggestBoxQuerySubmittedRevoker{};
 
     winrt::ItemsRepeater::ElementPrepared_revoker m_leftNavItemsRepeaterElementPreparedRevoker{};

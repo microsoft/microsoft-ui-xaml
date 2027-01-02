@@ -61,6 +61,7 @@ static constexpr auto c_topNavOverflowButton = L"TopNavOverflowButton"sv;
 static constexpr auto c_topNavMenuItemsOverflowHost = L"TopNavMenuItemsOverflowHost"sv;
 static constexpr auto c_topNavGrid = L"TopNavGrid"sv;
 static constexpr auto c_topNavContentOverlayAreaGrid = L"TopNavContentOverlayAreaGrid"sv;
+static constexpr auto c_paneToggleButtonGrid = L"PaneToggleButtonGrid"sv;
 static constexpr auto c_leftNavPaneAutoSuggestBoxPresenter = L"PaneAutoSuggestBoxPresenter"sv;
 static constexpr auto c_topNavPaneAutoSuggestBoxPresenter = L"TopPaneAutoSuggestBoxPresenter"sv;
 static constexpr auto c_paneTitlePresenter = L"PaneTitlePresenter"sv;
@@ -143,6 +144,9 @@ void NavigationView::UnhookEventsAndClearFields(bool isFromDestructor)
     m_itemsContainerSizeChangedRevoker.revoke();
     m_rootSplitViewSizeChangedRevoker.revoke();
     m_rootSplitViewClip.set(nullptr);
+    m_topNavContentOverlayAreaGridSizeChangedRevoker.revoke();
+    m_paneToggleButtonGrid.set(nullptr);
+    m_paneToggleButtonGridOverlayOffset = 0.0;
     m_paneTitleHolderFrameworkElementSizeChangedRevoker.revoke();
     m_paneTitleHolderFrameworkElement.set(nullptr);
 
@@ -604,7 +608,12 @@ void NavigationView::OnApplyTemplate()
         topFooterMenuNavRepeater.ItemTemplate(*m_navigationViewItemsFactory);
     }
 
+    m_paneToggleButtonGrid.set(GetTemplateChildT<winrt::FrameworkElement>(c_paneToggleButtonGrid, controlProtected));
     m_topNavContentOverlayAreaGrid.set(GetTemplateChildT<winrt::Border>(c_topNavContentOverlayAreaGrid, controlProtected));
+    if (auto contentOverlayArea = m_topNavContentOverlayAreaGrid.get())
+    {
+        m_topNavContentOverlayAreaGridSizeChangedRevoker = contentOverlayArea.SizeChanged(winrt::auto_revoke, { this, &NavigationView::OnTopNavContentOverlayAreaSizeChanged });
+    }
     m_leftNavPaneAutoSuggestBoxPresenter.set(GetTemplateChildT<winrt::ContentControl>(c_leftNavPaneAutoSuggestBoxPresenter, controlProtected));
     m_topNavPaneAutoSuggestBoxPresenter.set(GetTemplateChildT<winrt::ContentControl>(c_topNavPaneAutoSuggestBoxPresenter, controlProtected));
 
@@ -1596,6 +1605,38 @@ void NavigationView::OnItemsContainerSizeChanged(const winrt::IInspectable& send
 void NavigationView::OnRootSplitViewSizeChanged(const winrt::IInspectable& /*sender*/, const winrt::SizeChangedEventArgs& args)
 {
     UpdateRootSplitViewClip(args.NewSize());
+}
+
+void NavigationView::OnTopNavContentOverlayAreaSizeChanged(const winrt::IInspectable& /*sender*/, const winrt::SizeChangedEventArgs& /*args*/)
+{
+    UpdatePaneToggleButtonGridOffset();
+}
+
+// In left modes ContentOverlay sits above RootSplitView and pushes it down. The back, close and toggle buttons
+// live outside the SplitView, so move them down by the same amount to keep them on the pane and off the overlay.
+// In top mode the overlay is below the top nav bar, where the back button stays.
+void NavigationView::UpdatePaneToggleButtonGridOffset()
+{
+    if (auto paneToggleButtonGrid = m_paneToggleButtonGrid.get())
+    {
+        double offset = 0.0;
+        if (!IsTopNavigationView())
+        {
+            if (auto contentOverlayArea = m_topNavContentOverlayAreaGrid.get())
+            {
+                offset = contentOverlayArea.ActualHeight();
+            }
+        }
+
+        if (offset != m_paneToggleButtonGridOverlayOffset)
+        {
+            // Adjust by the difference so a margin set by a custom template is preserved.
+            auto margin = paneToggleButtonGrid.Margin();
+            margin.Top += offset - m_paneToggleButtonGridOverlayOffset;
+            m_paneToggleButtonGridOverlayOffset = offset;
+            paneToggleButtonGrid.Margin(margin);
+        }
+    }
 }
 
 // A retemplated or generic.xaml SplitView's pane transitions give its content its final size and then slide it
@@ -5164,6 +5205,7 @@ void NavigationView::UpdatePaneDisplayMode()
         }
     }
 
+    UpdatePaneToggleButtonGridOffset();
     UpdateContentBindingsForPaneDisplayMode();
     UpdateRepeaterItemsSource(false /*forceSelectionModelUpdate*/);
     UpdateFooterRepeaterItemsSource(false /*sourceCollectionReset*/, false /*sourceCollectionChanged*/);
