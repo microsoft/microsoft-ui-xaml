@@ -299,6 +299,7 @@ private:
     void UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
     void UpdateListViewItemContainerTransitions();
 
+    void ReleaseTabsFromListView();
     void UnhookEventsAndClearFields();
 
     void OnListViewDraggingPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
@@ -335,6 +336,7 @@ private:
 
     bool m_updateTabWidthOnPointerLeave{ false };
     bool m_pointerInTabstrip{ false };
+    std::optional<int> m_selectedIndexToRestore{};
 
     tracker_ref<winrt::ColumnDefinition> m_leftContentColumn{ this };
     tracker_ref<winrt::ColumnDefinition> m_tabColumn{ this };

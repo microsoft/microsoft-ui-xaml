@@ -432,6 +432,55 @@ void TabView::OnCanTearOutTabsPropertyChanged(const winrt::DependencyPropertyCha
     UpdateNonClientRegion();
 }
 
+// An element can only be in one place, so the list of the old template has to let go of the tabs and their content before the
+// list of the new template gets them.
+void TabView::ReleaseTabsFromListView()
+{
+    if (auto&& listView = m_listView.get())
+    {
+        if (auto const panel = listView.ItemsPanelRoot())
+        {
+            for (auto const tab : panel.Children())
+            {
+                // The list made this tab for an item of the app. Nobody uses it again, but it would keep its content.
+                if (auto const item = listView.ItemFromContainer(tab); item && item != tab)
+                {
+                    tab.ClearValue(winrt::ContentControl::ContentProperty());
+                }
+            }
+        }
+
+        auto const oldItems = TabItems();
+        const bool hasLoaded = oldItems == listView.Items();
+
+        // The next list gets this selection back. A list can have told the app about a selection before it has loaded.
+        if (hasLoaded || listView.SelectedIndex() >= 0)
+        {
+            m_selectedIndexToRestore = SelectedIndex();
+        }
+
+        // Once the list has loaded, TabItems is the collection of the list. Until the next one has loaded, the tabs get a
+        // collection that belongs to no list, as they had before the first one, so that the app always finds them in TabItems.
+        if (hasLoaded)
+        {
+            auto const items = winrt::make<Vector<winrt::IInspectable, MakeVectorParam<VectorFlag::Observable>()>>();
+
+            for (auto const item : oldItems)
+            {
+                items.Append(item);
+            }
+
+            TabItems(items);
+            listView.ItemsSource(nullptr);
+            oldItems.Clear();
+        }
+        else
+        {
+            listView.ItemsSource(nullptr);
+        }
+    }
+}
+
 void TabView::UnhookEventsAndClearFields()
 {
     m_listViewLoadedRevoker.revoke();
@@ -451,6 +500,8 @@ void TabView::UnhookEventsAndClearFields()
     m_scrollDecreaseClickRevoker.revoke();
     m_scrollIncreaseClickRevoker.revoke();
     m_addButtonKeyDownRevoker.revoke();
+
+    ReleaseTabsFromListView();
 
     m_tabContentPresenter.set(nullptr);
     m_rightContentPresenter.set(nullptr);
@@ -586,6 +637,7 @@ void TabView::OnListViewLoaded(const winrt::IInspectable&, const winrt::RoutedEv
 
         SelectedIndex(listView.SelectedIndex());
         SelectedItem(listView.SelectedItem());
+        m_selectedIndexToRestore.reset();
 
         // Find TabsItemsPresenter and listen for SizeChanged
         m_itemsPresenter.set([this, listView]() {
@@ -833,15 +885,28 @@ void TabView::OnItemsChanged(winrt::IInspectable const& item)
 
 void TabView::OnListViewSelectionChanged(const winrt::IInspectable& sender, const winrt::SelectionChangedEventArgs& args)
 {
+    bool isSelectionRestored = false;
+
     if (auto&& listView = m_listView.get())
     {
+        // The list of a new template starts without a selection. When it gets the old one back, nothing has changed for the app.
+        // Only its first selection can be that one.
+        isSelectionRestored = listView.SelectedIndex() == m_selectedIndexToRestore;
+        if (listView.SelectedIndex() >= 0)
+        {
+            m_selectedIndexToRestore.reset();
+        }
+
         SelectedIndex(listView.SelectedIndex());
         SelectedItem(listView.SelectedItem());
     }
 
     UpdateTabContent();
 
-    m_selectionChangedEventSource(*this, args);
+    if (!isSelectionRestored)
+    {
+        m_selectionChangedEventSource(*this, args);
+    }
 }
 
 void TabView::OnListViewSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
