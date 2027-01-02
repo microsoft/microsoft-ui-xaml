@@ -1442,18 +1442,30 @@ DCompTreeHost::GetSystemBackdropBrush(_Outptr_result_maybenull_ ABI::Windows::UI
 
     *systemBackdropBrush = nullptr;
 
-    // Return potentially cached m_systemBackdropBrush.
-    m_systemBackdropBrush.CopyTo(systemBackdropBrush);
+    if (m_coreWindowContentIsland != nullptr)
+    {
+        wrl::ComPtr<ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop> backdropTarget;
+        IFC_RETURN(m_coreWindowContentIsland.As(&backdropTarget));
+        return backdropTarget->get_SystemBackdrop(systemBackdropBrush);
+    }
 
+    // The CoreWindow content island has not been created yet.
+    m_systemBackdropBrush.CopyTo(systemBackdropBrush);
     return S_OK;
 }
 
 _Check_return_ HRESULT
 DCompTreeHost::SetSystemBackdropBrush(_In_opt_ ABI::Windows::UI::Composition::ICompositionBrush* systemBackdropBrush)
 {
-    // Cache systemBackdropBrush for subsequent call to SetBackgroundBrush when m_contentBridge is set.
-    m_systemBackdropBrush = systemBackdropBrush;
+    if (m_coreWindowContentIsland != nullptr)
+    {
+        wrl::ComPtr<ABI::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop> backdropTarget;
+        IFC_RETURN(m_coreWindowContentIsland.As(&backdropTarget));
+        return backdropTarget->put_SystemBackdrop(systemBackdropBrush);
+    }
 
+    // SetTargetWindowUWP applies the latest cached brush when the island is connected.
+    m_systemBackdropBrush = systemBackdropBrush;
     return S_OK;
 }
 
