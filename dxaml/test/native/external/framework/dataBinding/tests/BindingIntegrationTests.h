@@ -467,6 +467,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify a grouped view recomputes once, with one Reset, when a CollectionViewSource changes a rule and turns live shaping on together, and when a new view gets rules and live shaping")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveShapingMirrorProperties)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource CanChangeLive* and IsLive* read-only DependencyProperties mirror View's ICollectionViewLiveShaping, batch under DeferRefresh, and reset when Source is cleared or non-live")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveShapingMirrorCustomFactoryViews)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource CanChangeLive* and IsLive* mirror custom ICollectionViewFactory views with partial or absent ICollectionViewLiveShaping")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveShapingMirrorBindingAndNotifications)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource CanChangeLive* and IsLive* raise DependencyProperty change callbacks and update XAML bindings")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveShapingMirrorReentrancy)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource CanChangeLive* and IsLive* stay consistent when callbacks clear Source or toggle IsLive*Requested during attach or reset")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveShapingMirrorLiveOnlyCopyAndRefresh)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify live-only ICollectionViewFactory views receive CVS live-shaping settings on attach, fail Source assignment cleanly on copy error, and retry failed copies on Refresh")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyBoolToVisibilityConverter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify built-in bool to visibility (and vice versa) converter")
             END_TEST_METHOD()

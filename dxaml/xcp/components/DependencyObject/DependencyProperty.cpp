@@ -424,6 +424,9 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::UserControl_Content:
     case KnownPropertyIndex::Selector_IsSynchronizedWithCurrentItem:
     case KnownPropertyIndex::CalendarDatePicker_Date:
+    case KnownPropertyIndex::CollectionViewSource_IsLiveSorting:
+    case KnownPropertyIndex::CollectionViewSource_IsLiveFiltering:
+    case KnownPropertyIndex::CollectionViewSource_IsLiveGrouping:
         defaultValue->SetNull();
         return S_OK;
 
