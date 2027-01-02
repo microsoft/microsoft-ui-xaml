@@ -22,7 +22,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // RatingControl input on the existing "RatingControl Tests" page (arrow keys on a fractional rating, mouse hover over
     // image ratings, mouse clicks that set and clear the rating) and on the "RatingControlCoverage Tests" page (mouse hover
     // over an image rating whose image fallbacks all differ; keys that an app-defined RatingControl subclass marks handled
-    // before calling the base implementation). Mouse and keyboard only.
+    // before calling the base implementation; Alt and Ctrl shortcuts). Mouse and keyboard only.
     [TestClass]
     public class RatingControlCoverageInteractionTests
     {
@@ -192,6 +192,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 3.0, "Right that nothing handled first raises the rating to 3");
                 PressKeyAndVerifyValue(rating, rangeValue, Key.End, 5.0, "End that nothing handled first sets the maximum rating");
                 PressKeyAndVerifyValue(rating, rangeValue, Key.Home, 0.0, "Home that nothing handled first clears the rating");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Arrow, Home and End keys pressed with Alt or Ctrl leave the rating unchanged and bubble unhandled to the parent; without modifiers they still change the rating and are handled.")]
+        public void CheckRatingInputModifiedKeysAreLeftUnhandled()
+        {
+            using (var setup = new TestSetupHelper("RatingControlCoverage Tests"))
+            {
+                UIObject rating = FindElement.ById("ShortcutRating");
+                Verify.IsNotNull(rating, "ShortcutRating");
+                var rangeValue = new RangeValueImplementation(rating);
+                var parentKeyDown = new TextBlock(FindElement.ById("ShortcutRatingParentKeyDown"));
+                Verify.AreEqual(3.0, rangeValue.Value, "Precondition: the rating is 3");
+
+                rating.SetFocus();
+                Wait.ForIdle();
+
+                var shortcuts = new[]
+                {
+                    (ModifierKey.Alt, Key.Left),
+                    (ModifierKey.Alt, Key.Right),
+                    (ModifierKey.Control, Key.Left),
+                    (ModifierKey.Control, Key.Right),
+                    (ModifierKey.Alt, Key.Up),
+                    (ModifierKey.Control, Key.Down),
+                    (ModifierKey.Alt, Key.Home),
+                    (ModifierKey.Control, Key.End),
+                };
+
+                int unhandledCount = 0;
+                foreach (var (modifier, key) in shortcuts)
+                {
+                    KeyboardHelper.PressDownModifierKey(modifier);
+                    try
+                    {
+                        KeyboardHelper.PressKey(key);
+                    }
+                    finally
+                    {
+                        KeyboardHelper.ReleaseModifierKey(modifier);
+                    }
+
+                    Verify.AreEqual(3.0, rangeValue.Value, modifier + "+" + key + " leaves the rating at 3");
+                    Verify.AreEqual(++unhandledCount + ":" + key, parentKeyDown.DocumentText, modifier + "+" + key + " reaches the parent unhandled");
+                }
+
+                string lastUnhandled = parentKeyDown.DocumentText;
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Left, 2.0, "Left lowers the rating");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 3.0, "Right raises the rating");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.End, 5.0, "End sets the maximum rating");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Home, 0.0, "Home clears the rating");
+                Verify.AreEqual(lastUnhandled, parentKeyDown.DocumentText, "Unmodified keys are handled by the rating");
             }
         }
 
