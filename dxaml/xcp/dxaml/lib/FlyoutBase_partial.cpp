@@ -4040,6 +4040,12 @@ _Check_return_ HRESULT FlyoutBase::GetEffectivePlacement(_Out_ xaml_primitives::
     else
     {
         IFC_RETURN(get_Placement(effectivePlacement));
+
+        // Auto leaves the choice to the flyout: open where an unset Placement would, with the same fallbacks.
+        if (*effectivePlacement == xaml_primitives::FlyoutPlacementMode_Auto)
+        {
+            *effectivePlacement = g_defaultPlacementMode;
+        }
     }
 
     return S_OK;

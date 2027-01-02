@@ -1181,4 +1181,134 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FlyoutHelper::HideFlyout(flyout);
     }
 
+    void FlyoutBasePlacementCoverageIntegrationTests::VerifyAutoPlacementFlyoutOpensAtDefaultPlacement()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto root = LoadRoot<xaml_controls::Canvas>();
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::Flyout^ flyout = nullptr;
+        RunOnUIThread([&]()
+        {
+            xamlRoot = root->XamlRoot;
+            button = ref new xaml_controls::Button();
+            button->Width = 100;
+            button->Height = 40;
+            xaml_controls::Canvas::SetLeft(button, 250);
+            xaml_controls::Canvas::SetTop(button, 180);
+            root->Children->Append(button);
+            flyout = CreateFlyout(xaml_primitives::FlyoutPlacementMode::Auto, 160, 60);
+            flyout->AreOpenCloseAnimationsEnabled = false;
+            button->Flyout = flyout;
+            xaml_primitives::FlyoutBase::SetAttachedFlyout(button, flyout);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Centered above the button with the 4 px flyout margin, like a flyout without a Placement.
+        auto verifyAboveAndHide = [&]()
+        {
+            VerifyBounds(ReadPresenterState(xamlRoot), 220, 116, 160, 60);
+            FlyoutHelper::HideFlyout(flyout);
+        };
+
+        // Programmatic paths come first: they fail with an exception instead of ending the process.
+        LOG_OUTPUT(L"ShowAt(target)");
+        ShowAt(flyout, button);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"ShowAt(target, options) with the default options.Placement=Auto");
+        ShowAt(flyout, button, CreateShowOptions([](xaml_primitives::FlyoutShowOptions^ o) { o->Placement = xaml_primitives::FlyoutPlacementMode::Auto; }));
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"ShowAt(target, options) with options.Placement=Bottom overrides Auto");
+        ShowAt(flyout, button, CreateShowOptions([](xaml_primitives::FlyoutShowOptions^ o) { o->Placement = xaml_primitives::FlyoutPlacementMode::Bottom; }));
+        VerifyBounds(ReadPresenterState(xamlRoot), 220, 224, 160, 60);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"ShowAt(target, options) with a position");
+        ShowAt(flyout, root, CreateShowOptions([](xaml_primitives::FlyoutShowOptions^ o) { o->Position = wf::Point(300, 200); }));
+        VerifyBounds(ReadPresenterState(xamlRoot), 220, 140, 160, 60);
+        FlyoutHelper::HideFlyout(flyout);
+
+        LOG_OUTPUT(L"ShowAttachedFlyout");
+        FlyoutHelper::OpenFlyout(flyout, button, FlyoutOpenMethod::Programmatic_ShowAttachedFlyout);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"Click");
+        FlyoutHelper::OpenFlyout(flyout, button, FlyoutOpenMethod::Mouse);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"Space");
+        FlyoutHelper::OpenFlyout(flyout, button, FlyoutOpenMethod::Keyboard);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"Enter");
+        FlyoutEventCounter events(flyout);
+        RunOnUIThread([&]() { button->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Enter();
+        events.opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        verifyAboveAndHide();
+    }
+
+    void FlyoutBasePlacementCoverageIntegrationTests::VerifyAutoPlacementMenuFlyoutOpensAtDefaultPlacement()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto root = LoadRoot<xaml_controls::Canvas>();
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        RunOnUIThread([&]()
+        {
+            xamlRoot = root->XamlRoot;
+            button = ref new xaml_controls::Button();
+            button->Width = 100;
+            button->Height = 40;
+            xaml_controls::Canvas::SetLeft(button, 250);
+            xaml_controls::Canvas::SetTop(button, 180);
+            root->Children->Append(button);
+            menu = ref new xaml_controls::MenuFlyout();
+            menu->Placement = xaml_primitives::FlyoutPlacementMode::Auto;
+            menu->AreOpenCloseAnimationsEnabled = false;
+            auto item = ref new xaml_controls::MenuFlyoutItem();
+            item->Text = L"Item";
+            menu->Items->Append(item);
+            button->Flyout = menu;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyAboveAndHide = [&]()
+        {
+            auto state = ReadPresenterState(xamlRoot);
+            VERIFY_ARE_EQUAL(1, state.presenterCount);
+            VERIFY_IS_TRUE(ControlHelper::AreClose(state.bounds.Y + state.bounds.Height, 176.0f, 1.0f));
+            VERIFY_IS_TRUE(ControlHelper::AreClose(state.bounds.X + state.bounds.Width / 2, 300.0f, 1.0f));
+            FlyoutHelper::HideFlyout(menu);
+        };
+
+        LOG_OUTPUT(L"ShowAt(target)");
+        FlyoutHelper::OpenFlyout(menu, button, FlyoutOpenMethod::Programmatic_ShowAt);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"Click");
+        FlyoutHelper::OpenFlyout(menu, button, FlyoutOpenMethod::Mouse);
+        verifyAboveAndHide();
+
+        LOG_OUTPUT(L"ShowAt(target, point)");
+        Event opened;
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        openedRegistration.Attach(menu, [&]() { opened.Set(); });
+        RunOnUIThread([&]() { menu->ShowAt(button, wf::Point(10, 10)); });
+        opened.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        auto state = ReadPresenterState(xamlRoot);
+        VERIFY_ARE_EQUAL(1, state.presenterCount);
+        VERIFY_IS_TRUE(ControlHelper::AreClose(static_cast<float>(state.horizontalOffset), 260.0f, 1.0f));
+        VERIFY_IS_TRUE(ControlHelper::AreClose(static_cast<float>(state.verticalOffset), 190.0f, 1.0f));
+        FlyoutHelper::HideFlyout(menu);
+    }
+
 } } } } } }
