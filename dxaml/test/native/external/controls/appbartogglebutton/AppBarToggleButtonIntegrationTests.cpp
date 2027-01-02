@@ -828,4 +828,263 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void AppBarToggleButtonIntegrationTests::ValidateIndeterminateDoesNotKeepCheckedVisualState()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::AppBarToggleButton^ button = nullptr;
+        xaml_controls::AppBarToggleButton^ initiallyNullButton = nullptr;
+        xaml_controls::CheckBox^ checkBox = nullptr;
+        xaml_primitives::ToggleButton^ indeterminateOnlyButton = nullptr;
+        xaml_controls::Button^ dummyButton = nullptr;
+
+        auto dummyEnteredEvent = std::make_shared<Event>();
+        auto enteredEvent = std::make_shared<Event>();
+        auto pressedEvent = std::make_shared<Event>();
+        auto clickEvent = std::make_shared<Event>();
+        auto dummyEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
+        auto enteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
+        // ButtonBase handles PointerPressed.
+        auto pressedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerPressedEvent);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::AppBarToggleButton, Click);
+
+        RunOnUIThread([&]()
+        {
+            button = ref new xaml_controls::AppBarToggleButton();
+            button->Label = L"Toggle";
+            button->IsThreeState = true;
+            button->IsChecked = true;
+
+            initiallyNullButton = ref new xaml_controls::AppBarToggleButton();
+            initiallyNullButton->Label = L"Null";
+            initiallyNullButton->IsThreeState = true;
+            initiallyNullButton->IsChecked = nullptr;
+
+            checkBox = ref new xaml_controls::CheckBox();
+            checkBox->IsThreeState = true;
+            checkBox->IsChecked = nullptr;
+
+            // A template with an Indeterminate state (plus PointerOver/Pressed) but without IndeterminatePointerOver/Pressed/Disabled.
+            indeterminateOnlyButton = safe_cast<xaml_primitives::ToggleButton^>(xaml_markup::XamlReader::Load(
+                LR"(<ToggleButton xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="40" Height="40" IsThreeState="True" IsChecked="True">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Grid Background="Transparent">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal"/>
+                                            <VisualState x:Name="PointerOver"/>
+                                            <VisualState x:Name="Pressed"/>
+                                            <VisualState x:Name="Disabled"/>
+                                            <VisualState x:Name="Checked"/>
+                                            <VisualState x:Name="Indeterminate"/>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                </Grid>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>)"));
+
+            dummyButton = ref new xaml_controls::Button();
+            dummyButton->Content = L"Dummy";
+
+            auto rootPanel = ref new xaml_controls::StackPanel();
+            rootPanel->Children->Append(button);
+            rootPanel->Children->Append(initiallyNullButton);
+            rootPanel->Children->Append(checkBox);
+            rootPanel->Children->Append(indeterminateOnlyButton);
+            rootPanel->Children->Append(dummyButton);
+
+            dummyEnteredRegistration.Attach(dummyButton, [dummyEnteredEvent]() { dummyEnteredEvent->Set(); });
+            enteredRegistration.Attach(button, [enteredEvent]() { enteredEvent->Set(); });
+            clickRegistration.Attach(button, [clickEvent]() { clickEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        pressedRegistration.Attach(
+            button,
+            ref new xaml_input::PointerEventHandler([pressedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { pressedEvent->Set(); }));
+
+        TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto commonStates = ControlHelper::GetVisualStateGroup(button, L"CommonStates");
+        auto initiallyNullStates = ControlHelper::GetVisualStateGroup(initiallyNullButton, L"CommonStates");
+        auto checkBoxStates = ControlHelper::GetVisualStateGroup(checkBox, L"CombinedStates");
+        auto indeterminateOnlyStates = ControlHelper::GetVisualStateGroup(indeterminateOnlyButton, L"CommonStates");
+
+        auto verifyState = [](xaml::VisualStateGroup^ group, Platform::String^ expected)
+        {
+            Platform::String^ actual = group->CurrentState == nullptr ? nullptr : group->CurrentState->Name;
+            VERIFY_ARE_EQUAL(expected, actual);
+        };
+
+        RunOnUIThread([&]()
+        {
+            verifyState(commonStates, L"Checked");
+            verifyState(checkBoxStates, L"IndeterminateNormal");
+
+            button->IsChecked = nullptr;
+            verifyState(commonStates, L"Normal");
+            // The same state as a button that started out indeterminate.
+            verifyState(initiallyNullStates, L"Normal");
+
+            button->IsChecked = true;
+            button->IsEnabled = false;
+            initiallyNullButton->IsEnabled = false;
+            indeterminateOnlyButton->IsEnabled = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Disabled.");
+            verifyState(commonStates, L"CheckedDisabled");
+            verifyState(initiallyNullStates, L"Disabled");
+            button->IsChecked = nullptr;
+            verifyState(commonStates, L"Disabled");
+
+            LOG_OUTPUT(L"When disabled without IndeterminateDisabled, Disabled is preferred over Indeterminate so the button still looks disabled.");
+            indeterminateOnlyButton->IsChecked = nullptr;
+            verifyState(indeterminateOnlyStates, L"Disabled");
+
+            indeterminateOnlyButton->IsEnabled = true;
+            button->IsEnabled = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(indeterminateOnlyStates, L"Indeterminate");
+            verifyState(commonStates, L"Normal");
+            button->IsChecked = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Pointer over.");
+        enteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(button);
+        enteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(commonStates, L"CheckedPointerOver");
+            button->IsChecked = nullptr;
+            verifyState(commonStates, L"PointerOver");
+            button->IsChecked = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Pressed.");
+        bool leftButtonDown = true;
+        auto releaseMouseOnExit = wil::scope_exit([&]()
+        {
+            if (leftButtonDown)
+            {
+                try { TestServices::InputHelper->MouseButtonUp(button, 0, 0, MouseButton::Left); } catch (...) {}
+            }
+        });
+        TestServices::InputHelper->MouseButtonDown(button, 0, 0, MouseButton::Left);
+        pressedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(commonStates, L"CheckedPressed");
+            button->IsChecked = nullptr;
+            verifyState(commonStates, L"Pressed");
+            button->IsChecked = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Release to toggle from checked to indeterminate, then move the pointer away.");
+        TestServices::InputHelper->MouseButtonUp(button, 0, 0, MouseButton::Left);
+        leftButtonDown = false;
+        clickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(button->IsChecked);
+            verifyState(commonStates, L"PointerOver");
+        });
+
+        dummyEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyEnteredEvent->WaitForDefault();
+
+        // Start from Checked so that only the Indeterminate fallback can produce the expected state.
+        LOG_OUTPUT(L"Enabled partial template prefers Indeterminate over PointerOver and Pressed.");
+        auto indetEnteredEvent = std::make_shared<Event>();
+        auto indetPressedEvent = std::make_shared<Event>();
+        auto indetEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
+        auto indetPressedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerPressedEvent);
+        RunOnUIThread([&]()
+        {
+            indeterminateOnlyButton->IsChecked = true;
+            indetEnteredRegistration.Attach(indeterminateOnlyButton, [indetEnteredEvent]() { indetEnteredEvent->Set(); });
+        });
+        indetPressedRegistration.Attach(
+            indeterminateOnlyButton,
+            ref new xaml_input::PointerEventHandler([indetPressedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { indetPressedEvent->Set(); }));
+        TestServices::InputHelper->MoveMouse(indeterminateOnlyButton);
+        indetEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(indeterminateOnlyStates, L"Checked");
+            indeterminateOnlyButton->IsChecked = nullptr;
+            verifyState(indeterminateOnlyStates, L"Indeterminate");
+        });
+
+        // The template has no CheckedPointerOver state, so Checked is only reached again with the pointer away.
+        dummyEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { indeterminateOnlyButton->IsChecked = true; });
+        indetEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(indeterminateOnlyButton);
+        indetEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool indetButtonDown = true;
+        auto releaseIndetMouseOnExit = wil::scope_exit([&]()
+        {
+            if (indetButtonDown)
+            {
+                try { TestServices::InputHelper->MouseButtonUp(indeterminateOnlyButton, 0, 0, MouseButton::Left); } catch (...) {}
+            }
+        });
+        TestServices::InputHelper->MouseButtonDown(indeterminateOnlyButton, 0, 0, MouseButton::Left);
+        indetPressedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(indeterminateOnlyStates, L"Checked");
+            indeterminateOnlyButton->IsChecked = nullptr;
+            verifyState(indeterminateOnlyStates, L"Indeterminate");
+        });
+
+        TestServices::InputHelper->MouseButtonUp(indeterminateOnlyButton, 0, 0, MouseButton::Left);
+        indetButtonDown = false;
+        TestServices::WindowHelper->WaitForIdle();
+
+        dummyEnteredEvent->Reset();
+        TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyEnteredEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            verifyState(commonStates, L"Normal");
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::AppBarToggleButton

@@ -92,6 +92,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateIndeterminateDoesNotKeepCheckedVisualState)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting IsChecked to null on a checked three-state AppBarToggleButton leaves the checked visual states in the normal, disabled, pointer-over and pressed cases.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         static xaml_input::KeyboardAccelerator^ CreateKeyboardAccelerator(::Windows::System::VirtualKey key, ::Windows::System::VirtualKeyModifiers modifiers);
     };

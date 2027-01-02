@@ -74,7 +74,6 @@ _Check_return_ HRESULT ToggleButton::ChangeVisualState(
     // to snap directly to the new visual state.
     _In_ bool bUseTransitions)
 {
-    HRESULT hr = S_OK;
     BOOLEAN bIsEnabled = FALSE;
     BOOLEAN bIsPressed = FALSE;
     BOOLEAN bIsPointerOver = FALSE;
@@ -83,73 +82,104 @@ _Check_return_ HRESULT ToggleButton::ChangeVisualState(
     BOOLEAN bIgnored = FALSE;
     xaml::FocusState focusState = xaml::FocusState_Unfocused;
 
-    IFC(get_IsEnabled(&bIsEnabled));
-    IFC(get_IsPressed(&bIsPressed));
-    IFC(get_IsPointerOver(&bIsPointerOver));
-    IFC(get_FocusState(&focusState));
+    IFC_RETURN(get_IsEnabled(&bIsEnabled));
+    IFC_RETURN(get_IsPressed(&bIsPressed));
+    IFC_RETURN(get_IsPointerOver(&bIsPointerOver));
+    IFC_RETURN(get_FocusState(&focusState));
 
-    IFC(this->get_IsChecked(&spIsCheckedReference));
+    IFC_RETURN(this->get_IsChecked(&spIsCheckedReference));
     if (spIsCheckedReference)
     {
-        IFC(spIsCheckedReference->get_Value(&bIsChecked));
+        IFC_RETURN(spIsCheckedReference->get_Value(&bIsChecked));
     }
 
     // Update the CommonStates group
     if (!spIsCheckedReference)
     {
+        const wchar_t* indeterminateState = L"Indeterminate";
+        const wchar_t* fallbackState = L"Normal";
+
         if (!bIsEnabled)
         {
-            IFC(GoToState(bUseTransitions, L"IndeterminateDisabled", &bIgnored));
+            indeterminateState = L"IndeterminateDisabled";
+            fallbackState = L"Disabled";
         }
         else if (bIsPressed)
         {
-            IFC(GoToState(bUseTransitions, L"IndeterminatePressed", &bIgnored));
+            indeterminateState = L"IndeterminatePressed";
+            fallbackState = L"Pressed";
         }
         else if (bIsPointerOver)
         {
-            IFC(GoToState(bUseTransitions, L"IndeterminatePointerOver", &bIgnored));
+            indeterminateState = L"IndeterminatePointerOver";
+            fallbackState = L"PointerOver";
         }
-        else
+
+        // A template may omit some or all indeterminate states (AppBarToggleButton omits all of them).
+        // Fall back so that a previously applied checked state doesn't stay on screen.
+        // When disabled, prefer Disabled over Indeterminate so a disabled button never looks enabled.
+        BOOLEAN bWentToState = FALSE;
+        IFC_RETURN(GoToState(bUseTransitions, indeterminateState, &bWentToState));
+        if (!bWentToState)
         {
-            IFC(GoToState(bUseTransitions, L"Indeterminate", &bIgnored));
+            if (!bIsEnabled)
+            {
+                IFC_RETURN(GoToState(bUseTransitions, L"Disabled", &bWentToState));
+                if (!bWentToState)
+                {
+                    IFC_RETURN(GoToState(bUseTransitions, L"Indeterminate", &bIgnored));
+                }
+            }
+            else if (bIsPressed || bIsPointerOver)
+            {
+                IFC_RETURN(GoToState(bUseTransitions, L"Indeterminate", &bWentToState));
+                if (!bWentToState)
+                {
+                    IFC_RETURN(GoToState(bUseTransitions, fallbackState, &bIgnored));
+                }
+            }
+            else
+            {
+                IFC_RETURN(GoToState(bUseTransitions, L"Normal", &bIgnored));
+            }
         }
     }
     else if (bIsChecked)
     {
         if (!bIsEnabled)
         {
-            IFC(GoToState(bUseTransitions, L"CheckedDisabled", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"CheckedDisabled", &bIgnored));
         }
         else if (bIsPressed)
         {
-            IFC(GoToState(bUseTransitions, L"CheckedPressed", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"CheckedPressed", &bIgnored));
         }
         else if (bIsPointerOver)
         {
-            IFC(GoToState(bUseTransitions, L"CheckedPointerOver", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"CheckedPointerOver", &bIgnored));
         }
         else
         {
-            IFC(GoToState(bUseTransitions, L"Checked", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"Checked", &bIgnored));
         }
     }
     else
     {
         if (!bIsEnabled)
         {
-            IFC(GoToState(bUseTransitions, L"Disabled", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"Disabled", &bIgnored));
         }
         else if (bIsPressed)
         {
-            IFC(GoToState(bUseTransitions, L"Pressed", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"Pressed", &bIgnored));
         }
         else if (bIsPointerOver)
         {
-            IFC(GoToState(bUseTransitions, L"PointerOver", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"PointerOver", &bIgnored));
         }
         else
         {
-            IFC(GoToState(bUseTransitions, L"Normal", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"Normal", &bIgnored));
         }
     }
 
@@ -158,20 +188,19 @@ _Check_return_ HRESULT ToggleButton::ChangeVisualState(
     {
         if (xaml::FocusState_Pointer == focusState) 
         {
-            IFC(GoToState(bUseTransitions, L"PointerFocused", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"PointerFocused", &bIgnored));
         }
         else
         {
-            IFC(GoToState(bUseTransitions, L"Focused", &bIgnored));
+            IFC_RETURN(GoToState(bUseTransitions, L"Focused", &bIgnored));
         }
     }
     else
     {
-        IFC(GoToState(bUseTransitions, L"Unfocused", &bIgnored));
+        IFC_RETURN(GoToState(bUseTransitions, L"Unfocused", &bIgnored));
     }
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Toggles the Check state and raises the Click routed event.
