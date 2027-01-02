@@ -2380,6 +2380,17 @@ void CListViewBaseItemChrome::InvalidateRender()
     }
 }
 
+_Check_return_ HRESULT CListViewBaseItemChrome::OnBackgroundChanged()
+{
+    if (m_backplateRectangle)
+    {
+        IFC_RETURN(SetBackplateBackground());
+    }
+
+    InvalidateRender();
+    return S_OK;
+}
+
 _Check_return_ HRESULT CListViewBaseItemChrome::OnPropertyChanged(_In_ const PropertyChangedParams& args)
 {
     IFC_RETURN(CContentPresenter::OnPropertyChanged(args));

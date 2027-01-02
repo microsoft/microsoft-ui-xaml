@@ -89,6 +89,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(DottedLineFocusVisualIsDrawnByItemChrome)
             TEST_METHOD_PROPERTY(L"Description", L"With Application.FocusVisualKind DottedLine, a keyboard-focused ListView or GridView item is framed in FocusBorderBrush and FocusSecondaryBorderBrush (neither when unfocused); a focused GridView item under the pointer keeps only FocusBorderBrush.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RuntimeBackgroundUpdatesRoundedChromeBackplate)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome, changing ListViewItem.Background or GridViewItem.Background at runtime updates the backplate Border.Background and rendered item pixels immediately, and clearing Background removes it.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
