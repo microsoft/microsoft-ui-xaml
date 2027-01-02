@@ -83,6 +83,17 @@ _Check_return_ HRESULT CalendarDatePicker::OnPropertyChanged2(
             break;
         }
 
+        case KnownPropertyIndex::CalendarDatePicker_PlaceholderText:
+        {
+            ctl::ComPtr<wf::IReference<wf::DateTime>> spDateReference;
+            IFC_RETURN(get_Date(&spDateReference));
+            if (!spDateReference)
+            {
+                IFC_RETURN(FormatDate());
+            }
+            break;
+        }
+
         case KnownPropertyIndex::CalendarDatePicker_Header:
         case KnownPropertyIndex::CalendarDatePicker_HeaderTemplate:
         {

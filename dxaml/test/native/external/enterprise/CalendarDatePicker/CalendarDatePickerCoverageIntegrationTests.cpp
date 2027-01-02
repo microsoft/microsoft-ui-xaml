@@ -960,4 +960,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseCalendar(helper);
     }
 
+    void CalendarDatePickerCoverageIntegrationTests::VerifyPlaceholderTextUpdatesAtRuntime()
+    {
+        TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper helper;
+        auto picker = helper.GetCalendarDatePicker();
+        LoadPicker(helper, nullptr);
+
+        RunOnUIThread([&]()
+        {
+            auto dateText = dynamic_cast<xaml_controls::TextBlock^>(GetTemplateChild(picker, L"DateText"));
+            VERIFY_IS_NOT_NULL(dateText);
+            if (!dateText)
+            {
+                return;
+            }
+
+            // Updating PlaceholderText at runtime while Date is null must update the displayed DateText.
+            picker->PlaceholderText = L"Pick a due date";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Pick a due date"), dateText->Text);
+
+            picker->PlaceholderText = L"Select date";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Select date"), dateText->Text);
+
+            // When Date is set, changing PlaceholderText must keep showing the formatted date, then use the new placeholder once cleared.
+            picker->Language = L"en-US";
+            picker->CalendarIdentifier = L"GregorianCalendar";
+            picker->DateFormat = L"{year.full}-{month.integer(2)}-{day.integer(2)}";
+            picker->Date = ref new Platform::Box<wf::DateTime>(MakeEnUsGregorianDate(2026, 6, 15));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"2026-06-15"), dateText->Text);
+
+            picker->PlaceholderText = L"Updated after clear";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"2026-06-15"), dateText->Text);
+
+            picker->Date = nullptr;
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Updated after clear"), dateText->Text);
+        });
+    }
+
 } } } } } }
