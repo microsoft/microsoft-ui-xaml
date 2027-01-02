@@ -137,6 +137,9 @@ public:
 
     bool IsFocusable(_In_ CDependencyObject* pObject, bool ignoreOffScreenPosition = false);
 
+    // Returns true if setting focus to the element with FocusState::Pointer would succeed. Does not move focus.
+    bool CanSetFocusByPointer(_In_ CDependencyObject* element);
+
     FocusObserver* GetFocusObserverNoRef();
 
     bool CanHaveFocusableChildren(_In_ CDependencyObject *pParent);

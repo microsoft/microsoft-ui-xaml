@@ -20,5 +20,174 @@
         <Button Content="Click to open simple ContentDialog" Click="ShowDialog_Click" Margin="0,12,0,24"/>
         <Button Content="Border thickness test dialog" Click="ShowBorderThickness_Click"/>
         <Button Content="Click to open in-place ContentDialog" Click="ShowInPlaceDialog_Click" Margin="0,12,0,12"/>
+        <CheckBox
+            x:Name="DeferPointerPressedDialogCheckBox"
+            AutomationProperties.AutomationId="DeferPointerPressedDialogCheckBox"
+            Content="Defer ShowAsync on DispatcherQueue"
+            Margin="0,12,0,4"/>
+        <CheckBox
+            x:Name="CapturePointerOnDialogPressCheckBox"
+            AutomationProperties.AutomationId="CapturePointerOnDialogPressCheckBox"
+            Content="Capture pointer in PointerPressed"
+            Margin="0,0,0,4"/>
+        <CheckBox
+            x:Name="ShowInPlaceOnDialogPressCheckBox"
+            AutomationProperties.AutomationId="ShowInPlaceOnDialogPressCheckBox"
+            Content="Show ContentDialog InPlace"
+            Margin="0,0,0,4"/>
+        <Border
+            x:Name="PointerPressedDialogArea"
+            AutomationProperties.AutomationId="PointerPressedDialogArea"
+            AutomationProperties.Name="PointerPressedDialogArea"
+            Width="240"
+            Height="80"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            PointerPressed="PointerPressedDialogArea_PointerPressed">
+            <TextBlock Text="Press to open dialog" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+        </Border>
+        <TextBlock x:Name="PointerPressedDialogResult" AutomationProperties.AutomationId="PointerPressedDialogResult" Text="Idle"/>
+        <TextBlock x:Name="PointerPressedDialogLastFocus" AutomationProperties.AutomationId="PointerPressedDialogLastFocus" Text="None"/>
+        <Grid x:Name="InPlaceDialogHost" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" PointerReleased="InnerScrollViewerParent_PointerReleased">
+            <ScrollViewer
+                x:Name="InnerScrollViewer"
+                AutomationProperties.AutomationId="InnerScrollViewer"
+                IsTabStop="{x:Bind InnerScrollViewerIsTabStopCheckBox.IsChecked.Value, Mode=OneWay}"
+                AllowFocusOnInteraction="{x:Bind InnerScrollViewerAllowsFocusCheckBox.IsChecked.Value, Mode=OneWay}"
+                Width="220"
+                Height="90"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Disabled"
+                PointerPressed="InnerScrollViewer_PointerPressed">
+                <StackPanel Spacing="4">
+                    <Border
+                        x:Name="InnerScrollViewerPressTarget"
+                        AutomationProperties.AutomationId="InnerScrollViewerPressTarget"
+                        AutomationProperties.Name="InnerScrollViewerPressTarget"
+                        Height="40"
+                        Background="Transparent"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1">
+                        <TextBlock Text="Focus inner child" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                    </Border>
+                    <Button
+                        x:Name="InnerScrollViewerChildButton"
+                        AutomationProperties.AutomationId="InnerScrollViewerChildButton"
+                        AllowFocusOnInteraction="{x:Bind InnerScrollViewerChildAllowsFocusCheckBox.IsChecked.Value, Mode=OneWay}"
+                        Content="Inner child"/>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Spacing="4">
+                <Button
+                    x:Name="RightTapInitialFocusButton"
+                    AutomationProperties.AutomationId="RightTapInitialFocusButton"
+                    Content="Initial focus"/>
+                <ScrollViewer
+                    x:Name="RightTapFocusScrollViewer"
+                    AutomationProperties.AutomationId="RightTapFocusScrollViewer"
+                    AutomationProperties.Name="RightTapFocusScrollViewer"
+                    IsTabStop="True"
+                    Width="220"
+                    Height="48"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Disabled"
+                    Holding="RightTapFocusScrollViewer_Holding">
+                    <Grid ColumnDefinitions="*,*">
+                        <Border
+                            x:Name="RightTapArea"
+                            AutomationProperties.AutomationId="RightTapArea"
+                            AutomationProperties.Name="RightTapArea"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            RightTapped="RightTapArea_RightTapped">
+                            <TextBlock Text="Right tap" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                        </Border>
+                        <Border
+                            Grid.Column="1"
+                            x:Name="ReentrantLeftPressArea"
+                            AutomationProperties.AutomationId="ReentrantLeftPressArea"
+                            AutomationProperties.Name="ReentrantLeftPressArea"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            PointerPressed="ReentrantLeftPressArea_PointerPressed">
+                            <TextBlock Text="Left press" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+                <TextBlock x:Name="RightTapReentrantStatus" AutomationProperties.AutomationId="RightTapReentrantStatus" Text="Idle"/>
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <CheckBox
+                    x:Name="InnerScrollViewerIsTabStopCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerIsTabStopCheckBox"
+                    Content="Inner ScrollViewer IsTabStop"/>
+                <CheckBox
+                    x:Name="InnerScrollViewerAllowsFocusCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerAllowsFocusCheckBox"
+                    IsChecked="True"
+                    Content="Inner ScrollViewer AllowFocusOnInteraction"/>
+                <CheckBox
+                    x:Name="InnerScrollViewerChildAllowsFocusCheckBox"
+                    AutomationProperties.AutomationId="InnerScrollViewerChildAllowsFocusCheckBox"
+                    IsChecked="True"
+                    Content="Inner child AllowFocusOnInteraction"/>
+                <CheckBox
+                    x:Name="MoveFocusToSiblingCheckBox"
+                    AutomationProperties.AutomationId="MoveFocusToSiblingCheckBox"
+                    Content="Move focus to sibling"/>
+                <Button
+                    x:Name="SiblingButton"
+                    AutomationProperties.AutomationId="SiblingButton"
+                    Content="Sibling"/>
+                <Button
+                    x:Name="FocusFlyoutButton"
+                    AutomationProperties.AutomationId="FocusFlyoutButton"
+                    Content="Open flyout">
+                    <Button.Flyout>
+                        <Flyout>
+                            <Flyout.FlyoutPresenterStyle>
+                                <Style TargetType="FlyoutPresenter">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <!-- The ScrollViewer cannot get focus, neither itself nor its content. The buttons are outside of it. -->
+                                            <ControlTemplate TargetType="FlyoutPresenter">
+                                                <StackPanel
+                                                    Background="{TemplateBinding Background}"
+                                                    Padding="12"
+                                                    Spacing="4"
+                                                    PointerPressed="FocusFlyoutPanel_PointerPressed"
+                                                    PointerReleased="InnerScrollViewerParent_PointerReleased">
+                                                    <Button AutomationProperties.AutomationId="FocusFlyoutFirstButton" Content="First"/>
+                                                    <Button AutomationProperties.AutomationId="FocusFlyoutSecondButton" Content="Second"/>
+                                                    <ScrollViewer x:Name="ScrollViewer" IsTabStop="False">
+                                                        <ContentPresenter/>
+                                                    </ScrollViewer>
+                                                </StackPanel>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Flyout.FlyoutPresenterStyle>
+                            <Border
+                                AutomationProperties.AutomationId="FocusFlyoutPressTarget"
+                                AutomationProperties.Name="FocusFlyoutPressTarget"
+                                Width="180"
+                                Height="40"
+                                Background="Transparent"
+                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                                <TextBlock Text="Press target" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"/>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <TextBlock x:Name="InnerScrollViewerReleaseStatus" AutomationProperties.AutomationId="InnerScrollViewerReleaseStatus" Text="None"/>
+            </StackPanel>
+        </StackPanel>
     </StackPanel>
 </local:TestPage>

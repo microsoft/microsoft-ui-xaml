@@ -133,6 +133,20 @@ CFocusManager::SetFocusedElement(_In_ const FocusMovement& movement)
     return UpdateFocus(FocusMovement(pFocusedElement, movement));
 }
 
+bool CFocusManager::CanSetFocusByPointer(_In_ CDependencyObject* element)
+{
+    // SetFocusedElement and UpdateFocus choose the same way: the element or else its first focusable descendant gets focus, if it
+    // allows focus on interaction.
+    if (!IsFocusable(element, true /*ignoreOffScreenPosition*/))
+    {
+        element = GetFirstFocusableElement(element);
+
+        if (element == nullptr || !IsFocusable(element)) { return false; }
+    }
+
+    return ShouldUpdateFocus(element, DirectUI::FocusState::Pointer);
+}
+
 //------------------------------------------------------------------------
 //
 //  Method:   CFocusManager::ClearFocus
