@@ -67,6 +67,7 @@ public:
     bool IsTitlebarVisible() const;
     int GetTopBorderHeight() const noexcept;
     bool ShouldPaintTopRowOfClientArea();
+    _Check_return_ HRESULT SetShowsWindowBehind(bool showsWindowBehind);
     _Check_return_ HRESULT ConfigureWindowChrome();
     _Check_return_ HRESULT ApplyStyling();
     _Check_return_ HRESULT SetFocusIfNeeded();
@@ -96,5 +97,6 @@ private:
     wgr::RectInt32 m_scaledDragRegionCached{};
     bool m_isDefaultCaptionButtonStyleSet = false; // do it only the first time window chrome is created
     std::optional<int> m_appliedDwmTopFrameMargin;
+    bool m_showsWindowBehind = false;
     
 };
