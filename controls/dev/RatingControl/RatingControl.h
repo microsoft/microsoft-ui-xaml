@@ -77,6 +77,8 @@ private:
     void OnPointerEnteredBackgroundStackPanel(const winrt::IInspectable& sender, const winrt::PointerRoutedEventArgs& args);
     void OnPointerExitedBackgroundStackPanel(const winrt::IInspectable& sender, const winrt::PointerRoutedEventArgs& args);
     void PointerExitedImpl(const winrt::PointerRoutedEventArgs& args, bool resetScaleAnimation = true);
+    void TrackPointerPosition(const winrt::PointerRoutedEventArgs& args);
+    void ResetPointerTracking();
     void OnPointerPressedBackgroundStackPanel(const winrt::IInspectable& sender, const winrt::PointerRoutedEventArgs& args);
     void OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& sender, const winrt::PointerRoutedEventArgs& args);
 
@@ -141,6 +143,9 @@ private:
     tracker_ref<winrt::TranslateTransform> m_foregroundStackPanelTranslateTransform{ this };
 
     bool m_isPointerOver{ false };
+    bool m_isHoverPreviewDismissed{ false };
+    bool m_isCommittingPointerValue{ false };
+    std::optional<winrt::Point> m_lastPointerPosition;
     bool m_isPointerDown{ false };
     bool m_hasPointerCapture{ false };
     double m_mousePercentage{ 0.0 };
