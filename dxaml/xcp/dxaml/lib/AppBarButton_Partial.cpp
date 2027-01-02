@@ -215,6 +215,9 @@ HRESULT AppBarButton::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             m_menuHelper.Clear();
         }
 
+        // Show request counts belong to one flyout.
+        m_expandShowRequest = 0;
+
         if (newFlyout)
         {
             ctl::ComPtr<CascadingMenuHelper> menuHelper;
@@ -235,9 +238,31 @@ HRESULT AppBarButton::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                 return S_OK;
             };
 
-            auto openedHandler = [flyoutOpenStateChangedHandler](IInspectable* pSender, IInspectable* pArgs) mutable
+            auto openedHandler = [flyoutOpenStateChangedHandler, wrThis](IInspectable* pSender, IInspectable* pArgs) mutable
             {
                 IFC_RETURN(flyoutOpenStateChangedHandler(true));
+
+                ctl::ComPtr<AppBarButton> appBarButton = wrThis.AsOrNull<AppBarButton>();
+                if (appBarButton && appBarButton->m_expandShowRequest != 0)
+                {
+                    // An Opened handler of the app can have run first and closed or replaced the flyout.
+                    BOOLEAN isOpen = FALSE;
+                    IFC_RETURN(appBarButton->get_IsSubMenuOpen(&isOpen));
+                    if (isOpen)
+                    {
+                        ctl::ComPtr<IFlyoutBase> flyout;
+                        IFC_RETURN(appBarButton->get_Flyout(&flyout));
+
+                        // Tell only about the opening Expand asked for on the current flyout, not one from a
+                        // detached prior flyout or a later click/ShowAt.
+                        if (flyout && ctl::are_equal(pSender, flyout.Get()) &&
+                            flyout.Cast<FlyoutBase>()->GetShowRequestCount() == appBarButton->m_expandShowRequest)
+                        {
+                            appBarButton->m_expandShowRequest = 0;
+                            IFC_RETURN(appBarButton->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                        }
+                    }
+                }
                 return S_OK;
             };
 
