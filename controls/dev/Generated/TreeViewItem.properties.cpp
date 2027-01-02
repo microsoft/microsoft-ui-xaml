@@ -24,6 +24,8 @@ GlobalDependencyProperty TreeViewItemProperties::s_ItemsSourceProperty{ nullptr 
 GlobalDependencyProperty TreeViewItemProperties::s_TreeViewItemTemplateSettingsProperty{ nullptr };
 
 TreeViewItemProperties::TreeViewItemProperties()
+    : m_selectedEventSource{static_cast<TreeViewItem*>(this)}
+    , m_unselectedEventSource{static_cast<TreeViewItem*>(this)}
 {
     EnsureProperties();
 }
@@ -283,4 +285,24 @@ void TreeViewItemProperties::TreeViewItemTemplateSettings(winrt::TreeViewItemTem
 winrt::TreeViewItemTemplateSettings TreeViewItemProperties::TreeViewItemTemplateSettings()
 {
     return ValueHelper<winrt::TreeViewItemTemplateSettings>::CastOrUnbox(static_cast<TreeViewItem*>(this)->GetValue(s_TreeViewItemTemplateSettingsProperty));
+}
+
+winrt::event_token TreeViewItemProperties::Selected(winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable> const& value)
+{
+    return m_selectedEventSource.add(value);
+}
+
+void TreeViewItemProperties::Selected(winrt::event_token const& token)
+{
+    m_selectedEventSource.remove(token);
+}
+
+winrt::event_token TreeViewItemProperties::Unselected(winrt::TypedEventHandler<winrt::TreeViewItem, winrt::IInspectable> const& value)
+{
+    return m_unselectedEventSource.add(value);
+}
+
+void TreeViewItemProperties::Unselected(winrt::event_token const& token)
+{
+    m_unselectedEventSource.remove(token);
 }

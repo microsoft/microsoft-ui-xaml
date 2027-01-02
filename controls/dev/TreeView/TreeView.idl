@@ -94,6 +94,22 @@ runtimeclass TreeViewSelectionChangedEventArgs
 {
     Windows.Foundation.Collections.IVector<Object> AddedItems{ get; };
     Windows.Foundation.Collections.IVector<Object> RemovedItems{ get; };
+
+    [MUX_PREVIEW]
+    {
+        Windows.Foundation.Collections.IVector<TreeViewNode> AddedNodes{ get; };
+        Windows.Foundation.Collections.IVector<TreeViewNode> RemovedNodes{ get; };
+    }
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+runtimeclass TreeViewSelectedItemChangedEventArgs
+{
+    Object OldValue{ get; };
+    Object NewValue{ get; };
+    TreeViewNode OldNode{ get; };
+    TreeViewNode NewNode{ get; };
 }
 
 [MUX_PUBLIC]
@@ -167,6 +183,11 @@ unsealed runtimeclass TreeView : Microsoft.UI.Xaml.Controls.Control
         Object SelectedItem{ get; set; };
         Windows.Foundation.Collections.IVector<Object> SelectedItems{ get; };
     }
+
+    [MUX_PREVIEW]
+    {
+        event Windows.Foundation.TypedEventHandler<TreeView, TreeViewSelectedItemChangedEventArgs> SelectedItemChanged;
+    }
 }
 
 [MUX_PUBLIC]
@@ -225,6 +246,12 @@ unsealed runtimeclass TreeViewItem : Microsoft.UI.Xaml.Controls.ListViewItem
 
         static Microsoft.UI.Xaml.DependencyProperty HasUnrealizedChildrenProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty{ get; };
+    }
+
+    [MUX_PREVIEW]
+    {
+        event Windows.Foundation.TypedEventHandler<TreeViewItem, Object> Selected;
+        event Windows.Foundation.TypedEventHandler<TreeViewItem, Object> Unselected;
     }
 }
 
