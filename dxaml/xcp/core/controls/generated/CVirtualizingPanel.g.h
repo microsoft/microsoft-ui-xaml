@@ -28,6 +28,7 @@ protected:
     ~CVirtualizingPanel() override = default;
 
 public:
+    DECLARE_CREATE(CVirtualizingPanel);
 
     KnownTypeIndex GetTypeIndex() const override
     {

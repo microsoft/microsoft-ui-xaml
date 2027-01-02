@@ -477,6 +477,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel IVirtualizingPanel;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelOverrides IVirtualizingPanelOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelProtected IVirtualizingPanelProtected;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanelFeature_ExperimentalApi IVirtualizingPanelFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanel IVirtualizingStackPanel;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelOverrides IVirtualizingStackPanelOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IWrapGrid IWrapGrid;

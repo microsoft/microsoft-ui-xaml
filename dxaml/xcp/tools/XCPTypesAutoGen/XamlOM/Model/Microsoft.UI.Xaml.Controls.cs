@@ -4643,6 +4643,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [ControlPattern]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "56697bdf-b27c-4a4d-8af6-8fb7150d991c")]
     public abstract class VirtualizingPanel
      : Microsoft.UI.Xaml.Controls.Panel
@@ -4657,7 +4658,14 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
-        internal VirtualizingPanel() { }
+        protected VirtualizingPanel() { }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public void BringIndexIntoViewPublic(Windows.Foundation.Int32 index)
+        {
+        }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [TypeTable(IsExcludedFromCore = true)]

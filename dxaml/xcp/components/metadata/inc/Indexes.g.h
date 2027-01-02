@@ -3719,6 +3719,7 @@ enum class KnownMethodIndex: UINT16
     ToggleSwitch_OnOffContentChanged,
     ToggleSwitch_OnHeaderChanged,
     UIElementCollection_Move,
+    VirtualizingPanel_BringIndexIntoViewPublic,
     VirtualizingPanel_AddInternalChild,
     VirtualizingPanel_InsertInternalChild,
     VirtualizingPanel_RemoveInternalChildRange,

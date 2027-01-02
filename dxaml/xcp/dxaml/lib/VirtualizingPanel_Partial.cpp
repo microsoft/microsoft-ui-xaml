@@ -86,14 +86,14 @@ _Check_return_ HRESULT VirtualizingPanel::get_ItemContainerGeneratorImpl(
 _Check_return_
 HRESULT
 VirtualizingPanel::get_Generator(
-    _Outptr_ xaml_controls::IItemContainerGenerator** pValue,
+    _Outptr_result_maybenull_ xaml_controls::IItemContainerGenerator** pValue,
     _In_opt_ xaml_controls::IItemsControl* pItemsControlHint)
 {
-    HRESULT hr = S_OK;
     ctl::ComPtr<xaml_controls::IItemsControl> spOwner;
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
 
-    IFCPTR(pValue);
+    IFCPTR_RETURN(pValue);
+    *pValue = nullptr;
 
     // this method is on a very hot path and getting the ItemsHost is very expensive.
     if (pItemsControlHint)
@@ -104,19 +104,16 @@ VirtualizingPanel::get_Generator(
     else
     {
         // have to do a slow lookup.
-        IFC(ItemsControl::GetItemsOwner(this, &spOwner));
+        IFC_RETURN(ItemsControl::GetItemsOwner(this, &spOwner));
     }
 
-    // TODO: Check owner is NULL
-    // Report Error VirtualizingPanel_ItemsControlNotFound
-    // Bug#95997
-    IFCEXPECT(spOwner);
+    if (spOwner)
+    {
+        IFC_RETURN(spOwner->get_ItemContainerGenerator(&spGenerator));
+        IFC_RETURN(spGenerator.CopyTo(pValue));
+    }
 
-    IFC(spOwner->get_ItemContainerGenerator(&spGenerator));
-    IFC(spGenerator.CopyTo(pValue));
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 _Check_return_
@@ -169,7 +166,10 @@ VirtualizingPanel::OnItemsChangedInternal(
                 ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
                 IFC_RETURN(spChildren->Clear());
                 IFC_RETURN(get_Generator(&spGenerator));
-                IFC_RETURN(spGenerator->RemoveAll());
+                if (spGenerator)
+                {
+                    IFC_RETURN(spGenerator->RemoveAll());
+                }
                 IFC_RETURN(OnClearChildrenInternal());
             }
 
@@ -252,6 +252,12 @@ _Check_return_ HRESULT VirtualizingPanel::BringIndexIntoViewImpl(_In_ INT index)
     RRETURN(S_OK);
 }
 
+_Check_return_ HRESULT VirtualizingPanel::BringIndexIntoViewPublicImpl(_In_ INT index)
+{
+    IFC_RETURN(BringIndexIntoViewProtected(index));
+    return S_OK;
+}
+
 _Check_return_ HRESULT VirtualizingPanel::OnClearChildrenInternal()
 {
     RRETURN(OnClearChildrenProtected());
@@ -270,7 +276,7 @@ _Check_return_ HRESULT VirtualizingPanel::GetIndexInGroupView(
     groupIndex = index;
 
     IFC(get_ItemContainerGenerator(&spGenerator));
-    if(spGenerator.Cast<ItemContainerGenerator>()->m_bIsGrouping)
+    if (spGenerator && spGenerator.Cast<ItemContainerGenerator>()->m_bIsGrouping)
     {
         ctl::ComPtr<wfc::IVector<IInspectable*>> spView;
 

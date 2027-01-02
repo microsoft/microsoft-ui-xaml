@@ -28,6 +28,8 @@ namespace DirectUI
 
         _Check_return_ HRESULT BringIndexIntoViewImpl(_In_ INT index);
 
+        _Check_return_ HRESULT BringIndexIntoViewPublicImpl(_In_ INT index);
+
         // Protected methods.
         _Check_return_ HRESULT AddInternalChildImpl(
             _In_ xaml::IUIElement* child);
@@ -81,7 +83,7 @@ namespace DirectUI
 
     private:
         _Check_return_ HRESULT get_Generator(
-            _Outptr_ xaml_controls::IItemContainerGenerator** pValue,
+            _Outptr_result_maybenull_ xaml_controls::IItemContainerGenerator** pValue,
             _In_opt_ xaml_controls::IItemsControl* pItemsControlHint = NULL);
 
         _Check_return_ HRESULT OnItemsChangedHandler(

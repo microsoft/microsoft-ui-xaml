@@ -57,6 +57,123 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::wstring m_log;
     };
 
+    // A direct VirtualizingPanel subclass for verifying composable construction, ItemContainerGenerator access,
+    // AddInternalChild / InsertInternalChild / RemoveInternalChildRange, OnItemsChanged, OnClearChildren,
+    // and BringIndexIntoViewPublic -> BringIndexIntoView override dispatch.
+    ref class CustomVirtualizingPanel sealed : public xaml_controls::VirtualizingPanel
+    {
+    public:
+        CustomVirtualizingPanel() : m_windowStart(0), m_windowSize(4), m_lastBroughtIntoViewIndex(-1), m_clearCount(0) {}
+
+    internal:
+        std::wstring Log() { return m_log; }
+        void ClearLog() { m_log.clear(); }
+        int LastBroughtIntoViewIndex() { return m_lastBroughtIntoViewIndex; }
+        int ClearCount() { return m_clearCount; }
+        void SetWindowSize(int size) { m_windowSize = size; }
+        void InsertChildAt(int index, xaml::UIElement^ child) { InsertInternalChild(index, child); }
+        void RemoveChildrenRange(int index, int range) { RemoveInternalChildRange(index, range); }
+
+    protected:
+        virtual ::Windows::Foundation::Size MeasureOverride(::Windows::Foundation::Size availableSize) override
+        {
+            auto generator = ItemContainerGenerator;
+            if (!generator)
+            {
+                return ::Windows::Foundation::Size(0, 0);
+            }
+
+            // Clear previously realized children before realizing the current window.
+            if (Children->Size > 0)
+            {
+                RemoveInternalChildRange(0, static_cast<int>(Children->Size));
+                generator->RemoveAll();
+            }
+
+            auto startPos = generator->GeneratorPositionFromIndex(m_windowStart);
+            generator->StartAt(startPos, xaml_primitives::GeneratorDirection::Forward, true);
+
+            double totalHeight = 0;
+            double maxWidth = 0;
+            int realized = 0;
+            while (realized < m_windowSize)
+            {
+                bool isNewlyRealized = false;
+                auto container = dynamic_cast<xaml::UIElement^>(generator->GenerateNext(&isNewlyRealized));
+                if (!container)
+                {
+                    break;
+                }
+
+                if (isNewlyRealized)
+                {
+                    AddInternalChild(container);
+                    generator->PrepareItemContainer(container);
+                }
+
+                container->Measure(::Windows::Foundation::Size(availableSize.Width, 40.0f));
+                totalHeight += container->DesiredSize.Height;
+                if (container->DesiredSize.Width > maxWidth)
+                {
+                    maxWidth = container->DesiredSize.Width;
+                }
+                ++realized;
+            }
+            generator->Stop();
+
+            return ::Windows::Foundation::Size(static_cast<float>(maxWidth), static_cast<float>(totalHeight));
+        }
+
+        virtual ::Windows::Foundation::Size ArrangeOverride(::Windows::Foundation::Size finalSize) override
+        {
+            float y = 0;
+            for (unsigned int i = 0; i < Children->Size; ++i)
+            {
+                auto child = Children->GetAt(i);
+                float h = child->DesiredSize.Height > 0 ? child->DesiredSize.Height : 40.0f;
+                child->Arrange(::Windows::Foundation::Rect(0, y, finalSize.Width, h));
+                y += h;
+            }
+            return finalSize;
+        }
+
+        virtual void OnItemsChanged(Platform::Object^ sender, xaml_primitives::ItemsChangedEventArgs^ args) override
+        {
+            m_log += L"A" + std::to_wstring(args->Action) + L";";
+            if (args->Action == 0)
+            {
+                m_windowStart = 0;
+            }
+            __super::OnItemsChanged(sender, args);
+        }
+
+        virtual void OnClearChildren() override
+        {
+            ++m_clearCount;
+            m_log += L"Clear;";
+            __super::OnClearChildren();
+        }
+
+        virtual void BringIndexIntoView(int index) override
+        {
+            m_lastBroughtIntoViewIndex = index;
+            m_log += L"Bring" + std::to_wstring(index) + L";";
+            if (index >= 0)
+            {
+                m_windowStart = index >= 2 ? index - 2 : 0;
+                InvalidateMeasure();
+            }
+            __super::BringIndexIntoView(index);
+        }
+
+    private:
+        std::wstring m_log;
+        int m_windowStart;
+        int m_windowSize;
+        int m_lastBroughtIntoViewIndex;
+        int m_clearCount;
+    };
+
     // A 150x40 panel whose next measure throws once FailNextMeasure is called.
     ref class FailsOncePanel sealed : public xaml_controls::Panel
     {
@@ -78,11 +195,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool m_failNextMeasure = false;
     };
 
-    // XAML type information for AppCarouselPanel (and a name-only stand-in for its built-in base type).
+    // XAML type information for custom panels (and a name-only stand-in for their built-in base types).
     ref class AppPanelXamlType sealed : public xaml_markup::IXamlType
     {
     internal:
-        AppPanelXamlType(Platform::String^ name, TypeKind kind, xaml_markup::IXamlType^ baseType) : m_name(name), m_kind(kind), m_base(baseType) {}
+        AppPanelXamlType(Platform::String^ name, TypeKind kind, xaml_markup::IXamlType^ baseType, std::function<Platform::Object^()> activator = nullptr)
+            : m_name(name), m_kind(kind), m_base(baseType), m_activator(std::move(activator)) {}
 
     public:
         virtual property xaml_markup::IXamlType^ BaseType { xaml_markup::IXamlType^ get() { return m_base; } }
@@ -111,11 +229,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual Platform::Object^ ActivateInstance()
         {
-            if (m_kind != TypeKind::Custom)
+            if (m_kind != TypeKind::Custom || !m_activator)
             {
                 throw ref new Platform::NotImplementedException();
             }
-            return ref new AppCarouselPanel();
+            return m_activator();
         }
 
         virtual Platform::Object^ CreateFromString(Platform::String^) { throw ref new Platform::NotImplementedException(); }
@@ -128,27 +246,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Platform::String^ m_name;
         TypeKind m_kind;
         xaml_markup::IXamlType^ m_base;
+        std::function<Platform::Object^()> m_activator;
     };
 
-    // The default (WinUI controls) metadata provider plus AppCarouselPanel, so markup can use it as an items panel.
+    // The default (WinUI controls) metadata provider plus AppCarouselPanel and CustomVirtualizingPanel,
+    // so markup can use either as an items panel.
     ref class AppPanelMetadataProvider sealed : public xaml_markup::IXamlMetadataProvider
     {
     public:
         AppPanelMetadataProvider()
             : m_fallback(ref new ::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider())
             , m_panelType(ref new AppPanelXamlType(AppCarouselPanel::typeid->FullName, TypeKind::Custom,
-                ref new AppPanelXamlType(L"Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel", TypeKind::Metadata, nullptr)))
+                ref new AppPanelXamlType(L"Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel", TypeKind::Metadata, nullptr),
+                []() -> Platform::Object^ { return ref new AppCarouselPanel(); }))
+            , m_customVirtualizingPanelType(ref new AppPanelXamlType(CustomVirtualizingPanel::typeid->FullName, TypeKind::Custom,
+                ref new AppPanelXamlType(L"Microsoft.UI.Xaml.Controls.VirtualizingPanel", TypeKind::Metadata, nullptr),
+                []() -> Platform::Object^ { return ref new CustomVirtualizingPanel(); }))
         {
         }
 
         virtual xaml_markup::IXamlType^ GetXamlType(TypeName type)
         {
-            return (type.Name == m_panelType->FullName) ? m_panelType : m_fallback->GetXamlType(type);
+            if (type.Name == m_panelType->FullName)
+            {
+                return m_panelType;
+            }
+            if (type.Name == m_customVirtualizingPanelType->FullName)
+            {
+                return m_customVirtualizingPanelType;
+            }
+            return m_fallback->GetXamlType(type);
         }
 
         virtual xaml_markup::IXamlType^ GetXamlType(Platform::String^ fullName)
         {
-            return (fullName == m_panelType->FullName) ? m_panelType : m_fallback->GetXamlType(fullName);
+            if (fullName == m_panelType->FullName)
+            {
+                return m_panelType;
+            }
+            if (fullName == m_customVirtualizingPanelType->FullName)
+            {
+                return m_customVirtualizingPanelType;
+            }
+            return m_fallback->GetXamlType(fullName);
         }
 
         virtual Platform::Array<xaml_markup::XmlnsDefinition>^ GetXmlnsDefinitions() { return m_fallback->GetXmlnsDefinitions(); }
@@ -156,6 +296,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     private:
         xaml_markup::IXamlMetadataProvider^ m_fallback;
         xaml_markup::IXamlType^ m_panelType;
+        xaml_markup::IXamlType^ m_customVirtualizingPanelType;
     };
 
     namespace
@@ -510,6 +651,192 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             VERIFY_ARE_EQUAL(S_OK, hr);
             VERIFY_IS_NOT_NULL(host->ContainerFromIndex(2));
+        });
+    }
+
+    namespace
+    {
+        xaml_controls::ItemsControl^ LoadCustomVirtualizingItemsControl(Platform::Object^ items)
+        {
+            xaml_controls::ItemsControl^ host = nullptr;
+            RunOnUIThread([&]()
+            {
+                std::wstring markup =
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                    L" xmlns:local='using:Microsoft.UI.Xaml.Tests.Controls.ItemsStackPanel' Width='300' Height='300'>"
+                    L"<ItemsControl x:Name='host' Width='200' Height='200'>"
+                    L"<ItemsControl.ItemsPanel><ItemsPanelTemplate><local:CustomVirtualizingPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>"
+                    L"<ItemsControl.ItemTemplate><DataTemplate><Border Height='40' Width='180'><TextBlock Text='{Binding}'/></Border></DataTemplate></ItemsControl.ItemTemplate>"
+                    L"</ItemsControl></Grid>";
+                auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                host = dynamic_cast<xaml_controls::ItemsControl^>(root->FindName(L"host"));
+                if (host)
+                {
+                    host->ItemsSource = items;
+                }
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return host;
+        }
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyCustomVirtualizingPanelSubclassDetachedBehavior()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new CustomVirtualizingPanel();
+            VERIFY_IS_NOT_NULL(panel);
+            VERIFY_IS_FALSE(panel->IsItemsHost);
+
+            // Detached VirtualizingPanel.ItemContainerGenerator returns null without throwing (matching WPF).
+            VERIFY_IS_NULL(panel->ItemContainerGenerator);
+
+            // BringIndexIntoViewPublic dispatches to the overridden BringIndexIntoView(int) method.
+            panel->BringIndexIntoViewPublic(42);
+            VERIFY_ARE_EQUAL(42, panel->LastBroughtIntoViewIndex());
+            VERIFY_ARE_EQUAL(std::wstring(L"Bring42;"), panel->Log());
+        });
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyCustomVirtualizingPanelHostsItemsAndVirtualizes()
+    {
+        TestCleanupWrapper cleanup;
+        auto host = LoadCustomVirtualizingItemsControl(MakeItems(L"item", 10));
+        VERIFY_IS_NOT_NULL(host);
+        if (!host)
+        {
+            return;
+        }
+
+        CustomVirtualizingPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            panel = dynamic_cast<CustomVirtualizingPanel^>(host->ItemsPanelRoot);
+            VERIFY_IS_NOT_NULL(panel);
+            if (!panel)
+            {
+                return;
+            }
+
+            VERIFY_IS_TRUE(panel->IsItemsHost);
+            VERIFY_IS_NOT_NULL(panel->ItemContainerGenerator);
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(panel->ItemContainerGenerator, host->ItemContainerGenerator));
+
+            // Only the 4-item window [0..3] is realized; items [4..9] remain virtualized.
+            VERIFY_ARE_EQUAL(4u, panel->Children->Size);
+            for (int i = 0; i < 4; ++i)
+            {
+                auto container = dynamic_cast<xaml::UIElement^>(host->ContainerFromIndex(i));
+                VERIFY_IS_NOT_NULL(container);
+                VERIFY_IS_TRUE(ControlHelper::AreSameObject(xaml_media::VisualTreeHelper::GetParent(container), panel));
+                VERIFY_ARE_EQUAL(L"item" + std::to_wstring(i), ContainerText(host, i));
+            }
+            for (int i = 4; i < 10; ++i)
+            {
+                VERIFY_IS_NULL(host->ContainerFromIndex(i));
+            }
+
+            // Exercise InsertInternalChild and RemoveInternalChildRange directly on the subclass.
+            auto probe = ref new xaml_controls::Border();
+            panel->InsertChildAt(1, probe);
+            VERIFY_ARE_EQUAL(5u, panel->Children->Size);
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(panel->Children->GetAt(1), probe));
+            panel->RemoveChildrenRange(1, 1);
+            VERIFY_ARE_EQUAL(4u, panel->Children->Size);
+
+            // BringIndexIntoViewPublic(7) dispatches to BringIndexIntoView(7), shifting the window to [5..8].
+            panel->BringIndexIntoViewPublic(7);
+            VERIFY_ARE_EQUAL(7, panel->LastBroughtIntoViewIndex());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(4u, panel->Children->Size);
+            VERIFY_IS_NULL(host->ContainerFromIndex(0));
+            VERIFY_IS_NOT_NULL(host->ContainerFromIndex(7));
+            VERIFY_ARE_EQUAL(std::wstring(L"item7"), ContainerText(host, 7));
+        });
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyCustomVirtualizingPanelReceivesItemChangesAndClearChildren()
+    {
+        TestCleanupWrapper cleanup;
+        auto items = MakeItems(L"v", 4);
+        auto host = LoadCustomVirtualizingItemsControl(items);
+        VERIFY_IS_NOT_NULL(host);
+        if (!host)
+        {
+            return;
+        }
+
+        CustomVirtualizingPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            panel = dynamic_cast<CustomVirtualizingPanel^>(host->ItemsPanelRoot);
+            VERIFY_IS_NOT_NULL(panel);
+            if (panel)
+            {
+                panel->ClearLog();
+            }
+        });
+        if (!panel)
+        {
+            return;
+        }
+
+        // Insert and remove trigger OnItemsChanged with ItemInserted (1) and ItemRemoved (2).
+        std::wstring changeLog;
+        RunOnUIThread([&]()
+        {
+            items->InsertAt(1, ref new Platform::String(L"inserted"));
+            items->RemoveAt(2);
+            changeLog = panel->Log();
+            panel->ClearLog();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(std::wstring(L"A1;A2;"), changeLog);
+
+        // Replacing ItemsSource triggers OnClearChildren and OnItemsChanged(Reset).
+        int clearCountBeforeReset = 0;
+        RunOnUIThread([&]()
+        {
+            clearCountBeforeReset = panel->ClearCount();
+            panel->ClearLog();
+            host->ItemsSource = MakeItems(L"r", 3);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_GREATER_THAN(panel->ClearCount(), clearCountBeforeReset);
+            const auto resetLog = panel->Log();
+            VERIFY_IS_TRUE(resetLog.find(L"Clear;") != std::wstring::npos);
+            VERIFY_IS_TRUE(resetLog.find(L"A0;") != std::wstring::npos);
+            VERIFY_ARE_EQUAL(3u, panel->Children->Size);
+            VERIFY_ARE_EQUAL(std::wstring(L"r0"), ContainerText(host, 0));
+            VERIFY_ARE_EQUAL(std::wstring(L"r2"), ContainerText(host, 2));
+        });
+
+        // Replacing ItemsPanel invokes OnClearChildren on the old panel and detaches it cleanly.
+        int clearCountBeforeReplace = 0;
+        RunOnUIThread([&]()
+        {
+            clearCountBeforeReplace = panel->ClearCount();
+            host->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><StackPanel/></ItemsPanelTemplate>"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_GREATER_THAN(panel->ClearCount(), clearCountBeforeReplace);
+            VERIFY_IS_FALSE(panel->IsItemsHost);
+            VERIFY_ARE_EQUAL(0u, panel->Children->Size);
+            VERIFY_IS_NULL(panel->ItemContainerGenerator);
         });
     }
 

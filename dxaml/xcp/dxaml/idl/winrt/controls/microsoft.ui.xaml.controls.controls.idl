@@ -2309,6 +2309,7 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass VirtualizingPanel
         : Microsoft.UI.Xaml.Controls.Panel
     {
+        [method_name("CreateInstance")] protected VirtualizingPanel();
         Microsoft.UI.Xaml.Controls.ItemContainerGenerator ItemContainerGenerator{ get; };
         protected void AddInternalChild(Microsoft.UI.Xaml.UIElement child);
         protected void InsertInternalChild(Int32 index, Microsoft.UI.Xaml.UIElement child);
@@ -2316,6 +2317,13 @@ namespace Microsoft.UI.Xaml.Controls
         overridable void OnItemsChanged(Object sender, Microsoft.UI.Xaml.Controls.Primitives.ItemsChangedEventArgs args);
         overridable void OnClearChildren();
         overridable void BringIndexIntoView(Int32 index);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [interface_name("Microsoft.UI.Xaml.Controls.IVirtualizingPanelFeature_ExperimentalApi")]
+        {
+            void BringIndexIntoViewPublic(Int32 index);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
