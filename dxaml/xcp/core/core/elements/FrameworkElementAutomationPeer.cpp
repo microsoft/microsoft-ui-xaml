@@ -163,6 +163,60 @@ HRESULT CFrameworkElementAutomationPeer::IsKeyboardFocusableHelper(_Out_ BOOLEAN
     return S_OK;
 }
 
+namespace
+{
+    // A Popup draws nothing itself, so it is wherever its child is. The Popup's own cached bounds can be empty or
+    // stale, because the child's visual parent is the PopupRoot and layout changes don't reach the Popup.
+    CUIElement* GetOwnerBoundsElement(_In_ CUIElement* owner)
+    {
+        if (auto popup = do_pointer_cast<CPopup>(owner))
+        {
+            CUIElement* child = (popup->IsOpen() && popup->IsVisible()) ? popup->GetChildNoRef() : nullptr;
+            return (child && child->IsActive() && child->IsVisible()) ? child : nullptr;
+        }
+        return owner;
+    }
+}
+
+_Check_return_ HRESULT CFrameworkElementAutomationPeer::GetOwnerGlobalBounds(
+    _In_ CUIElement* owner,
+    bool ignoreClippingOnScrollContentPresenters,
+    _Out_ XRECTF_RB* bounds)
+{
+    *bounds = {};
+
+    CUIElement* element = GetOwnerBoundsElement(owner);
+    if (!element)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(element->GetGlobalBoundsWithOptions(
+        bounds,
+        false /* ignoreClipping */,
+        ignoreClippingOnScrollContentPresenters,
+        false /* useTargetInformation */));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CFrameworkElementAutomationPeer::GetOwnerClickablePoint(
+    _In_ CUIElement* owner,
+    _Out_ XPOINTF* point)
+{
+    *point = {};
+
+    CUIElement* element = GetOwnerBoundsElement(owner);
+    if (!element)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(element->GetClickablePointRasterizedClient(point));
+
+    return S_OK;
+}
+
 //------------------------------------------------------------------------
 //
 //  Method:   IsOffscreenCore
@@ -187,11 +241,7 @@ HRESULT CFrameworkElementAutomationPeer::IsOffscreenHelper(bool ignoreClippingOn
     // In OneCoreTransforms mode, we return full bounds for elements that are off-screen. This is needed because
     // magnifier will clip out parts of the shell, and those parts still need to report bounds to be accessed by
     // UIA. We do this by ignoring the window-sized clip on the CScrollContentPresenter inside the CRootScrollViewer.
-    IFC_RETURN(pElement->GetGlobalBoundsWithOptions(
-        &bounds,
-        false /* ignoreClipping */,
-        ignoreClippingOnScrollContentPresenters,
-        false /* useTargetInformation */));
+    IFC_RETURN(GetOwnerGlobalBounds(pElement, ignoreClippingOnScrollContentPresenters, &bounds));
 
     // Note: the old code used && instead of ||, so we're going with that for safety.
     const bool hasEmptyBounds = (bounds.left == bounds.right && bounds.top == bounds.bottom);

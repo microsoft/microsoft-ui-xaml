@@ -7,6 +7,7 @@ class CAutomationPeer;
 class CAPWrapperValidator;
 class CFrameworkElement;
 class CUIElement;
+struct XRECTF_RB;
 
 class CFrameworkElementAutomationPeer : public CAutomationPeer
 {
@@ -58,6 +59,15 @@ public:
     HRESULT SetFocusHelper() override;
     HRESULT ShowContextMenuHelper() override;
     HRESULT GetCultureHelper(_Out_ int* returnValue) override;
+
+    // Global bounds and clickable point that represent the peer's owner to UIA.
+    static _Check_return_ HRESULT GetOwnerGlobalBounds(
+        _In_ CUIElement* owner,
+        bool ignoreClippingOnScrollContentPresenters,
+        _Out_ XRECTF_RB* bounds);
+    static _Check_return_ HRESULT GetOwnerClickablePoint(
+        _In_ CUIElement* owner,
+        _Out_ XPOINTF* point);
 
 protected:
     CFrameworkElementAutomationPeer(_In_ CCoreServices *pCore, _In_ CValue &value);
