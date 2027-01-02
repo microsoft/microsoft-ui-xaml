@@ -23,6 +23,7 @@ ProgressBar::ProgressBar()
     RegisterPropertyChangedCallback(winrt::RangeBase::MaximumProperty(), { this, &ProgressBar::OnIndicatorWidthComponentChanged });
     RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(), { this, &ProgressBar::OnIndicatorWidthComponentChanged });
     RegisterPropertyChangedCallback(winrt::UIElement::VisibilityProperty(), { this, &ProgressBar::OnVisibilityPropertyChanged });
+    RegisterPropertyChangedCallback(winrt::Control::ForegroundProperty(), { this, &ProgressBar::OnForegroundPropertyChanged });
 
     SetValue(s_TemplateSettingsProperty, winrt::make<::ProgressBarTemplateSettings>());
 }
@@ -45,6 +46,7 @@ void ProgressBar::OnApplyTemplate()
     m_indeterminateProgressBarIndicator.set(GetTemplateChildT<winrt::Rectangle>(s_IndeterminateProgressBarIndicatorName, controlProtected));
     m_indeterminateProgressBarIndicator2.set(GetTemplateChildT<winrt::Rectangle>(s_IndeterminateProgressBarIndicator2Name, controlProtected));
 
+    m_isFillStateActive = false; // A new template starts without any state.
     UpdateStates();
 }
 
@@ -78,6 +80,21 @@ void ProgressBar::OnVisibilityPropertyChanged(const winrt::DependencyObject&, co
     UpdateStates();
 }
 
+void ProgressBar::OnForegroundPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&)
+{
+    if (ShowError() || ShowPaused())
+    {
+        if (m_isFillStateActive)
+        {
+            // Leave the current Fill state through Updating so re-entering it reapplies the status Fill
+            // over the TemplateBinding update.
+            winrt::VisualStateManager::GoToState(*this, s_UpdatingStateName, false);
+            m_isFillStateActive = false;
+        }
+        UpdateStates();
+    }
+}
+
 void ProgressBar::OnShowErrorPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
     SetProgressBarIndicatorWidth();
@@ -90,14 +107,15 @@ void ProgressBar::UpdateStates()
     {
         if (ShowError())
         {
-            winrt::VisualStateManager::GoToState(*this, s_IndeterminateErrorStateName, true);
+            GoToStatusState(s_IndeterminateErrorStateName, s_IndeterminateErrorFillStateName);
         }
         else if (ShowPaused())
         {
-            winrt::VisualStateManager::GoToState(*this, s_IndeterminatePausedStateName, true);
+            GoToStatusState(s_IndeterminatePausedStateName, s_IndeterminatePausedFillStateName);
         }
         else
         {
+            m_isFillStateActive = false;
             winrt::VisualStateManager::GoToState(*this, s_IndeterminateStateName, true);
         }
         UpdateWidthBasedTemplateSettings();
@@ -106,18 +124,36 @@ void ProgressBar::UpdateStates()
     {
         if (ShowError())
         {
-            winrt::VisualStateManager::GoToState(*this, s_ErrorStateName, true);
+            GoToStatusState(s_ErrorStateName, s_ErrorFillStateName);
         }
         else if(ShowPaused())
         {
-            winrt::VisualStateManager::GoToState(*this, s_PausedStateName, true);
+            GoToStatusState(s_PausedStateName, s_PausedFillStateName);
         }
         else
         {
+            m_isFillStateActive = false;
             winrt::VisualStateManager::GoToState(*this, s_DeterminateStateName, true);
         }
     }
 
+}
+
+void ProgressBar::GoToStatusState(const wstring_view& stateName, const wstring_view& fillStateName)
+{
+    // The status states animate the Color of a SolidColorBrush. For any other Foreground the template has states that
+    // set the whole Fill instead. From one of those the bar can't go straight to a status state: animating the Color of
+    // a Fill that a state has set would end the template's binding to Foreground.
+    if (m_isFillStateActive || !Foreground().try_as<winrt::SolidColorBrush>())
+    {
+        // An app's own template may not have the Fill states.
+        m_isFillStateActive = winrt::VisualStateManager::GoToState(*this, fillStateName, true);
+    }
+
+    if (!m_isFillStateActive)
+    {
+        winrt::VisualStateManager::GoToState(*this, stateName, true);
+    }
 }
 
 double LayoutRound(const double value, const double scaleFactor)
@@ -156,12 +192,13 @@ void ProgressBar::SetProgressBarIndicatorWidth()
 
             // Adds "Updating" state in between to trigger RepositionThemeAnimation Visual Transition
             // in ProgressBar.xaml when reverting back to previous state
-            if (ShowError())
+            if (ShowError() && !m_isFillStateActive)
             {
-                winrt::VisualStateManager::GoToState(*this, s_UpdatingWithErrorStateName, true);
+                GoToStatusState(s_UpdatingWithErrorStateName, s_ErrorFillStateName);
             }
             else
             {
+                m_isFillStateActive = false;
                 winrt::VisualStateManager::GoToState(*this, s_UpdatingStateName, true);
             }
 

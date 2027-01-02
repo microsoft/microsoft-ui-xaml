@@ -150,6 +150,31 @@
                     </DoubleAnimationUsingKeyFrames>
                   </Storyboard>
                 </VisualState>
+                <!-- For a Foreground that isn't a SolidColorBrush, such as a gradient. It has no Color that the states above could animate. -->
+                <VisualState x:Name="ErrorFill">
+                  <VisualState.Setters>
+                    <Setter Target="DeterminateProgressBarIndicator.Fill" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="PausedFill">
+                  <VisualState.Setters>
+                    <Setter Target="DeterminateProgressBarIndicator.Fill" Value="{ThemeResource ProgressBarPausedForegroundColor}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="IndeterminateErrorFill">
+                  <VisualState.Setters>
+                    <Setter Target="IndeterminateProgressBarIndicator2.Fill" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
+                    <Setter Target="ProgressBarTrack.Opacity" Value="0" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="IndeterminatePausedFill">
+                  <VisualState.Setters>
+                    <Setter Target="IndeterminateProgressBarIndicator2.Fill" Value="{ThemeResource ProgressBarPausedForegroundColor}" />
+                    <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
+                    <Setter Target="ProgressBarTrack.Opacity" Value="0" />
+                  </VisualState.Setters>
+                </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Border x:Name="ProgressBarRoot" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}">

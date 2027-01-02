@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Controls;
+using Windows.UI;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
@@ -305,6 +306,200 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForState(progressBar, "Determinate");
         }
 
+        // Scenario: the markup of a page has a paused and a failed bar with a gradient as Foreground.
+        // Expected: the page loads, and each bar has the color of its status.
+        // A failure means: the first layout of the page would fail, which ends the app.
+        [TestMethod]
+        public void StatusInMarkupIsShownWithGradientForeground()
+        {
+            StackPanel root = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                  xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                          <StackPanel.Resources>
+                              <LinearGradientBrush x:Key='Gradient'>
+                                  <GradientStop Offset='0' Color='Green'/>
+                                  <GradientStop Offset='1' Color='Blue'/>
+                              </LinearGradientBrush>
+                          </StackPanel.Resources>
+                          <controls:ProgressBar Value='50' Foreground='{StaticResource Gradient}' ShowPaused='True'/>
+                          <controls:ProgressBar Value='50' Foreground='{StaticResource Gradient}' ShowError='True'/>
+                      </StackPanel>");
+            });
+
+            LoadInHost(root);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyFillColor((ProgressBar)root.Children[0], "DeterminateProgressBarIndicator", (Color)Application.Current.Resources["ProgressBarPausedForegroundColor"]);
+                VerifyFillColor((ProgressBar)root.Children[1], "DeterminateProgressBarIndicator", (Color)Application.Current.Resources["ProgressBarErrorForegroundColor"]);
+            });
+        }
+
+        // Scenario: a bar with a gradient, an image or no brush as Foreground is paused, fails, becomes indeterminate and
+        //           goes on. Its Value changes in between.
+        // Expected: the visible indicator has the color of the status each time, and the app's brush after it.
+        // A failure means: setting the status of such a bar would throw, or the bar would show the wrong brush.
+        [TestMethod]
+        public void StatusColorReplacesForegroundWithoutColor()
+        {
+            ProgressBar progressBar = null;
+
+            RunOnUIThread.Execute(() => progressBar = CreateProgressBar(200));
+
+            LoadInHost(progressBar);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var determinateIndicator = (Rectangle)progressBar.FindVisualChildByName("DeterminateProgressBarIndicator");
+                var indeterminateIndicator2 = (Rectangle)progressBar.FindVisualChildByName("IndeterminateProgressBarIndicator2");
+                var pausedColor = (Color)Application.Current.Resources["ProgressBarPausedForegroundColor"];
+                var errorColor = (Color)Application.Current.Resources["ProgressBarErrorForegroundColor"];
+
+                foreach (var brush in new Brush[] { new LinearGradientBrush(), new ImageBrush(), null })
+                {
+                    Log.Comment($"Foreground: {brush}");
+                    progressBar.Foreground = brush;
+
+                    progressBar.ShowPaused = true;
+                    progressBar.Value = 25;
+                    VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                    progressBar.ShowError = true;
+                    progressBar.Value = 75;
+                    VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", errorColor);
+
+                    progressBar.IsIndeterminate = true;
+                    VerifyFillColor(progressBar, "IndeterminateProgressBarIndicator2", errorColor);
+                    Verify.AreEqual(1.0, indeterminateIndicator2.Opacity, "The indicator of the failed bar is visible.");
+
+                    progressBar.ShowError = false;
+                    VerifyFillColor(progressBar, "IndeterminateProgressBarIndicator2", pausedColor);
+                    Verify.AreEqual(1.0, indeterminateIndicator2.Opacity, "The indicator of the paused bar is visible.");
+
+                    progressBar.ShowPaused = false;
+                    Verify.IsTrue(ReferenceEquals(brush, indeterminateIndicator2.Fill), "The indeterminate bar has the app's brush again.");
+
+                    progressBar.IsIndeterminate = false;
+                    Verify.IsTrue(ReferenceEquals(brush, determinateIndicator.Fill), "The determinate bar has the app's brush again.");
+                }
+            });
+        }
+
+        // Scenario: a bar with a gradient is paused and gets a single color as Foreground right away. Later it's hidden,
+        //           shown and resumed.
+        // Expected: the resumed bar has the single color.
+        // A failure means: the color of the pause would stay on the bar after the pause.
+        [TestMethod]
+        public void SingleColorSetDuringPauseIsShownAfterIt()
+        {
+            ProgressBar progressBar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar = CreateProgressBar(200);
+                progressBar.Value = 50;
+                progressBar.Foreground = new LinearGradientBrush();
+            });
+
+            LoadInHost(progressBar);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var pausedColor = (Color)Application.Current.Resources["ProgressBarPausedForegroundColor"];
+                var errorColor = (Color)Application.Current.Resources["ProgressBarErrorForegroundColor"];
+
+                progressBar.ShowPaused = true;
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                // Replacing Foreground with another gradient while paused must keep the paused color.
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                // Switching from a solid Foreground to a gradient while paused or in error must show the status color.
+                progressBar.ShowPaused = false;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.ShowPaused = true;
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                progressBar.ShowPaused = false;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.ShowError = true;
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", errorColor);
+
+                progressBar.IsIndeterminate = true;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "IndeterminateProgressBarIndicator2", errorColor);
+
+                progressBar.IsIndeterminate = false;
+                progressBar.ShowError = false;
+                progressBar.Foreground = new LinearGradientBrush();
+                progressBar.ShowPaused = true;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar.Visibility = Visibility.Collapsed;
+                progressBar.Visibility = Visibility.Visible;
+                progressBar.ShowPaused = false;
+
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", Colors.Blue);
+            });
+        }
+
+        // Scenario: a paused bar with a gradient as Foreground gets an app's own template, which has the states Paused and
+        //           Error but none for a brush without a Color. Then it fails.
+        // Expected: the bar goes to Paused and to Error.
+        // A failure means: such a template would not show the status of the bar.
+        [TestMethod]
+        public void TemplateWithoutFillStatesGoesToStatusStates()
+        {
+            ProgressBar progressBar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar = CreateProgressBar(200);
+                progressBar.Foreground = new LinearGradientBrush();
+            });
+
+            LoadInHost(progressBar);
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar.ShowPaused = true;
+                progressBar.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                       xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                       TargetType='controls:ProgressBar'>
+                          <Grid x:Name='LayoutRoot'>
+                              <VisualStateManager.VisualStateGroups>
+                                  <VisualStateGroup x:Name='CommonStates'>
+                                      <VisualState x:Name='Determinate'/>
+                                      <VisualState x:Name='Paused'/>
+                                      <VisualState x:Name='Error'/>
+                                  </VisualStateGroup>
+                              </VisualStateManager.VisualStateGroups>
+                              <Rectangle x:Name='DeterminateProgressBarIndicator'/>
+                          </Grid>
+                      </ControlTemplate>");
+                progressBar.UpdateLayout();
+                VerifyState(progressBar, "Paused");
+
+                progressBar.ShowError = true;
+                VerifyState(progressBar, "Error");
+            });
+        }
+
         // Scenario: compare GetValue/SetValue/ClearValue with the CLR property for every public DependencyProperty of
         //           ProgressBar, on an unparented bar.
         // Expected: identifiers are non-null, distinct (also from RangeBase.ValueProperty) and stable; defaults match;
@@ -406,6 +601,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             Verify.Fail($"Expected visual state {expectedState}, actual: {states}");
+        }
+
+        private static void VerifyFillColor(ProgressBar progressBar, string indicatorName, Color expectedColor)
+        {
+            var fill = ((Rectangle)progressBar.FindVisualChildByName(indicatorName)).Fill as SolidColorBrush;
+            Verify.IsNotNull(fill, $"{indicatorName} has a single color.");
+            if (fill != null)
+            {
+                Verify.AreEqual(expectedColor, fill.Color, $"Color of {indicatorName}");
+            }
         }
 
         private static void VerifyTemplateSettingsAtWidth(ProgressBar progressBar, double width, double expectedDiameter, double expectedOffset)
