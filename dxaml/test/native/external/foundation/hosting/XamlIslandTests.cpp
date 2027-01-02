@@ -3020,6 +3020,45 @@ void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
         L"Dwxs TakeFocusRequested Fired. Reason=Last",
         L"button1 LostFocus fired."};
 
+    // DWXS GotFocus is raised asynchronously (via the DispatcherQueue), so its position relative to the
+    // button events isn't fixed. Verify it fired exactly once after each NavigateFocus call with the
+    // matching reason (and not for in-island tabbing), then compare the remaining events in order.
+    std::vector<std::pair<std::wstring, std::wstring>> dwxsGotFocusEvents; // (preceding step, event)
+    {
+        std::wstring lastStep;
+        std::vector<std::wstring> remainingEvents;
+        for (const auto& str : observedEvents)
+        {
+            if (str.rfind(L"Call NavigateFocus.", 0) == 0 || str.rfind(L"Press ", 0) == 0)
+            {
+                lastStep = str;
+            }
+
+            if (str.rfind(L"Dwxs GotFocus Fired.", 0) == 0)
+            {
+                dwxsGotFocusEvents.emplace_back(lastStep, str);
+            }
+            else
+            {
+                remainingEvents.push_back(str);
+            }
+        }
+        observedEvents = std::move(remainingEvents);
+    }
+
+    for (const auto& entry : dwxsGotFocusEvents)
+    {
+        LOG_OUTPUT(L"Observed '%s' after '%s'", entry.second.c_str(), entry.first.c_str());
+    }
+    VERIFY_ARE_EQUAL(static_cast<size_t>(2), dwxsGotFocusEvents.size());
+    if (dwxsGotFocusEvents.size() == 2)
+    {
+        VERIFY_ARE_EQUAL(std::wstring(L"Call NavigateFocus. Reason=First"), dwxsGotFocusEvents[0].first);
+        VERIFY_ARE_EQUAL(std::wstring(L"Dwxs GotFocus Fired. Reason=First"), dwxsGotFocusEvents[0].second);
+        VERIFY_ARE_EQUAL(std::wstring(L"Call NavigateFocus. Reason=Last"), dwxsGotFocusEvents[1].first);
+        VERIFY_ARE_EQUAL(std::wstring(L"Dwxs GotFocus Fired. Reason=Last"), dwxsGotFocusEvents[1].second);
+    }
+
     bool areEventLogsSame = ARRAYSIZE(expectedStrings) == observedEvents.size();
     if (areEventLogsSame)
     {

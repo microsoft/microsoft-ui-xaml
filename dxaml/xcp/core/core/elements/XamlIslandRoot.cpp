@@ -1550,7 +1550,8 @@ void CXamlIslandRoot::SubscribeToInputKeyboardSourceEvents()
         auto spXamlIslandRoot = weakXamlIslandRoot.lock();
         if(spXamlIslandRoot == nullptr) { return S_OK; }
 
-        args->put_Handled(true);
+        // Don't mark Handled here: FocusController's GotFocus handler is registered after this one,
+        // marks the event handled itself, and is what raises DesktopWindowXamlSource.GotFocus.
         return spXamlIslandRoot->OnIslandGotFocus();
     }).Get(), &m_gotFocusToken));
 
