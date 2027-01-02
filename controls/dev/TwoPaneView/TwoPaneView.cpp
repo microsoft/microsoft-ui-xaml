@@ -119,37 +119,12 @@ void TwoPaneView::OnXamlRootChanged(const winrt::IInspectable& sender, const win
 
 void TwoPaneView::OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args)
 {
-    UpdateMode(true /* isSizeChange */);
+    UpdateMode();
 }
 
 void TwoPaneView::OnSizeConstraintChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
 {
     RestartModeSwitchCount();
-
-    // A constraint that the current size already meets might not raise SizeChanged.
-    // The mode can be wrong before Loaded, so only require that it has been evaluated.
-    // A view that moved to a new parent reads 0x0 until it is laid out again.
-    if (m_currentMode != ViewMode::None && (ActualWidth() > 0 || ActualHeight() > 0) && IsActualSizeWithinConstraints())
-    {
-        UpdateMode();
-    }
-}
-
-bool TwoPaneView::IsActualSizeWithinConstraints()
-{
-    // Layout rounding can move the actual size by less than a pixel.
-    const auto isWithin = [](double actual, double length, double minLength, double maxLength)
-    {
-        // As in layout, a set length is clamped to the limits, and the minimum wins over the maximum.
-        if (!std::isnan(length))
-        {
-            return std::abs(actual - std::max(minLength, std::min(length, maxLength))) < 1.0;
-        }
-        return actual > minLength - 1.0 && actual < std::max(minLength, maxLength) + 1.0;
-    };
-
-    return isWithin(ActualWidth(), Width(), MinWidth(), MaxWidth())
-        && isWithin(ActualHeight(), Height(), MinHeight(), MaxHeight());
 }
 
 // New sizing inputs are not the content-driven feedback that the switch count guards against.
@@ -157,10 +132,18 @@ void TwoPaneView::RestartModeSwitchCount()
 {
     m_hasNewSizingInput = true;
 
-    if (m_sizeChangeModeSwitches > 0 && m_modeSwitchCountRestarts < c_maxModeSwitchCountRestarts)
+    if (m_modeSwitches > 0 && m_modeSwitchCountRestarts < c_maxModeSwitchCountRestarts)
     {
         ++m_modeSwitchCountRestarts;
-        m_sizeChangeModeSwitches = 0;
+        m_modeSwitches = 0;
+    }
+
+    // The new input can make a suppressed split stable without changing the size, so there might be no
+    // SizeChanged. Check again once it has been laid out.
+    if (m_isSplitSuppressed)
+    {
+        m_isRecheckPending = true;
+        QueueModeSwitchCountReset();
     }
 }
 
@@ -187,29 +170,32 @@ void TwoPaneView::QueueModeSwitchCountReset()
 void TwoPaneView::ResetModeSwitchCount()
 {
     m_isModeSwitchCountResetQueued = false;
-    m_sizeChangeModeSwitches = 0;
+    m_modeSwitches = 0;
     m_modeSwitchCountRestarts = 0;
     m_hasNewSizingInput = false;
 
-    // Evaluate a suppressed switch again, for example one asked for by a host resize.
-    const bool reevaluate = m_hasSuppressedExternalSwitch && !m_isReevaluatingSuppressedSwitch;
-    m_hasSuppressedExternalSwitch = false;
+    const bool recheck = m_isRecheckPending && m_isSplitSuppressed && !m_isRechecking;
+    m_isRecheckPending = false;
 
     // XamlRoot is null once the control has left the tree.
-    if (reevaluate && XamlRoot())
+    if (recheck && XamlRoot())
     {
-        // Lay out now, and drop what is suppressed meanwhile, so that a host or handler that resizes on
-        // every switch can't have the mode evaluated again on each frame.
-        m_isReevaluatingSuppressedSwitch = true;
-        const auto reevaluation = gsl::finally([this]()
+        // Lay out here, and drop any recheck asked for meanwhile, so that a host or handler that resizes
+        // on every switch can't have the mode evaluated again on each frame.
+        m_isRechecking = true;
+        const auto rechecking = gsl::finally([this]()
         {
-            m_isReevaluatingSuppressedSwitch = false;
-            m_hasSuppressedExternalSwitch = false;
+            m_isRechecking = false;
+            m_isRecheckPending = false;
         });
 
-        UpdateMode();
-
-        // A ModeChanged handler can remove the control, and UpdateLayout fails outside the tree.
+        // Apply pending constraints before reading the size. Handlers can remove the control during
+        // layout or ModeChanged, and UpdateLayout fails outside the tree.
+        UpdateLayout();
+        if (XamlRoot())
+        {
+            UpdateMode();
+        }
         if (XamlRoot())
         {
             UpdateLayout();
@@ -217,7 +203,7 @@ void TwoPaneView::ResetModeSwitchCount()
     }
 }
 
-void TwoPaneView::UpdateMode(bool isSizeChange)
+void TwoPaneView::UpdateMode()
 {
     // Don't bother running this logic until after we hit OnApplyTemplate.
     if (!m_loaded) return;
@@ -271,10 +257,10 @@ void TwoPaneView::UpdateMode(bool isSizeChange)
     // content only fits one pane. Layout would then switch back and forth until it fails with a layout
     // cycle, so keep a single pane until layout settles or a sizing input changes. Only clamp when
     // actually switching mode so a stable Wide or Tall layout is never forced back to SinglePane.
-    // This applies to every caller, because a SizeChanged handler can reach here through a property change.
-    if (newMode != m_currentMode && newMode != singlePaneMode && m_sizeChangeModeSwitches >= c_maxSizeChangeModeSwitches)
+    // Every caller counts, because a SizeChanged handler can switch modes through a property change.
+    if (newMode != m_currentMode && newMode != singlePaneMode && m_modeSwitches >= c_maxModeSwitches)
     {
-        m_hasSuppressedExternalSwitch |= m_hasNewSizingInput;
+        m_isRecheckPending |= m_hasNewSizingInput;
         m_isSplitSuppressed = true;
         newMode = singlePaneMode;
     }
@@ -289,9 +275,9 @@ void TwoPaneView::UpdateMode(bool isSizeChange)
     // Update mode if necessary
     if (newMode != m_currentMode)
     {
-        if (isSizeChange && m_currentMode != ViewMode::None)
+        if (m_currentMode != ViewMode::None)
         {
-            ++m_sizeChangeModeSwitches;
+            ++m_modeSwitches;
             m_hasNewSizingInput = false;
             QueueModeSwitchCountReset();
         }

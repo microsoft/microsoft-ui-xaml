@@ -404,6 +404,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0, widths.Count);
                 Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode);
             });
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode));
         }
 
         [TestMethod]
@@ -509,6 +511,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content.UpdateLayout();
                 Verify.AreEqual(TwoPaneViewMode.Tall, view.Mode);
             });
+        }
+
+        [TestMethod]
+        public void ConstrainingTheHostToTheClampedHeightAppliesTheSplit()
+        {
+            TwoPaneView view = null;
+            Border host = null;
+            Border pane2 = null;
+            ExecuteOnUIThread(() =>
+            {
+                pane2 = new Border { Height = 50 };
+                view = new TwoPaneView
+                {
+                    Width = 200,
+                    Pane1 = new Border { Height = 500 },
+                    Pane2 = pane2,
+                    Pane1Length = new GridLength(60),
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300
+                };
+                host = new Border { Child = view };
+                Content = new StackPanel { Children = { host } };
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            // The view keeps its height, so no SizeChanged follows.
+            ExecuteOnUIThread(() =>
+            {
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, view.Mode);
+                Verify.AreEqual(500, Math.Round(view.ActualHeight));
+                host.Height = 500;
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteOnUIThread(() =>
+            {
+                Verify.AreEqual(TwoPaneViewMode.Tall, view.Mode);
+                Verify.AreEqual(500, Math.Round(view.ActualHeight));
+                Verify.AreEqual(50, Math.Round(pane2.ActualHeight));
+                Verify.IsGreaterThanOrEqual(Math.Round(pane2.TransformToVisual(view).TransformPoint(new Point()).Y), 60.0,
+                    "Pane2 must be laid out in the row below Pane1.");
+            });
+        }
+
+        [TestMethod]
+        public void SizeChangedHandlerChangingMinTallModeHeightStillSettles()
+        {
+            int modeChanges = 0;
+            VerifyContentSizedViewWithHandler(
+                view => modeChanges++,
+                TwoPaneViewMode.SinglePane, 500,
+                beforeLayout: view => view.SizeChanged += (sender, args) =>
+                    view.MinTallModeHeight = args.NewSize.Height > 300 ? 100 : 600);
+
+            int settledModeChanges = 0;
+            ExecuteOnUIThread(() => settledModeChanges = modeChanges);
+            IdleSynchronizer.Wait();
+            ExecuteOnUIThread(() => Verify.AreEqual(settledModeChanges, modeChanges, "The mode must not keep switching on later frames."));
         }
 
         [TestMethod]
@@ -653,7 +714,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content = new StackPanel { Orientation = orientation, Children = { view } };
                 Content.UpdateLayout();
 
-                Verify.AreEqual(4, events.Count, "The view must stop switching after the size-change switch cap and settle on SinglePane.");
+                Verify.AreEqual(4, events.Count, "The view must stop switching after the mode switch cap and settle on SinglePane.");
                 Verify.AreEqual(splitMode, events[0]);
                 Verify.AreEqual(TwoPaneViewMode.SinglePane, events[1]);
                 Verify.AreEqual(splitMode, events[2]);

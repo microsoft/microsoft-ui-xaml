@@ -15,9 +15,9 @@ static constexpr winrt::GridLength c_pane1LengthDefault{ 1, winrt::GridUnitType:
 static constexpr winrt::GridLength c_pane2LengthDefault{ 1, winrt::GridUnitType::Star };
 
 // Allows one switch and back before a layout pass is treated as alternating between modes.
-static constexpr int c_maxSizeChangeModeSwitches{ 2 };
+static constexpr int c_maxModeSwitches{ 2 };
 
-// Bounds the count restarts, in case ModeChanged changes a sizing input on every switch.
+// Bounds the count restarts, in case a handler changes a sizing input on every switch.
 static constexpr int c_maxModeSwitchCountRestarts{ 8 };
 
 enum class ViewMode
@@ -53,13 +53,12 @@ private:
     void OnXamlRootChanged(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs& args);
     void OnSizeConstraintChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property);
 
-    bool IsActualSizeWithinConstraints();
     void RestartModeSwitchCount();
     void QueueModeSwitchCountReset();
     void ResetModeSwitchCount();
 
     void UpdateRowsColumns(ViewMode newMode, DisplayRegionHelperInfo info, winrt::Rect rcControl);
-    void UpdateMode(bool isSizeChange = false);
+    void UpdateMode();
 
     winrt::Rect GetControlRect();
     bool IsInMultipleRegions(DisplayRegionHelperInfo info, winrt::Rect rcControl);
@@ -68,13 +67,13 @@ private:
 
     bool m_loaded { false };
 
-    // Mode switches made by SizeChanged since layout last settled or a sizing input changed.
-    int m_sizeChangeModeSwitches { 0 };
+    // Mode switches since layout last settled or a sizing input changed.
+    int m_modeSwitches { 0 };
     int m_modeSwitchCountRestarts { 0 };
     bool m_isModeSwitchCountResetQueued { false };
     bool m_hasNewSizingInput { false };
-    bool m_hasSuppressedExternalSwitch { false };
-    bool m_isReevaluatingSuppressedSwitch { false };
+    bool m_isRecheckPending { false };
+    bool m_isRechecking { false };
     // A split was suppressed and none has been applied since.
     bool m_isSplitSuppressed { false };
     winrt::Size m_lastAvailableSize{};
