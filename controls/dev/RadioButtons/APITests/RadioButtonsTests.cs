@@ -532,6 +532,99 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: a loaded RadioButtons with 201 items; container 0 gets a sentinel SizeOfSet, then items 1..200 are
+        //     replaced one at a time through the ObservableCollection indexer.
+        // Expected: the sentinel survives (no full-group SizeOfSet refresh per replacement) and every other container
+        //     keeps its PositionInSet and SizeOfSet.
+        // Failure means: RadioButtons::OnRepeaterCollectionChanged walks every container on same-size replacements again.
+        [TestMethod]
+        public void VerifyReplacingItemsDoesNotRefreshSizeOfSetOfOtherItems()
+        {
+            const int itemCount = 201;
+            const int sentinel = 999;
+            RadioButtons radioButtons = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<string>(
+                Enumerable.Range(0, itemCount).Select(i => "Item " + i));
+
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = new RadioButtons();
+                radioButtons.ItemsSource = items;
+                Content = radioButtons;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var untouched = (RadioButton)radioButtons.ContainerFromIndex(0);
+                VerifyPositionAndSizeOfSet(untouched, 1, itemCount);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(untouched, sentinel);
+
+                for (int i = 1; i < itemCount; i++)
+                {
+                    items[i] = "Updated " + i;
+                }
+
+                Verify.AreEqual(sentinel, Microsoft.UI.Xaml.Automation.AutomationProperties.GetSizeOfSet(untouched),
+                    "Same-size replacements should not rewrite SizeOfSet on untouched containers.");
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                for (int i = 1; i < itemCount; i++)
+                {
+                    VerifyPositionAndSizeOfSet((RadioButton)radioButtons.ContainerFromIndex(i), i + 1, itemCount);
+                }
+            });
+        }
+
+        // Scenario: ObservableCollection {A, B, C}; replace B, then add D, then remove A.
+        // Expected: PositionInSet and SizeOfSet stay correct after the replacement and follow the count after add/remove.
+        // Failure means: skipping the refresh on replacement also skipped it when the item count changed.
+        [TestMethod]
+        public void VerifySizeOfSetTracksCountChanges()
+        {
+            RadioButtons radioButtons = null;
+            var items = new global::System.Collections.ObjectModel.ObservableCollection<string>() { "A", "B", "C" };
+
+            RunOnUIThread.Execute(() =>
+            {
+                radioButtons = new RadioButtons();
+                radioButtons.ItemsSource = items;
+                Content = radioButtons;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (Action change in new Action[] { () => items[1] = "B2", () => items.Add("D"), () => items.RemoveAt(0) })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    change();
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        VerifyPositionAndSizeOfSet((RadioButton)radioButtons.ContainerFromIndex(i), i + 1, items.Count);
+                    }
+                });
+            }
+        }
+
+        private static void VerifyPositionAndSizeOfSet(RadioButton container, int positionInSet, int sizeOfSet)
+        {
+            Verify.IsNotNull(container);
+            Verify.AreEqual(positionInSet, Microsoft.UI.Xaml.Automation.AutomationProperties.GetPositionInSet(container));
+            Verify.AreEqual(sizeOfSet, Microsoft.UI.Xaml.Automation.AutomationProperties.GetSizeOfSet(container));
+        }
+
         // Scenario: a loaded RadioButtons with a string header, then a header template and an element header; its automation
         //           peer with and without AutomationProperties.Name; MaxColumns; removing a SelectionChanged handler; and the
         //           dependency property identifiers of RadioButtons and ColumnMajorUniformToLargestGridLayout.
