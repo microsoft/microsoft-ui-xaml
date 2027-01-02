@@ -261,6 +261,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(DoubleTapOnWordEndSelectsWord)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a mouse or touch double-tap on the latter half of a word's last character, or just past it, selects the word at the end of the text, a Run or a line")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DoubleTapOnLineEdgeWhitespaceStaysOnItsLine)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a double-click on the spaces that start a line after a line break selects those spaces without the break, and on the spaces that end a line still selects them with the word before")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(StartEndHorizontalTextAlignment)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies new TextAlignment enums and new HorizontalTextAlignment property")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
