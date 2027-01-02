@@ -15,6 +15,26 @@ UNBUILDABLE = "unbuildable"
 NOT_RUN = "not-run"
 
 
+# The probe runs its tests through `cmd` (RunHelixWorkItem-Staging.cmd), whose command line is limited to 8191
+# characters: a long list of explicit names never reaches te.exe ("The input line is too long").
+MAX_PROBE_SELECTORS_LENGTH = 3000
+
+
+def probe_selectors(tests, limit=MAX_PROBE_SELECTORS_LENGTH):
+    """TAEF selectors for a probe: the failing tests by name, or one `<class>.*` / `<class>::*` selector per test class
+    when the names would make the query too long. Other tests of those classes then run too; a probe only classifies
+    the incident's failing tests, so they do not change its result."""
+    tests = sorted(set(tests))
+    if sum(len(t) + len("@Name='' OR ") for t in tests) <= limit:
+        return tests
+    out = set()
+    for test in tests:
+        sep = "::" if "::" in test else "."
+        head = test.rpartition(sep)[0]
+        out.add(f"{head}{sep}*" if head else test)
+    return sorted(out)
+
+
 def classify_probe(expected, summary):
     """{test: outcome} for the incident's failing tests (`expected`: [{test, signature}]) from a probe's summary.json:
     `fail` when it fails with the same signature, `different-failure` when it fails otherwise, `pass` when it ran

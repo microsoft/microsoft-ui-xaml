@@ -5,7 +5,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agentstaging.culprit import (DIFFERENT, FAIL, NOT_RUN, PASS, aggregate, classify_probe, confirm,  # noqa: E402
-                                  next_bisect, pre_existing, probe_plan)
+                                  next_bisect, pre_existing, probe_plan, probe_selectors)
 from agentstaging.models import StagingCommit  # noqa: E402
 
 
@@ -105,8 +105,6 @@ class ConfirmTests(unittest.TestCase):
         self.assertEqual((r["status"], r["culprits"], r["syncCulprit"]), ("unconfirmed", [], "s1"))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PerTestOutcomeTests(unittest.TestCase):
@@ -139,3 +137,18 @@ class PerTestOutcomeTests(unittest.TestCase):
         for lkg in (DIFFERENT, None):
             outcome = confirm({"s0": FAIL}, w, lkg)
             self.assertEqual((outcome["status"], outcome["lkgResult"]), ("unconfirmed", lkg or NOT_RUN))
+
+
+class ProbeSelectorTests(unittest.TestCase):
+    def test_a_few_tests_are_probed_by_name(self):
+        self.assertEqual(probe_selectors(["N::Tests::A::X", "M.Tests.B.Y", "M.Tests.B.Y"]), ["M.Tests.B.Y", "N::Tests::A::X"])
+
+    def test_many_tests_are_grouped_by_class_so_the_query_fits_the_command_line(self):
+        managed = [f"Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.ItemsViewTestsWithInputHelper.Case{i}" for i in range(40)]
+        native = ["Microsoft::UI::Xaml::Tests::Foundation::Graphics::Image::SvgImageSourceTests::DocumentWidthHeight"]
+        selectors = probe_selectors(managed + native)
+        self.assertEqual(selectors, ["Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.ItemsViewTestsWithInputHelper.*",
+                                     "Microsoft::UI::Xaml::Tests::Foundation::Graphics::Image::SvgImageSourceTests::*"])
+
+if __name__ == "__main__":
+    unittest.main()

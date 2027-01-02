@@ -64,7 +64,12 @@ function Split-List([string[]]$values)
 
 function Get-FailureSignature([string]$message)
 {
-    $text = ($message -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 3) -join ' '
+    $lines = @($message -split "`n" | Where-Object { $_.Trim() })
+    # A crashed test app is one failure whatever UI Automation call hits the dead app next: the signature is the crash
+    # and its exception (with the HRESULT), not the follow-on error, which varies from run to run.
+    $crash = [array]::FindIndex([string[]]$lines, [Predicate[string]]{ param($l) $l -match 'Test app has crashed' })
+    $take = if ($crash -ge 0) { [Math]::Min($lines.Count, $crash + 2) } else { 3 }
+    $text = ($lines | Select-Object -First $take) -join ' '
     # HRESULTs and exception codes (0x80004005, -2147467259) stay in the signature: two different error codes are two
     # different failures. Other numbers (values, counts, addresses, line numbers) are normalized.
     $codePattern = '(?i)\b0x[0-9a-f]{8}\b|-21474\d{5}\b'

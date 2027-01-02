@@ -1543,7 +1543,7 @@ def cmd_probe_plan(args):
         targets.append(next_sha)
     plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
             "lkgSha": lkg_sha, "preExisting": sorted(known),
-            "probes": [{"sha": sha, "tests": sorted({taef_test_name(t) for t in failing}), "archs": archs,
+            "probes": [{"sha": sha, "tests": culprit.probe_selectors(taef_test_name(t) for t in failing), "archs": archs,
                         "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
                        for sha in targets]}
     _write_json(args.out, plan)
