@@ -15,6 +15,7 @@ public:
         _In_reads_(numPoints) const XPOINTF *pPoints);
     void SetEmpty();
     void CopyTo(_In_ HitTestPolygon *pDest) const;
+    void FlattenTo2D();
 
     bool UpdateStateFromPoints();
     void UpdateStateFromRect();
@@ -38,11 +39,12 @@ public:
 
     XPOINTF *GetPoints() { return &m_points[0]; }
     size_t GetSize() const { return m_points.size(); }
-    bool IsEmpty() const { return m_points.size() == 0; }
+    bool IsEmpty() const { return m_is3D ? m_3DPoints.empty() : m_points.empty(); }
 
     XRECTF_RB GetPolygonBounds() const;
 
     bool IsRect() const { return m_isRect; }
+    bool Is3D() const { return m_is3D; }
     XRECTF GetRect() const { return m_rect; }
 
 private:

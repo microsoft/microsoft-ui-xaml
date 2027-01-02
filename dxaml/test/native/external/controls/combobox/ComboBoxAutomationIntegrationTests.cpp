@@ -763,4 +763,205 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(expectedString->Data(), (selectedUIAutomationElementName.Storage())->bstrVal);
     }
 
+    void ComboBoxAutomationIntegrationTests::VerifyScrolledOutComboBoxAnd3DElementReportOffscreen()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        xaml_controls::ComboBox^ visibleCombo = nullptr;
+        xaml_controls::ComboBox^ partialCombo = nullptr;
+        xaml_controls::Button^ offscreenButton = nullptr;
+        xaml_controls::ComboBox^ offscreenCombo = nullptr;
+        xaml_controls::Border^ offscreen3DBorder = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            scrollViewer = ref new xaml_controls::ScrollViewer();
+            scrollViewer->Width = 300;
+            scrollViewer->Height = 200;
+
+            auto panel = ref new xaml_controls::StackPanel();
+
+            visibleCombo = ref new xaml_controls::ComboBox();
+            visibleCombo->Height = 32;
+            visibleCombo->Items->Append(L"Top");
+            panel->Children->Append(visibleCombo);
+
+            // Push partialCombo so it straddles the 200px viewport bottom (y = 184..216).
+            auto spacer1 = ref new xaml_controls::Border();
+            spacer1->Height = 152;
+            panel->Children->Append(spacer1);
+
+            partialCombo = ref new xaml_controls::ComboBox();
+            partialCombo->Height = 32;
+            partialCombo->Items->Append(L"Partial");
+            panel->Children->Append(partialCombo);
+
+            // Push the remaining controls far below the 200px viewport (y >= 516).
+            auto spacer2 = ref new xaml_controls::Border();
+            spacer2->Height = 300;
+            panel->Children->Append(spacer2);
+
+            offscreenButton = ref new xaml_controls::Button();
+            offscreenButton->Content = L"BelowButton";
+            offscreenButton->Height = 32;
+            panel->Children->Append(offscreenButton);
+
+            offscreenCombo = ref new xaml_controls::ComboBox();
+            offscreenCombo->Height = 32;
+            offscreenCombo->Items->Append(L"BelowCombo");
+            panel->Children->Append(offscreenCombo);
+
+            offscreen3DBorder = ref new xaml_controls::Border();
+            offscreen3DBorder->Width = 100;
+            offscreen3DBorder->Height = 32;
+            offscreen3DBorder->Translation = ::Windows::Foundation::Numerics::float3(0.0f, 0.0f, 1.0f);
+            xaml_automation::AutomationProperties::SetName(offscreen3DBorder, L"Below3DBorder");
+            panel->Children->Append(offscreen3DBorder);
+
+            scrollViewer->Content = panel;
+            TestServices::WindowHelper->WindowContent = scrollViewer;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto visiblePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(visibleCombo);
+            auto partialPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(partialCombo);
+            auto offButtonPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenButton);
+            auto offComboPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenCombo);
+            auto off3DPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreen3DBorder);
+            VERIFY_IS_NOT_NULL(off3DPeer);
+
+            VERIFY_IS_FALSE(visiblePeer->IsOffscreen(), L"Top ComboBox inside ScrollViewer viewport must not be offscreen.");
+            VERIFY_IS_TRUE(offButtonPeer->IsOffscreen(), L"Control Button scrolled below viewport must report IsOffscreen=true.");
+            VERIFY_IS_TRUE(offComboPeer->IsOffscreen(), L"ComboBox scrolled below viewport must report IsOffscreen=true.");
+            VERIFY_IS_TRUE(off3DPeer->IsOffscreen(), L"Element with 3D Translation scrolled below viewport must report IsOffscreen=true.");
+
+            const wf::Rect visibleBounds = visiblePeer->GetBoundingRectangle();
+            const wf::Rect partialBounds = partialPeer->GetBoundingRectangle();
+            VERIFY_IS_FALSE(partialPeer->IsOffscreen(), L"Partially visible ComboBox at viewport bottom must not be offscreen.");
+            VERIFY_IS_GREATER_THAN(partialBounds.Height, 0.0f);
+            VERIFY_IS_LESS_THAN(partialBounds.Height, visibleBounds.Height * 0.75f,
+                L"Partially visible ComboBox UIA bounds must be clipped to roughly half its unclipped height.");
+
+            scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(500.0), nullptr, true);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto visiblePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(visibleCombo);
+            auto offComboPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenCombo);
+            auto off3DPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreen3DBorder);
+
+            VERIFY_IS_TRUE(visiblePeer->IsOffscreen(), L"Top ComboBox scrolled above viewport must report IsOffscreen=true.");
+            VERIFY_IS_FALSE(offComboPeer->IsOffscreen(), L"Bottom ComboBox scrolled into viewport must report IsOffscreen=false.");
+            VERIFY_IS_FALSE(off3DPeer->IsOffscreen(), L"3D-translated element scrolled into viewport must report IsOffscreen=false.");
+        });
+
+        // Verify an outer PerspectiveTransform3D projects a negative-Z child into its clipped ancestor's
+        // world-space bounds (clipped in world space rather than prematurely in local space), while a
+        // child that still projects outside the clip reports IsOffscreen=true.
+        xaml_controls::Border^ projectedInside = nullptr;
+        xaml_controls::Border^ projectedOutside = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto perspectiveRoot = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          Width="400" Height="400">
+                        <Grid.Transform3D>
+                            <PerspectiveTransform3D Depth="500" />
+                        </Grid.Transform3D>
+                        <Canvas Width="200" Height="200" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Canvas.Clip>
+                                <RectangleGeometry Rect="0,0,200,200" />
+                            </Canvas.Clip>
+                            <Border x:Name="projectedInside" Canvas.Left="220" Canvas.Top="80" Width="40" Height="40"
+                                    Background="Blue" AutomationProperties.Name="ProjectedInside">
+                                <Border.Transform3D>
+                                    <CompositeTransform3D TranslateZ="-400" />
+                                </Border.Transform3D>
+                            </Border>
+                            <Border x:Name="projectedOutside" Canvas.Left="350" Canvas.Top="80" Width="40" Height="40"
+                                    Background="Red" AutomationProperties.Name="ProjectedOutside">
+                                <Border.Transform3D>
+                                    <CompositeTransform3D TranslateZ="-400" />
+                                </Border.Transform3D>
+                            </Border>
+                        </Canvas>
+                    </Grid>)"));
+
+            projectedInside = safe_cast<xaml_controls::Border^>(perspectiveRoot->FindName(L"projectedInside"));
+            projectedOutside = safe_cast<xaml_controls::Border^>(perspectiveRoot->FindName(L"projectedOutside"));
+            VERIFY_IS_NOT_NULL(projectedInside);
+            VERIFY_IS_NOT_NULL(projectedOutside);
+            TestServices::WindowHelper->WindowContent = perspectiveRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto insidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(projectedInside);
+            auto outsidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(projectedOutside);
+
+            VERIFY_IS_FALSE(insidePeer->IsOffscreen(),
+                L"Negative-Z child projected inside its clipped ancestor by outer PerspectiveTransform3D must not be offscreen.");
+            const wf::Rect insideBounds = insidePeer->GetBoundingRectangle();
+            VERIFY_IS_GREATER_THAN(insideBounds.Width, 0.0f);
+            VERIFY_IS_GREATER_THAN(insideBounds.Height, 0.0f);
+
+            VERIFY_IS_TRUE(outsidePeer->IsOffscreen(),
+                L"Negative-Z child that still projects outside its clipped ancestor in world space must report IsOffscreen=true.");
+        });
+
+        // Verify a rotated clipped ancestor (!clipPoly.IsRect() -> ClipToPolygon) clips a 3D-translated child cleanly.
+        xaml_controls::Border^ rotatedInside = nullptr;
+        xaml_controls::Border^ rotatedOutside = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rotatedRoot = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          Width="400" Height="400">
+                        <Canvas Width="120" Height="120" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Canvas.RenderTransform>
+                                <RotateTransform Angle="45" />
+                            </Canvas.RenderTransform>
+                            <Canvas.Clip>
+                                <RectangleGeometry Rect="0,0,120,120" />
+                            </Canvas.Clip>
+                            <Border x:Name="rotatedInside" Canvas.Left="20" Canvas.Top="20" Width="40" Height="40"
+                                    Translation="0,0,1" Background="Green" AutomationProperties.Name="RotatedInside" />
+                            <Border x:Name="rotatedOutside" Canvas.Left="130" Canvas.Top="40" Width="10" Height="10"
+                                    Translation="0,0,1" Background="Orange" AutomationProperties.Name="RotatedOutside" />
+                        </Canvas>
+                    </Grid>)"));
+
+            rotatedInside = safe_cast<xaml_controls::Border^>(rotatedRoot->FindName(L"rotatedInside"));
+            rotatedOutside = safe_cast<xaml_controls::Border^>(rotatedRoot->FindName(L"rotatedOutside"));
+            VERIFY_IS_NOT_NULL(rotatedInside);
+            VERIFY_IS_NOT_NULL(rotatedOutside);
+            TestServices::WindowHelper->WindowContent = rotatedRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto insidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedInside);
+            auto outsidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedOutside);
+            VERIFY_IS_NOT_NULL(insidePeer);
+            VERIFY_IS_NOT_NULL(outsidePeer);
+
+            VERIFY_IS_FALSE(insidePeer->IsOffscreen(),
+                L"3D-translated child inside a rotated clipped ancestor must not be offscreen.");
+            VERIFY_IS_TRUE(outsidePeer->IsOffscreen(),
+                L"3D-translated child outside a rotated clipped ancestor must report IsOffscreen=true.");
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ComboBox

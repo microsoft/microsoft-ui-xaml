@@ -44,6 +44,135 @@ void HitTestPolygon::SetEmpty()
     m_isRect = false;
 }
 
+void HitTestPolygon::FlattenTo2D()
+{
+    if (!m_is3D)
+    {
+        return;
+    }
+
+    if (m_3DPoints.empty())
+    {
+        SetEmpty();
+        m_is3D = false;
+        return;
+    }
+
+    // Clip homogeneous vertices to w >= minW before dividing by w so vertices behind
+    // the camera do not invert projected coordinates.
+    constexpr float minW = 1e-6f;
+    std::vector<XPOINTF4> clipped;
+    clipped.reserve(m_3DPoints.size() + 2);
+
+    const size_t count = m_3DPoints.size();
+    XPOINTF4 prev = m_3DPoints[count - 1];
+    float prevDist = prev.w - minW;
+    bool prevIn = prevDist >= 0.0f;
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        const XPOINTF4& curr = m_3DPoints[i];
+        const float currDist = curr.w - minW;
+        const bool currIn = currDist >= 0.0f;
+
+        if (currIn != prevIn)
+        {
+            const float denom = prevDist - currDist;
+            const float t = (denom != 0.0f) ? (prevDist / denom) : 0.0f;
+            const float interpW = prev.w + t * (curr.w - prev.w);
+            clipped.push_back({
+                prev.x + t * (curr.x - prev.x),
+                prev.y + t * (curr.y - prev.y),
+                prev.z + t * (curr.z - prev.z),
+                (interpW > minW) ? interpW : minW
+            });
+        }
+        if (currIn)
+        {
+            clipped.push_back(curr);
+        }
+
+        prev = curr;
+        prevDist = currDist;
+        prevIn = currIn;
+    }
+
+    if (clipped.size() < 3)
+    {
+        SetEmpty();
+        m_is3D = false;
+        return;
+    }
+
+    std::vector<XPOINTF> projected;
+    projected.reserve(clipped.size());
+    for (const auto& pt : clipped)
+    {
+        const float px = pt.x / pt.w;
+        const float py = pt.y / pt.w;
+        if (!std::isfinite(px) || !std::isfinite(py))
+        {
+            SetEmpty();
+            m_is3D = false;
+            return;
+        }
+        if (!projected.empty())
+        {
+            const XPOINTF& back = projected.back();
+            if (fabsf(back.x - px) < 1e-5f && fabsf(back.y - py) < 1e-5f)
+            {
+                continue;
+            }
+        }
+        projected.push_back({ px, py });
+    }
+
+    if (projected.size() > 1)
+    {
+        const XPOINTF& first = projected.front();
+        const XPOINTF& back = projected.back();
+        if (fabsf(back.x - first.x) < 1e-5f && fabsf(back.y - first.y) < 1e-5f)
+        {
+            projected.pop_back();
+        }
+    }
+
+    if (projected.size() < 3)
+    {
+        SetEmpty();
+        m_is3D = false;
+        return;
+    }
+
+    // Collinear/edge-on projected polygons have zero area and must not be inflated to an axis-aligned rect.
+    double doubleSignedArea = 0.0;
+    for (size_t i = 0; i < projected.size(); ++i)
+    {
+        const XPOINTF& a = projected[i];
+        const XPOINTF& b = projected[(i + 1) % projected.size()];
+        doubleSignedArea += static_cast<double>(a.x) * static_cast<double>(b.y) - static_cast<double>(b.x) * static_cast<double>(a.y);
+    }
+    if (fabs(doubleSignedArea) <= 1e-5)
+    {
+        SetEmpty();
+        m_is3D = false;
+        return;
+    }
+
+    EnsureCounterClockwiseWindingOrder(projected);
+    if (IsPolygonConcave(projected))
+    {
+        const XRECTF_RB bounds = BoundPoints_RB(projected);
+        m_3DPoints.clear();
+        SetRect(ToXRectF(bounds));
+        return;
+    }
+
+    m_3DPoints.clear();
+    m_is3D = false;
+    SetPoints(static_cast<XUINT32>(projected.size()), projected.data());
+}
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -321,8 +450,7 @@ _Check_return_ HRESULT HitTestPolygon::ClipToRect(const XRECTF& rect)
     {
         if (m_is3D)
         {
-            // Clipping a 3D geometry with a 2D rect isn't supported. We have to take this polygon to world space, and
-            // take the clip rect to world space, then do an intersection there.
+            // 3D clips are deferred and applied in world space by CUIElement::TransformToWorldSpace.
         }
         else
         {

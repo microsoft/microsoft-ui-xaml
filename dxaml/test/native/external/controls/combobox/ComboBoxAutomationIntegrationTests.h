@@ -65,6 +65,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that the text of a header that is an element names an editable ComboBox and the TextBox inside it.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyScrolledOutComboBoxAnd3DElementReportOffscreen)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that ComboBox and other elements with 3D Translation scrolled outside a ScrollViewer report IsOffscreen=true and clipped UIA bounds.")
+        END_TEST_METHOD()
+
     private:
         void VerifySelectedUIAutomationElementNameMatchesExpectedString(Platform::String^ automationId, Platform::String^ expectedString);
     };
