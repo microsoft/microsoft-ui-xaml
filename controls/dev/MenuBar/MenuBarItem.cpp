@@ -485,24 +485,35 @@ void MenuBarItem::Invoke()
 // Menu Flyout Events
 void MenuBarItem::OnFlyoutClosed( winrt::IInspectable const& sender, winrt::IInspectable const& args)
 {
-    m_isFlyoutOpen = false;
+    // The check in OnFlyoutOpening can get here before Closed does.
+    if (!std::exchange(m_isFlyoutOpen, false))
+    {
+        return;
+    }
+
     m_presenterKeyDownRevoker.revoke();
     m_subPresenterKeyDownRevokers.clear();
     m_gettingFocusRevoker.revoke();
 
     if (auto menuBar = m_menuBar.get())
     {
-        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(false);
+        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(*this, false);
     }
 
     UpdateVisualStates();
+
+    if (winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        SharedHelpers::RaiseAutomationPropertyChangedEvent(*this, winrt::ExpandCollapseState::Expanded, winrt::ExpandCollapseState::Collapsed);
+    }
 }
 
 void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IInspectable const& args)
 {
     Focus(winrt::FocusState::Programmatic);
 
-    m_isFlyoutOpen = true;
+    const bool wasFlyoutOpen = std::exchange(m_isFlyoutOpen, true);
+    const uint64_t openingVersion = ++m_flyoutOpeningVersion;
 
     m_subPresenterKeyDownRevokers.clear();
     m_gettingFocusRevoker.revoke();
@@ -516,10 +527,34 @@ void MenuBarItem::OnFlyoutOpening( winrt::IInspectable const& sender, winrt::IIn
 
     if (auto menuBar = m_menuBar.get())
     {
-        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(true);
+        winrt::get_self<MenuBar>(menuBar)->IsFlyoutOpen(*this, true);
     }
 
     UpdateVisualStates();
+
+    // Not in OnFlyoutOpened: by then focus, and a screen reader with it, has moved into the menu.
+    if (!wasFlyoutOpen && winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        SharedHelpers::RaiseAutomationPropertyChangedEvent(*this, winrt::ExpandCollapseState::Collapsed, winrt::ExpandCollapseState::Expanded);
+    }
+
+    // The opening can still be canceled, for example with Hide(), and then Closed never comes. So look again afterwards.
+    DispatcherQueue().TryEnqueue(winrt::DispatcherQueueHandler(
+        [weakThis = winrt::make_weak(static_cast<winrt::MenuBarItem>(*this)),
+         weakFlyout = winrt::make_weak(sender.as<winrt::FlyoutBase>()),
+         openingVersion]()
+        {
+            if (auto const strongThis = weakThis.get())
+            {
+                auto const menuBarItem = winrt::get_self<MenuBarItem>(strongThis);
+                auto const flyout = weakFlyout.get();
+                if (menuBarItem->m_flyoutOpeningVersion == openingVersion &&
+                    !(flyout && flyout.IsOpen()))
+                {
+                    menuBarItem->OnFlyoutClosed(nullptr, nullptr);
+                }
+            }
+        }));
 }
 
 void MenuBarItem::OnFlyoutOpened(winrt::IInspectable const& /*sender*/, winrt::IInspectable const& /*args*/)
