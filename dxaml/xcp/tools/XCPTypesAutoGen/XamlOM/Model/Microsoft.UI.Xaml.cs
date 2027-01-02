@@ -2933,6 +2933,7 @@ namespace Microsoft.UI.Xaml
     [Platform("Feature_UwpSupportApi", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), 5)]
     [Platform(3, typeof(Microsoft.UI.Xaml.WinUIContract), 6)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Implements(typeof(Microsoft.UI.Xaml.IFrameworkApplicationStaticsPrivate), IsStaticInterface = true)]
     [Implements(typeof(Microsoft.UI.Xaml.IFrameworkApplicationPrivate))]
     [DXamlIdlGroup("coretypes2")]
@@ -3122,6 +3123,18 @@ namespace Microsoft.UI.Xaml
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [Version(3)]
         public DispatcherShutdownMode DispatcherShutdownMode {get; set;}
+
+        // The app's theme preference. Unlike RequestedTheme, it can be changed while the app is running, and Default
+        // goes back to RequestedTheme if the app set that at startup, or else to the system theme.
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromDXaml = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.ElementTheme PreferredTheme
+        {
+            get;
+            set;
+        }
     }
 
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), 5)]

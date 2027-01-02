@@ -48,6 +48,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::IApplicationOverrides IApplicationOverrides;
     typedef ABI::Microsoft::UI::Xaml::IApplication2 IApplication2;
     typedef ABI::Microsoft::UI::Xaml::IApplication3 IApplication3;
+    typedef ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi IApplicationFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::IApplicationFeature_UwpSupportApi IApplicationFeature_UwpSupportApi;
     typedef ABI::Microsoft::UI::Xaml::IApplicationOverridesFeature_UwpSupportApi IApplicationOverridesFeature_UwpSupportApi;
     typedef ABI::Microsoft::UI::Xaml::IFrameworkElement IFrameworkElement;

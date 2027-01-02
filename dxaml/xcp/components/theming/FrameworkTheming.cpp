@@ -17,6 +17,7 @@ FrameworkTheming::FrameworkTheming(
     : m_spThemingInterop(spThemingInterop)
     , m_notifyThemeChangedFunc(notifyThemeChangedFunc)
     , m_requestedTheme(Theming::Theme::None)
+    , m_preferredTheme(Theming::Theme::None)
     , m_highContrastTheme(Theming::Theme::HighContrastNone)
     , m_systemTheme(Theming::Theme::Dark)
     , m_accentColor(0x00000000)
@@ -95,10 +96,34 @@ FrameworkTheming::SetRequestedTheme(Theming::Theme requestedTheme, bool doNotify
             // we'll end up not notifying the core.
             bool forceUpdate = (m_requestedTheme != Theme::None);
 
-            m_isAppThemeChanging = oldDefaultTheme != m_requestedTheme;
+            // The preferred theme can hide the change of the requested theme.
+            m_isAppThemeChanging = oldDefaultTheme != GetBaseTheme();
             auto scopeGuard = wil::scope_exit([&] { m_isAppThemeChanging = false; });
             IFC_RETURN(OnThemeChanged(forceUpdate));
         }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+FrameworkTheming::SetPreferredTheme(Theming::Theme preferredTheme, bool doNotifyThemeChange)
+{
+    // The input theme should be a base theme.
+    ASSERT((preferredTheme & Theme::HighContrastMask) == Theme::HighContrastNone);
+
+    const auto oldBaseTheme = GetBaseTheme();
+
+    m_preferredTheme = preferredTheme;
+
+    // In high contrast, the new base theme is applied when high contrast is turned off.
+    if (doNotifyThemeChange && !HasHighContrastTheme() && oldBaseTheme != GetBaseTheme())
+    {
+        m_isAppThemeChanging = true;
+        auto scopeGuard = wil::scope_exit([&] { m_isAppThemeChanging = false; });
+
+        // OnThemeChanged can't detect this change, because m_preferredTheme is already updated.
+        IFC_RETURN(OnThemeChanged(true /* forceUpdate */));
     }
 
     return S_OK;
@@ -120,7 +145,18 @@ Theme
 FrameworkTheming::GetTheme() const
 {
     ASSERT(m_systemTheme != Theme::None);
-    return (m_requestedTheme != Theme::None ? m_requestedTheme : m_systemTheme) | m_highContrastTheme;
+
+    auto baseTheme = m_systemTheme;
+    if (m_preferredTheme != Theme::None)
+    {
+        baseTheme = m_preferredTheme;
+    }
+    else if (m_requestedTheme != Theme::None)
+    {
+        baseTheme = m_requestedTheme;
+    }
+
+    return baseTheme | m_highContrastTheme;
 }
 
 Theme

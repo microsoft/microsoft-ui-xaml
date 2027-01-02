@@ -17,6 +17,11 @@
 #else
 #define FEATURE_UWPSUPPORTAPI_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __FrameworkApplication_GUID "9e00ad29-1d7e-48dd-a33a-e22f902499ca"
 
 #pragma region forwarders
@@ -38,6 +43,14 @@ namespace ctl
         IFACEMETHOD(get_DispatcherShutdownMode)(_Out_ ABI::Microsoft::UI::Xaml::DispatcherShutdownMode* pValue) override { return This()->get_DispatcherShutdownMode(pValue); }
         IFACEMETHOD(put_DispatcherShutdownMode)(ABI::Microsoft::UI::Xaml::DispatcherShutdownMode value) override { return This()->put_DispatcherShutdownMode(value); }
     };
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_PreferredTheme)(_Out_ ABI::Microsoft::UI::Xaml::ElementTheme* pValue) override { return This()->get_PreferredTheme(pValue); }
+        IFACEMETHOD(put_PreferredTheme)(ABI::Microsoft::UI::Xaml::ElementTheme value) override { return This()->put_PreferredTheme(value); }
+    };
 }
 #pragma endregion
 
@@ -57,6 +70,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::IFrameworkApplicationPrivate
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::IApplication2, FrameworkApplicationGenerated >
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::IApplication3, FrameworkApplicationGenerated >
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi, FrameworkApplicationGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
         , public ABI::Microsoft::UI::Xaml::IApplicationFeature_UwpSupportApi
         , public ABI::Microsoft::UI::Xaml::IApplicationOverridesFeature_UwpSupportApi
@@ -72,6 +88,9 @@ namespace DirectUI
             INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IFrameworkApplicationPrivate)
             INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IApplication2)
             INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IApplication3)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
             INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IApplicationFeature_UwpSupportApi)
             INTERFACE_ENTRY(FrameworkApplicationGenerated, ABI::Microsoft::UI::Xaml::IApplicationOverridesFeature_UwpSupportApi)
@@ -93,6 +112,8 @@ namespace DirectUI
         IFACEMETHOD(put_FocusVisualKind)(ABI::Microsoft::UI::Xaml::FocusVisualKind value) override;
         IFACEMETHOD(get_HighContrastAdjustment)(_Out_ ABI::Microsoft::UI::Xaml::ApplicationHighContrastAdjustment* pValue) override;
         IFACEMETHOD(put_HighContrastAdjustment)(ABI::Microsoft::UI::Xaml::ApplicationHighContrastAdjustment value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_PreferredTheme(_Out_ ABI::Microsoft::UI::Xaml::ElementTheme* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_PreferredTheme(ABI::Microsoft::UI::Xaml::ElementTheme value);
         IFACEMETHOD(get_RequestedTheme)(_Out_ ABI::Microsoft::UI::Xaml::ApplicationTheme* pValue) override;
         IFACEMETHOD(put_RequestedTheme)(ABI::Microsoft::UI::Xaml::ApplicationTheme value) override;
         IFACEMETHOD(get_RequiresPointerMode)(_Out_ ABI::Microsoft::UI::Xaml::ApplicationRequiresPointerMode* pValue) FEATURE_UWPSUPPORTAPI_OVERRIDE;

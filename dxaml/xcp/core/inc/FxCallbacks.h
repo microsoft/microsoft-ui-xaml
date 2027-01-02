@@ -519,6 +519,7 @@ namespace FxCallbacks
     DirectUI::FocusVisualKind FrameworkApplication_GetFocusVisualKind();
 
     Theming::Theme FrameworkApplication_GetApplicationRequestedTheme();
+    Theming::Theme FrameworkApplication_GetApplicationPreferredTheme();
 
     void PopCaretBrowsingDialog(_In_ IInspectable* xamlRoot);
 

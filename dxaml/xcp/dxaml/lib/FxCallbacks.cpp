@@ -998,6 +998,9 @@ namespace FxCallbacks
     Theming::Theme FrameworkApplication_GetApplicationRequestedTheme()
         { return DirectUI::FrameworkApplication::GetApplicationRequestedTheme(); }
 
+    Theming::Theme FrameworkApplication_GetApplicationPreferredTheme()
+        { return DirectUI::FrameworkApplication::GetApplicationPreferredTheme(); }
+
     _Check_return_ HRESULT FrameworkApplication_GetApplicationHighContrastAdjustment(_Out_ DirectUI::ApplicationHighContrastAdjustment* pApplicationHighContrastAdjustment)
         { return DirectUI::FrameworkApplication::GetApplicationHighContrastAdjustment(pApplicationHighContrastAdjustment); }
 

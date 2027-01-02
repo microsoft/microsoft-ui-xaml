@@ -52,6 +52,12 @@ HRESULT DirectUI::FrameworkApplicationGenerated::QueryInterfaceImpl(_In_ REFIID 
     {
         *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::IApplication3>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::IApplicationFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_UwpSupportApi)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::IApplicationFeature_UwpSupportApi)) && Feature_UwpSupportApi::IsEnabled())
     {
@@ -136,6 +142,25 @@ IFACEMETHODIMP DirectUI::FrameworkApplicationGenerated::put_HighContrastAdjustme
     
     
     IFC(static_cast<FrameworkApplication*>(this)->put_HighContrastAdjustmentImpl(value));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkApplicationGenerated::get_PreferredTheme(_Out_ ABI::Microsoft::UI::Xaml::ElementTheme* pValue)
+{
+    HRESULT hr = S_OK;
+    ARG_VALIDRETURNPOINTER(pValue);
+    *pValue={};
+    
+    IFC(static_cast<FrameworkApplication*>(this)->get_PreferredThemeImpl(pValue));
+Cleanup:
+    RRETURN(hr);
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::FrameworkApplicationGenerated::put_PreferredTheme(ABI::Microsoft::UI::Xaml::ElementTheme value)
+{
+    HRESULT hr = S_OK;
+    
+    
+    IFC(static_cast<FrameworkApplication*>(this)->put_PreferredThemeImpl(value));
 Cleanup:
     RRETURN(hr);
 }

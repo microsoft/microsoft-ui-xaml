@@ -1079,6 +1079,47 @@ _Check_return_ HRESULT FrameworkApplication::get_RequestedThemeImpl(
     RRETURN(S_OK);
 }
 
+// Returns the FrameworkApplication::PreferredTheme property value.
+_Check_return_ HRESULT FrameworkApplication::get_PreferredThemeImpl(_Out_ xaml::ElementTheme* pValue)
+{
+    *pValue = m_preferredTheme;
+    return S_OK;
+}
+
+// Sets the FrameworkApplication::PreferredTheme property value. Unlike RequestedTheme, it can be set at any time.
+_Check_return_ HRESULT FrameworkApplication::put_PreferredThemeImpl(_In_ xaml::ElementTheme value)
+{
+    if (value != xaml::ElementTheme_Default && value != xaml::ElementTheme_Light && value != xaml::ElementTheme_Dark)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    m_preferredTheme = value;
+
+    // The value is process-wide, but each UI thread's core has its own FrameworkTheming. Update this thread's core
+    // even if another thread already set the same value.
+    ApplyPreferredThemeToCurrentCore();
+
+    // Queue the same update to the other UI threads' cores. The callback reads the latest value when it runs, so
+    // sets racing on different threads still end up with every core showing the final value.
+    if (m_pDebugSettings)
+    {
+        for (const auto& queue : m_pDebugSettings->GetDispatcherQueues())
+        {
+            wrl::ComPtr<msy::IDispatcherQueue2> queue2;
+            boolean hasThreadAccess = false;
+            if (SUCCEEDED(queue.As(&queue2)) && SUCCEEDED(queue2->get_HasThreadAccess(&hasThreadAccess)) && hasThreadAccess)
+            {
+                continue;
+            }
+
+            QueueApplyPreferredTheme(queue.Get());
+        }
+    }
+
+    return S_OK;
+}
+
 //------------------------------------------------------------------------
 //
 //  Method: FrameworkApplication::put_RequiresPointerModeImpl
@@ -1166,6 +1207,59 @@ Theming::Theme FrameworkApplication::GetApplicationRequestedTheme()
     }
 
     return currentApplicationRequestedTheme;
+}
+
+Theming::Theme FrameworkApplication::GetApplicationPreferredTheme()
+{
+    if (auto app = FrameworkApplication::GetCurrentNoRef())
+    {
+        switch (app->m_preferredTheme)
+        {
+            case xaml::ElementTheme_Light:
+                return Theming::Theme::Light;
+            case xaml::ElementTheme_Dark:
+                return Theming::Theme::Dark;
+        }
+    }
+
+    return Theming::Theme::None;
+}
+
+void FrameworkApplication::ApplyPreferredThemeToCurrentCore()
+{
+    // During shutdown, the DXamlCore still exists after its core is released.
+    auto dxamlCore = DXamlCore::GetCurrent();
+    auto core = dxamlCore && dxamlCore->IsInitialized() ? dxamlCore->GetHandle() : nullptr;
+    if (!core)
+    {
+        return;
+    }
+
+    // Theme walks call app code, such as property changed callbacks, which can set PreferredTheme. Elements that are
+    // being walked skip a nested walk, so apply the value afterwards. IsSwitchingTheme covers walks for app theme and
+    // RequestedTheme changes, IsThemeRequestedForSubTree the ones for elements that enter the tree.
+    if (core->IsSwitchingTheme() || core->IsThemeRequestedForSubTree())
+    {
+        QueueApplyPreferredTheme(dxamlCore->GetDispatcherQueueNoRef());
+        return;
+    }
+
+    // Ignore errors, such as a ThemeResource key that is missing in one of the theme dictionaries, like
+    // CJupiterWindow::OnThemeChanged does. They must not keep other threads from updating or end the process.
+    IGNOREHR(core->GetFrameworkTheming()->SetPreferredTheme(GetApplicationPreferredTheme()));
+}
+
+void FrameworkApplication::QueueApplyPreferredTheme(_In_opt_ msy::IDispatcherQueue* queue)
+{
+    if (queue)
+    {
+        boolean enqueued = false;
+        IGNOREHR(queue->TryEnqueue(WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([]() -> HRESULT
+        {
+            ApplyPreferredThemeToCurrentCore();
+            return S_OK;
+        }).Get(), &enqueued));
+    }
 }
 
 // Returns the xaml::Application::ApplicationHighContrastAdjustment property value for the current FrameworkApplication instance.
