@@ -1765,36 +1765,36 @@ _Check_return_ HRESULT ScrollViewer::ScrollInDirection(
         switch (key)
         {
         case wsy::VirtualKey_Up:
-            IFC(LineUp());
+            IFC(LineUpImpl());
             break;
         case wsy::VirtualKey_Down:
-            IFC(LineDown());
+            IFC(LineDownImpl());
             break;
         case wsy::VirtualKey_Left:
             if (invert)
             {
-                IFC(LineRight());
+                IFC(LineRightImpl());
             }
             else
             {
-                IFC(LineLeft());
+                IFC(LineLeftImpl());
             }
             break;
         case wsy::VirtualKey_Right:
             if (invert)
             {
-                IFC(LineLeft());
+                IFC(LineLeftImpl());
             }
             else
             {
-                IFC(LineRight());
+                IFC(LineRightImpl());
             }
             break;
         case wsy::VirtualKey_PageUp:
-            IFC(PageUp());
+            IFC(PageUpImpl());
             break;
         case wsy::VirtualKey_PageDown:
-            IFC(PageDown());
+            IFC(PageDownImpl());
             break;
         case wsy::VirtualKey_Home:
             IFC(PageHome());
@@ -1873,51 +1873,103 @@ _Check_return_ HRESULT ScrollViewer::ScrollToVerticalOffsetInternal(
 }
 
 // Scroll content by one page to the left.
-_Check_return_ HRESULT ScrollViewer::PageLeft()
+_Check_return_ HRESULT ScrollViewer::PageLeftImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the left.
-_Check_return_ HRESULT ScrollViewer::LineLeft()
+_Check_return_ HRESULT ScrollViewer::LineLeftImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the right.
-_Check_return_ HRESULT ScrollViewer::LineRight()
+_Check_return_ HRESULT ScrollViewer::LineRightImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the right.
-_Check_return_ HRESULT ScrollViewer::PageRight()
+_Check_return_ HRESULT ScrollViewer::PageRightImpl()
 {
-    RRETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the top.
-_Check_return_ HRESULT ScrollViewer::PageUp()
+_Check_return_ HRESULT ScrollViewer::PageUpImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the top.
-_Check_return_ HRESULT ScrollViewer::LineUp()
+_Check_return_ HRESULT ScrollViewer::LineUpImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallDecrement));
+    return S_OK;
 }
 
 // Scroll content by one line to the bottom.
-_Check_return_ HRESULT ScrollViewer::LineDown()
+_Check_return_ HRESULT ScrollViewer::LineDownImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_SmallIncrement));
+    return S_OK;
 }
 
 // Scroll content by one page to the bottom.
-_Check_return_ HRESULT ScrollViewer::PageDown()
+_Check_return_ HRESULT ScrollViewer::PageDownImpl()
 {
-    RRETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_LargeIncrement));
+    return S_OK;
+}
+
+// Scroll content vertically to the top.
+_Check_return_ HRESULT ScrollViewer::ScrollToTopImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content vertically to the bottom.
+_Check_return_ HRESULT ScrollViewer::ScrollToBottomImpl()
+{
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_Last));
+    return S_OK;
+}
+
+// Scroll content to the top-left (beginning of both axes).
+_Check_return_ HRESULT ScrollViewer::ScrollToHomeImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content to the bottom-left (horizontal beginning, vertical end).
+_Check_return_ HRESULT ScrollViewer::ScrollToEndImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    IFC_RETURN(HandleVerticalScroll(xaml_primitives::ScrollEventType_Last));
+    return S_OK;
+}
+
+// Scroll content horizontally to the left end.
+_Check_return_ HRESULT ScrollViewer::ScrollToLeftEndImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_First));
+    return S_OK;
+}
+
+// Scroll content horizontally to the right end.
+_Check_return_ HRESULT ScrollViewer::ScrollToRightEndImpl()
+{
+    IFC_RETURN(HandleHorizontalScroll(xaml_primitives::ScrollEventType_Last));
+    return S_OK;
 }
 
 // Scroll content to the beginning.
@@ -2340,6 +2392,44 @@ IFACEMETHODIMP ScrollViewer::ArrangeOverride(
     {
         // No Child, just delegate to the base class.
         IFC_RETURN(ScrollViewerGenerated::ArrangeOverride(finalSize, returnValue));
+    }
+
+    if (m_pendingScrollToVerticalEnd || m_pendingScrollToHorizontalEnd)
+    {
+        const bool pendingVerticalEnd = m_pendingScrollToVerticalEnd;
+        const bool pendingHorizontalEnd = m_pendingScrollToHorizontalEnd;
+        m_pendingScrollToVerticalEnd = false;
+        m_pendingScrollToHorizontalEnd = false;
+
+        ctl::ComPtr<IScrollInfo> spScrollInfo;
+        IFC_RETURN(get_ScrollInfo(&spScrollInfo));
+        if (spScrollInfo)
+        {
+            if (pendingVerticalEnd)
+            {
+                DOUBLE scrollable = 0.0;
+                DOUBLE currentOffset = 0.0;
+                IFC_RETURN(get_ScrollableHeight(&scrollable));
+                scrollable = (!DoubleUtil::IsNaN(scrollable) && !DoubleUtil::IsInfinity(scrollable)) ? DoubleUtil::Max(scrollable, 0.0) : 0.0;
+                IFC_RETURN(spScrollInfo->get_VerticalOffset(&currentOffset));
+                if (!DoubleUtil::AreClose(currentOffset, scrollable))
+                {
+                    IFC_RETURN(spScrollInfo->SetVerticalOffset(scrollable));
+                }
+            }
+            if (pendingHorizontalEnd)
+            {
+                DOUBLE scrollable = 0.0;
+                DOUBLE currentOffset = 0.0;
+                IFC_RETURN(get_ScrollableWidth(&scrollable));
+                scrollable = (!DoubleUtil::IsNaN(scrollable) && !DoubleUtil::IsInfinity(scrollable)) ? DoubleUtil::Max(scrollable, 0.0) : 0.0;
+                IFC_RETURN(spScrollInfo->get_HorizontalOffset(&currentOffset));
+                if (!DoubleUtil::AreClose(currentOffset, scrollable))
+                {
+                    IFC_RETURN(spScrollInfo->SetHorizontalOffset(scrollable));
+                }
+            }
+        }
     }
 
     m_isAnchorElementDirty = true;
@@ -3206,10 +3296,15 @@ _Check_return_ HRESULT ScrollViewer::HandleVerticalScroll(
         IFC(spScrollInfo->LineDown());
         break;
     case xaml_primitives::ScrollEventType_First:
-        newOffset = DoubleUtil::MinValue;
+        newOffset = 0.0;
         break;
     case xaml_primitives::ScrollEventType_Last:
-        newOffset = DoubleUtil::MaxValue;
+        // Use a bounded logical endpoint so carouseling panels (which bypass clamping below
+        // to preserve relative wrapping) do not receive DBL_MAX as an item offset.
+        IFC(get_ScrollableHeight(&scrollable));
+        newOffset = (!DoubleUtil::IsNaN(scrollable) && !DoubleUtil::IsInfinity(scrollable))
+            ? DoubleUtil::Max(scrollable, 0.0)
+            : 0.0;
         break;
     }
 
@@ -3223,8 +3318,11 @@ _Check_return_ HRESULT ScrollViewer::HandleVerticalScroll(
         newOffset = DoubleUtil::Min(scrollable, newOffset);
     }
 
-    // If newOffset does not match oldOffset, apply it
-    if (!DoubleUtil::AreClose(oldOffset, newOffset))
+    // If newOffset does not match oldOffset, or for explicit First/Last boundary scrolls
+    // (which may cancel a pending same-tick scroll), apply it.
+    if (!DoubleUtil::AreClose(oldOffset, newOffset) ||
+        scrollEventType == xaml_primitives::ScrollEventType_First ||
+        scrollEventType == xaml_primitives::ScrollEventType_Last)
     {
         // potentially block updating the scrollinfo while thumb dragging is occurring
         BOOLEAN isDeferring = FALSE;
@@ -3247,7 +3345,18 @@ _Check_return_ HRESULT ScrollViewer::HandleVerticalScroll(
 #endif // DM_DEBUG
 
             IFC(spScrollInfo->SetVerticalOffset(newOffset));
+            if (scrollEventType == xaml_primitives::ScrollEventType_Last && !isCarouselPanel && IsInLiveTree())
+            {
+                m_pendingScrollToVerticalEnd = true;
+                IFC(InvalidateArrange());
+            }
         }
+    }
+
+    if (scrollEventType != xaml_primitives::ScrollEventType_Last &&
+        scrollEventType != xaml_primitives::ScrollEventType_EndScroll)
+    {
+        m_pendingScrollToVerticalEnd = false;
     }
 
 Cleanup:
@@ -3309,10 +3418,13 @@ _Check_return_ HRESULT ScrollViewer::HandleHorizontalScroll(
         IFC(spScrollInfo->LineRight());
         break;
     case xaml_primitives::ScrollEventType_First:
-        newOffset = DoubleUtil::MinValue;
+        newOffset = 0.0;
         break;
     case xaml_primitives::ScrollEventType_Last:
-        newOffset = DoubleUtil::MaxValue;
+        IFC(get_ScrollableWidth(&scrollable));
+        newOffset = (!DoubleUtil::IsNaN(scrollable) && !DoubleUtil::IsInfinity(scrollable))
+            ? DoubleUtil::Max(scrollable, 0.0)
+            : 0.0;
         break;
     }
 
@@ -3322,8 +3434,11 @@ _Check_return_ HRESULT ScrollViewer::HandleHorizontalScroll(
     IFC(get_ScrollableWidth(&scrollable));
     newOffset = DoubleUtil::Min(scrollable, newOffset);
 
-    // If newOffset does not match oldOffset, apply it
-    if (!DoubleUtil::AreClose(oldOffset, newOffset))
+    // If newOffset does not match oldOffset, or for explicit First/Last boundary scrolls
+    // (which may cancel a pending same-tick scroll), apply it.
+    if (!DoubleUtil::AreClose(oldOffset, newOffset) ||
+        scrollEventType == xaml_primitives::ScrollEventType_First ||
+        scrollEventType == xaml_primitives::ScrollEventType_Last)
     {
         // potentially block updating the scrollinfo while thumb dragging is occurring
         BOOLEAN isDeferring = FALSE;
@@ -3346,7 +3461,18 @@ _Check_return_ HRESULT ScrollViewer::HandleHorizontalScroll(
 #endif // DM_DEBUG
 
             IFC(spScrollInfo->SetHorizontalOffset(newOffset));
+            if (scrollEventType == xaml_primitives::ScrollEventType_Last && IsInLiveTree())
+            {
+                m_pendingScrollToHorizontalEnd = true;
+                IFC(InvalidateArrange());
+            }
         }
+    }
+
+    if (scrollEventType != xaml_primitives::ScrollEventType_Last &&
+        scrollEventType != xaml_primitives::ScrollEventType_EndScroll)
+    {
+        m_pendingScrollToHorizontalEnd = false;
     }
 
 Cleanup:
@@ -3474,6 +3600,15 @@ _Check_return_ HRESULT ScrollViewer::ChangeViewInternal(
     DOUBLE currentTargetVerticalOffset = 0.0;
     DOUBLE oldTargetChangeViewHorizontalOffset = -1.0;
     DOUBLE oldTargetChangeViewVerticalOffset = -1.0;
+
+    if (pHorizontalOffset)
+    {
+        m_pendingScrollToHorizontalEnd = false;
+    }
+    if (pVerticalOffset)
+    {
+        m_pendingScrollToVerticalEnd = false;
+    }
     DOUBLE minHorizontalOffset = -1.0;
     DOUBLE minVerticalOffset = -1.0;
     DOUBLE maxHorizontalOffset = -1.0;
