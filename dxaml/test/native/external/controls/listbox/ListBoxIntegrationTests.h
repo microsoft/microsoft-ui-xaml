@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ListBoxes are populated with ListBoxItem elements by default.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_SelectionAndStateAfterReentry)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies disabled state, selection, and keyboard navigation after ListBox re-entry.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VirtualizesWithEnoughItems)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ListBoxes do UI virtualization after a sufficient number of items added to their collection.")
         END_TEST_METHOD()

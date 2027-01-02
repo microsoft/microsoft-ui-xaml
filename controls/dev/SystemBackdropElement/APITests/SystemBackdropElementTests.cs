@@ -21,6 +21,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public partial class SystemBackdropElementTests : ApiTestBase
     {
         [TestMethod]
+        public void LifecycleRegression_BackdropVisualRestoredAfterReentry()
+        {
+            SystemBackdropElement element = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                element = new SystemBackdropElement
+                {
+                    Width = 200, Height = 100, CornerRadius = new CornerRadius(12),
+                    SystemBackdrop = new DesktopAcrylicBackdrop()
+                };
+                host = new Grid { Children = { element } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyVisual(200, 100, 12);
+                host.Children.Remove(element);
+                host.Children.Add(element);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyVisual(200, 100, 12);
+                host.Children.Remove(element);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                element.SystemBackdrop = new MicaBackdrop();
+                element.Width = 300;
+                element.Height = 150;
+                element.CornerRadius = new CornerRadius(20);
+                host.Children.Add(element);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => VerifyVisual(300, 150, 20));
+
+            void VerifyVisual(float width, float height, float radius)
+            {
+                var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementChildVisual(element);
+                Verify.IsNotNull(visual, "Re-entry must restore the backdrop placement visual.");
+                Verify.AreEqual(width, visual.Size.X);
+                Verify.AreEqual(height, visual.Size.Y);
+                var clip = visual.Clip as Microsoft.UI.Composition.RectangleClip;
+                Verify.IsNotNull(clip);
+                Verify.AreEqual(width, clip.Right);
+                Verify.AreEqual(height, clip.Bottom);
+                Verify.AreEqual(radius, clip.TopLeftRadius.X);
+            }
+        }
+
+        [TestMethod]
         public void CanInstantiateSystemBackdropElement()
         {
             RunOnUIThread.Execute(() =>

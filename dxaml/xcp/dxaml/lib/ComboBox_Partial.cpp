@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ComboBox.g.h"
 #include "ComboBoxAutomationPeer.g.h"
 #include "ComboBoxItem.g.h"
@@ -3744,6 +3745,11 @@ _Check_return_ HRESULT ComboBox::OnElementPopupChildLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     // Ensure searched item gets selected when the popup opens.
     if (IsEditable())
     {

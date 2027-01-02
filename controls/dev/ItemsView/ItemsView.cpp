@@ -1612,6 +1612,11 @@ void ItemsView::OnLoaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     if (m_setVerticalScrollControllerOnLoaded)
     {
         // First occurrence of the Loaded event after template
@@ -1633,25 +1638,27 @@ void ItemsView::OnUnloaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
+    if (!SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
+    {
+        return;
+    }
+
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    if (!IsLoaded())
-    {
-        UnhookCompositionTargetRendering();
+    UnhookCompositionTargetRendering();
 
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Keyboard navigation fields reset.");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Keyboard navigation fields reset.");
 
-        m_navigationKeyBringIntoViewPendingCount = 0;
-        m_navigationKeyBringIntoViewCorrelationId = -1;
-        m_navigationKeyProcessingCountdown = 0;
-        m_navigationKeysToProcess.clear();
+    m_navigationKeyBringIntoViewPendingCount = 0;
+    m_navigationKeyBringIntoViewCorrelationId = -1;
+    m_navigationKeyProcessingCountdown = 0;
+    m_navigationKeysToProcess.clear();
 
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Bring-into-view fields reset.");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Bring-into-view fields reset.");
 
-        m_bringIntoViewElement.set(nullptr);
-        m_bringIntoViewCorrelationId = -1;
-        m_bringIntoViewElementRetentionCountdown = 0;
-    }
+    m_bringIntoViewElement.set(nullptr);
+    m_bringIntoViewCorrelationId = -1;
+    m_bringIntoViewElementRetentionCountdown = 0;
 }
 
 // When isForTopLeftItem is True, returns the top/left focusable item in the viewport. Returns the bottom/right item instead.

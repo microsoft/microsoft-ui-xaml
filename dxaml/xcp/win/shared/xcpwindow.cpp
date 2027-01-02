@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "eventmgr.h"
 #include "MetadataAPI.h"
 #include "wrlhelper.h"
 #include <FeatureFlags.h>
@@ -1287,8 +1288,8 @@ void CXcpDispatcher::RestartDeferredMessageTimer()
 
 // Synchronously finish all the queued up work.  This is called when a XAML core is shutting down on the thread -- after
 // all the elements have left the live trees, and before the core has actually been shut down.  Draining the queue here
-// ensures that we fire outstanding async events such as FrameworkElement.Unloaded to the app.  Must only be called on the
-// UI thread.
+// ensures that we fire outstanding Unloaded and async events to the app, without delivering pending Loaded events.
+// Must only be called on the UI thread.
 void CXcpDispatcher::Drain()
 {
     ASSERT(m_state != State::Draining);
@@ -1297,8 +1298,24 @@ void CXcpDispatcher::Drain()
     bool hasMoreWork {true};
     do
     {
-        bool dispatchedWork_DontCare {false};
-        m_DeferredInvoke.DispatchQueuedMessage(&dispatchedWork_DontCare, &hasMoreWork);
+        bool raisedLifecycleEvents {false};
+        if (m_pBH)
+        {
+            if (CCoreServices* coreServices = m_pBH->GetContextInterface())
+            {
+                CEventManager* eventManager = coreServices->GetEventManager();
+                if (eventManager && eventManager->ShouldRaiseLifecycleEvents())
+                {
+                    VERIFYHR(eventManager->RaiseLifecycleEvents(true /* unloadedOnly */));
+                    raisedLifecycleEvents = true;
+                }
+            }
+        }
+
+        bool dispatchedWork {false};
+        m_DeferredInvoke.DispatchQueuedMessage(&dispatchedWork, &hasMoreWork);
+        // Callouts can enqueue more work after Dequeue computed hasMoreWork.
+        hasMoreWork |= dispatchedWork || raisedLifecycleEvents;
     }
     while (hasMoreWork);
 }

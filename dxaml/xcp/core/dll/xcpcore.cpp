@@ -39,6 +39,7 @@
 #include <AutoReentrantReferenceLock.h>
 #include <RuntimeEnabledFeatures.h>
 #include <PerfOptIn.h>
+#include <OptionalChangeState.h>
 #include <MuxActivationFactory.h>
 #include <LoadLibraryAbs.h>
 #include <DeferredMapping.h>
@@ -6647,10 +6648,16 @@ CCoreServices::NWDrawTree(
         // Finally, we need to re-layout if we raise the Loaded event, since a handler may have modified the tree.
         //
         // IMPORTANT: This is a synchronous callout to app code that could change state.
-        if (m_pEventManager && m_pEventManager->ShouldRaiseLoadedEvent())
+        if (!OptionalChangeState::AreControlsUsingLoaded2() && m_pEventManager && m_pEventManager->ShouldRaiseLoadedEvent())
         {
             IFC(m_pEventManager->RaiseLoadedEvent());
 
+            IFC(pLayoutManager->UpdateLayout(uLayoutWidth, uLayoutHeight));
+        }
+
+        if (m_pEventManager && m_pEventManager->ShouldRaiseLifecycleEvents())
+        {
+            IFC(m_pEventManager->RaiseLifecycleEvents());
             IFC(pLayoutManager->UpdateLayout(uLayoutWidth, uLayoutHeight));
         }
 
@@ -8605,7 +8612,7 @@ Cleanup:
 _Check_return_ HRESULT
 CCoreServices::RaisePendingLoadedRequests()
 {
-    if (GetEventManager())
+    if (!OptionalChangeState::AreControlsUsingLoaded2() && GetEventManager())
     {
         IFC_RETURN(GetEventManager()->RequestRaiseLoadedEventOnNextTick());
     }

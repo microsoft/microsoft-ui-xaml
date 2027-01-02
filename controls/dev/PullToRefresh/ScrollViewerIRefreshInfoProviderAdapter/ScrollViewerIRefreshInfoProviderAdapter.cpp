@@ -244,9 +244,16 @@ void ScrollViewerIRefreshInfoProviderAdapter::OnRefreshCompleted(const winrt::II
     m_animationHandler.get().RefreshCompletedAnimation(nullptr, GetScrollContent());
 }
 
-void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
+void ScrollViewerIRefreshInfoProviderAdapter::OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::IInspectable& /*args*/)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    // Adapt also calls this directly with a null sender. Only Loaded event callbacks
+    // should be gated on IsLoaded().
+    if (sender && SharedHelpers::AreControlsUsingLoaded2() && !m_scrollViewer.get().IsLoaded())
+    {
+        return;
+    }
+
     winrt::UIElement content = GetScrollContent();
     if (!content)
     {

@@ -31,6 +31,10 @@ ColorSpectrum::ColorSpectrum()
     m_minValueFromLastBitmapCreation = MinValue();
     m_maxValueFromLastBitmapCreation = MaxValue();
 
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        Loaded({ this, &ColorSpectrum::OnLoaded });
+    }
     Unloaded({ this, &ColorSpectrum::OnUnloaded });
 }
 
@@ -435,17 +439,31 @@ void ColorSpectrum::OnComponentsChanged(winrt::DependencyPropertyChangedEventArg
 
 void ColorSpectrum::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEventArgs const& args)
 {
+    if (!SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
+    {
+        return;
+    }
+
     // There is an anomaly in the Loading/Loaded/Unloaded events that can cause an Unloaded event to
     // fire when the element is in the tree. When this happens, we end up cancelling the spectrum
     // image generation and don't display it.  Unfortunately, we can't fix this until at least version
     // 2.0, so for now we will work around it (as we have suggested to customers to do), by checking
     // to see if we are actually unloaded before cancelling.
-    if (!IsLoaded())
+    // If we're in the middle of creating an image bitmap while being unloaded,
+    // we'll want to synchronously cancel it so we don't have any asynchronous actions
+    // lingering beyond our lifetime.
+    CancelAsyncAction(m_createImageBitmapAction);
+}
+
+void ColorSpectrum::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
+{
+    if (IsLoaded())
     {
-        // If we're in the middle of creating an image bitmap while being unloaded,
-        // we'll want to synchronously cancel it so we don't have any asynchronous actions
-        // lingering beyond our lifetime.
-        CancelAsyncAction(m_createImageBitmapAction);
+        MUX_ASSERT(SharedHelpers::AreControlsUsingLoaded2());
+
+        // Entering, leaving, and reentering the tree in rapid succession raises Loaded(1)-Unloaded(1)-Loaded(2) events.
+        // That Unloaded event unconditionally cancels the async work, so the second Loaded event has to restart it.
+        CreateBitmapsAndColorMap();
     }
 }
 

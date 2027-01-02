@@ -639,6 +639,11 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
 {
     if (auto&& scrollViewer = m_scrollViewer.get())
     {
+        if (SharedHelpers::AreControlsUsingLoaded2() && !scrollViewer.IsLoaded())
+        {
+            return;
+        }
+
         m_scrollDecreaseButton.set([this, scrollViewer]() {
             const auto decreaseButton = SharedHelpers::FindInVisualTreeByName(scrollViewer, L"ScrollDecreaseButton").as<winrt::RepeatButton>();
             if (decreaseButton)
@@ -676,6 +681,10 @@ void TabView::OnScrollViewerLoaded(const winrt::IInspectable&, const winrt::Rout
         }());
 
         m_scrollViewerViewChangedRevoker = scrollViewer.ViewChanged(winrt::auto_revoke, { this, &TabView::OnScrollViewerViewChanged });
+        if (SharedHelpers::AreControlsUsingLoaded2())
+        {
+            MUX_ASSERT(m_scrollDecreaseButton && m_scrollIncreaseButton);
+        }
     }
 
     UpdateTabWidths();

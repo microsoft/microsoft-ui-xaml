@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "Page.g.h"
 #include "AppBar.g.h"
 #include "JoltClasses.h"
@@ -507,6 +508,11 @@ _Check_return_ HRESULT
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     BOOLEAN bAutomationListener = FALSE;
     ctl::ComPtr<DependencyObject> spCurrentFocusedElement;
     ctl::ComPtr<DependencyObject> spFirstFocusableElementDO;

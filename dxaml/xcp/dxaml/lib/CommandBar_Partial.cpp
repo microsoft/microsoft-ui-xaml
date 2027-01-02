@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "CommandBar.g.h"
 #include "ItemCollection.g.h"
 #include "AppBarButton.g.h"
@@ -1938,6 +1939,11 @@ CommandBar::OnSecondaryCommandsChanged(
 _Check_return_ HRESULT
 CommandBar::OnSecondaryItemsControlLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     // Hook-up a key-down handler to the overflow presenter's items presenter to override the
     // default arrow key behavior of the ScrollViewer, which scrolls the view.  We instead
     // want arrow keys to shift focus up/down.

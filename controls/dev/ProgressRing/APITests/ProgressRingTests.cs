@@ -20,6 +20,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ProgressRingTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_ActiveAnimationRestartsAfterReentry()
+        {
+            ProgressRing ring = null;
+            Grid host = null;
+            IAnimatedVisualSource replacement = null;
+            RunOnUIThread.Execute(() =>
+            {
+                ring = new ProgressRing { Width = 48, Height = 48, IsActive = true };
+                host = new Grid { Children = { ring } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            VerifyPlaying();
+
+            RunOnUIThread.Execute(() =>
+            {
+                host.Children.Remove(ring);
+                host.Children.Add(ring);
+            });
+            IdleSynchronizer.Wait();
+            VerifyPlaying();
+
+            RunOnUIThread.Execute(() => host.Children.Remove(ring));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                replacement = new global::AnimatedVisuals.ProgressRingDeterminate();
+                ring.IndeterminateSource = replacement;
+                host.Children.Add(ring);
+            });
+            IdleSynchronizer.Wait();
+            VerifyPlaying();
+            RunOnUIThread.Execute(() => Verify.AreSame(replacement, GetLottiePlayer(ring).Source));
+
+            void VerifyPlaying()
+            {
+                bool playing = false;
+                for (int attempt = 0; attempt < 50 && !playing; attempt++)
+                {
+                    RunOnUIThread.Execute(() => playing = GetLottiePlayer(ring).IsPlaying);
+                    if (!playing)
+                    {
+                        Thread.Sleep(100);
+                    }
+                }
+                Verify.IsTrue(playing, "An active indeterminate ring must resume animation after re-entry.");
+            }
+        }
+
         // Scenario: toggle IsActive on an unparented ProgressRing and read its AccessibilityView.
         // Expected: an active ring is not Raw; an inactive ring is Raw.
         // A failure means: screen readers would announce an inactive ring, or skip an active one.

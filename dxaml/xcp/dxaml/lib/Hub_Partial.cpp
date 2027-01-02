@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "XamlTelemetry.h"
 #include "Hub.g.h"
 #include "HubAutomationPeer.g.h"
@@ -550,6 +551,11 @@ Hub::OnPanelLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
     BOOLEAN deferredScrollToRequestProcessed = FALSE;
 

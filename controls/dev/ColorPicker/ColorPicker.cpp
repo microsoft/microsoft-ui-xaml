@@ -18,6 +18,10 @@ ColorPicker::ColorPicker()
 
     SetDefaultStyleKey(this);
 
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        Loaded({ this, &ColorPicker::OnLoaded });
+    }
     Unloaded({ this, &ColorPicker::OnUnloaded });
 }
 
@@ -670,6 +674,19 @@ void ColorPicker::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEve
     // lingering beyond our lifetime.
     CancelAsyncAction(m_createColorPreviewRectangleCheckeredBackgroundBitmapAction);
     CancelAsyncAction(m_alphaSliderCheckeredBackgroundBitmapAction);
+}
+
+void ColorPicker::OnLoaded(winrt::IInspectable const& /*sender*/, winrt::RoutedEventArgs const& /*args*/)
+{
+    if (IsLoaded())
+    {
+        MUX_ASSERT(SharedHelpers::AreControlsUsingLoaded2());
+
+        // Entering, leaving, and reentering the tree in rapid succession raises Loaded(1)-Unloaded(1)-Loaded(2) events.
+        // That Unloaded event unconditionally cancels the async work, so the second Loaded event has to restart it.
+        CreateColorPreviewCheckeredBackground();
+        CreateAlphaSliderCheckeredBackground();
+    }
 }
 
 void ColorPicker::OnCheckerColorChanged(winrt::DependencyObject const& o, winrt::DependencyProperty const& p)

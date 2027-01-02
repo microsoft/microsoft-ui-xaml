@@ -26,6 +26,12 @@ bool SharedHelpers::s_isOnXbox{ false };
 bool SharedHelpers::s_isMouseModeEnabledInitialized{ false };
 bool SharedHelpers::s_isMouseModeEnabled{ false };
 
+bool SharedHelpers::AreControlsUsingLoaded2()
+{
+    return winrt::Microsoft::UI::Xaml::Settings::XamlOptionalChanges::IsChangeEnabled(
+        winrt::Microsoft::UI::Xaml::Settings::XamlChangeId::ControlsUseLoaded2);
+}
+
 bool SharedHelpers::IsAnimationsEnabled()
 {
     winrt::UISettings uiSettings = winrt::UISettings();

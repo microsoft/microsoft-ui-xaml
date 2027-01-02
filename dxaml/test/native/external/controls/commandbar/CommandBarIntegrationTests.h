@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully reapply a template after the first time we apply it.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_OverflowCommandAfterReentry)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies overflow commands and compact-mode restoration after CommandBar re-entry.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanOpenAndCloseUsingAPI)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that CommandBar opens and closes, with appropriate events firing, using IsOpen property.")
         END_TEST_METHOD()

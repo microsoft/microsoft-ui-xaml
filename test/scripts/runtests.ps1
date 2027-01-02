@@ -9,6 +9,7 @@ param (
   [switch]$WpfMode,
   [switch]$Win32Explicit,  
   [switch]$TestsWithMasterFilesOnly,
+  [switch]$RuntimeTestsOnly,
   [switch]$RunIgnoredTests,
   [switch]$RunTestsInALoop,
   [switch]$TerminateOnFirstFailure,
@@ -30,6 +31,7 @@ if (!$TestQuery)
       -HostingMode:<mode> : select hosting mode for tests, can be: WPF, UAP, Win32Explicit, Auto, None.  Default is 'Auto'.
                             Tests with no hosting mode (e.g., unit tests and app tests) are always selected.
       -TestsWithMasterFilesOnly: run tests with Master files only. 
+      -RuntimeTestsOnly: exclude compiler and scenario classifications.
       -RunIgnoredTests: run tests even if they have been marked as Ignore='True'
       -RunTestsInALoop: run tests 9 times in a loop.
       -TerminateOnFirstFailure: run tests until the first failure is encountered.
@@ -200,6 +202,12 @@ else
 }
 
 $queryArgs += " and (@TestPass:IncludeOnlyOn='*Desktop*' OR (NOT(@TestPass:IncludeOnlyOn=*) AND NOT(@TestPass:ExcludeOn='*Desktop*')))"
+
+if ($RuntimeTestsOnly)
+{
+    $queryArgs += " and not(@Classification='ScenarioTestSuite') and not(@Classification='CompilerTestSuite')"
+    $queryArgs += " and not(@Name='*::Tools::XamlCompiler::*') and not(@Name='*.Tools.XamlCompiler.*')"
+}
 
 if ($WaitForDebugger)
 {

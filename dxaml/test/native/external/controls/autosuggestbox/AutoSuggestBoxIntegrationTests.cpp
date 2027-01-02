@@ -2817,6 +2817,67 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void AutoSuggestBoxIntegrationTests::LifecycleRegression_QueryOnceAfterRepeatedReparenting()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::AutoSuggestBox^ autoSuggestBox = nullptr;
+        xaml_controls::StackPanel^ firstHost = nullptr;
+        xaml_controls::StackPanel^ secondHost = nullptr;
+        int queryCount = 0;
+        Platform::String^ lastQuery = nullptr;
+        Event queryEvent;
+        auto queryRegistration = CreateSafeEventRegistration(xaml_controls::AutoSuggestBox, QuerySubmitted);
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = safe_cast<xaml_controls::AutoSuggestBox^>(xaml_markup::XamlReader::Load(
+                LR"(<AutoSuggestBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="240" QueryIcon="Find" />)"));
+            firstHost = ref new xaml_controls::StackPanel();
+            secondHost = ref new xaml_controls::StackPanel();
+            firstHost->Children->Append(autoSuggestBox);
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(firstHost);
+            root->Children->Append(secondHost);
+            queryRegistration.Attach(autoSuggestBox,
+                ref new wf::TypedEventHandler<xaml_controls::AutoSuggestBox^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^>(
+                    [&](xaml_controls::AutoSuggestBox^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^ args)
+            {
+                ++queryCount;
+                lastQuery = args->QueryText;
+                queryEvent.Set();
+            }));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        for (int cycle = 0; cycle < 3; ++cycle)
+        {
+            auto expectedQuery = ref new Platform::String(L"Query ");
+            expectedQuery += cycle;
+            xaml::FrameworkElement^ queryIcon = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto parent = safe_cast<xaml_controls::Panel^>(autoSuggestBox->Parent);
+                parent->Children->Clear();
+                auto destination = cycle == 1 ? secondHost : firstHost;
+                destination->Children->Append(autoSuggestBox);
+                autoSuggestBox->Text = expectedQuery;
+                queryIcon = autoSuggestBox->QueryIcon;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::InputHelper->LeftMouseClick(queryIcon);
+            queryEvent.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(cycle + 1, queryCount);
+                VERIFY_ARE_EQUAL(expectedQuery, lastQuery);
+                VERIFY_ARE_EQUAL(expectedQuery, autoSuggestBox->Text);
+            });
+        }
+    }
+
     void AutoSuggestBoxIntegrationTests::ValidateSuggestionListFitsInWindow()
     {
         TestCleanupWrapper cleanup;

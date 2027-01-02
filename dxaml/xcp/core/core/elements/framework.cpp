@@ -2487,18 +2487,31 @@ CFrameworkElement::EnterImpl(_In_ CDependencyObject *pNamescopeOwner, _In_ Enter
 
     IFCPTR_RETURN(core);
 
-    // Walk the list of events (if any) to keep watch of loaded events.
-    if (params.fIsLive && m_eventList)
+    if (params.fIsLive)
     {
-        for (const auto& request : *m_eventList)
+        if (OptionalChangeState::AreControlsUsingLoaded2())
         {
-            if (request.m_hEvent.index == KnownEventIndex::FrameworkElement_Loaded)
+            if (auto eventManager = core->GetEventManager(); !core->IsShuttingDown() && eventManager)
             {
-                // Take note of the fact we added a loaded event to the event manager.
-                core->KeepWatch(WATCH_LOADED_EVENTS);
+                IFC_RETURN(eventManager->QueueLifecycleEvent(this, KnownEventIndex::FrameworkElement_Loaded));
             }
         }
-     }
+        else
+        {
+            // Walk the list of events (if any) to keep watch of loaded events.
+            if (m_eventList)
+            {
+                for (const auto& request : *m_eventList)
+                {
+                    if (request.m_hEvent.index == KnownEventIndex::FrameworkElement_Loaded)
+                    {
+                        // Take note of the fact we added a loaded event to the event manager.
+                        core->KeepWatch(WATCH_LOADED_EVENTS);
+                    }
+                }
+            }
+        }
+    }
 
     // Apply style when element is live in the tree
     if (params.fIsLive)
@@ -2568,9 +2581,15 @@ CFrameworkElement::EnterImpl(_In_ CDependencyObject *pNamescopeOwner, _In_ Enter
         CEventManager* pEventManager = core->GetEventManager();
         if (pEventManager)
         {
-            xref_ptr<CEventArgs> spUnloadedArgs;
-            spUnloadedArgs = make_xref<CRoutedEventArgs>();
-            pEventManager->Raise(EventHandle(KnownEventIndex::FrameworkElement_Unloaded), FALSE, this, spUnloadedArgs);
+            if (OptionalChangeState::AreControlsUsingLoaded2())
+            {
+                IFC_RETURN(pEventManager->QueueLifecycleEvent(this, KnownEventIndex::FrameworkElement_Unloaded));
+            }
+            else
+            {
+                xref_ptr<CEventArgs> spUnloadedArgs = make_xref<CRoutedEventArgs>();
+                pEventManager->Raise(EventHandle(KnownEventIndex::FrameworkElement_Unloaded), FALSE, this, spUnloadedArgs);
+            }
         }
     }
 

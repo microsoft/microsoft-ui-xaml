@@ -50,6 +50,8 @@ static int GetBitIndex(xaml_settings::XamlChangeId id)
         return OptionalChangeState::BitIndex_CollectionMoveNotifications;
     case xaml_settings::XamlChangeId_SymbolIconNoGridOptimization:
         return OptionalChangeState::BitIndex_SymbolIconNoGridOptimization;
+    case xaml_settings::XamlChangeId_ControlsUseLoaded2:
+        return OptionalChangeState::BitIndex_ControlsUseLoaded2;
     default:
         return -1;
     }

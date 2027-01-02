@@ -1360,7 +1360,8 @@ bool TableView::TryBringPendingItemIntoView()
 {
     auto const repeater = m_rowsRepeater.get();
     auto const view = repeater ? repeater.ItemsSourceView() : nullptr;
-    if (!IsLoaded() || !repeater || !view || IsInLayoutCallback())
+    // The rows repeater's Loaded handler resolves the body scroller; attachment alone is not readiness.
+    if (!IsLoaded() || !repeater || !view || !m_bodyScroller.get() || IsInLayoutCallback())
     {
         return false;
     }

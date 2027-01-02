@@ -25,6 +25,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully create a Flyout.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_HideBeforeOpenedAndReopen)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that dismissing a Flyout or MenuFlyout before its first Opened does not steal focus or prevent reopening.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LifecycleRegression_StagedFlyoutHandoff)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ordered, exactly-once flyout handoff and subsequent reuse, with and without animations.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanFlyoutOpenCloseProjectedShadow)
             TEST_METHOD_PROPERTY(L"Description", L"Verify the Flyout open and close, projected shadow mode.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore,Santorini")

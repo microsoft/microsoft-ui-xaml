@@ -39,6 +39,63 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ScrollViewTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_BringIntoViewAfterReentry()
+        {
+            ScrollView view = null;
+            StackPanel items = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                items = new StackPanel();
+                for (int i = 0; i < 30; i++)
+                {
+                    items.Children.Add(new TextBlock { Text = "Item " + i, Height = 40 });
+                }
+                view = new ScrollView { Width = 200, Height = 200, Content = items };
+                host = new Grid { Children = { view } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                items.Children[20].StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+                host.Children.Remove(view);
+                host.Children.Add(view);
+            });
+            IdleSynchronizer.Wait();
+            BringLastItemIntoView();
+
+            RunOnUIThread.Execute(() => host.Children.Remove(view));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => host.Children.Add(view));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => items.Children[0].StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }));
+            WaitForOffset(0);
+            BringLastItemIntoView();
+
+            void BringLastItemIntoView()
+            {
+                RunOnUIThread.Execute(() => items.Children[29].StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }));
+                WaitForOffset(1000);
+            }
+
+            void WaitForOffset(double expected)
+            {
+                bool reached = false;
+                for (int attempt = 0; attempt < 50 && !reached; attempt++)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => reached = Math.Abs(view.VerticalOffset - expected) < 1);
+                    if (!reached)
+                    {
+                        Thread.Sleep(100);
+                    }
+                }
+                Verify.IsTrue(reached, "BringIntoView must continue to reach the requested content after re-entry.");
+            }
+        }
+
         private const int c_MaxWaitDuration = 5000;
         private const double c_epsilon = 0.0000001;
 

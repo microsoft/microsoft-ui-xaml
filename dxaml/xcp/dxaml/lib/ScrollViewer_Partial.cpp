@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ScrollViewer.g.h"
 #include "PropertyMetadata.g.h"
 #include "ScrollBar.g.h"
@@ -15125,6 +15126,11 @@ ScrollViewer::OnLoaded(
 _In_ IInspectable* pSender,
 _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     m_isLoaded = TRUE;
 
     // DManip needs to be aware of the content transform immediately via a ZoomToRect call.

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "AutoSuggestBox.g.h"
 #include "AutoSuggestBox_Partial.h"
 #include "ListView_Partial.h"
@@ -711,6 +712,11 @@ AutoSuggestBox::OnSuggestionsContainerLoaded(
     _In_ IInspectable* /*pSender*/,
     _In_ xaml::IRoutedEventArgs* /*pArgs*/ )
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(UpdateSuggestionListPosition());
     IFC_RETURN(UpdateSuggestionListSize());
 
@@ -727,6 +733,11 @@ AutoSuggestBox::OnTextBoxLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     ctl::ComPtr<xaml_primitives::IButtonBase> spTextBoxQueryButtonPart;
 
     IFC_RETURN(m_tpTextBoxPart.Cast<TextBox>()->GetTemplatePart<IButtonBase>(STR_LEN_PAIR(c_TextBoxQueryButtonName), spTextBoxQueryButtonPart.ReleaseAndGetAddressOf()));
@@ -766,7 +777,7 @@ AutoSuggestBox::OnTextBoxUnloaded(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
     // Checking IsActive because Unloaded is async and we might have reloaded before this fires
-    if (m_tpTextBoxQueryButtonPart && m_epQueryButtonClickEventHandler && !GetHandle()->IsActive())
+    if (m_tpTextBoxQueryButtonPart && m_epQueryButtonClickEventHandler && (OptionalChangeState::AreControlsUsingLoaded2() || !GetHandle()->IsActive()))
     {
         IFC_RETURN(m_epQueryButtonClickEventHandler.DetachEventHandler(m_tpTextBoxQueryButtonPart.Get()));
     }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "SplitView.g.h"
 
 // Core headers.
@@ -202,6 +203,22 @@ SplitView::OnKeyDown(
 _Check_return_ HRESULT
 SplitView::OnLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2())
+    {
+        if (!IsLoaded())
+        {
+            return S_OK;
+        }
+
+        if (m_restoreDisplayModeStatesChangedHandler)
+        {
+            // When we Unloaded, we detached the display mode states changed handler (see OnUnloaded for
+            // why). Reattach it during OnLoaded.
+            IFC_RETURN(RegisterForDisplayModeStatesChangedEvent());
+            m_restoreDisplayModeStatesChangedHandler = false;
+        }
+    }
+
     auto splitViewCore = static_cast<CSplitView*>(GetHandle());
 
     // Creates the Outer Dismiss Layer when we're setting our initial state
@@ -225,6 +242,21 @@ SplitView::OnLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs*
 _Check_return_ HRESULT
 SplitView::OnUnloaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && m_displayModeStateChangedEventHandler)
+    {
+        // L2U2 can finish Unloaded and release this control before queued VSM notifications arrive.
+        // That destroys the m_displayModeStateChangedEventHandler EventPtr, but EventPtr destruction
+        // only disables the callback wrapper inside without unregistering it. The callback wrapper may
+        // still be invoked later, at which point it tries to unregister itself using the sender of the
+        // event. In this case the event is a VSM state changed, but VSM intentionally sets the sender
+        // to the template root and not the VisualStateGroup. The callback wrapper tries to QI the
+        // template root to a VSM state group and fails. Unregister from the actual group now to avoid
+        // that later failed QI.
+        IFC_RETURN(m_displayModeStateChangedEventHandler.DetachEventHandler(m_tpDisplayModeStates.Get()));
+        m_tpDisplayModeStates.Clear();
+        m_restoreDisplayModeStatesChangedHandler = true;
+    }
+
     return TeardownOuterDismissLayer();
 }
 

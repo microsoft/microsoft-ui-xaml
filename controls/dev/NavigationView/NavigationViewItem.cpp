@@ -197,6 +197,11 @@ void NavigationViewItem::LoadMenuItemsHost()
 
 void NavigationViewItem::OnLoaded(winrt::IInspectable const&, winrt::RoutedEventArgs const&)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     // If the NVI is not prepared in an ItemPresenter, it will not have reference to SplitView, so it is prepared here once
     // NavigationViewItemBase::OnLoaded() has set the NavigationView. This also runs again when the item is loaded in a new host
     // (for example moved between MenuItems, PaneFooter, Content or another NavigationView), so the SplitView subscriptions and

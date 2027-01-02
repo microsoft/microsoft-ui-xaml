@@ -34,6 +34,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static readonly TimeSpan HiddenPlayDuration = TimeSpan.FromMilliseconds(1500);
         private const int HostVisibilityTimeoutMs = 5000;
 
+        [TestMethod]
+        [TestProperty("Timeout", "0:0:30")]
+        public void LifecycleRegression_RestorePlaybackAfterReentry()
+        {
+            AnimatedVisualPlayer player = null;
+            Grid host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                player = CreatePlayer();
+                player.AutoPlay = false;
+                player.Source = new AvpTestSource { Duration = ShortDuration };
+                host = new Grid();
+                host.Children.Add(player);
+            });
+            LoadInHost(host);
+
+            foreach (bool waitWhileDetached in new[] { false, true })
+            {
+                Action reattach = () =>
+                {
+                    player.Source = new AvpTestSource { Duration = ShortDuration };
+                    host.Children.Add(player);
+                    Content.UpdateLayout();
+                };
+                RunOnUIThread.Execute(() =>
+                {
+                    host.Children.Remove(player);
+                    if (!waitWhileDetached)
+                    {
+                        reattach();
+                    }
+                });
+                if (waitWhileDetached)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(reattach);
+                }
+                IdleSynchronizer.Wait();
+
+                Task play = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(player.IsAnimatedVisualLoaded);
+                    Verify.AreEqual(ShortDuration, player.Duration);
+                    play = player.PlayAsync(0, 1, false).AsTask();
+                });
+                Verify.IsTrue(play.Wait(CompletionTimeoutMs), "Playback must complete after detach/re-entry.");
+                RunOnUIThread.Execute(() => Verify.IsFalse(player.IsPlaying));
+            }
+        }
+
         // Scenario: a player whose Source fails shows a 100x50 FallbackContent; then a valid 750 ms Source is set.
         // Expected: after the failure: one create call, not loaded, Diagnostics "load failed", and the fallback is the
         //           only child and sets a 100x50 desired/actual size. After the valid load: loaded, fallback removed

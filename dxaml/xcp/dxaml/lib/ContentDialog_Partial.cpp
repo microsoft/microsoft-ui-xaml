@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ContentDialog.g.h"
 #include <windows.ui.viewmanagement.h>
 #include <windows.graphics.display.h>
@@ -983,7 +984,30 @@ ContentDialog::HostDialogWithinPopup(bool wasSmokeLayerFoundAsTemplatePart)
         }
     }
 
-    IFC_RETURN(m_tpPopup->put_Child(m_placementMode == PlacementMode::EntireControlInPopup ? this : m_tpLayoutRootPart.AsOrNull<IUIElement>().Get()));
+    if (OptionalChangeState::AreControlsUsingLoaded2())
+    {
+        auto child = m_placementMode == PlacementMode::EntireControlInPopup ? this : m_tpLayoutRootPart.AsOrNull<IUIElement>().Get();
+
+        if (wasSmokeLayerFoundAsTemplatePart)
+        {
+            // If we're just updating the smoke layer, don't also set the popup child. The child should already be
+            // set from before we found the smoke layer. Setting it again causes another Loaded event on the LayoutRoot,
+            // and the OnLayoutRootLoaded handler is going to capture the wrong focused element.
+#if DBG
+            ctl::ComPtr<IUIElement> popupChild;
+            IFC_RETURN(m_tpPopup->get_Child(&popupChild));
+            ASSERT(popupChild.Get() == child);
+#endif
+        }
+        else
+        {
+            IFC_RETURN(m_tpPopup->put_Child(child));
+        }
+    }
+    else
+    {
+        IFC_RETURN(m_tpPopup->put_Child(m_placementMode == PlacementMode::EntireControlInPopup ? this : m_tpLayoutRootPart.AsOrNull<IUIElement>().Get()));
+    }
 
     return S_OK;
 }
@@ -1685,6 +1709,11 @@ ContentDialog::OnLayoutRootLoaded(
     _In_ IInspectable* sender,
     _In_ xaml::IRoutedEventArgs* args)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && (!m_tpLayoutRootPart || !m_tpLayoutRootPart.Cast<Grid>()->IsLoaded()))
+    {
+        return S_OK;
+    }
+
     // This handler will get executed when the layout root is loaded within the popup and also (in
     // the cases of dialogs defined in markup) when it is put back into the ContentDialog's
     // tree when finishing closing, so make sure to only execute the following code when the dialog

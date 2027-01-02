@@ -26,6 +26,66 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class TwoPaneViewTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_PaneLayoutAfterReentry()
+        {
+            TwoPaneView view = null;
+            Grid host = null;
+            Grid pane1 = null;
+            Grid pane2 = null;
+            RunOnUIThread.Execute(() =>
+            {
+                pane1 = new Grid();
+                pane2 = new Grid();
+                view = new TwoPaneView
+                {
+                    Width = 400, Height = 200, MinWideModeWidth = 0,
+                    Pane1 = pane1, Pane2 = pane2,
+                    Pane1Length = new GridLength(1, GridUnitType.Star),
+                    Pane2Length = new GridLength(1, GridUnitType.Star)
+                };
+                host = new Grid { Children = { view } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPaneSizes(200);
+                host.Children.Remove(view);
+                host.Children.Add(view);
+                view.Width = 600;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPaneSizes(300);
+                host.Children.Remove(view);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                view.Width = 500;
+                view.WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft;
+                host.Children.Add(view);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPaneSizes(250);
+                Verify.IsGreaterThan(pane1.TransformToVisual(view).TransformPoint(new Point()).X,
+                    pane2.TransformToVisual(view).TransformPoint(new Point()).X);
+            });
+
+            void VerifyPaneSizes(double width)
+            {
+                Verify.AreEqual(TwoPaneViewMode.Wide, view.Mode);
+                Verify.AreEqual(width, pane1.ActualWidth);
+                Verify.AreEqual(width, pane2.ActualWidth);
+                Verify.AreEqual(200.0, pane1.ActualHeight);
+                Verify.AreEqual(200.0, pane2.ActualHeight);
+            }
+        }
+
         private const double c_defaultMinWideModeWidth = 641.0;
         private const double c_defaultMinTallModeHeight = 641.0;
 
