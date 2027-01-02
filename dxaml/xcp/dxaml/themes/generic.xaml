@@ -21377,7 +21377,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Grid>
+                    <Grid x:Name="DefaultTextBoxRoot">
 
                         <Grid.Resources>
                             <Style x:Name="DeleteButtonStyle" TargetType="Button">
