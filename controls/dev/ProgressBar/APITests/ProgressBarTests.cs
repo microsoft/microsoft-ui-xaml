@@ -305,6 +305,114 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForState(progressBar, "Determinate");
         }
 
+        // Scenario: a 200 wide bar with Value 60 and Padding 24 at automatic height; then a fixed height with
+        //           asymmetric padding and a border; then Padding changes at that fixed size, also while indeterminate.
+        // Expected: the clip follows Padding and always covers the track area and the determinate indicator.
+        // A failure means: Padding would clip the track or fill away.
+        [TestMethod]
+        public void PaddingDoesNotClipTrackAndIndicator()
+        {
+            ProgressBar progressBar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar = CreateProgressBar(200);
+                progressBar.MinHeight = 4;
+                progressBar.Value = 60;
+                progressBar.Padding = new Thickness(24);
+            });
+
+            LoadInHost(progressBar);
+            RunOnUIThread.Execute(() => Verify.AreEqual(52.0, progressBar.ActualHeight, "Padding grows the automatic height."));
+            VerifyClipCoversContent(progressBar, 24, 24, 152, 4, expectedTrackWidth: 152, expectedIndicatorWidth: 91.2);
+
+            UpdateLayoutAndTick(progressBar, () =>
+            {
+                progressBar.Height = 40;
+                progressBar.BorderThickness = new Thickness(4);
+                progressBar.Padding = new Thickness(24, 4, 8, 4);
+                progressBar.Value = 100;
+            });
+            VerifyClipCoversContent(progressBar, 24, 4, 168, 32, expectedTrackWidth: 160, expectedIndicatorWidth: 160);
+
+            // The size stays 200x40, so only the Padding change can refresh the clip.
+            UpdateLayoutAndTick(progressBar, () => progressBar.Padding = new Thickness(0));
+            VerifyClipCoversContent(progressBar, 0, 0, 200, 40, expectedTrackWidth: 192, expectedIndicatorWidth: 192);
+
+            UpdateLayoutAndTick(progressBar, () =>
+            {
+                progressBar.IsIndeterminate = true;
+                progressBar.Padding = new Thickness(10);
+            });
+            VerifyClipCoversContent(progressBar, 10, 10, 180, 20, expectedTrackWidth: 172);
+
+            UpdateLayoutAndTick(progressBar, () =>
+            {
+                progressBar.BorderThickness = new Thickness(0);
+                progressBar.Height = double.NaN;
+                progressBar.Padding = new Thickness(24);
+            });
+            VerifyClipCoversContent(progressBar, 24, 24, 152, 4, expectedTrackWidth: 152);
+
+            RunOnUIThread.Execute(() => progressBar.IsIndeterminate = false);
+        }
+
+        // Scenario: a bar that takes its width from its content (MinWidth 200 in a horizontal StackPanel), with a
+        //           1 px border and layout rounding, changes Padding at Maximum and while paused indeterminate.
+        // Expected: the width stays 200, and the fill is as wide as the track, inside the clip.
+        // A failure means: rounding makes the fill wider than its slot, so the bar grows until a layout cycle.
+        [TestMethod]
+        public void AutoWidthBarWithPaddingDoesNotGrow()
+        {
+            ProgressBar progressBar = null;
+            StackPanel panel = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                progressBar = new ProgressBar() { MinWidth = 200, Maximum = 100, Value = 100, BorderThickness = new Thickness(1), UseLayoutRounding = true };
+                panel = new StackPanel() { Orientation = Orientation.Horizontal, UseLayoutRounding = true, Children = { progressBar } };
+            });
+
+            LoadInHost(panel, useLayoutRounding: true);
+
+            foreach (var indeterminate in new[] { false, true })
+            {
+                UpdateLayoutAndTick(progressBar, () =>
+                {
+                    progressBar.ShowPaused = indeterminate;
+                    progressBar.IsIndeterminate = indeterminate;
+                });
+
+                // Without the fix these make the bar grow at 225%, 100%, 200% and 250% scale respectively.
+                foreach (var padding in new[] { 5.0, 5.25, 5.125, 5.5 })
+                {
+                    UpdateLayoutAndTick(progressBar, () => progressBar.Padding = new Thickness(padding));
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var track = (Rectangle)progressBar.FindVisualChildByName("ProgressBarTrack");
+                        var fill = (Rectangle)progressBar.FindVisualChildByName(
+                            indeterminate ? "IndeterminateProgressBarIndicator2" : "DeterminateProgressBarIndicator");
+                        var clipHost = (Border)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(track));
+                        var clip = clipHost.Clip.Rect;
+                        var bounds = track.TransformToVisual(clipHost).TransformBounds(
+                            new global::Windows.Foundation.Rect(0, 0, track.ActualWidth, track.ActualHeight));
+                        Log.Comment($"Padding={padding}, indeterminate={indeterminate}: width={progressBar.ActualWidth}, track={bounds}, fill={fill.ActualWidth}, ClipRect={clip}");
+
+                        VerifyClose(200, progressBar.ActualWidth, "Bar width");
+                        VerifyClose(track.ActualWidth, fill.ActualWidth, "Fill width");
+                        // The indeterminate states hide the track with an animated offset, so check it only when determinate.
+                        if (!indeterminate)
+                        {
+                            Verify.IsTrue(bounds.Width > 0 && bounds.Left >= clip.Left - 0.5 && bounds.Right <= clip.Right + 0.5, "The track is inside the clip.");
+                        }
+                    });
+                }
+            }
+
+            RunOnUIThread.Execute(() => progressBar.IsIndeterminate = false);
+        }
+
         // Scenario: compare GetValue/SetValue/ClearValue with the CLR property for every public DependencyProperty of
         //           ProgressBar, on an unparented bar.
         // Expected: identifiers are non-null, distinct (also from RangeBase.ValueProperty) and stable; defaults match;
@@ -357,13 +465,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             };
         }
 
-        private void LoadInHost(FrameworkElement element)
+        private void LoadInHost(FrameworkElement element, bool useLayoutRounding = false)
         {
             var loaded = new AutoResetEvent(false);
             RunOnUIThread.Execute(() =>
             {
                 element.Loaded += (sender, args) => loaded.Set();
-                Content = new Grid() { UseLayoutRounding = false, Children = { element } };
+                Content = new Grid() { UseLayoutRounding = useLayoutRounding, Children = { element } };
                 Content.UpdateLayout();
             });
             TestUtilities.WaitForEvent(loaded);
@@ -438,6 +546,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyClose(2.0, clip.Y, "ClipRect.Y");
                 VerifyClose(width - 12.0, clip.Width, "ClipRect.Width");
                 VerifyClose(15.0, clip.Height, "ClipRect.Height");
+            });
+        }
+
+        private static void UpdateLayoutAndTick(ProgressBar progressBar, Action update)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                update();
+                progressBar.UpdateLayout();
+            });
+            RunOnUIThread.WaitForTick();
+        }
+
+        private static void VerifyClipCoversContent(
+            ProgressBar progressBar,
+            double x,
+            double y,
+            double width,
+            double height,
+            double expectedTrackWidth,
+            double? expectedIndicatorWidth = null)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var track = (Rectangle)progressBar.FindVisualChildByName("ProgressBarTrack");
+                var indicator = (Rectangle)progressBar.FindVisualChildByName("DeterminateProgressBarIndicator");
+                var content = (Grid)VisualTreeHelper.GetParent(track);
+                var clipHost = (Border)VisualTreeHelper.GetParent(content);
+
+                // The clip is in clipHost coordinates, so measure the content in the same space.
+                var clip = clipHost.Clip.Rect;
+                var bounds = content.TransformToVisual(clipHost).TransformBounds(
+                    new global::Windows.Foundation.Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                Log.Comment($"ClipRect={clip}, content={bounds}, track width={track.ActualWidth}, indicator width={indicator.Width}");
+
+                VerifyClose(x, clip.X, "ClipRect.X");
+                VerifyClose(y, clip.Y, "ClipRect.Y");
+                VerifyClose(width, clip.Width, "ClipRect.Width");
+                VerifyClose(height, clip.Height, "ClipRect.Height");
+                VerifyClose(expectedTrackWidth, track.ActualWidth, "Track width");
+
+                Verify.IsTrue(bounds.Width > 0 && bounds.Height > 0, "The track area is not empty.");
+                Verify.IsTrue(bounds.Left >= clip.Left - 0.5 && bounds.Right <= clip.Right + 0.5, "The clip covers the track area horizontally.");
+                Verify.IsTrue(bounds.Top >= clip.Top - 0.5 && bounds.Bottom <= clip.Bottom + 0.5, "The clip covers the track area vertically.");
+
+                if (expectedIndicatorWidth.HasValue)
+                {
+                    VerifyClose(expectedIndicatorWidth.Value, indicator.Width, "Indicator width");
+                }
             });
         }
 
