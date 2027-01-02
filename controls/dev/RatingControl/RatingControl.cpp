@@ -825,6 +825,7 @@ void RatingControl::OnCaptionSizeChanged(const winrt::IInspectable& /*sender*/, 
 
 void RatingControl::OnPointerCancelledBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
+    m_pressedRating = c_noValueSetSentinel;
     PointerExitedImpl(args);
 }
 
@@ -836,6 +837,7 @@ void RatingControl::OnPointerCaptureLostBackgroundStackPanel(const winrt::IInspe
     // to reset the scaling on the stars underneath the pointer.
     PointerExitedImpl(args, false /* resetScaleAnimation */);
     m_hasPointerCapture = false;
+    m_pressedRating = c_noValueSetSentinel;
 }
 
 void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
@@ -848,6 +850,12 @@ void RatingControl::OnPointerMovedOverBackgroundStackPanel(const winrt::IInspect
             const float xPosition = point.Position().X;
 
             m_mousePercentage = static_cast<double>(xPosition - m_firstItemOffset) / CalculateActualRatingWidth();
+
+            // Moving to another star, or past the last one, makes the gesture a drag, even if the pointer comes back.
+            if (RatingAtPointer(args) != m_pressedRating)
+            {
+                m_pressedRating = c_noValueSetSentinel;
+            }
 
             UpdateRatingItemsAppearance();
             args.Handled(true);
@@ -916,6 +924,8 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
         // the drag off the left side to clear the rating scenario.
         m_backgroundStackPanel.get().CapturePointer(args.Pointer());
         m_hasPointerCapture = true;
+
+        m_pressedRating = RatingAtPointer(args);
     }
 }
 
@@ -923,20 +933,34 @@ void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspecta
 {
     if (!IsReadOnly())
     {
-        const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
-        const auto xPosition = point.Position().X;
+        const double pointerRating = RatingAtPointer(args);
+        const double rating = std::min(pointerRating, static_cast<double>(MaxRating()));
 
-        const double mousePercentage = xPosition / CalculateActualRatingWidth();
-        SetRatingTo(ceil(mousePercentage * MaxRating()), true);
+        // Releasing on the selected star clears it only if the pointer was pressed on it and never left it.
+        if (rating != Value() || pointerRating == m_pressedRating || !IsClearEnabled())
+        {
+            SetRatingTo(rating, true);
+        }
 
         winrt::ElementSoundPlayer::Play(winrt::ElementSoundKind::Invoke);
     }
+
+    m_pressedRating = c_noValueSetSentinel;
 
     if (m_isPointerDown)
     {
         m_isPointerDown = false;
         UpdateRatingItemsAppearance();
     }
+}
+
+// The star under the pointer: 0 before the first star, MaxRating + 1 past the last one.
+double RatingControl::RatingAtPointer(const winrt::PointerRoutedEventArgs& args)
+{
+    const auto xPosition = args.GetCurrentPoint(m_backgroundStackPanel.get()).Position().X;
+    const double mousePercentage = xPosition / CalculateActualRatingWidth();
+
+    return std::clamp(ceil(mousePercentage * MaxRating()), 0.0, static_cast<double>(MaxRating()) + 1);
 }
 
 double RatingControl::CalculateTotalRatingControlWidth()
@@ -1175,6 +1199,8 @@ void RatingControl::ExitGamepadEngagementMode()
 
 void RatingControl::RecycleEvents(bool useSafeGet)
 {
+    m_pressedRating = c_noValueSetSentinel;
+
     if (auto backgroundStackPanel = m_backgroundStackPanel.safe_get(useSafeGet))
     {
         if (m_pointerCancelledToken.value)

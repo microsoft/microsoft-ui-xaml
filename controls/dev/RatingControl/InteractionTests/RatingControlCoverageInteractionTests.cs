@@ -20,9 +20,9 @@ using Microsoft.Windows.Apps.Test.Foundation.Waiters;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // RatingControl input on the existing "RatingControl Tests" page (arrow keys on a fractional rating, mouse hover over
-    // image ratings, mouse clicks that set and clear the rating) and on the "RatingControlCoverage Tests" page (mouse hover
-    // over an image rating whose image fallbacks all differ; keys that an app-defined RatingControl subclass marks handled
-    // before calling the base implementation). Mouse and keyboard only.
+    // image ratings, mouse clicks and drags that set and clear the rating) and on the "RatingControlCoverage Tests" page
+    // (mouse hover over an image rating whose image fallbacks all differ; keys that an app-defined RatingControl subclass
+    // marks handled before calling the base implementation). Mouse and keyboard only.
     [TestClass]
     public class RatingControlCoverageInteractionTests
     {
@@ -123,6 +123,66 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(1.0, rangeValue.Value, "A click on the first star sets 1");
                 Verify.AreEqual("1", valueText.DocumentText, "ValueChanged reported 1");
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Releasing a mouse drag on the selected star keeps the rating, wherever the drag started; a click in place on the selected star and a drag past the first star still clear it.")]
+        public void CheckRatingInputMouseDragToSelectedStarKeepsValue()
+        {
+            using (var setup = new TestSetupHelper("RatingControl Tests"))
+            {
+                UIObject rating = FindElement.ByName("TestRatingControl");
+                Verify.IsNotNull(rating, "TestRatingControl");
+                var rangeValue = new RangeValueImplementation(rating);
+
+                // Offsets from the center of the five-star rating: the center is over the third star.
+                int width = rating.BoundingRectangle.Width;
+                int firstStar = -(width * 2 / 5);
+                int thirdStar = 0;
+                int fifthStar = width * 2 / 5;
+                int pastStart = -(width * 4 / 5);
+                int pastEnd = width * 4 / 5;
+
+                PressMoveReleaseOnRating(rating, rangeValue, 3.0, firstStar, thirdStar);
+                Verify.AreEqual(3.0, rangeValue.Value, "A drag from the first star to the selected third star keeps 3");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 3.0, fifthStar, thirdStar);
+                Verify.AreEqual(3.0, rangeValue.Value, "A drag from the fifth star to the selected third star keeps 3");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 3.0, thirdStar, fifthStar, thirdStar);
+                Verify.AreEqual(3.0, rangeValue.Value, "A drag away from the selected star and back keeps 3");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 5.0, firstStar, pastEnd);
+                Verify.AreEqual(5.0, rangeValue.Value, "A drag past the last star keeps the selected maximum");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 5.0, fifthStar, pastEnd);
+                Verify.AreEqual(5.0, rangeValue.Value, "A drag from the selected last star past the end keeps 5");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 5.0, fifthStar, pastEnd, fifthStar);
+                Verify.AreEqual(5.0, rangeValue.Value, "A drag from the selected last star past the end and back keeps 5");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 3.0, thirdStar, thirdStar);
+                Verify.AreEqual(0.0, rangeValue.Value, "A click in place on the selected star clears the rating");
+
+                PressMoveReleaseOnRating(rating, rangeValue, 3.0, thirdStar, pastStart);
+                Verify.AreEqual(0.0, rangeValue.Value, "A drag past the first star clears the rating");
+            }
+        }
+
+        // Sets the rating, then presses the left mouse button at the first horizontal offset from the center of the
+        // rating, moves through the others and releases at the last one.
+        private static void PressMoveReleaseOnRating(UIObject rating, RangeValueImplementation rangeValue, double value, params int[] offsets)
+        {
+            rangeValue.SetValue(value);
+            Wait.ForIdle();
+            Verify.AreEqual(value, rangeValue.Value, "Rating set to " + value + " through the RangeValue pattern");
+
+            InputHelper.LeftMouseButtonDown(rating, offsets[0], 0);
+            for (int i = 1; i < offsets.Length - 1; i++)
+            {
+                InputHelper.MoveMouse(rating, offsets[i], 0);
+            }
+            InputHelper.LeftMouseButtonUp(rating, offsets[offsets.Length - 1], 0);
         }
 
         [TestMethod]
