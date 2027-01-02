@@ -184,6 +184,7 @@ CUIElement::CUIElement(_In_ CCoreServices* core)
     , m_isTabStop(false)
     , m_isProtectedCursorSet(false)
     , m_shouldFadeInDropShadow(false)
+    , m_clipsDescendantWidthInNonClippingTree(false)
 {
     TraceElementCreatedInfo((UINT64)static_cast<CDependencyObject*>(this));
 
