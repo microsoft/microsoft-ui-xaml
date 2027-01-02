@@ -1698,6 +1698,108 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             IsTextTrimmedBindingHelper(L"textBlockSlowPath");
         }
 
+        void TextBlockTests::IsTextTrimmedWhenEarlierLineIsTrimmed()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+            TextBlock^ longShortText = nullptr;
+            TextBlock^ longShortInlines = nullptr;
+            TextBlock^ shortLongText = nullptr;
+            TextBlock^ shortShortText = nullptr;
+
+            auto isTextTrimmedChangedEvent = std::make_shared<Event>();
+            auto isTextTrimmedChangedRegistration = CreateSafeEventRegistration(xaml_controls::TextBlock, IsTextTrimmedChanged);
+
+            RunOnUIThread([&]()
+            {
+                // Each line is cut by the ellipsis if it is longer than the width. Plain Text uses the fast path, Inlines the slow path.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='Width' Value='200'/>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='TextWrapping' Value='NoWrap'/>"
+                    L"      <Setter Property='TextTrimming' Value='CharacterEllipsis'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='longShortText' Text='This first line is much too long to fit&#x0a;Short'/>"
+                    L"  <TextBlock x:Name='longShortInlines'><Run Text='This first line is much too long to fit'/><LineBreak/><Run Text='Short'/></TextBlock>"
+                    L"  <TextBlock x:Name='shortLongText' Text='Short&#x0a;This last line is much too long to fit'/>"
+                    L"  <TextBlock x:Name='shortShortText' Text='Short&#x0a;Short'/>"
+                    L"</StackPanel>"));
+
+                longShortText = safe_cast<TextBlock^>(rootPanel->FindName(L"longShortText"));
+                longShortInlines = safe_cast<TextBlock^>(rootPanel->FindName(L"longShortInlines"));
+                shortLongText = safe_cast<TextBlock^>(rootPanel->FindName(L"shortLongText"));
+                shortShortText = safe_cast<TextBlock^>(rootPanel->FindName(L"shortShortText"));
+
+                isTextTrimmedChangedRegistration.Attach(
+                    longShortText,
+                    ref new ::Windows::Foundation::TypedEventHandler<TextBlock^, IsTextTrimmedChangedEventArgs^>(
+                        [isTextTrimmedChangedEvent](Platform::Object^ sender, xaml_controls::IsTextTrimmedChangedEventArgs^ args)
+                {
+                    isTextTrimmedChangedEvent->Set();
+                }));
+
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(longShortText->IsTextTrimmed, L"Text: the first line is trimmed");
+                VERIFY_IS_TRUE(longShortInlines->IsTextTrimmed, L"Inlines: the first line is trimmed");
+                VERIFY_IS_TRUE(shortLongText->IsTextTrimmed, L"Text: the last line is trimmed");
+                VERIFY_IS_FALSE(shortShortText->IsTextTrimmed, L"Text: no line is trimmed");
+            });
+
+            isTextTrimmedChangedEvent->WaitForDefault();
+            VERIFY_IS_TRUE(isTextTrimmedChangedEvent->HasFired());
+        }
+
+        void TextBlockTests::IsTextTrimmedWithFinalLineBreakAndMaxLines()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // The text ends in a line break; MaxLines is its number of lines of text. Plain Text uses the fast path, a Run the slow path.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='Width' Value='120'/>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='MaxLines' Value='2'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='finalBreakText' Text='One&#x0a;Two&#x0a;'/>"
+                    L"  <TextBlock x:Name='finalBreakRun'><Run Text='One&#x0a;Two&#x0a;'/></TextBlock>"
+                    L"  <TextBlock x:Name='hiddenLineText' Text='One&#x0a;Two&#x0a;Three&#x0a;'/>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto isTextTrimmed = [&](Platform::String^ name)
+                {
+                    return safe_cast<TextBlock^>(rootPanel->FindName(name))->IsTextTrimmed;
+                };
+
+                VERIFY_IS_FALSE(isTextTrimmed(L"finalBreakText"), L"Text: every character is shown");
+                VERIFY_IS_FALSE(isTextTrimmed(L"finalBreakRun"), L"Run: every character is shown");
+                VERIFY_IS_TRUE(isTextTrimmed(L"hiddenLineText"), L"Text: MaxLines hides the third line");
+            });
+        }
+
         void TextBlockTests::RasterizationScale()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
