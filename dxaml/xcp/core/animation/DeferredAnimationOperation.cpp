@@ -8,21 +8,34 @@
 #include <CDependencyObject.h>
 #include <DeferredAnimationOperation.h>
 #include <MetadataAPI.h>
+#include <animation.h>
 
 CDeferredAnimationOperation::CDeferredAnimationOperation(
     _In_ std::pair<xref_ptr<CDependencyObject>, const KnownPropertyIndex> target,
     _In_ CValue& value,
     _In_ bool targetHasPeggedPeer,
     _In_ DeferredOperation operation,
-    _In_ xref_ptr<CDependencyObject> sourceSetter)
+    _In_ xref_ptr<CDependencyObject> sourceSetter,
+    _In_ xref::weakref_ptr<CAnimation> sourceAnimation,
+    _In_ uint16_t animationControlCount)
     : m_target(std::move(target))
     , m_targetHasPeggedPeer(targetHasPeggedPeer)
     , m_operation(operation)
     , m_sourceSetter(std::move(sourceSetter))
+    , m_sourceAnimation(std::move(sourceAnimation))
+    , m_animationControlCount(animationControlCount)
 {
     if (!value.IsUnset())
     {
         VERIFYHR(m_vValue.CopyConverted(value));
+    }
+}
+
+void CDeferredAnimationOperation::StopSourceAnimationIfUnchanged()
+{
+    if (auto animation = m_sourceAnimation.lock())
+    {
+        animation->StopAfterFailedTick(m_animationControlCount, true /*onlyIfActive*/);
     }
 }
 

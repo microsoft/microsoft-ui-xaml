@@ -274,6 +274,10 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(EasingBelowZeroDoesNotStopAnimation)
+        TEST_METHOD_PROPERTY(L"Description", L"A BackEase takes a size below 0 before the animation ends. The size stays at 0 meanwhile, a font size, which can't be 0, keeps its last value, and the animation goes on to its end.")
+    END_TEST_METHOD()
+
 private:
     void RenderAnimatedCanvas(Microsoft::UI::Xaml::Tests::Common::DCompRendering dcompRendering);
     void RenderAnimatedCanvasFrameAnalysis(Microsoft::UI::Xaml::Tests::Common::DCompRendering dcompRendering);

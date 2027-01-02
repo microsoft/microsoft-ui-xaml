@@ -96,6 +96,7 @@ public:
 
     void TakeControlOfTarget(_In_ CAnimation *pPreviousAnimation);
     void ReleaseControlOfTarget();
+    void StopAfterFailedTick(uint16_t controlCount, bool onlyIfActive = false);
 
     bool IsAnimation() final { return true; }
 
@@ -263,4 +264,8 @@ public:
     bool m_isZeroDuration : 1;
 
     bool m_fAnimationApplied : 1;
+
+    // Counts TakeControlOfTarget, to tell whether a callback of the app has begun this animation again.
+    // Packed after the bitfields to fit in existing tail padding without growing CAnimation (perf_guard).
+    uint16_t m_controlCount = 0;
 };

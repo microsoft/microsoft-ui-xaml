@@ -11,6 +11,7 @@
 #include <WUCRenderingScopeGuard.h>
 #include <RuntimeEnabledFeatureOverride.h>
 #include <AnimationTestHelper.h>
+#include <cmath>
 
 using namespace Platform;
 using namespace ::Windows::UI;
@@ -5016,6 +5017,101 @@ void DoubleAnimationTests::DependentAnimationShouldNotRunByDefault()
     RunOnUIThread([&]()
     {
         storyboard->Stop();
+    });
+}
+
+void DoubleAnimationTests::EasingBelowZeroDoesNotStopAnimation()
+{
+    const auto& wh = TestServices::WindowHelper;
+
+    TestCleanupWrapper cleanup;
+
+    Border^ border = nullptr;
+    TextBlock^ textBlock = nullptr;
+    Storyboard^ storyboard = nullptr;
+    double fontSize = 0;
+    auto completedRegistration = CreateSafeEventRegistration(Storyboard, Completed); auto completedEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        border = ref new Border();
+        textBlock = ref new TextBlock();
+        textBlock->Text = L"Text";
+
+        StackPanel^ root = ref new StackPanel();
+        root->Children->Append(border);
+        root->Children->Append(textBlock);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    const auto addAnimation = [&](FrameworkElement^ target, Platform::String^ property, double from, double to)
+    {
+        ::Windows::Foundation::TimeSpan span; span.Duration = 10000000L;    // 1 second
+
+        DoubleAnimation^ da = ref new DoubleAnimation();
+        da->From = from;
+        da->To = to;
+        da->Duration = DurationHelper::FromTimeSpan(span);
+        da->EasingFunction = ref new BackEase();
+        da->EnableDependentAnimation = true;
+        Storyboard::SetTarget(da, target);
+        Storyboard::SetTargetProperty(da, property);
+        storyboard->Children->Append(da);
+    };
+
+    const auto seek = [&](INT64 milliseconds)
+    {
+        ::Windows::Foundation::TimeSpan span; span.Duration = milliseconds * 10000;
+        storyboard->SeekAlignedToLastTick(span);
+        LOG_OUTPUT(L"%lld ms: Width %f, Height %f, FontSize %f", milliseconds, border->Width, border->Height, textBlock->FontSize);
+    };
+
+    RunOnUIThread([&]()
+    {
+        storyboard = ref new Storyboard();
+        addAnimation(border, L"Width", 200, 0);
+        addAnimation(border, L"Height", 100, -10);
+        addAnimation(textBlock, L"FontSize", 20, 0);
+        addAnimation(textBlock, L"LineHeight", 30, 0);
+        completedRegistration.Attach(storyboard, ref new wf::EventHandler<Object^>([completedEvent](Object^, Object^) { completedEvent->Set(); }));
+
+        storyboard->Begin();
+        storyboard->Pause();
+        // If a seek fails, the next frame must not find the storyboard at that time.
+        auto stopOnFailure = wil::scope_exit([&]() { storyboard->Stop(); });
+
+        LOG_OUTPUT(L"> The values follow the animation as long as they are above 0.");
+        seek(100);
+        VERIFY_IS_LESS_THAN(std::abs(border->Width - 90.2), 0.5);
+        VERIFY_IS_LESS_THAN(std::abs(border->Height - 39.6), 0.5);
+        fontSize = textBlock->FontSize;
+        VERIFY_IS_LESS_THAN(std::abs(fontSize - 9.0), 0.5);
+        VERIFY_IS_LESS_THAN(std::abs(textBlock->LineHeight - 13.5), 0.5);
+
+        LOG_OUTPUT(L"> BackEase swings past the end, to a value below 0.");
+        seek(700);
+        VERIFY_ARE_EQUAL(0.0, border->Width);
+        VERIFY_ARE_EQUAL(0.0, border->Height);
+        VERIFY_ARE_EQUAL(fontSize, textBlock->FontSize);
+        VERIFY_ARE_EQUAL(0.0, textBlock->LineHeight);
+
+        stopOnFailure.release();
+        storyboard->Resume();
+    });
+
+    LOG_OUTPUT(L"> The storyboard goes on to its end.");
+    completedEvent->WaitForDefault();
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(0.0, border->Width);
+        VERIFY_ARE_EQUAL(0.0, border->Height);
+        VERIFY_ARE_EQUAL(0.0, border->ActualWidth);
+        VERIFY_ARE_EQUAL(0.0, border->ActualHeight);
+        VERIFY_ARE_EQUAL(fontSize, textBlock->FontSize);
+        VERIFY_ARE_EQUAL(0.0, textBlock->LineHeight);
     });
 }
 } } } } } }

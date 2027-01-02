@@ -809,6 +809,7 @@ void CAnimation::TakeControlOfTarget(
     }
 
     m_hasControlOfTarget = true;
+    m_controlCount++;
 }
 
 void CAnimation::ReleaseControlOfTarget()
@@ -817,8 +818,37 @@ void CAnimation::ReleaseControlOfTarget()
     m_hasControlOfTarget = false;
 }
 
+void CAnimation::StopAfterFailedTick(uint16_t controlCount, bool onlyIfActive)
+{
+    xref_ptr<CAnimation> self(this);
+    if (controlCount != m_controlCount)
+    {
+        return;
+    }
+
+    // A deferred animation whose own clock and root storyboard are no longer Active (e.g. already
+    // Filling/Stopped) will not tick again; keep it attached so Storyboard.Stop() can still clear
+    // its animated value back to the base value.
+    const CTimeline* rootParent = GetRootTimingParent();
+    const bool isActive = (m_clockState == DirectUI::ClockState::Active)
+        || (rootParent != nullptr && rootParent->m_clockState == DirectUI::ClockState::Active);
+    if (onlyIfActive && !isActive)
+    {
+        return;
+    }
+
+    IGNOREHR(FinalizeIteration());
+    if (controlCount == m_controlCount)
+    {
+        ReleaseControlOfTarget();
+    }
+}
+
 _Check_return_ HRESULT CAnimation::FinalizeIteration()
 {
+    xref_ptr<CAnimation> self(this);
+    HRESULT hrClear = S_OK;
+
     if (m_clockState != DirectUI::ClockState::Stopped)
     {
         m_clockState = DirectUI::ClockState::Stopped;
@@ -851,11 +881,18 @@ _Check_return_ HRESULT CAnimation::FinalizeIteration()
 
             // AnimationValueClear resets to base value if a HoldEnd value is not
             // provided.
-            IFC_RETURN(DoAnimationValueOperation(
+            const auto controlCount = m_controlCount;
+            hrClear = DoAnimationValueOperation(
                 dummy, // pValue (No HoldEnd value)
                 AnimationValueClear,
                 FALSE /*isValueChangeIndependent*/
-                ));
+                );
+
+            // A callback of the app has begun this animation again, keep the new run.
+            if (controlCount != m_controlCount)
+            {
+                return hrClear;
+            }
         }
     }
 
@@ -864,9 +901,9 @@ _Check_return_ HRESULT CAnimation::FinalizeIteration()
     // ReleaseTarget. Those animation instance may now belong to some other Xaml animation altogether.
     ReleaseControlOfTarget();
 
-    IFC_RETURN(CTimeline::FinalizeIteration());
+    const HRESULT hrBase = CTimeline::FinalizeIteration();
 
-    return S_OK;
+    return FAILED(hrClear) ? hrClear : hrBase;
 }
 
 // Resolve target name and target property
@@ -1063,8 +1100,10 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
 {
     const bool shouldStoreSourceInfo = DXamlServices::ShouldStoreSourceInformation();
     HRESULT hr = S_OK;
+    xref_ptr<CAnimation> self(this);
     bool peggedPeer = false;
     bool peerIsPendingDelete = false;
+    const auto controlCount = m_controlCount;
 
     auto pDO = GetTargetObjectWeakRef().lock();
 
@@ -1097,6 +1136,27 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
             if (operation == AnimationValueSet)
             {
                 ASSERT(!value.IsUnset());
+
+                // An easing function can swing past the smallest value the property accepts, like a BackEase on a Height that
+                // ends at 0. That is no reason to end the animation with an error. Use 0 meanwhile, or leave the value out if
+                // the property doesn't accept 0 either (FontSize).
+                const auto isRefused = [&]()
+                {
+                    const auto propertyIndex = m_pTargetDependencyProperty->GetIndex();
+                    if (propertyIndex == KnownPropertyIndex::ContentPresenter_LineHeight && value.AsFloat() < 0.0f)
+                    {
+                        return true;
+                    }
+                    return FAILED(ValidateFloatValue(propertyIndex, value.AsFloat()));
+                };
+                if (value.GetType() == valueFloat && IsFiniteF(value.AsFloat()) && isRefused())
+                {
+                    value.SetFloat(0.0f);
+                    if (isRefused())
+                    {
+                        goto Cleanup;
+                    }
+                }
 
                 // For independent animations, the composition thread handles rendering animated values.
                 // The UI thread still updates property values, but the updates do _not_ need to propagate dirty
@@ -1165,6 +1225,9 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
             if (peggedPeer)
             {
                 // Queue the deferred operation
+                CTimeManager* pTimeManager = GetTimeManager();
+                const bool stopOnTickFailure =
+                    (operation == AnimationValueSet) && pTimeManager && pTimeManager->ShouldCollectIATargets();
                 GetContext()->EnqueueDeferredAnimationOperation(
                     std::make_shared<CDeferredAnimationOperation>(
                         std::make_pair(pDO, m_pTargetDependencyProperty->GetIndex()),
@@ -1173,7 +1236,9 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
                         (operation == AnimationValueSet)
                         ? CDeferredAnimationOperation::DeferredOperation::Set
                         : CDeferredAnimationOperation::DeferredOperation::Clear,
-                        sourceInfo));
+                        sourceInfo,
+                        stopOnTickFailure ? xref::get_weakref(this) : xref::weakref_ptr<CAnimation>{},
+                        controlCount));
 
                 // CDeferredAnimationOperation's dtor will unpeg
                 peggedPeer = FALSE;
@@ -1185,6 +1250,23 @@ Cleanup:
     if (peggedPeer)
     {
         pDO->UnpegManagedPeer();
+    }
+
+    if (FAILED(hr))
+    {
+        CTimeManager* pTimeManager = GetTimeManager();
+        if (pTimeManager && pTimeManager->ShouldCollectIATargets())
+        {
+            // The app gets this error and can go on. For a failing value set, the value would be refused again in every frame,
+            // and a frame that fails does no layout and no rendering. Stop the failing animation so the next frame goes on with
+            // everything else. For both set and clear failures during a tick, request another frame so queued work and rendering
+            // resume. This is only for the tick of a frame; a seek returns the error to its caller.
+            if (operation == AnimationValueSet)
+            {
+                StopAfterFailedTick(controlCount);
+            }
+            GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+        }
     }
 
     RRETURN(hr);

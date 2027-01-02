@@ -3386,34 +3386,58 @@ CCoreServices::CLR_CleanupNativePeers()
     }
 }
 
-// Perform deferred operation for each entry in  m_deferredAnimationOperationQueue
+// Perform deferred operation for each entry in m_deferredAnimationOperationQueue
 _Check_return_ HRESULT
-CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
+CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation, bool includeFailedTickOperations)
 {
-    bool hadQueuedOperation = !m_deferredAnimationOperationQueue.empty();
+    HRESULT hr = S_OK;
+    const bool drainFailedTickQueue = includeFailedTickOperations || !doDeferredOperation;
+    bool hadQueuedOperation = !m_deferredAnimationOperationQueue.empty() ||
+        (drainFailedTickQueue && !m_failedTickDeferredAnimationOperationQueue.empty());
 
-    while (m_deferredAnimationOperationQueue.size() > 0)
+    auto drainQueue = [&](DeferredAnimationQueue& queue)
     {
-        auto deferredAnimationOperation = m_deferredAnimationOperationQueue.front();
-        m_deferredAnimationOperationQueue.pop_front();
-
-        if (doDeferredOperation)
+        while (queue.size() > 0)
         {
-            // This will result in a call out to user code, which might fail (either
-            // within the framework, or in the user code). If that's the case, and
-            // assuming it didn't result in a failfast, we'll abort flushing the queue
-            // for now, but leave it untouched and pick it up again at some point in
-            // the future.
-            IFC_RETURN(deferredAnimationOperation->Execute());
-        }
-    }
+            auto deferredAnimationOperation = queue.front();
+            queue.pop_front();
 
-    if (hadQueuedOperation)
+            if (doDeferredOperation)
+            {
+                // This will result in a call out to user code, which might fail (either
+                // within the framework, or in the user code). If that's the case, and
+                // assuming it didn't result in a failfast, we still perform the other
+                // operations and return the first error. Leaving them in the queue would
+                // make it grow in every frame in which more than one operation fails.
+                const HRESULT hrOperation = deferredAnimationOperation->Execute();
+                if (FAILED(hrOperation))
+                {
+                    deferredAnimationOperation->StopSourceAnimationIfUnchanged();
+                    if (SUCCEEDED(hr))
+                    {
+                        hr = hrOperation;
+                        // If this error ends a frame, the new one does the layout and rendering
+                        // that are still missing.
+                        RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+                    }
+                }
+            }
+        }
+    };
+
+    if (drainFailedTickQueue)
+    {
+        drainQueue(m_failedTickDeferredAnimationOperationQueue);
+    }
+    drainQueue(m_deferredAnimationOperationQueue);
+
+    if (hadQueuedOperation && m_deferredAnimationOperationQueue.empty() && m_failedTickDeferredAnimationOperationQueue.empty())
     {
         IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(FALSE /* bSignaled */));
         IFCFAILFAST(SetDeferredAnimationOperationsCompleteEvent());
     }
 
+    IFC_RETURN(hr);
     return S_OK;
 }
 
@@ -3422,24 +3446,61 @@ void
 CCoreServices::EnqueueDeferredAnimationOperation(
     _In_ std::shared_ptr<CDeferredAnimationOperation> deferredAnimationOperation)
 {
+    // A newer operation on the same (DO, DP) target (for example Stop, Seek, SkipToFill, or a new animation)
+    // supersedes any pending write left over from an earlier failed tick.
+    if (!m_failedTickDeferredAnimationOperationQueue.empty())
+    {
+        const auto targetObject = deferredAnimationOperation->Target().first.get();
+        const auto targetPropertyIndex = deferredAnimationOperation->Target().second;
+        m_failedTickDeferredAnimationOperationQueue.erase(
+            std::remove_if(m_failedTickDeferredAnimationOperationQueue.begin(), m_failedTickDeferredAnimationOperationQueue.end(),
+                [targetObject, targetPropertyIndex](const auto& operation)
+                {
+                    return (operation->Target().first.get() == targetObject && operation->Target().second == targetPropertyIndex);
+                }),
+            m_failedTickDeferredAnimationOperationQueue.end());
+    }
+
     m_deferredAnimationOperationQueue.emplace_back(std::move(deferredAnimationOperation));
 
     IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(TRUE /* bSignaled */));
+}
+
+void
+CCoreServices::DeferFailedTickAnimationOperations()
+{
+    const bool hadOperations = !m_deferredAnimationOperationQueue.empty();
+    while (!m_deferredAnimationOperationQueue.empty())
+    {
+        m_failedTickDeferredAnimationOperationQueue.emplace_back(std::move(m_deferredAnimationOperationQueue.front()));
+        m_deferredAnimationOperationQueue.pop_front();
+    }
+
+    if (hadOperations)
+    {
+        RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+    }
 }
 
 // Remove from the queue any animation operations that match the set of DO/DP pairs
 void
 CCoreServices::RemoveMatchingDeferredAnimationOperations(_In_ CDependencyObject* targetObject, KnownPropertyIndex targetPropertyIndex)
 {
-    m_deferredAnimationOperationQueue.erase(
-        std::remove_if(m_deferredAnimationOperationQueue.begin(), m_deferredAnimationOperationQueue.end(),
-            [targetObject, targetPropertyIndex](const auto& operation)
-            {
-                return (operation->Target().first == targetObject && operation->Target().second == targetPropertyIndex);
-            }),
-        m_deferredAnimationOperationQueue.end());
+    auto eraseMatching = [targetObject, targetPropertyIndex](DeferredAnimationQueue& queue)
+    {
+        queue.erase(
+            std::remove_if(queue.begin(), queue.end(),
+                [targetObject, targetPropertyIndex](const auto& operation)
+                {
+                    return (operation->Target().first == targetObject && operation->Target().second == targetPropertyIndex);
+                }),
+            queue.end());
+    };
 
-    if (m_deferredAnimationOperationQueue.empty())
+    eraseMatching(m_deferredAnimationOperationQueue);
+    eraseMatching(m_failedTickDeferredAnimationOperationQueue);
+
+    if (m_deferredAnimationOperationQueue.empty() && m_failedTickDeferredAnimationOperationQueue.empty())
     {
         IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(FALSE /* bSignaled */));
     }
@@ -4381,18 +4442,15 @@ _Check_return_ HRESULT CCoreServices::Tick(
             hasActiveFiniteAnimations
             );
 
-        // If there are any pending SetValue calls (queued during Tick),
-        // invoke them or remove them now, depending on whether the Tick worked
-        // or not.
-        if (SUCCEEDED(hrTick))
+        // If the Tick failed, move pending SetValue calls off the shared queue so synchronous
+        // Storyboard API flushes inside an UnhandledException handler do not inherit failed-frame
+        // work. They are invoked after the next Tick that succeeds.
+        if (FAILED(hrTick))
         {
-            IFC_RETURN(FlushDeferredAnimationOperationQueue());
-        }
-        else
-        {
-            IGNOREHR(FlushDeferredAnimationOperationQueue(false /*fDoDeferredOperation*/));
+            DeferFailedTickAnimationOperations();
             IFC_RETURN(hrTick);
         }
+        IFC_RETURN(FlushDeferredAnimationOperationQueue(true /*doDeferredOperation*/, true /*includeFailedTickOperations*/));
     }
 
     if (m_pEventManager)
@@ -6735,7 +6793,7 @@ CCoreServices::NWDrawTree(
         // (to tick normal Storyboards) with newTimelinesOnly == false, and once after layout (to tick animations kicked
         // off by layout) with newTimelinesOnly == true. When we decide whether there are animations active, we need to
         // look at both these places and combine the result.
-        IFC(pTimeMgrNoRef->Tick(
+        HRESULT hrNewTick = pTimeMgrNoRef->Tick(
             TRUE /* newTimelinesOnly */,
             TRUE /* processIATargets */,
             m_pNWWindowRenderTarget->GetDCompTreeHost()->GetMainDevice(),
@@ -6745,7 +6803,12 @@ CCoreServices::NWDrawTree(
             false /* tickOnlyTimers */,
             &newAnimationsCheckForAnimationComplete,
             &newAnimationsHasActiveFiniteAnimations
-            ));
+            );
+        if (FAILED(hrNewTick))
+        {
+            DeferFailedTickAnimationOperations();
+            IFC(hrNewTick);
+        }
 
         checkForAnimationComplete |= newAnimationsCheckForAnimationComplete;
         hasActiveFiniteAnimations |= newAnimationsHasActiveFiniteAnimations;
@@ -10655,7 +10718,7 @@ CCoreServices::CheckForLeaks()
 
     // Ensure this is empty, we mark it as leak ignoring because the deque is special. It even reallocates
     // when we call shrink_to_fit.
-    if (!m_deferredAnimationOperationQueue.empty())
+    if (!m_deferredAnimationOperationQueue.empty() || !m_failedTickDeferredAnimationOperationQueue.empty())
     {
         LOG_LEAK_EX(L"Deferred Animation queue on CCoreServices is not empty");
     }

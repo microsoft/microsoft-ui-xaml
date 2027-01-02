@@ -3218,7 +3218,8 @@ _Check_return_ HRESULT CDependencyObject::ValidateCValue(_In_ const CDependencyP
     return S_OK;
 }
 
-// Validate float property value.
+// Validate float property value. Only answers and doesn't report a refused value as a failure, because animations ask this
+// before they set a value. ValidateCValue reports it.
 _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyIndex ePropertyIndex, _In_ FLOAT value)
 {
     switch (ePropertyIndex)
@@ -3228,7 +3229,7 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         // Infinite values are not allowed.
         if (IsInfiniteF(value))
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
 
         // NaN (auto) is only allowed for width & height
@@ -3240,7 +3241,7 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         // a floating-point exception.
         if (!IsNanF(value) && value < 0)
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
         break;
 
@@ -3253,7 +3254,7 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         //negative values and NaN are not allowed for these properties
         if (IsNanF(value) || value < 0)
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
         break;
 
@@ -3265,13 +3266,13 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         // Infinite values are not allowed.
         if (IsInfiniteF(value))
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
 
         //only finite positive values allowed for these properties
         if (IsNanF(value) || value <= 0)
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
         break;
 
@@ -3280,7 +3281,7 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         // Infinite values, NaN and negative values are not allowed.
         if (IsInfiniteF(value) || IsNanF(value) || value < 0)
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
         break;
 
@@ -3288,12 +3289,12 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         // Infinite values are not allowed.
         if (IsInfiniteF(value))
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
 
         if (IsNanF(value))
         {
-            IFC_RETURN(E_INVALIDARG);
+            return E_INVALIDARG;
         }
     }
 
