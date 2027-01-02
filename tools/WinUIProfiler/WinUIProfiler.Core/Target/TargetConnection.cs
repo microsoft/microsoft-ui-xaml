@@ -38,12 +38,18 @@ public sealed record EtwStatus(bool FromProcessStart, long XamlEvents, long Prof
 [SupportedOSPlatform("windows")]
 public sealed class TargetConnection : IAsyncDisposable
 {
+    // How long to look for the process that shows a packaged app's UI. The startup waits in ETW's buffers meanwhile, and
+    // with every processor busy they can't hold 10 seconds of CPU samples.
+    private static readonly TimeSpan PackagedLaunchLimit = TimeSpan.FromSeconds(5);
+
     private readonly CancellationTokenSource stop = new();
     private readonly object disposalGate = new();
     private readonly SemaphoreSlim targetCommands = new(1, 1);
     private readonly IProgress<ConnectionProgress>? progress;
     private Process? target;
     private NativeLaunchSession? nativeLaunch;
+    // The process that created the one Windows activated for a packaged app.
+    private (int ProcessId, string? Name)? packagedLauncher;
     private TapClient? tap;
     private ProcessMetricSession? sampling;
     // Kept after cleanup so the final counts stay visible.
@@ -182,7 +188,8 @@ public sealed class TargetConnection : IAsyncDisposable
         catch (Exception error)
         {
             var failure = error is OperationCanceledException && !token.IsCancellationRequested
-                ? new TimeoutException("Connecting to the target exceeded the 45-second deadline.", error) : error;
+                ? new TimeoutException($"Connecting to the target exceeded the 45-second deadline.{connection.AlreadyOpenHint(options)}", error)
+                : error;
             connection.Failure = failure;
             await connection.CleanupAsync().ConfigureAwait(false);
             if (connection.Recording is { } recording) failure.Data["RecordingPath"] = recording.Path;
@@ -238,7 +245,7 @@ public sealed class TargetConnection : IAsyncDisposable
             {
                 TargetLaunchKind.Unpackaged => TargetLauncher.LaunchUnpackaged(options.Target, options.Arguments, options.WorkingDirectory,
                     options.IsolateLaunchedStandardHandles),
-                TargetLaunchKind.Packaged => TargetLauncher.LaunchPackaged(options.Target, options.Arguments),
+                TargetLaunchKind.Packaged => await LaunchPackagedAsync(options, launchExecutables, token).ConfigureAwait(false),
                 TargetLaunchKind.Attach => Process.GetProcessById(int.Parse(options.Target, CultureInfo.InvariantCulture)),
                 _ => throw new ArgumentOutOfRangeException(nameof(options))
             };
@@ -250,6 +257,7 @@ public sealed class TargetConnection : IAsyncDisposable
         }
 
         StartEtw(target, Scope.Process.CreationTimeFileTime, launchExecutables, options.SessionDirectory, markers);
+        ThrowIfExited(target, options);
         var payloads = ConnectionPayloadCatalog.Resolve(options.PayloadDirectory, InjectorResolver.GetArchitecture(Scope.Process));
         Report("Waiting for XAML", $"PID {target.Id}; waiting for the WinUI diagnostics endpoint.");
         string? runtime = null;
@@ -257,11 +265,7 @@ public sealed class TargetConnection : IAsyncDisposable
         while (runtime is null || udk is null || !IsDiagnosticsReady(Scope.Process.ProcessId))
         {
             token.ThrowIfCancellationRequested();
-            if (target.HasExited)
-            {
-                throw new IOException("The target exited before WinUI diagnostics became ready.");
-            }
-
+            ThrowIfExited(target, options);
             target.Refresh();
             foreach (ProcessModule module in target.Modules)
             {
@@ -325,6 +329,24 @@ public sealed class TargetConnection : IAsyncDisposable
         token.ThrowIfCancellationRequested();
         Report("Connected", $"hello received from TAP in PID {target.Id}; process sampling is active.");
         lifetime = MaintainAsync();
+    }
+
+    // The target is the process that shows the app's UI, which can be a second one that the activated one starts. The
+    // launcher is the process that created the activated one either way.
+    private async Task<Process> LaunchPackagedAsync(TargetConnectionOptions options, IReadOnlyList<string> launchExecutables,
+        CancellationToken token)
+    {
+        var activated = TargetLauncher.LaunchPackaged(options.Target, options.Arguments);
+        if (launchExecutables.Count == 0)
+        {
+            // ETW starts after the launch, so don't make it wait.
+            return activated;
+        }
+
+        packagedLauncher = ProcessParent.Find(activated);
+        return await PackagedLaunch.FindTargetAsync(activated, launchExecutables,
+            process => TargetLauncher.IsApplication(process, options.Target),
+            process => IsDiagnosticsReady(checked((uint)process.Id)), PackagedLaunchLimit, token).ConfigureAwait(false);
     }
 
     // The executable names a launch will start, so ETW can listen before the process exists. Empty for attach,
@@ -446,7 +468,7 @@ public sealed class TargetConnection : IAsyncDisposable
     {
         if (nativeLaunch?.Result is not { ActivationProcessId: { } root } result)
         {
-            return ProcessParent.Find(process);
+            return packagedLauncher ?? ProcessParent.Find(process);
         }
 
         var launcher = result.Processes.FirstOrDefault(entry => entry.ProcessId == root) is { } activation
@@ -838,6 +860,19 @@ public sealed class TargetConnection : IAsyncDisposable
         progress?.Report(new(value, detail));
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private void ThrowIfExited(Process process, TargetConnectionOptions options)
+    {
+        if (process.HasExited)
+        {
+            throw new IOException($"The target exited before WinUI diagnostics became ready.{AlreadyOpenHint(options)}");
+        }
+    }
+
+    // An app that is already open can show its UI in the running process, so WinUI is never ready in the launched one.
+    private string AlreadyOpenHint(TargetConnectionOptions options) =>
+        options.Kind == TargetLaunchKind.Attach || RuntimePath.Length > 0
+            ? "" : " If the app was already open, close it and try again, or connect to its running process.";
 
     private static bool IsDiagnosticsReady(uint pid)
     {
