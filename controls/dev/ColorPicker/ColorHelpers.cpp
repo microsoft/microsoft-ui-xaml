@@ -152,8 +152,20 @@ Hsv FindNextNamedColor(
 
     bool shouldFindMidPoint = true;
 
+    // The check below for having wrapped back to the start can't detect it when the original value is on a boundary,
+    // since wrapping then lands on or next to the original value.  A greyscale color can have the same name across
+    // the whole channel, so we also need to stop once we've made a full pass over it.
+    int remainingSteps = static_cast<int>(round((maxBound - minBound) / incrementAmount)) + 2;
+
     while (newColorName == originalColorName)
     {
+        if (remainingSteps-- <= 0)
+        {
+            newHsv = originalHsv;
+            shouldFindMidPoint = false;
+            break;
+        }
+
         const double previousValue = *newValue;
         *newValue += (direction == IncrementDirection::Lower ? -1 : 1) * incrementAmount;
 
