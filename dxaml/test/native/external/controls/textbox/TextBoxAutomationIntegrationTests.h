@@ -54,6 +54,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
             
+        BEGIN_TEST_METHOD(VerifyDescriptionIsExposedAsFullDescription)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the peer exposes the visible Description as FullDescription and keeps the Header as Name.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFullDescriptionFollowsDescriptionChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that FullDescription follows runtime changes of Description.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDescriptionDoesNotOverrideAutomationProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that app-supplied FullDescription, HelpText and DescribedBy are kept when Description is set.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFullDescriptionUsesVisibleDescriptionContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates FullDescription for collapsed, composite and named Description elements and a collapsed DescriptionPresenter.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutoSuggestBoxFullDescriptionWinsOverDescription)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the FullDescription of an AutoSuggestBox wins over its Description on its TextBox.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyTextRangerProviderCompare)
             TEST_METHOD_PROPERTY(L"Description", L"Comparing two different text range providers should fail with E_INVALIDARG.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

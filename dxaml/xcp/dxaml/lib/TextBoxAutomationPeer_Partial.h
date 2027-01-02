@@ -7,6 +7,8 @@
 
 namespace DirectUI
 {
+    class TextBox;
+
     // Represents the TextBoxAutomationPeer
     PARTIAL_CLASS(TextBoxAutomationPeer)
     {
@@ -19,8 +21,13 @@ namespace DirectUI
             IFACEMETHOD(GetAutomationControlTypeCore)(_Out_ xaml_automation_peers::AutomationControlType* returnValue);
             IFACEMETHOD(GetAccessKeyCore)(_Out_ HSTRING* returnValue);
             _Check_return_ HRESULT GetDescribedByCoreImpl(_Outptr_ wfc::IIterable<xaml_automation_peers::AutomationPeer*>** returnValue) final;
+            _Check_return_ HRESULT GetFullDescriptionCoreImpl(_Out_ HSTRING* returnValue) final;
 
         private:
+            static _Check_return_ HRESULT IsDescriptionPresenterShown(_In_ TextBox* textBox, _Out_ bool* isShown);
+            _Check_return_ HRESULT GetVisibleDescriptionText(_In_ xaml::IUIElement* element, _Out_ HSTRING* returnValue);
+            static _Check_return_ HRESULT AppendAutomationText(_In_ xaml_automation_peers::IAutomationPeer* peer, _Inout_ std::wstring& text);
+
             // Guards against AccessKeyScopeOwner cycles that could otherwise make
             // GetAccessKeyCore recurse into itself via the owning AutoSuggestBox peer.
             bool m_isResolvingAccessKey = false;
