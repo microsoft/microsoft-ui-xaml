@@ -53,12 +53,17 @@ IFACEMETHODIMP IncrementalLoadAsyncCompleteHandler::Invoke(
     _In_ wf::AsyncStatus status)
 {
     HRESULT hr = S_OK;
-    LoadMoreItemsResult result;
+    LoadMoreItemsResult result = {0};
 
     // Notify the chained async operation of data load completion
     if (m_spChainedAsyncOperation)
     {
-        IFC(asyncInfo->GetResults(&result));
+        // A load that failed or was canceled has no results. GetResults would fail, and a data source in .NET ends the
+        // app when it gets that error back.
+        if (status == wf::AsyncStatus::Completed)
+        {
+            IFC(asyncInfo->GetResults(&result));
+        }
         m_chainedInvokeCalled = true;
         IFC(m_spChainedAsyncOperation->RaisedCompleteWithResult(result.Count, status));
         m_spChainedAsyncOperation = nullptr;
@@ -95,6 +100,7 @@ HRESULT
 LoadMoreItemsOperation::Init(_In_ ListViewBase* pOwner, _In_ BOOLEAN isDataProcessing)
 {
     m_isDataProcessing = isDataProcessing;
+    IFC_RETURN(pOwner->GetXamlDispatcher(&m_spListDispatcher));
     RRETURN(ctl::AsWeak(pOwner, &m_wrListViewBase));
 }
 
@@ -194,6 +200,23 @@ _Check_return_ HRESULT LoadMoreItemsOperation::RaisedCompleteWithResult(
 {
     HRESULT hr = S_OK;
     ctl::ComPtr<IListViewBase> spListViewBase;
+
+    // The data source can end its load on any thread, but the list can only be used on its own. A load that completed isn't
+    // taken there, because the list asks again after each of them: a data source that says 0 at once, although it has more,
+    // would be asked without a pause.
+    if (status != wf::AsyncStatus::Completed && !m_spListDispatcher->OnDispatcherThread())
+    {
+        if (FAILED(m_spListDispatcher->RunAsync(MakeCallback(
+            Microsoft::WRL::ComPtr<LoadMoreItemsOperation>(this),
+            &LoadMoreItemsOperation::RaisedCompleteWithResult,
+            result,
+            status))))
+        {
+            // The list's thread has ended, so there is nobody left to tell.
+            m_spThis = nullptr;
+        }
+        return S_OK;
+    }
 
     if (m_isDataProcessing)
     {
