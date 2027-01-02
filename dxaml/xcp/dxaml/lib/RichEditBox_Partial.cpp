@@ -17,6 +17,7 @@
 #include "StaticStore.h"
 #include "TextBoxPlaceholderTextHelper.h"
 #include "TextControlHelper.h"
+#include "RichTextDocumentBridge.h"
 #include "Launcher.h"
 #include "TextBoxView.h"
 
@@ -931,4 +932,39 @@ _Check_return_ HRESULT RichEditBox::QueueUpdateSelectionFlyoutVisibility(_In_ CD
 _Check_return_ HRESULT RichEditBox::UpdateSelectionFlyoutVisibility()
 {
     return TextControlHelper::UpdateSelectionFlyoutVisibility<CRichEditBox>(this);
+}
+
+_Check_return_ HRESULT RichEditBox::GetRangeAsBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue)
+{
+    IFCPTR_RETURN(ppReturnValue);
+    *ppReturnValue = nullptr;
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), startPosition, endPosition, flowDirection, ppReturnValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT RichEditBox::ReplaceRangeWithBlocksImpl(
+    INT startPosition,
+    INT endPosition,
+    _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks)
+{
+    IFCPTR_RETURN(pBlocks);
+
+    ctl::ComPtr<mut::ITextDocument> spDocument;
+    IFC_RETURN(get_DocumentImpl(&spDocument));
+
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(spDocument.Get(), startPosition, endPosition, pBlocks, flowDirection));
+    return S_OK;
 }

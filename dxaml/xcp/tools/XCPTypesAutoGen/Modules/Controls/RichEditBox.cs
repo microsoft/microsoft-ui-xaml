@@ -32,6 +32,7 @@ namespace Microsoft.UI.Xaml.Controls
 
     [CodeGen(partial: true)]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "a2752cbb-f8d0-46f1-96d1-9c900da05b12")]
     [NativeName("CRichEditBox")]
     [DXamlIdlGroup("Controls2")]
@@ -329,6 +330,21 @@ namespace Microsoft.UI.Xaml.Controls
         public Windows.Foundation.IAsyncOperation<Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>> GetLinguisticAlternativesAsync()
         {
             return default(Windows.Foundation.IAsyncOperation<Windows.Foundation.Collections.IVectorView<Windows.Foundation.String>>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Documents.Block> GetRangeAsBlocks(Windows.Foundation.Int32 startPosition, Windows.Foundation.Int32 endPosition)
+        {
+            return default(Windows.Foundation.Collections.IVector<Microsoft.UI.Xaml.Documents.Block>);
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromCore = true)]
+        public void ReplaceRangeWithBlocks(Windows.Foundation.Int32 startPosition, Windows.Foundation.Int32 endPosition, Windows.Foundation.Collections.IIterable<Microsoft.UI.Xaml.Documents.Block> blocks)
+        {
         }
 
         #endregion
