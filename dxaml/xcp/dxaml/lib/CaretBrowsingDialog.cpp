@@ -55,10 +55,9 @@ void PopCaretBrowsingContentDialog(_In_ IInspectable* xamlRootInsp)
 {
     ctl::ComPtr<IInspectable> contentRootInsp(xamlRootInsp);
 
-    // First, check if there is already an open ContentDialog. If there is, attempting to show
-    // this dialog will fail with E_ASYNC_OPERATION_NOT_STARTED because ContentDialog only allows
-    // one to be showing at a time per xaml root.  So if there is one already open, just bail -- the user will
-    // need to close that dialog first and can then try again to enable/disable Caret Browsing
+    // First, check if there is already an open ContentDialog. If there is, don't open this dialog
+    // on top of it; just bail -- the user will need to close that dialog first and can then try
+    // again to enable/disable Caret Browsing
 
     ctl::ComPtr<ContentDialogMetadata> metadata;
     const auto xamlRoot = contentRootInsp.AsOrNull<XamlRoot>();

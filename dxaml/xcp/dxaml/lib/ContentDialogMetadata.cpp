@@ -15,17 +15,17 @@ _Check_return_ HRESULT ContentDialogMetadata::AddOpenDialog(_In_ xaml_controls::
     {
         auto contentDialog = static_cast<ContentDialog*>(dialog);
 
-        ctl::ComPtr<xaml::IDependencyObject> parent;
+        // Popup dialogs stack, but an in-place dialog should not be added if one is already
+        // open under its parent.
         if (contentDialog->m_placementMode == ContentDialog::PlacementMode::InPlace)
         {
+            ctl::ComPtr<xaml::IDependencyObject> parent;
             IFC_RETURN(contentDialog->get_Parent(&parent));
+
+            bool hasOpenDialog = false;
+            IFC_RETURN(HasOpenDialog(parent.Get(), &hasOpenDialog));
+            ASSERT(!hasOpenDialog);
         }
-
-        bool hasOpenDialog = false;
-        IFC_RETURN(HasOpenDialog(parent.Get(), &hasOpenDialog));
-
-        // Should not be adding a dialog if one is already open under a given parent.
-        ASSERT(!hasOpenDialog);
     }
 #endif
 

@@ -322,7 +322,7 @@ ERROR_CALENDAR_INVALID_MIN_MAX_DATE "MinDate should be less than or equal to Max
 TEXT_FRAME_NAVIGATION_FAILED_UNHANDLED "Microsoft.UI.Xaml.Controls.Frame.NavigationFailed was unhandled." // {Locked="Microsoft.UI.Xaml.Controls.Frame.NavigationFailed"}
 
 ERROR_LISTVIEWBASE_REORDER_GROUPED_SOURCE "ReorderMode cannot be set to Enabled when it grouped and vice versa. Grouped lists cannot be reordered."
-ERROR_CONTENTDIALOG_MULTIPLE_OPEN "Only a single ContentDialog can be open at any time."
+ERROR_CONTENTDIALOG_MULTIPLE_OPEN "This ContentDialog is already open, or another ContentDialog is open in place under the same parent."
 
 ERROR_INCORRECT_PANEL_FOR_SERIALIZATION "List UI serialization is only supported on ItemsWrapGrid and ItemsStackPanel."
 ERROR_ITEMSPANELROOT_NOT_READY "ItemsPanelRoot is null."

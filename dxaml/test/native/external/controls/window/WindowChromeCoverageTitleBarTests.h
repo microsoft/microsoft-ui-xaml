@@ -8,7 +8,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Window {
 
     // WindowChrome behavior of a desktop Window that WindowIntegrationTests does not reach: the custom title bar's drag
-    // region while a ContentDialog is shown, and the private WindowChrome activation factory.
+    // region while ContentDialogs are shown, and the private WindowChrome activation factory.
     class WindowChromeCoverageTitleBarTests : public WEX::TestClass<WindowChromeCoverageTitleBarTests>
     {
     public:
@@ -27,6 +27,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ContentDialogSuspendsAndRestoresCustomTitleBarDragRegion)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog shown in a desktop Window with a custom title bar withdraws the title bar's caption drag region while it is open and restores the same region when it closes, on every show, without touching other caption regions.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StackedContentDialogsKeepCustomTitleBarDragRegionWithdrawn)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a ContentDialog closes while another one is still open, the custom title bar stays withdrawn as a drag region until the last dialog closes.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(WindowChromeFactoryCreatesDetachedChromeForWindow)

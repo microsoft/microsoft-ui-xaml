@@ -592,6 +592,8 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
     {
         // Since we are hiding the dialog, we know the root existed when we showed it.  So if it is not there
         // now, we are shutting down.
+        bool shouldRestoreFocus = true;
+        ctl::ComPtr<ContentDialog> topRemainingPopupDialog;
         if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
         {
             ctl::ComPtr<ContentDialogMetadata> metadata;
@@ -601,7 +603,18 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
             IFC_RETURN(metadata->IsOpen(this, &isOpen));
             ASSERT(isOpen);
 #endif
+            IFC_RETURN(HandOffFocusToStackedDialogs(metadata.Get(), &shouldRestoreFocus));
             IFC_RETURN(metadata->RemoveOpenDialog(this));
+
+            IFC_RETURN(metadata->ForEachOpenDialog([&](xaml_controls::IContentDialog* openDialog, bool& /*stopIterating*/)
+            {
+                auto openDialogNoRef = static_cast<ContentDialog*>(openDialog);
+                if (openDialogNoRef->m_placementMode != PlacementMode::InPlace)
+                {
+                    topRemainingPopupDialog = openDialogNoRef;
+                }
+                return S_OK;
+            }));
         }
 
 
@@ -612,17 +625,25 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
         // do this before the Popup is closed and destroyed, because otherwise, the FocusManager
         // would try to set focus to the first focusable element of the page on Desktop, before
         // getting to this point.
-        if (m_spFocusedElementBeforeContentDialogShows)
+        // Without a saved element, this dialog closed before it took focus, and has none to give back.
+        if (shouldRestoreFocus && m_spFocusedElementBeforeContentDialogShows)
         {
+            BOOLEAN isFocusSuccessful = FALSE;
             auto dependencyObject = m_spFocusedElementBeforeContentDialogShows.AsOrNull<DependencyObject>();
             if (dependencyObject)
             {
-                BOOLEAN isFocusSuccessful = FALSE;
                 IFC_RETURN(DependencyObject::SetFocusedElement(
                     dependencyObject.Get(),
                     xaml::FocusState_Programmatic,
                     FALSE /*animateIfBringIntoView*/,
                     &isFocusSuccessful));
+            }
+
+            // The element can be gone, for example in a flyout that the app closed. Don't let focus fall
+            // behind a popup dialog that is still open.
+            if (topRemainingPopupDialog && (!isFocusSuccessful || !dependencyObject->GetHandle()->IsActive()))
+            {
+                IFC_RETURN(topRemainingPopupDialog->FocusFirstElementInDialog());
             }
         }
 
@@ -632,10 +653,6 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
         }
         else
         {
-            IFC_RETURN(m_popupChildUnloadedEventHandler.AttachEventHandler(
-                m_placementMode == PlacementMode::EntireControlInPopup ? this : m_tpLayoutRootPart.AsOrNull<IFrameworkElement>().Get(),
-                std::bind(&ContentDialog::OnPopupChildUnloaded, this, _1, _2)));
-
             // Make these elements non-interactable while the closing transitions plays.
             IFC_RETURN(m_tpSmokeLayer.AsOrNull<IUIElement>()->put_IsHitTestVisible(FALSE));
 
@@ -694,6 +711,10 @@ ContentDialog::ShowAsyncWithPlacementImpl(
         m_placementMode = PlacementMode::Undetermined;
         m_tpPopup.Clear();
         m_tpCurrentAsyncOperation.Clear();
+        m_isShowing = false;
+
+        // OnApplyTemplate may have asked the next size change to set up the popup that was just cleared.
+        m_prepareSmokeLayerAndPopup = false;
     });
 
     bool ifWasWindowed = m_isWindowed;
@@ -720,7 +741,7 @@ ContentDialog::ShowAsyncWithPlacementImpl(
     {
         m_placementMode = PlacementMode::EntireControlInPopup;
 
-        if (IsInLiveTree())
+        if (IsInLiveTree() && !IsUnloadingFromOwnPopup())
         {
             // Ensure the template is applied so that we can get to the parts.
             BOOLEAN ignore = FALSE;
@@ -739,6 +760,13 @@ ContentDialog::ShowAsyncWithPlacementImpl(
         }
     }
 
+    // A dialog shown from the page before still has its layout root moved into the old popup. Shown out of the tree,
+    // the popup would hold the dialog, which holds the popup, so put the layout root back first.
+    if (m_placementMode == PlacementMode::EntireControlInPopup && m_isLayoutRootTransplanted)
+    {
+        IFC_RETURN(RestoreTransplantedLayoutRoot());
+    }
+
     ctl::ComPtr<ContentDialogMetadata> metadata;
 
     if (const auto xamlRoot = XamlRoot::GetForElementStatic(this).AsOrNull<XamlRoot>())
@@ -752,19 +780,20 @@ ContentDialog::ShowAsyncWithPlacementImpl(
 
     // See if there is already an open dialog and return an error if that is the case.
     // For InPlace dialogs, multiple can be shown at the same time, provided that they
-    // are each under different parents.
+    // are each under different parents. Popup dialogs stack: each one opens on top of
+    // the popup dialogs that are already open.
     {
-        ctl::ComPtr<xaml::IDependencyObject> parent;
+        bool hasOpenDialog = false;
         if (m_placementMode == PlacementMode::InPlace)
         {
+            ctl::ComPtr<xaml::IDependencyObject> parent;
             IFC_RETURN(get_Parent(&parent));
 
             // A dialog can only be shown InPlace if it is in the live tree, so it should have a parent.
             ASSERT(parent);
-        }
 
-        bool hasOpenDialog = false;
-        IFC_RETURN(metadata->HasOpenDialog(parent.Get(), &hasOpenDialog));
+            IFC_RETURN(metadata->HasOpenDialog(parent.Get(), &hasOpenDialog));
+        }
 
         if (m_tpCurrentAsyncOperation || hasOpenDialog)
         {
@@ -836,7 +865,10 @@ ContentDialog::ShowAsyncWithPlacementImpl(
         // which is the case for the LayoutRoot part when m_placementMode == TransplantedRootInPopup
         // or for the whole control when m_placementMode == EntireControlInPopup.
         IFC_RETURN(DXamlCore::GetCurrent()->GetXamlDispatcherNoRef()->RunAsync(
-            MakeCallback(ctl::ComPtr<ContentDialog>(this), &ContentDialog::DeferredOpenPopup)));
+            MakeCallback(
+                ctl::ComPtr<ContentDialog>(this),
+                &ContentDialog::DeferredOpenPopup,
+                ctl::ComPtr<wf::IAsyncOperation<xaml_controls::ContentDialogResult>>(m_tpCurrentAsyncOperation.Get()))));
     }
 
     if (DXamlCore::GetCurrent()->GetHandle()->BackButtonSupported())
@@ -869,22 +901,32 @@ _Check_return_ HRESULT ContentDialog::OnCommandButtonClicked(
     {
         IFC_RETURN(EnsureDeferralManagers());
 
+        // As in HideInternal: OnFinishedClosing can run from the click handler and retire this manager.
+        ctl::ComPtr<DeferralManager<ContentDialogButtonClickDeferral>> buttonClickDeferralManager = m_spButtonClickDeferralManager;
+
         ULONG deferralGeneration = 0;
         BOOLEAN isAlreadyInUse = FALSE;
-        IFC_RETURN(m_spButtonClickDeferralManager->Prepare(&deferralGeneration, &isAlreadyInUse));
+        IFC_RETURN(buttonClickDeferralManager->Prepare(&deferralGeneration, &isAlreadyInUse));
         if (isAlreadyInUse)
         {
             return S_OK;
         }
 
         ctl::ComPtr<ContentDialogButtonClickEventArgs> args;
-        IFC_RETURN(ctl::make(m_spButtonClickDeferralManager.Get(), deferralGeneration, &args));
+        IFC_RETURN(ctl::make(buttonClickDeferralManager.Get(), deferralGeneration, &args));
 
         IFC_RETURN(clickEventSource->Raise(this, args.Get()));
 
+        // The handler closed the dialog's popup and called Hide(), which finished the close. The click has nothing left to do.
+        if (buttonClickDeferralManager != m_spButtonClickDeferralManager)
+        {
+            IFC_RETURN(buttonClickDeferralManager->ContinueWith(nullptr));
+            return S_OK;
+        }
+
         ctl::WeakRefPtr wrThis;
         IFC_RETURN(ctl::AsWeak(this, &wrThis));
-        IFC_RETURN(m_spButtonClickDeferralManager->ContinueWith([wrThis, args, command, commandParameter, result]() mutable
+        IFC_RETURN(buttonClickDeferralManager->ContinueWith([wrThis, args, command, commandParameter, result]() mutable
         {
             auto spThis = wrThis.AsOrNull<IContentDialog>();
             if (spThis)
@@ -900,6 +942,12 @@ _Check_return_ HRESULT ContentDialog::OnCommandButtonClicked(
                     }
 
                     IFC_RETURN(spThis.Cast<ContentDialog>()->HideInternal(result));
+                }
+                else if (spThis.Cast<ContentDialog>()->m_popupChildUnloadedEventHandler && !spThis.Cast<ContentDialog>()->m_hideInProgress)
+                {
+                    // The popup opened for this show, but may have closed without Hide() while the app held the deferral.
+                    // If so, finish closing now. After a Hide(), the end of the closing transition does that.
+                    IFC_RETURN(spThis.Cast<ContentDialog>()->OnPopupChildUnloaded(nullptr, nullptr));
                 }
             }
             return S_OK;
@@ -1139,14 +1187,16 @@ ContentDialog::CreateSmokeLayerBrush(_Outptr_ xaml_media::IBrush** brush)
     return S_OK;
 }
 
-_Check_return_ HRESULT ContentDialog::DeferredOpenPopup()
+_Check_return_ HRESULT ContentDialog::DeferredOpenPopup(_In_ wf::IAsyncOperation<xaml_controls::ContentDialogResult>* showOperation)
 {
     // Since opening the popups is deferred by a tick to allow layout transitions to play
     // correctly, we could hit a situation where a dialog is shown and then immediately
     // hidden within the same tick.  In this scenario, we don't want to open the popups
     // after the dialog has been hidden so make sure the dialog is still showing before
-    // actually opening them.
-    if (m_isShowing)
+    // actually opening them. If it has been shown again since, that show opens them from its
+    // own callback, so that it opens the popup only for the show that queued it.
+    const auto isStillShowing = [&]() { return m_isShowing && m_tpCurrentAsyncOperation.Get() == showOperation; };
+    if (isStillShowing())
     {
         VisualTree* tree = nullptr;
         IFC_RETURN(VisualTree::GetUniqueVisualTreeNoRef(GetHandle(), nullptr /*positionReferenceElement*/, nullptr, &tree));
@@ -1155,12 +1205,59 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup()
         {
             static_cast<CPopup*>(m_tpSmokeLayerPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
             IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(TRUE));
+
+            // An app's property callback for IsOpen runs inside put_IsOpen, and can close the dialog. Once the close has
+            // finished, nothing is left to open here, even if the app has shown the dialog again.
+            if (!isStillShowing())
+            {
+                return S_OK;
+            }
             UpdateCanDragStatusWindowChrome(false); //disable dragging in custom titlebar
         }
 
         static_cast<CPopup*>(m_tpPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
         IFC_RETURN(m_tpPopup->put_IsOpen(TRUE));
+        if (!isStillShowing())
+        {
+            return S_OK;
+        }
+
+        // The popup can close without Hide(): the app closes it, or the content that holds this dialog leaves the
+        // tree. Watch for that from the start, so that the smoke layer and the ShowAsync operation don't stay behind.
+        ASSERT(!m_popupChildUnloadedEventHandler);
+        ctl::ComPtr<IFrameworkElement> popupChild;
+        if (m_placementMode == PlacementMode::EntireControlInPopup)
+        {
+            popupChild = this;
+        }
+        else
+        {
+            popupChild = m_tpLayoutRootPart.AsOrNull<IFrameworkElement>();
+        }
+        IFC_RETURN(m_popupChildUnloadedEventHandler.AttachEventHandler(
+            popupChild.Get(),
+            std::bind(&ContentDialog::OnPopupChildUnloaded, this, _1, _2)));
+        IFC_RETURN(popupChild.AsWeak(&m_popupChildUnloadedEventSource));
     }
+
+    return S_OK;
+}
+
+bool ContentDialog::IsUnloadingFromOwnPopup()
+{
+    // A dialog shown in a popup on its own stays in the tree while that popup plays its closing transition, as the
+    // popup's unloading child, and the popup stays its logical parent until the transition ends. That isn't the app's
+    // tree: shown again then, the dialog goes back into its popup.
+    return m_tpPopup && static_cast<CFrameworkElement*>(GetHandle())->GetLogicalParentNoRef() == m_tpPopup.Cast<Popup>()->GetHandle();
+}
+
+_Check_return_ HRESULT ContentDialog::RestoreTransplantedLayoutRoot()
+{
+    IFC_RETURN(m_tpContainerPart->put_Child(m_tpLayoutRootPart.AsOrNull<IUIElement>().Get()));
+    IFC_RETURN(m_tpContainerPart.AsOrNull<IFrameworkElement>()->put_Width(DoubleUtil::NaN));
+    IFC_RETURN(m_tpContainerPart.AsOrNull<IFrameworkElement>()->put_Height(DoubleUtil::NaN));
+
+    m_isLayoutRootTransplanted = false;
 
     return S_OK;
 }
@@ -1183,11 +1280,7 @@ ContentDialog::PrepareContent()
         {
             // If a dialog that had previously been shown in a popup is now being shown in place,
             // restore the layout root that had been transplanted out of the dialog's tree.
-            IFC_RETURN(m_tpContainerPart->put_Child(m_tpLayoutRootPart.AsOrNull<IUIElement>().Get()));
-            IFC_RETURN(m_tpContainerPart.AsOrNull<IFrameworkElement>()->put_Width(DoubleUtil::NaN));
-            IFC_RETURN(m_tpContainerPart.AsOrNull<IFrameworkElement>()->put_Height(DoubleUtil::NaN));
-
-            m_isLayoutRootTransplanted = false;
+            IFC_RETURN(RestoreTransplantedLayoutRoot());
         }
 
         IFC_RETURN(UpdateVisualState());
@@ -1384,6 +1477,15 @@ ContentDialog::OnPopupOpened(
 _In_ IInspectable* /*pSender*/,
 _In_ IInspectable* /*pArgs*/)
 {
+    // The popup raises Opened from the dispatcher. If the dialog has finished closing before then, the event is not for
+    // the current show, even if the dialog has been shown again: DeferredOpenPopup hasn't opened the popup for that yet.
+    if (!m_popupChildUnloadedEventHandler)
+    {
+        return S_OK;
+    }
+
+    ASSERT(m_tpCurrentAsyncOperation);
+
     ctl::ComPtr<IAsyncInfo> spAsyncInfo;
     wf::AsyncStatus status = wf::AsyncStatus::Started;
 
@@ -1424,6 +1526,21 @@ ContentDialog::OnPopupChildUnloaded(
         return S_OK;
     }
 
+    BOOLEAN isPopupOpen = FALSE;
+    IFC_RETURN(m_tpPopup->get_IsOpen(&isPopupOpen));
+    if (isPopupOpen)
+    {
+        // An extraneous Unloaded event: a dialog that isn't in the tree gets one while its popup opens.
+        return S_OK;
+    }
+
+    if ((m_spClosingDeferralManager && m_spClosingDeferralManager->IsInProgress()) ||
+        (!m_hideInProgress && m_spButtonClickDeferralManager && m_spButtonClickDeferralManager->IsInProgress()))
+    {
+        // The app still holds a deferral. Completing it finishes the close, with the result the app chose.
+        return S_OK;
+    }
+
     if (m_hideInProgress)
     {
         m_hideInProgress = false;
@@ -1431,7 +1548,7 @@ ContentDialog::OnPopupChildUnloaded(
     }
     else
     {
-        // If the app directly closed the popup, go through the closing actions for
+        // If the popup closed without Hide(), go through the closing actions for
         // ContentDialog.
         // This isn't great, as using the Cancel flag on the Closing event args will
         // have no effect.
@@ -1462,11 +1579,33 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
 
     if (m_placementMode != PlacementMode::InPlace)
     {
-        // No longer need the handler so detach it.
-        IFC_RETURN(m_popupChildUnloadedEventHandler.DetachEventHandler(m_placementMode == PlacementMode::EntireControlInPopup ? this : m_tpLayoutRootPart.AsOrNull<IFrameworkElement>().Get()));
+        // No longer need the handler so detach it, from the element it was attached to.
+        if (auto popupChild = m_popupChildUnloadedEventSource.AsOrNull<IFrameworkElement>())
+        {
+            IFC_RETURN(m_popupChildUnloadedEventHandler.DetachEventHandler(popupChild.Get()));
+        }
+        else
+        {
+            m_popupChildUnloadedEventHandler = ctl::EventPtr<FrameworkElementUnloadedEventCallback>();
+        }
+        m_popupChildUnloadedEventSource = nullptr;
 
         IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(FALSE));
-        UpdateCanDragStatusWindowChrome(true); //re-enable dragging in custom titlebar
+
+        // Another popup dialog can still be open, or have opened while this one played its closing
+        // transition. Its smoke layer still covers the window, so leave dragging disabled for it.
+        bool hasOpenDialog = false;
+        if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
+        {
+            ctl::ComPtr<ContentDialogMetadata> metadata;
+            IFC_RETURN(xamlRoot->GetContentDialogMetadata(&metadata));
+            IFC_RETURN(metadata->HasOpenDialog(nullptr, &hasOpenDialog));
+        }
+
+        if (!hasOpenDialog)
+        {
+            UpdateCanDragStatusWindowChrome(true); //re-enable dragging in custom titlebar
+        }
 
         // Break circular reference with ContentDialog.
         IFC_RETURN(m_tpPopup->put_Child(nullptr));
@@ -2042,10 +2181,55 @@ ContentDialog::SetPopupAutomationProperties()
     return S_OK;
 }
 
+// Called while a dialog closes, before it leaves the open-dialog list. A popup dialog shown after this
+// one covers it and owns focus, wherever that focus is (it can be in a flyout opened from that dialog),
+// so leave focus alone then. A dialog shown over this one may have saved an element inside this one as
+// the place to return focus to; that element is going away, so give it this dialog's own saved element.
+_Check_return_ HRESULT ContentDialog::HandOffFocusToStackedDialogs(
+    _In_ ContentDialogMetadata* metadata,
+    _Out_ bool* shouldRestoreFocus)
+{
+    *shouldRestoreFocus = true;
+
+    // The element that holds everything this dialog shows.
+    ctl::ComPtr<IUIElement> shownRoot = this;
+    if (m_placementMode != PlacementMode::InPlace)
+    {
+        IFC_RETURN(m_tpPopup->get_Child(&shownRoot));
+    }
+
+    bool isPastThisDialog = false;
+
+    IFC_RETURN(metadata->ForEachOpenDialog([&](xaml_controls::IContentDialog* openDialog, bool& /*stopIterating*/)
+    {
+        auto otherDialog = static_cast<ContentDialog*>(openDialog);
+        if (otherDialog == this)
+        {
+            isPastThisDialog = true;
+            return S_OK;
+        }
+
+        if (isPastThisDialog && otherDialog->m_placementMode != PlacementMode::InPlace)
+        {
+            *shouldRestoreFocus = false;
+        }
+
+        // Ask the core elements: DependencyObject::IsAncestorOf only walks the live tree, and a dialog whose popup
+        // closed without Hide() has already left it.
+        auto otherRestoreTarget = otherDialog->m_spFocusedElementBeforeContentDialogShows.AsOrNull<DependencyObject>();
+        if (shownRoot && otherRestoreTarget && shownRoot.Cast<UIElement>()->GetHandle()->IsAncestorOf(otherRestoreTarget->GetHandle()))
+        {
+            otherDialog->m_spFocusedElementBeforeContentDialogShows = m_spFocusedElementBeforeContentDialogShows;
+        }
+
+        return S_OK;
+    }));
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ContentDialog::SetInitialFocusElement()
 {
-    BOOLEAN wasFocusSet = FALSE;
-
     // Save the focused element in order to give focus back to that once the ContentDialog dismisses.
     ctl::ComPtr<DependencyObject> previouslyFocusedObject;
     IFC_RETURN(GetFocusedElement(&previouslyFocusedObject));
@@ -2054,6 +2238,13 @@ _Check_return_ HRESULT ContentDialog::SetInitialFocusElement()
     {
         IFC_RETURN(previouslyFocusedObject.AsWeak(&m_spFocusedElementBeforeContentDialogShows));
     }
+
+    return FocusFirstElementInDialog();
+}
+
+_Check_return_ HRESULT ContentDialog::FocusFirstElementInDialog()
+{
+    BOOLEAN wasFocusSet = FALSE;
 
     // Try to set focus to the first focusable element in the content area.
     if (m_tpContentPart)

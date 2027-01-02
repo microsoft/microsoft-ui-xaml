@@ -411,8 +411,116 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that two InPlace dialogs that aren't under the same parent can be shown at the same time.")
     END_TEST_METHOD()
 
-    BEGIN_TEST_METHOD(CanNotShowTwoPopupDialogsAtSameTime)
-        TEST_METHOD_PROPERTY(L"Description", L"Validates that popup dialogs can't be shown at the same time.")
+    BEGIN_TEST_METHOD(CanShowTwoPopupDialogsAtSameTime)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a popup dialog shown while another one is open opens on top of it: the lower dialog takes no input, Tab and Escape act on the top dialog, and closing the top dialog returns focus into the lower one.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DoesEnterInvokeDefaultButtonOfTopDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that with two popup dialogs shown in the same tick, Enter invokes the default button of the top dialog only, and focus then returns into the lower dialog.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ClosingLowerDialogKeepsFocusInTopDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that hiding a popup dialog that has another dialog open over it leaves focus in the top dialog, and that focus later returns to where the hidden dialog would have returned it.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(StackedDialogsFollowWindowSize)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that each of two open popup dialogs keeps its own smoke layer and both follow a window size change.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ClosingLowerDialogLeavesFocusAboveIt)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that hiding a dialog that has a popup dialog open over it leaves focus above it: in a flyout opened from the top dialog, and when the hidden dialog is in place.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownWhileOuterDialogClosesIsNotLeftOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog declared in another dialog's content and shown while that dialog closes (from a Closed handler, from a ShowAsync completion handler, or right after Hide) either fails to open or closes with None, that nothing is left open, and that both dialogs can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogInFlyoutClosesWithOuterDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog declared in a flyout that was opened from another dialog closes when that dialog closes.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogFinishesClosingWhenItsPopupCloses)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog finishes closing with None when the app closes its popup, removes the dialog from the page, or closes the flyout that holds it, and can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ClosingPopupOfLowerDialogHandsFocusDown)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that when the app closes the popup of a dialog that has another dialog open over it, focus stays in the top dialog and later returns to where the lower dialog would have returned it.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(PopupClosingDuringButtonClickDeferralKeepsResult)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose popup closes while the app holds a button click deferral finishes closing when the deferral completes: with the button's result, or with None if the click was canceled.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(PopupClosedAndHideCalledFromButtonClickFinishesClosing)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog finishes closing with None when the app closes its popup and calls Hide from a button click handler, and that it can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ButtonClickCanceledBeforePopupOpensKeepsDialogOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a button click that the app cancels in the same tick as ShowAsync, before the dialog's popup opens, doesn't close the dialog.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ButtonClickCanceledAfterHideKeepsClosingTransition)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling a button click whose deferral the app held while it called Hide doesn't finish the close before the closing transition has played.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogClosedWhileItsPopupsOpenCanBeShownAgain)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that the app closes from a property callback while the dialog opens its popups finishes closing once, leaves no popup, and can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogRemovedFromPageCanBeShownAgain)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog shown from the page can be shown again after the app removed it from the page, whether it was open or closed when removed.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownAgainWhileItsPopupClosesOpensInItsPopup)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that isn't in the tree, closed and shown again while its popup still plays the closing transition, opens in its popup again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownAgainInOneTickOpensOnTop)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that is hidden and shown again before its popup opens takes its place on top of the other open dialogs.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogShownAgainInOneTickCanBeClosed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that is shown, hidden and shown again in one tick closes when it is hidden right after its popup opens.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogCanBeShownAfterShowAsyncFailed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose ShowAsync failed because its parent was not in the tree doesn't crash when the parent enters the tree, and can then be shown.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogClosedRightAfterItsPopupOpensFinishesClosing)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog whose popup closes right after it opens, before its Opened event arrives, finishes closing once, with None, and leaves no popup.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(FocusMovesIntoOpenDialogWhenRestoreTargetIsGone)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that when a dialog closes and the element it would return focus to has left the tree, focus goes into the dialog that is still open, not behind it.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogClosedBeforeItTakesFocusLeavesFocusInLowerDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that closes before it takes focus, hidden in the tick it is shown in or closed while it opens its popups, leaves focus and the popups of the dialog beneath alone.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(NestedDialogClosesWithOuterDialog)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog declared inside another dialog's content can open over it, and closes with it when the outer dialog closes.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
@@ -598,6 +706,26 @@ private:
     static Platform::String^ GetResourcesPath();
 
     static bool IsInWPFHostingMode();
+
+    struct TestDialog
+    {
+        xaml_controls::ContentDialog^ Dialog = nullptr;
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ Operation = nullptr;
+        int ContentButtonClickCount = 0;
+    };
+
+    static xaml_controls::ContentDialog^ CreateTestDialog(Platform::String^ name, bool withContent, bool wide = false);
+    static Platform::String^ DescribeElement(Platform::Object^ element);
+    static Platform::String^ DescribeFocusedElement();
+    static void VerifyFocusIs(const wchar_t* expected);
+    static bool IsDialogShowing(xaml_controls::ContentDialog^ dialog);
+    static void ShowTestDialog(TestDialog& entry, xaml_controls::ContentDialogPlacement placement = xaml_controls::ContentDialogPlacement::Popup);
+    static void PressEscapeAndWaitForClose(TestDialog& entry);
+    static void HideAndWaitForClose(TestDialog& entry);
+    static xaml_controls::Button^ CreatePageWithButton();
+    static void CloseDialogPopupDirectly(xaml_controls::ContentDialog^ dialog);
+    void VerifyDialogClosedWhileItsPopupsOpen(int testCase);
+    static void HideTestDialogsIfShowing(std::vector<TestDialog*> entries);
 
     void CanOpenAndClose();
     void VerifyContentDialogSmokeBackgroundPart(xaml_controls::ContentDialogPlacement placement);

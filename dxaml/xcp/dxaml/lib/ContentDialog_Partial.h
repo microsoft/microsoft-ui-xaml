@@ -10,6 +10,7 @@ namespace DirectUI
 {
     class ContentDialogButtonClickDeferral;
     class ContentDialogClosingDeferral;
+    class ContentDialogMetadata;
 
     extern __declspec(selectany) const WCHAR ContentDialogShowAsyncOperationName[] = L"Windows.Foundation.IAsyncOperation`1<Microsoft.UI.Xaml.Controls.ContentDialogResult> Microsoft.UI.Xaml.Controls.ContentDialog.ShowAsync";
 
@@ -185,9 +186,11 @@ namespace DirectUI
         _Check_return_ HRESULT PreparePopup(bool wasSmokeLayerFoundAsTemplatePart);
         _Check_return_ HRESULT PrepareSmokeLayer();
         _Check_return_ HRESULT CreateSmokeLayerBrush(_Outptr_ xaml_media::IBrush** brush);
-        _Check_return_ HRESULT DeferredOpenPopup();
+        _Check_return_ HRESULT DeferredOpenPopup(_In_ wf::IAsyncOperation<xaml_controls::ContentDialogResult>* showOperation);
 
         _Check_return_ HRESULT PrepareContent();
+        bool IsUnloadingFromOwnPopup();
+        _Check_return_ HRESULT RestoreTransplantedLayoutRoot();
         _Check_return_ HRESULT ResetContentProperties();
 
         // Helpers
@@ -245,6 +248,11 @@ namespace DirectUI
         _Check_return_ HRESULT SetPopupAutomationProperties();
 
         _Check_return_ HRESULT SetInitialFocusElement();
+        _Check_return_ HRESULT FocusFirstElementInDialog();
+
+        _Check_return_ HRESULT HandOffFocusToStackedDialogs(
+            _In_ ContentDialogMetadata* metadata,
+            _Out_ bool* shouldRestoreFocus);
 
         _Check_return_ HRESULT ExecuteCloseAction();
 
@@ -282,6 +290,7 @@ namespace DirectUI
         ctl::EventPtr<XamlRootChangedEventCallback> m_xamlRootChangedEventHandler;
         ctl::EventPtr<PopupOpenedEventCallback> m_popupOpenedHandler;
         ctl::EventPtr<FrameworkElementUnloadedEventCallback> m_popupChildUnloadedEventHandler;
+        ctl::WeakRefPtr m_popupChildUnloadedEventSource;
         ctl::EventPtr<FrameworkElementSizeChangedEventCallback> m_dialogSizeChangedHandler;
         ctl::EventPtr<VisualStateGroupCurrentStateChangedEventCallback> m_dialogShowingStateChangedEventHandler;
 
