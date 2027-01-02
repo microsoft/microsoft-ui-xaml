@@ -60,6 +60,18 @@ _Check_return_ HRESULT FacadeAnimationHelper::StartSingleAnimation(_In_ WUComp::
     // Every facade is backed by a Composition object.  Create or retrieve that object now.
     wrl::ComPtr<WUComp::ICompositionObject> backingCO = EnsureBackingCompositionObjectForFacade();
 
+    // Starting the animation can call into app code that changes the target, so use the name from before that everywhere.
+    wrl_wrappers::HString animationTarget = GetAnimationTarget(animation);
+    wrl::ComPtr<IUnknown> animationProperties;
+    if (!isImplicitAnimation)
+    {
+        wrl::ComPtr<WUComp::ICompositionObject> animationObject;
+        IFC_RETURN(animation->QueryInterface(IID_PPV_ARGS(&animationObject)));
+        wrl::ComPtr<WUComp::ICompositionPropertySet> propertySet;
+        IFC_RETURN(animationObject->get_Properties(&propertySet));
+        IFC_RETURN(propertySet.As(&animationProperties));
+    }
+
     bool doHandOff = false;
     DOFacadeAnimationInfo* currentInfo = m_storage.TryGetFacadeAnimationInfo(m_object, facadeID);
     if (currentInfo != nullptr)
@@ -68,9 +80,13 @@ _Check_return_ HRESULT FacadeAnimationHelper::StartSingleAnimation(_In_ WUComp::
         // If the target name of the new animation matches the current animation, we'll allow hand-off.
         // If the target name doesn't match, this becomes a more complex sub-channel targeting scenario
         // where multiple animations are targeting different sets of sub-channels.  Currently this isn't supported.
-        xephemeral_string_ptr newTarget(GetAnimationTarget(animation).Get());
-        xephemeral_string_ptr currentTarget(GetAnimationTarget(currentInfo->m_animation.Get()).Get());
-        if (newTarget.Equals(currentTarget, xstrCompareCaseInsensitive))
+        // There are two exceptions. An animation of the whole property replaces any other, and this includes all implicit animations,
+        // where the property setter can't report a failure. And an app can start the same animation again after changing its target.
+        xephemeral_string_ptr newTarget(animationTarget.Get());
+        const bool targetsWholeProperty = newTarget.FindChar(L'.') == xstring_ptr_view::npos;
+        if (targetsWholeProperty ||
+            (animationProperties != nullptr && currentInfo->m_animationProperties == animationProperties) ||
+            newTarget.Equals(currentInfo->m_animationTarget, xstrCompareCaseInsensitive))
         {
             doHandOff = true;
         }
@@ -117,7 +133,7 @@ _Check_return_ HRESULT FacadeAnimationHelper::StartSingleAnimation(_In_ WUComp::
         IFCFAILFAST(wf::GetActivationFactory(wrl_wrappers::HStringReference(
             RuntimeClass_Microsoft_UI_Composition_CompositionObject).Get(), &compFactory));
 
-        IFC_RETURN(compFactory->StartAnimationWithIAnimationObject(animationObject.Get(), GetAnimationTarget(animation).Get(), ca.Get()));
+        IFC_RETURN(compFactory->StartAnimationWithIAnimationObject(animationObject.Get(), animationTarget.Get(), ca.Get()));
     }
     else
     {
@@ -149,7 +165,8 @@ _Check_return_ HRESULT FacadeAnimationHelper::StartSingleAnimation(_In_ WUComp::
     // Listen for animation completion
     DOFacadeAnimationInfo& info = m_storage.EnsureFacadeAnimationInfo(m_object, facadeID);
     info.m_facadeID = facadeID;
-    info.m_animation = animation;
+    IFCFAILFAST(xstring_ptr::CloneRuntimeStringHandle(animationTarget.Get(), &info.m_animationTarget));
+    info.m_animationProperties = animationProperties;
     info.m_scopedBatch = scopedBatch;
     info.m_animationRunning = true;
     info.m_isImplicitAnimation = isImplicitAnimation;
