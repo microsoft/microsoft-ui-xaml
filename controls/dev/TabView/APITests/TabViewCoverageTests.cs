@@ -3,6 +3,7 @@
 
 using MUXControlsTestApp.Utilities;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -982,6 +983,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "When the focused first tab loses focus during its close request, focus moves to the second tab for every kind of TabItemsSource, also for a list without a generic interface and a list of numbers.")]
+        public void VerifyFocusMovesToNextTabForAnyKindOfTabItemsSource()
+        {
+            VerifyFocusMovesToNextTab(new ArrayList { "A", "B", "C" });
+            VerifyFocusMovesToNextTab(new List<int> { 1, 2, 3 });
+            VerifyFocusMovesToNextTab(new List<string> { "A", "B", "C" });
+        }
+
+        private void VerifyFocusMovesToNextTab(IList itemsSource)
+        {
+            TabView tabView = null;
+            Button outsideButton = null;
+
+            RunOnUI(() =>
+            {
+                outsideButton = new Button { Content = "Outside" };
+                tabView = new TabView { TabItemsSource = itemsSource };
+                // The app moves focus away from the tab; TabView should redirect it to an adjacent tab.
+                tabView.TabCloseRequested += (sender, args) => outsideButton.Focus(FocusState.Programmatic);
+
+                var panel = new StackPanel();
+                panel.Children.Add(outsideButton);
+                panel.Children.Add(tabView);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                var firstTab = tabView.ContainerFromIndex(0) as TabViewItem;
+                var secondTab = tabView.ContainerFromIndex(1) as TabViewItem;
+                Verify.IsNotNull(secondTab, $"Container of the second item of {itemsSource.GetType()}");
+
+                Verify.IsTrue(firstTab?.Focus(FocusState.Keyboard) == true, "The first tab takes focus.");
+                InvokeCloseButton(firstTab);
+                Verify.AreSame(secondTab, GetFocusedElement(), $"Focus moves to the second tab when TabItemsSource is a {itemsSource.GetType()}.");
+            });
         }
 
         [TestMethod]

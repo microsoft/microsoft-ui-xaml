@@ -1398,6 +1398,12 @@ winrt::IInspectable TabView::ItemFromContainer(winrt::DependencyObject const& co
 
 int TabView::GetItemCount()
 {
+    // The ListView can count every kind of TabItemsSource, also an ArrayList or a list of numbers.
+    if (auto&& listView = m_listView.get())
+    {
+        return static_cast<int>(listView.Items().Size());
+    }
+
     if (auto itemsSource = TabItemsSource())
     {
         if (auto vector = itemsSource.try_as<winrt::IVector<winrt::IInspectable>>())
@@ -1864,20 +1870,69 @@ void TabView::UpdateTabIndex(winrt::TabViewItem const& tabBeingDragged, winrt::P
         {
             int newIndex = tabViewImpl->IndexFromContainer(tabAtPoint);
 
+            // Returns false if the list can't be changed.
+            auto const moveItem = [&](auto const& list)
+            {
+                const int oldIndex = tabViewImpl->IndexFromContainer(tabBeingDragged);
+                const uint32_t sizeBefore = list.Size();
+                bool isRemoved = false;
+
+                try
+                {
+                    list.RemoveAt(oldIndex);
+                    isRemoved = true;
+                    list.InsertAt(newIndex, m_dataItemBeingDragged);
+                }
+                catch (winrt::hresult_error const&)
+                {
+                    if (list.Size() < sizeBefore)
+                    {
+                        // The list refuses the new place, for example because the first tab is pinned. We'll put the item back.
+                        list.InsertAt(oldIndex, m_dataItemBeingDragged);
+                        newIndex = oldIndex;
+
+                        // The next tab was selected in the meantime. Our own SelectedIndex can still have its old index, so we'll set the ListView's.
+                        if (auto&& listView = tabViewImpl->m_listView.get())
+                        {
+                            listView.SelectedIndex(oldIndex);
+                        }
+                    }
+                    else if (!isRemoved)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            };
+
             // If this tab view has an items source set, we'll swap the items in the items source.
             // Otherwise, we'll swap the tab items themselves.
             if (auto tabItemsSource = m_tabViewContainingTabBeingDragged.TabItemsSource())
             {
                 if (auto tabItemsSourceVector = tabItemsSource.try_as<winrt::IVector<IInspectable>>())
                 {
-                    tabItemsSourceVector.RemoveAt(tabViewImpl->IndexFromContainer(tabBeingDragged));
-                    tabItemsSourceVector.InsertAt(newIndex, m_dataItemBeingDragged);
+                    if (!moveItem(tabItemsSourceVector))
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    // .NET gives an ObservableCollection of the app's own class only as an IBindableVector.
+                    // A list without INotifyCollectionChanged stays as it is, because the tabs might not move with it.
+                    auto tabItemsSourceBindableVector = tabItemsSource.try_as<winrt::IBindableVector>();
+
+                    if (!tabItemsSourceBindableVector || !tabItemsSource.try_as<winrt::INotifyCollectionChanged>() || !moveItem(tabItemsSourceBindableVector))
+                    {
+                        return;
+                    }
                 }
             }
             else
             {
                 m_tabViewContainingTabBeingDragged.TabItems().RemoveAt(tabViewImpl->IndexFromContainer(tabBeingDragged));
-                m_tabViewContainingTabBeingDragged.TabItems().InsertAt(newIndex, tabBeingDragged);
+                m_tabViewContainingTabBeingDragged.TabItems().InsertAt(newIndex, m_dataItemBeingDragged);
             }
 
             // Finally, we'll re-select the tab being dragged, since it has changed positions.
@@ -2132,16 +2187,17 @@ void TabView::PopulateTabViewList()
             bool otherTabViewContainsTab = false;
             uint32_t ignored;
 
-            if (auto otherTabItemsSource = otherTabView.TabItemsSource())
+            if (otherTabView.TabItemsSource())
             {
-                if (auto tabItemsSourceVector = otherTabItemsSource.try_as<winrt::IVector<IInspectable>>())
+                // The ListView can search every kind of TabItemsSource, also a list of the app's own class.
+                if (auto& otherTabViewListView = winrt::get_self<TabView>(otherTabView)->m_listView.get())
                 {
-                    otherTabViewContainsTab = tabItemsSourceVector.IndexOf(m_dataItemBeingDragged, ignored);
+                    otherTabViewContainsTab = otherTabViewListView.Items().IndexOf(m_dataItemBeingDragged, ignored);
                 }
             }
             else
             {
-                otherTabViewContainsTab = otherTabView.TabItems().IndexOf(m_tabBeingDragged, ignored);
+                otherTabViewContainsTab = otherTabView.TabItems().IndexOf(m_dataItemBeingDragged, ignored);
             }
 
             if (otherTabViewContainsTab)

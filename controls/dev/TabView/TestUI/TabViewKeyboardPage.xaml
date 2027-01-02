@@ -33,6 +33,15 @@
                 <TextBlock Text="Add tab clicks:" />
                 <TextBlock x:Name="AddTabButtonClickCountTextBlock" AutomationProperties.Name="AddTabButtonClickCountTextBlock" Text="0" />
             </StackPanel>
+
+            <!-- The template has no list for the tabs. -->
+            <TabView x:Name="NoTabListTabs" AutomationProperties.Name="NoTabListTabs">
+                <TabView.Template>
+                    <ControlTemplate TargetType="TabView">
+                        <Button AutomationProperties.Name="NoTabListButton" Content="TabView without a tab list" />
+                    </ControlTemplate>
+                </TabView.Template>
+            </TabView>
         </StackPanel>
 
         <StackPanel Grid.Column="1" Spacing="12">
@@ -69,6 +78,19 @@
             <TabView x:Name="IterableTabs" AutomationProperties.Name="IterableTabs" Width="900" HorizontalAlignment="Left"
                      TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False" AllowDropTabs="False"
                      IsAddTabButtonVisible="False" SelectionChanged="IterableTabs_SelectionChanged">
+                <TabView.TabItemTemplate>
+                    <DataTemplate>
+                        <TabViewItem Header="{Binding}" AutomationProperties.Name="{Binding}">
+                            <TextBlock Padding="12" Text="{Binding}" />
+                        </TabViewItem>
+                    </DataTemplate>
+                </TabView.TabItemTemplate>
+            </TabView>
+
+            <!-- TabItemsSource is an ArrayList, a list without a generic interface. -->
+            <TabView x:Name="UntypedTabs" AutomationProperties.Name="UntypedTabs" Width="900" HorizontalAlignment="Left"
+                     TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False" AllowDropTabs="False"
+                     IsAddTabButtonVisible="False">
                 <TabView.TabItemTemplate>
                     <DataTemplate>
                         <TabViewItem Header="{Binding}" AutomationProperties.Name="{Binding}">

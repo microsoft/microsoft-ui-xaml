@@ -1250,6 +1250,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that CanTearOutTabs enables the tearing out and rejoining of tabs when TabItemsSource is a list of the app's own class.")]
+        [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
+        public void CanTearOutAndRejoinTabsWithTypedDataItems()
+        {
+            using (var windowOpenedWaiter = new WindowOpenedWaiter(_secondaryWindowCondition))
+            {
+                using (var setup = new TestSetupHelper(new[] { "TabView Tests", "TabViewTearOutWindowWithDataItemsButton" }))
+                {
+                    windowOpenedWaiter.Wait();
+                    ClosePrimaryWindow(setup);
+                    FindElement.ByName<Button>("ThreeDocumentsButton").InvokeAndWait();
+                    TabViewTearOutTestHelpers.CanTearOutAndRejoinTabs(GetTabViewTearOutAppWindows, GetTabViewFromWindow, GetTabsFromTabView);
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that CanTearOutTabs does not prevent internally reordering tabs when TabItemsSource is a list of the app's own class.")]
+        [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
+        public void CanReorderTabsWithTabTearOutWithTypedDataItems()
+        {
+            using (var windowOpenedWaiter = new WindowOpenedWaiter(_secondaryWindowCondition))
+            {
+                using (var setup = new TestSetupHelper(new[] { "TabView Tests", "TabViewTearOutWindowWithDataItemsButton" }))
+                {
+                    windowOpenedWaiter.Wait();
+                    ClosePrimaryWindow(setup);
+                    FindElement.ByName<Button>("ThreeDocumentsButton").InvokeAndWait();
+                    TabViewTearOutTestHelpers.CanReorderTabs(GetTabViewTearOutAppWindows, GetTabViewFromWindow, GetTabsFromTabView);
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a dragged tab keeps its place when TabItemsSource is a list of objects that refuses the new place.")]
+        [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
+        public void TabKeepsItsPlaceWhenListOfObjectsRefusesMove()
+        {
+            VerifyTabKeepsItsPlaceWhenListRefusesMove("PinnedObjectsButton");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a dragged tab keeps its place when TabItemsSource is a list of the app's own class that refuses the new place.")]
+        [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
+        public void TabKeepsItsPlaceWhenTypedListRefusesMove()
+        {
+            VerifyTabKeepsItsPlaceWhenListRefusesMove("PinnedDocumentsButton");
+        }
+
+        // The button shows three documents in a list that refuses to put anything in front of the first one.
+        private void VerifyTabKeepsItsPlaceWhenListRefusesMove(string listButtonName)
+        {
+            using (var windowOpenedWaiter = new WindowOpenedWaiter(_secondaryWindowCondition))
+            {
+                using (var setup = new TestSetupHelper(new[] { "TabView Tests", "TabViewTearOutWindowWithDataItemsButton" }))
+                {
+                    windowOpenedWaiter.Wait();
+                    ClosePrimaryWindow(setup);
+                    FindElement.ByName<Button>(listButtonName).InvokeAndWait();
+
+                    try
+                    {
+                        Window tabWindow = GetTabViewTearOutAppWindows().Single();
+
+                        Log.Comment("Let's ensure the window is visible prior to dragging on it.");
+                        tabWindow.SetWindowVisualState(WindowVisualState.Normal);
+                        Wait.ForIdle();
+
+                        Tab tabView = GetTabViewFromWindow(tabWindow);
+                        List<TabItem> tabs = GetTabsFromTabView(tabView);
+                        Verify.AreEqual("Document 1, Document 2, Document 3", string.Join(", ", tabs.Select(tab => tab.Name)), "The tabs before the drag.");
+
+                        Log.Comment("Now we'll drag tab 2 onto tab 1.");
+                        InputHelper.MouseDragToTarget(tabs[1], tabs[0]);
+
+                        Verify.AreEqual(1, GetTabViewTearOutAppWindows().Count, "There is still only one window.");
+                        tabs = GetTabsFromTabView(tabView);
+                        Verify.AreEqual("Document 1, Document 2, Document 3", string.Join(", ", tabs.Select(tab => tab.Name)), "Every tab is still there, at its old place.");
+                        Verify.IsTrue(tabs[1].IsSelected, "The dragged tab is selected.");
+                    }
+                    finally
+                    {
+                        foreach (Window window in GetTabViewTearOutAppWindows())
+                        {
+                            using (var closingWaiter = window.GetWindowClosedWaiter())
+                            {
+                                window.Close();
+                                closingWaiter.Wait();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a window stays open when it's moved by its only tab and TabItemsSource is a list of the app's own class.")]
+        [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
+        public void CanMoveWindowByItsOnlyTabWithTypedDataItems()
+        {
+            using (var windowOpenedWaiter = new WindowOpenedWaiter(_secondaryWindowCondition))
+            {
+                using (var setup = new TestSetupHelper(new[] { "TabView Tests", "TabViewTearOutWindowWithDataItemsButton" }))
+                {
+                    windowOpenedWaiter.Wait();
+                    ClosePrimaryWindow(setup);
+                    FindElement.ByName<Button>("OneDocumentButton").InvokeAndWait();
+
+                    try
+                    {
+                        Window tabWindow = GetTabViewTearOutAppWindows().Single();
+
+                        Log.Comment("Let's ensure the window is visible prior to dragging on it.");
+                        tabWindow.SetWindowVisualState(WindowVisualState.Normal);
+                        Wait.ForIdle();
+
+                        TabItem tab = GetTabsFromTabView(GetTabViewFromWindow(tabWindow)).Single();
+                        int topBeforeDrag = tabWindow.BoundingRectangle.Top;
+
+                        Log.Comment("Now we'll drag the window down by its only tab.");
+                        InputHelper.MouseDragDistance(tab, distance: 200, Direction.South, duration: 1000);
+
+                        Verify.AreEqual(1, GetTabViewTearOutAppWindows().Count, "The window is still open after it was moved by its only tab.");
+                        Verify.AreEqual("Document 1", GetTabsFromTabView(GetTabViewFromWindow(tabWindow)).Single().Name, "The window still has its tab.");
+                        Verify.IsGreaterThan(tabWindow.BoundingRectangle.Top, topBeforeDrag, "The window moved down.");
+                    }
+                    finally
+                    {
+                        foreach (Window window in GetTabViewTearOutAppWindows())
+                        {
+                            using (var closingWaiter = window.GetWindowClosedWaiter())
+                            {
+                                window.Close();
+                                closingWaiter.Wait();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies that CanTearOutTabs enables the tearing out of tabs not created for data items into new windows, and the rejoining of those tabs into existing windows.")]
         [TestProperty("IsolationLevel", "Method")] // These tests create and destroy windows, so we'll isolate each test to ensure we start with a known good state each time.
         public void CanTearOutAndRejoinTabsWithoutDataItems()

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -18,17 +19,18 @@ namespace MUXControlsTestApp
     {
         public static readonly SizeInt32 DefaultWindowSize = new(1000, 300);
 
-        public ObservableCollection<object> StringList { get; set; }
+        public IList StringList { get; set; }
 
         public TabViewTearOutWindowWithDataItems()
         {
             this.InitializeComponent();
 
-            StringList = [
+            StringList = new ObservableCollection<object>
+            {
                 "Document 1",
                 "Document 2",
                 "Document 3",
-            ];
+            };
 
             Title = "MUXControlsTestApp.Desktop - Secondary TabViewTearOutWindow";
         }
@@ -37,7 +39,14 @@ namespace MUXControlsTestApp
         // We'll create a hidden window with the tab's contents that will be shown if the user tears out the tab.
         private void OnTabTearOutWindowRequested(TabView _, TabViewTabTearOutWindowRequestedEventArgs args)
         {
-            TabViewTearOutWindowWithDataItems newWindow = new() { StringList = [.. args.Items], ExtendsContentIntoTitleBar = true };
+            TabViewTearOutWindowWithDataItems newWindow = new() { StringList = new ObservableCollection<object>(args.Items), ExtendsContentIntoTitleBar = true };
+
+            // The template of the strings can't show documents.
+            if (args.Items.FirstOrDefault() is TearOutDocument)
+            {
+                newWindow.ShowDocuments(new ObservableCollection<TearOutDocument>(args.Items.Cast<TearOutDocument>()));
+            }
+
             newWindow.AppWindow.Hide();
             newWindow.AppWindow.Resize(DefaultWindowSize);
             args.NewWindowId = newWindow.AppWindow.Id;
@@ -83,6 +92,62 @@ namespace MUXControlsTestApp
             {
                 StringList.Insert(Math.Min(args.DropIndex + i, StringList.Count), args.Items[i]);
             }
+        }
+
+        private void ThreeDocumentsButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowDocuments(new ObservableCollection<TearOutDocument> { new("Document 1"), new("Document 2"), new("Document 3") });
+        }
+
+        private void OneDocumentButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowDocuments(new ObservableCollection<TearOutDocument> { new("Document 1") });
+        }
+
+        private void PinnedDocumentsButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowDocuments(new PinnedFirstItemCollection<TearOutDocument> { new("Document 1"), new("Document 2"), new("Document 3") });
+        }
+
+        private void PinnedObjectsButton_Click(object sender, RoutedEventArgs e)
+        {
+            ShowDocuments(new PinnedFirstItemCollection<object> { new TearOutDocument("Document 1"), new TearOutDocument("Document 2"), new TearOutDocument("Document 3") });
+        }
+
+        private void ShowDocuments(IList documents)
+        {
+            StringList = documents;
+
+            // The template of the strings can't show documents, so the strings go first.
+            TearOutTabsTabView.TabItemsSource = null;
+            TearOutTabsTabView.TabItemTemplate = (DataTemplate)((FrameworkElement)Content).Resources["DocumentTemplate"];
+            TearOutTabsTabView.TabItemsSource = documents;
+            TearOutTabsTabView.SelectedIndex = 0;
+        }
+    }
+
+    // A class of the app. WinUI gets an ObservableCollection of it from .NET without IVector<Object>.
+    public sealed class TearOutDocument
+    {
+        public TearOutDocument(string name)
+        {
+            Name = name;
+        }
+
+        public string Name { get; }
+    }
+
+    // Every item can be removed, but nothing can be put in front of the first one.
+    public sealed partial class PinnedFirstItemCollection<T> : ObservableCollection<T>
+    {
+        protected override void InsertItem(int index, T item)
+        {
+            if (index == 0 && Count > 0)
+            {
+                throw new InvalidOperationException("The first item is pinned.");
+            }
+
+            base.InsertItem(index, item);
         }
     }
 }

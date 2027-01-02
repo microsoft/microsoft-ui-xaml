@@ -26,6 +26,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     //   no focusable content), KeyTab3 (disabled), KeyTab4 (closable, can be collapsed), KeyTab5 (closable).
     // IterableTabs: TabItemsSource is an IEnumerable<object> only (IterTab0..IterTab3), no add-tab button.
     // HeaderContentTabs: HeaderTab0's header contains a Button (HeaderButton) and a Hyperlink (HeaderLink); HeaderTab1.
+    // UntypedTabs: TabItemsSource is an ArrayList (UntypedTab0..UntypedTab2), no add-tab button.
+    // NoTabListTabs: TabItemsSource has three strings, but the template is only a Button (NoTabListButton).
     [TestClass]
     public class TabViewKeyboardTests
     {
@@ -345,6 +347,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual("0", FindElement.ByName<TextBlock>("KeyTabsSelectedIndexTextBlock").DocumentText,
                     "Keyboard navigation in IterableTabs should not change the selection of KeyTabs.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Ctrl+Tab, Ctrl+Shift+Tab and the arrow keys reach every tab and close button when TabItemsSource is a list without a generic interface.")]
+        public void KeyboardNavigationWithUntypedItemsSource()
+        {
+            using (var setup = new TestSetupHelper("TabView Keyboard Tests"))
+            {
+                TabItem untypedTab0 = FindTab("UntypedTab0");
+                TabItem untypedTab1 = FindTab("UntypedTab1");
+                TabItem untypedTab2 = FindTab("UntypedTab2");
+                UIObject untypedTab0Close = FindCloseButton(untypedTab0);
+
+                FocusAndVerify(untypedTab0);
+
+                PressKeyAndWait(Key.Tab, ModifierKey.Control);
+                Verify.IsTrue(untypedTab1.IsSelected, "Ctrl+Tab should select UntypedTab1.");
+
+                PressKeyAndWait(Key.Tab, ModifierKey.Control | ModifierKey.Shift);
+                Verify.IsTrue(untypedTab0.IsSelected, "Ctrl+Shift+Tab should select UntypedTab0 again.");
+
+                PressKeyAndWait(Key.Tab, ModifierKey.Control | ModifierKey.Shift);
+                Verify.IsTrue(untypedTab2.IsSelected, "Ctrl+Shift+Tab on the first tab should wrap to UntypedTab2, the last tab.");
+
+                FocusAndVerify(untypedTab0);
+
+                PressKeyAndWait(Key.Right);
+                Verify.IsTrue(untypedTab0Close.HasKeyboardFocus, "Right on UntypedTab0 should focus its close button.");
+
+                PressKeyAndWait(Key.Right);
+                Verify.IsTrue(untypedTab1.HasKeyboardFocus, "Right on UntypedTab0's close button should focus UntypedTab1.");
+
+                PressKeyAndWait(Key.Left);
+                Verify.IsTrue(untypedTab0Close.HasKeyboardFocus, "Left on UntypedTab1 should go back to UntypedTab0's close button.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "The app still answers after Ctrl+Shift+Tab in a TabView whose template has no list for the tabs.")]
+        public void CtrlShiftTabWithoutTabListDoesNotHang()
+        {
+            using (var setup = new TestSetupHelper("TabView Keyboard Tests"))
+            {
+                FocusAndVerify(FindElement.ByName<Button>("NoTabListButton"));
+
+                PressKeyAndWait(Key.Tab, ModifierKey.Control | ModifierKey.Shift);
+
+                Log.Comment("Only an app that still answers can move the focus.");
+                FocusAndVerify(FindTab("KeyTab0"));
             }
         }
 
