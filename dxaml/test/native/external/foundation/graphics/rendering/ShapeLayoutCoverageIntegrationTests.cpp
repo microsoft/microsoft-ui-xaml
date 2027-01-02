@@ -312,6 +312,59 @@ void ShapeLayoutCoverageIntegrationTests::VerifyPathStretchSizesInBoundedAndUnbo
     }
 }
 
+void ShapeLayoutCoverageIntegrationTests::VerifyUniformToFillShapesWithoutSizeAreHitInCanvas()
+{
+    TestCleanupWrapper cleanup;
+
+    // The geometry is 40x24. Without a size it is drawn with that size at the origin of the shape, whatever the stretch.
+    struct Case
+    {
+        const wchar_t* name;
+        const wchar_t* attributes;
+        bool isHitInside;       // at (20, 12)
+        bool isHitNearCorner;   // at (38, 22)
+        bool isHitBelowSize;    // at (15, 17): inside the stretched geometry of the 30x16 shapes, but below their height
+    };
+    const Case cases[] = {
+        { L"Fill", L"Stretch='Fill'", true, true, true },
+        { L"UniformToFill", L"Stretch='UniformToFill'", true, true, true },
+        { L"UniformToFillWithSize", L"Stretch='UniformToFill' Width='30' Height='16'", true, false, false },
+        { L"UniformToFillWithWidth", L"Stretch='UniformToFill' Width='30'", false, false, false },
+    };
+    const wchar_t* const shapes[][2] = { { L"Path", L"Data='M5,5 L45,5 L45,29 L5,29 Z'" }, { L"Polygon", L"Points='5,5 45,5 45,29 5,29'" } };
+
+    std::wstring markup = L"<Canvas {NS} Width='800' Height='600'>";
+    for (int shape = 0; shape < 2; ++shape)
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            markup += std::wstring(L"<") + shapes[shape][0] + L" x:Name='" + shapes[shape][0] + cases[i].name + L"' Fill='Red' " + shapes[shape][1] + L" " + cases[i].attributes +
+                L" Canvas.Left='" + std::to_wstring(shape * 200) + L"' Canvas.Top='" + std::to_wstring(i * 100) + L"'/>";
+        }
+    }
+    markup += L"</Canvas>";
+    Scene scene(markup);
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        for (const auto& shape : shapes)
+        {
+            for (const Case& c : cases)
+            {
+                const std::wstring name = std::wstring(shape[0]) + c.name;
+                auto element = scene.Find<FrameworkElement>(name.c_str());
+                checker.Expect(IsPointHit(scene.Root(), element, 20, 12), c.isHitInside, name + L" inside");
+                checker.Expect(IsPointHit(scene.Root(), element, 38, 22), c.isHitNearCorner, name + L" near the corner");
+                checker.Expect(IsPointHit(scene.Root(), element, 15, 17), c.isHitBelowSize, name + L" below the size");
+                checker.Expect(IsPointHit(scene.Root(), element, 43, 12), false, name + L" right of the geometry");
+                checker.Expect(IsPointHit(scene.Root(), element, 20, 27), false, name + L" below the geometry");
+            }
+        }
+    });
+    checker.Verify(40);
+}
+
 void ShapeLayoutCoverageIntegrationTests::VerifyPathStretchTransformWhenStrokeThicknessReachesTheSize()
 {
     TestCleanupWrapper cleanup;

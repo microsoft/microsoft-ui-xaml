@@ -38,6 +38,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"An unsized Path with Fill, Uniform, UniformToFill and None stretch takes the size its stretch mode derives from a Grid cell or from a StackPanel with one unbounded dimension, whichever of the two scale factors is larger or smaller, and is empty in a Canvas.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VerifyUniformToFillShapesWithoutSizeAreHitInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"A Path and a Polygon with Stretch=UniformToFill and no size in a Canvas are hit where they are drawn, like with Stretch=Fill. With a Width and a Height they are hit only inside that size, and with only a Width, when nothing is drawn, they are not hit.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyPathStretchTransformWhenStrokeThicknessReachesTheSize)
         TEST_METHOD_PROPERTY(L"Description", L"The stretch matrix of a Path whose stroke is as thick as or thicker than its explicit size uses the stroke thickness as the target size, and one of a Path without any size targets the geometry's own bounds inset by half the stroke.")
     END_TEST_METHOD()
