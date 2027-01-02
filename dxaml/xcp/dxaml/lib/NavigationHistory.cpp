@@ -26,7 +26,19 @@ using namespace DirectUISynonyms;
 
 static const UINT32 c_versionNumber = 1;
 
+// The same format, with a NavigationTransitionInfo in at least one entry. WinUI crashed on such an entry as long as it only
+// knew version 1. With another number, that WinUI returns an error.
+static const UINT32 c_versionNumberWithTransitionInfo = 2;
+
 namespace N = xaml::Navigation;
+
+// Whether ReadPageStackEntryFromString can create a NavigationTransitionInfo of this type. A type that doesn't exist has a
+// CClassInfo too, but it isn't constructible.
+static bool IsCreatableTransitionInfo(_In_ const CClassInfo* pType)
+{
+    return pType->IsConstructible()
+        && MetadataAPI::IsAssignableFrom(MetadataAPI::GetClassInfoByIndex(KnownTypeIndex::NavigationTransitionInfo), pType);
+}
 
 NavigationHistory::NavigationHistory() :
     m_pIFrame(NULL),
@@ -701,12 +713,16 @@ Cleanup:
 //  <version number>,<number of pages>,<current page index>,
 //     <page1's type Name length>,<page1 type name>,<page1's parameter type (wf::PropertyType)>,
 //              <length of page1's serialized parameter>,<page1's serialized parameter>,
+//              <length of page1's transition type name>,<page1's transition type name>,
+//              <length of page1's serialized transition>,<page1's serialized transition>,
 //     :
 //     <pageN type name length>,<pageN type name>,<pageN's parameter type (wf::PropertyType)>,
 //              <length of pageN's serialized parameter>,<pageN's serialized parameter>,
+//              <length of pageN's transition type name>,<pageN's transition type name>,
+//              <length of pageN's serialized transition>,<pageN's serialized transition>,
 //
-//    If a page does not have a parameter, the format is:
-//     <pageN type name length>,<pageN type name>,<wf::PropertyType_Empty>,
+//    If a page does not have a parameter, there is only <wf::PropertyType_Empty>, in its place. If it does not have a
+//    transition, there is only 0, in its place.
 //
 //    Supported parameter types are string, char, numeric and guid.
 //
@@ -717,9 +733,8 @@ _Check_return_ HRESULT
     _Out_ HSTRING* pNavigationState)
 {
     string buffer;
-
-    // Write version number, to handle format changes
-    IFC_RETURN(NavigationHelpers::WriteUINT32ToString(c_versionNumber, buffer));
+    string versionBuffer;
+    bool hasTransitionInfo = false;
 
     // Supported parameter types
     //
@@ -788,26 +803,30 @@ _Check_return_ HRESULT
         for (UINT32 i = 0; i < previousSize; ++i)
         {
             IFC_RETURN(m_tpBackStack->GetAt(i, &pIEntry));
-            IFC_RETURN(WritePageStackEntryToString(pIEntry.Cast<PageStackEntry>(), buffer));
+            IFC_RETURN(WritePageStackEntryToString(pIEntry.Cast<PageStackEntry>(), buffer, &hasTransitionInfo));
         }
 
         // Write current entry
         if (tempCurrentIEntry.Get())
         {
-            IFC_RETURN(WritePageStackEntryToString(tempCurrentIEntry.Cast<PageStackEntry>(), buffer));
+            IFC_RETURN(WritePageStackEntryToString(tempCurrentIEntry.Cast<PageStackEntry>(), buffer, &hasTransitionInfo));
         }
         else
         {
-            IFC_RETURN(WritePageStackEntryToString(m_tpCurrentPageStackEntry.Cast<PageStackEntry>(), buffer));
+            IFC_RETURN(WritePageStackEntryToString(m_tpCurrentPageStackEntry.Cast<PageStackEntry>(), buffer, &hasTransitionInfo));
         }
 
         // Write subsequent entries
         for (UINT32 i = 0; i < nextSize; ++i)
         {
             IFC_RETURN(m_tpForwardStack->GetAt(i, &pIEntry));
-            IFC_RETURN(WritePageStackEntryToString(pIEntry.Cast<PageStackEntry>(), buffer));
+            IFC_RETURN(WritePageStackEntryToString(pIEntry.Cast<PageStackEntry>(), buffer, &hasTransitionInfo));
         }
     }
+
+    // Write version number, to handle format changes
+    IFC_RETURN(NavigationHelpers::WriteUINT32ToString(hasTransitionInfo ? c_versionNumberWithTransitionInfo : c_versionNumber, versionBuffer));
+    buffer.insert(0, versionBuffer);
 
     size_t position;
 
@@ -847,7 +866,7 @@ NavigationHistory::SetNavigationState(
     // Read version number
     IFC_RETURN(NavigationHelpers::ReadUINT32FromString(buffer, currentPosition, &versionNumber, &nextPosition));
     currentPosition = nextPosition;
-    IFCCHECK_RETURN(versionNumber == c_versionNumber);
+    IFCCHECK_RETURN(versionNumber == c_versionNumber || versionNumber == c_versionNumberWithTransitionInfo);
 
     // Read number of entries in history. Previous entries + Current entry + Next entries
     IFC_RETURN(NavigationHelpers::ReadUINT32FromString(buffer, currentPosition, &contentCount, &nextPosition));
@@ -924,18 +943,21 @@ NavigationHistory::SetNavigationState(
 //     Format:
 //      <page type name length>,<page type name>,<page's parameter type (wf::PropertyType)>,
 //              <length of page's serialized parameter>,<page's serialized parameter>,
+//              <length of page's transition type name>,<page's transition type name>,
+//              <length of page's serialized transition>,<page's serialized transition>,
 //
 //------------------------------------------------------------------------
 
 _Check_return_ HRESULT
 NavigationHistory::WritePageStackEntryToString(
     _In_ PageStackEntry *pPageStackEntry,
-    _Inout_ string &buffer)
+    _Inout_ string &buffer,
+    _Inout_ bool *pHasTransitionInfo)
 {
     HRESULT hr = S_OK;
     wrl_wrappers::HString strDescriptor;
-    xstring_ptr strTransitionInfoType;
-    xruntime_string_ptr strTransitionInfoTypePromoted;
+    const CClassInfo* pTransitionInfoTypeInfo = nullptr;
+    xruntime_string_ptr strTransitionInfoType;
     wrl_wrappers::HString strTransitionInfo;
     IInspectable *pParameterIInspectable = NULL;
     ctl::ComPtr<NavigationTransitionInfo> spTransitionInfo;
@@ -953,15 +975,24 @@ NavigationHistory::WritePageStackEntryToString(
             buffer, &isParameterTypeSupported));
 
     // Get the NavigationTransitionInfo.
-    IFC(spTransitionInfo.As(&spTransitionInfoAsI));
     IFC(pPageStackEntry->get_NavigationTransitionInfo(&spTransitionInfoAsI));
+    IFC(spTransitionInfoAsI.As(&spTransitionInfo));
 
-    if (spTransitionInfo.Get())
+    if (spTransitionInfo)
     {
+        IFC(MetadataAPI::GetClassInfoFromObject_SkipWinRTPropertyOtherType(spTransitionInfoAsI.Get(), &pTransitionInfoTypeInfo));
+    }
+
+    // Only write a type that can be read back. If the app's metadata doesn't know the type of its own transition, we get the
+    // base class here, which has no animation.
+    if (pTransitionInfoTypeInfo && pTransitionInfoTypeInfo->GetIndex() != KnownTypeIndex::NavigationTransitionInfo
+        && IsCreatableTransitionInfo(pTransitionInfoTypeInfo))
+    {
+        *pHasTransitionInfo = true;
+
         // Write NavigationTransitionInfo type.
-        IFC(MetadataAPI::GetRuntimeClassName(spTransitionInfoAsI.Get(), &strTransitionInfoType));
-        IFC(strTransitionInfoType.Promote(&strTransitionInfoTypePromoted));
-        IFC(NavigationHelpers::WriteHSTRINGToString(strTransitionInfoTypePromoted.GetHSTRING(), buffer));
+        IFC(pTransitionInfoTypeInfo->GetFullName().Promote(&strTransitionInfoType));
+        IFC(NavigationHelpers::WriteHSTRINGToString(strTransitionInfoType.GetHSTRING(), buffer));
 
         // Write NavigationTransitionInfo.
         IFC(spTransitionInfo->GetNavigationStateCoreProtected(strTransitionInfo.GetAddressOf()));
@@ -1011,6 +1042,7 @@ NavigationHistory::ReadPageStackEntryFromString(
     wrl_wrappers::HString strTransitionInfo;
     ctl::ComPtr<IInspectable> spParameterIInspectable;
     const CClassInfo* pTransitionInfoTypeInfo = nullptr;
+    ctl::ComPtr<IInspectable> spTransitionInfoAsII;
     ctl::ComPtr<NavigationTransitionInfo> spTransitionInfo;
 
     // Read descriptor
@@ -1041,7 +1073,9 @@ NavigationHistory::ReadPageStackEntryFromString(
         if (strTransitionInfoType.Get())
         {
             IFC(MetadataAPI::GetClassInfoByFullName(XSTRING_PTR_EPHEMERAL_FROM_HSTRING(strTransitionInfoType.Get()), &pTransitionInfoTypeInfo));
-            IFC(ActivationAPI::ActivateInstance(pTransitionInfoTypeInfo, &spTransitionInfo));
+            IFCCHECK(IsCreatableTransitionInfo(pTransitionInfoTypeInfo));
+            IFC(ActivationAPI::ActivateInstance(pTransitionInfoTypeInfo, &spTransitionInfoAsII));
+            IFC(spTransitionInfoAsII.As(&spTransitionInfo));
 
             // Read NavigationTransitionInfo.
             IFC(NavigationHelpers::ReadHSTRINGFromString(

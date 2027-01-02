@@ -50,6 +50,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SetNavigationState accepts a state whose only entry ends after its parameter (no transition fields), navigating to that entry's page (Back) with its parameter and an empty history.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifySetNavigationStateRestoresTransitions)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetNavigationState accepts a state whose entry names a transition, with and without a state of the transition's own, and that the PageStackEntry has a transition of that type, and that the call fails when the type is no transition, has no constructor or doesn't exist.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNavigationStateKeepsTransitions)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that GetNavigationState writes the transition of every entry, with the transition's own state, for WinUI's transitions and for an app's own one that the app's metadata knows, that another Frame gets them back from that state and writes the same one, and that a state without transitions has not changed.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyReducingCacheSizeEvictsLeastRecentlyUsedPages)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that going back to a cached page reuses it, that disabling caching on the cached newest page makes the next forward navigation create a new instance, and that reducing CacheSize evicts the least recently used pages first while the most recently used one stays cached.")
         END_TEST_METHOD()
