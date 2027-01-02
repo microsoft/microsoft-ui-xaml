@@ -532,9 +532,7 @@ _Check_return_ HRESULT XamlScanner::ReadPropertyElement(
     IFC_RETURN(inPropertyName->get_OwnerPrefix(&spOwnerPrefix));
     IFC_RETURN(inPropertyName->get_OwnerName(&spOwnerName));
 
-    // Owner namespace should be guaranteed to be at least unknownnamespace
     std::shared_ptr<XamlNamespace> spOwnerNamespace = m_ParserContext->FindNamespaceByPrefix(spOwnerPrefix);
-    ASSERT(!!spOwnerNamespace);
     auto spOwnerTypeName = std::make_shared<XamlTypeName>(spOwnerPrefix, spOwnerName);
     std::shared_ptr<XamlType> spOwnerType;
     IFC_RETURN(m_ParserContext->GetXamlType(spOwnerTypeName, spOwnerType));
@@ -869,7 +867,11 @@ _Check_return_ HRESULT XamlScanner::PreProcessAttributes()
     // conditional namespace.
     for (auto& xamlNamespace : m_unresolvedConditionalNamespaces)
     {
-        xamlNamespace->ResolveConditionalPredicate(m_ParserContext);
+        try
+        {
+            xamlNamespace->ResolveConditionalPredicate(m_ParserContext);
+        }
+        CATCH_RETURN();
     }
     m_unresolvedConditionalNamespaces.clear();
 

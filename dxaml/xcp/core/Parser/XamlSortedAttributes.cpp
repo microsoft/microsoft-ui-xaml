@@ -442,7 +442,7 @@ HRESULT XamlSortedAttributes::GetXamlAttributeProperty(
         xamlNamespace = m_ParserContext->FindNamespaceByPrefix(inPropertyName->get_Prefix());
         // In some cases multiple prefixes can be mapped to the same namespace
         // so now that we resolved it we need to check again.
-        bNamespaceIsOwnerNamespace = xamlNamespace->IsEqual(*inOwnerNamespace);
+        bNamespaceIsOwnerNamespace = xamlNamespace && inOwnerNamespace && xamlNamespace->IsEqual(*inOwnerNamespace);
     }
 
     if (!xamlNamespace)

@@ -277,10 +277,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestCleanupWrapper cleanup;
         DisableErrorReportingScopeGuard disableErrors;
 
-        // An undeclared prefix on a markup extension property name ({Binding zz:Foo=1}) is deliberately not
-        // covered: MeScanner::ResolvePropertyName uses the namespace looked up for that prefix without a null
-        // check, so the load crashes instead of failing. Once that is fixed, add the case here expecting
-        // 0x802B000A and a message naming 'zz'.
         RunOnBothParserRoutes([&]()
         {
             struct PropertyNameCase
@@ -302,6 +298,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 VerifyLoadFails(MakeTextBlockMarkup(L"Text", testCase.extension), { testCase.propertyFragment, testCase.typeFragment });
             }
+
+            // An undeclared prefix on a markup extension property name or nested markup extension type
+            // must fail cleanly with a parse error naming the prefix.
+            VerifyLoadFails(MakeTextBlockMarkup(L"Text", L"{Binding zz:Foo=1}"), { L"'zz'" });
+            VerifyLoadFails(MakeTextBlockMarkup(L"Text", L"{Binding Source={zz:Foo}}"), { L"'zz'" });
 
             // Control for the x: case above: a real XAML directive used as a markup extension argument is
             // resolved in the XAML namespace rather than as a property of the extension type, so it is not an

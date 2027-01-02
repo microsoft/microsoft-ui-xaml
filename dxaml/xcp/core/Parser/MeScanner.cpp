@@ -141,6 +141,8 @@ HRESULT MeScanner::ResolveTypeName(_In_ const xstring_ptr_view& inssTypeName)
         IFC_RETURN(E_UNEXPECTED);
     }
 
+    m_TokenXamlType.reset();
+    m_XamlNamespace.reset();
     IFC_RETURN(m_Context->GetXamlType(typeName, m_XamlNamespace, m_TokenXamlType));
 
     // If we've found the type, it *must* be a MarkupExtension
@@ -259,9 +261,14 @@ HRESULT MeScanner::ResolvePropertyName(_In_ const xstring_ptr_view& inPropertyNa
         if (!xamlProperty)   // Directive x:p
         {
             xamlNamespace = m_Context->FindNamespaceByPrefix(propertyName->get_Prefix());
+            if (!xamlNamespace && !propertyName->get_Prefix().IsNullOrEmpty())
+            {
+                IFC_RETURN(ReportError(AG_E_PARSER2_UNDECLARED_PREFIX, m_LineInfo, propertyName->get_Prefix()));
+                IFC_RETURN(E_FAIL);
+            }
 
             // TODO: Why does it do this check?
-            if (!xamlNamespace->IsEqual(*m_XamlNamespace))
+            if (xamlNamespace && (!m_XamlNamespace || !xamlNamespace->IsEqual(*m_XamlNamespace)))
             {
                 std::shared_ptr<XamlSchemaContext> schemaContext;
                 std::shared_ptr<DirectiveProperty> directiveProperty;

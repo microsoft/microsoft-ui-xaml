@@ -1103,4 +1103,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifyPanelOfTextBlocks(results, expectedStrings);
     }
 
+    void ConditionalXamlTests::VerifyPrefixedXamlWithoutDefaultNamespace()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Valid element with unprefixed attribute and no default xmlns must parse cleanly on both routes.
+        auto textBlocks = LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='Hello'/>");
+        VERIFY_ARE_EQUAL(2u, textBlocks.size());
+        RunOnUIThread([&]()
+        {
+            for (const auto& tb : textBlocks)
+            {
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"Hello"), tb->Text);
+            }
+        });
+
+        // Nested element with prefixed attached property and unprefixed property must also parse cleanly.
+        auto grids = LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+            L"  <w:TextBlock w:Grid.Row='1' Text='Nested'/>"
+            L"</w:Grid>");
+        VERIFY_ARE_EQUAL(2u, grids.size());
+        RunOnUIThread([&]()
+        {
+            for (const auto& grid : grids)
+            {
+                VERIFY_ARE_EQUAL(1u, grid->Children->Size);
+                auto tb = safe_cast<xaml_controls::TextBlock^>(grid->Children->GetAt(0));
+                VERIFY_ARE_EQUAL(1, xaml_controls::Grid::GetRow(tb));
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"Nested"), tb->Text);
+            }
+        });
+
+        // Unprefixed attached property without a default namespace or unknown attribute must throw, not crash.
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Grid.Row='1'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' DoesNotExist='1'/>",
+            true /* errorExpected */);
+        // Unknown markup-extension property, nested unprefixed markup extensions, unprefixed property element,
+        // and unprefixed custom conditional predicate without a default namespace must all throw a catchable parse error.
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Bogus=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"<w:Grid.Resources><x:String x:Key='x'>val</x:String></w:Grid.Resources>"
+            L"<w:TextBlock Text='{w:Binding Source={w:StaticResource x}, w:Bogus=1}'/></w:Grid>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Bogus=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{Binding zz:Foo=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Row>1</Grid.Row></w:TextBlock>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)' c:Text='Hi'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)' c:Text='Hi'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)'><c:TextBlock Text='Hi'/></w:Grid>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)'><c:TextBlock Text='Hi'/></Grid>",
+            true /* errorExpected */);
+    }
+
 } } } } } }
