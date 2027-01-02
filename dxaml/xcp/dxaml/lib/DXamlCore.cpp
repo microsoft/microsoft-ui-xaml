@@ -110,6 +110,7 @@
 #include "AutomaticDragHelper.h"
 #include "TextControlFlyoutHelper.h"
 #include "XamlTelemetry.h"
+#include "ValidationErrorCollection.h"
 #include "RuntimeProfiler.h"
 #include <XamlProfilerTracing.h>
 #include "XamlOptionalChanges.g.h"
@@ -929,6 +930,12 @@ _Check_return_ HRESULT DXamlCore::CommonShutdown()
     {
         m_spBuildTreeService->UpdatePeg(false);
         m_spBuildTreeService.Reset();
+    }
+
+    if (m_spEmptyValidationErrors)
+    {
+        m_spEmptyValidationErrors->UpdatePeg(false);
+        m_spEmptyValidationErrors.Reset();
     }
 
     m_spCachedNullKeyedResource.Reset();
@@ -3210,6 +3217,23 @@ _Check_return_ HRESULT DXamlCore::GetBuildTreeService(_Out_ ctl::ComPtr<BuildTre
 
 Cleanup:
     return hr;
+}
+
+_Check_return_ HRESULT DXamlCore::GetEmptyValidationErrors(_Outptr_ IInspectable** errors)
+{
+    if (!m_spEmptyValidationErrors)
+    {
+        ctl::ComPtr<EmptyValidationErrorCollection> empty;
+        IFC_RETURN(ctl::make(&empty));
+        m_spEmptyValidationErrors = empty;
+
+        // Special root on DXamlCore
+        m_spEmptyValidationErrors->UpdatePeg(true);
+    }
+
+    ctl::ComPtr<ValidationErrorCollection> result(m_spEmptyValidationErrors);
+    *errors = ctl::iinspectable_cast(result.Detach());
+    return S_OK;
 }
 
 _Check_return_ HRESULT DXamlCore::GetUISettings(_Out_ ctl::ComPtr<wuv::IUISettings>& spUISettings)

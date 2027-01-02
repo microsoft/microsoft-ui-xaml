@@ -36,6 +36,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Collections.IVectorView
     { 0, 0 },
+    // Windows.Foundation.Collections.IVectorView
+    { 0, 0 },
     // Byte
     { 140737488355328, 140737488355328 },
     // Char16
@@ -160,6 +162,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Uri
     { 140737488355329, 140737488355329 },
+    // Microsoft.UI.Xaml.Controls.Validation
+    { 0, 0 },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper
     { 0, 0 },
     // Microsoft.UI.Xaml.Markup.XamlMarkupHelper
@@ -580,6 +584,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 255, 99 },
     // Microsoft.UI.Xaml.UnhandledExceptionEventArgs
     { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.ValidationError
+    { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Vector3Transition
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.VisualState
@@ -998,6 +1004,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 32767, 5991 },
     // Microsoft.UI.Xaml.Media.Transform
     { 32767, 3191 },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs
+    { 0, 0 },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
     { 32767, 6767 },
     // Microsoft.UI.Xaml.Data.VectorViewCollectionView
@@ -1999,6 +2007,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Documents.UnderlineStyle
     { 0, 0 },
     // Microsoft.UI.Xaml.Data.UpdateSourceTrigger
+    { 0, 0 },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventAction
     { 0, 0 },
     // Microsoft.UI.Xaml.Vector3TransitionComponents
     { 0, 0 },

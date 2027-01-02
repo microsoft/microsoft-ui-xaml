@@ -61,6 +61,7 @@ add_library(CoreElements STATIC
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/TranslateTransform.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/TransitionTarget.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/uielement.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/ValidationErrorVisual.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/DeferredKeys.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/StackPanel.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/core/core/elements/Grid.cpp

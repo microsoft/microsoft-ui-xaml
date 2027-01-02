@@ -48,6 +48,8 @@ add_library(WinrtFoundation STATIC
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/SourceAccessPathStep.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/StringIndexerPathStep.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BindingExpression_Partial.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/BindingExpression_Validation.cpp
+    ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/Validation_Partial.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/StaticStore.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/xbfxamltypewrapper.cpp
     ${WINUI_REPOSITORY_ROOT}/dxaml/xcp/dxaml/lib/MetadataAPI.cpp

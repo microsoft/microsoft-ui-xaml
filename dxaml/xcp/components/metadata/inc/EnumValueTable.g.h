@@ -1748,6 +1748,12 @@ extern __declspec(selectany) const XTABLE satUpdateSourceTrigger[] =
     { XSTRING_PTR_STORAGE(L"LostFocus"), 3 },
 };
 
+extern __declspec(selectany) const XTABLE satValidationErrorEventAction[] =
+{
+    { XSTRING_PTR_STORAGE(L"Added"), 0 },
+    { XSTRING_PTR_STORAGE(L"Removed"), 1 },
+};
+
 extern __declspec(selectany) const XTABLE satVector3TransitionComponents[] =
 {
     { XSTRING_PTR_STORAGE(L"X"), 0x1 },

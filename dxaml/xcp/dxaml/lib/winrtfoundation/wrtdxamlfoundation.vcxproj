@@ -80,6 +80,8 @@
         <ClCompile Include="..\SourceAccessPathStep.cpp"/>
         <ClCompile Include="..\StringIndexerPathStep.cpp"/>
         <ClCompile Include="..\BindingExpression_Partial.cpp"/>
+        <ClCompile Include="..\BindingExpression_Validation.cpp"/>
+        <ClCompile Include="..\Validation_Partial.cpp"/>
         <ClCompile Include="..\StaticStore.cpp"/>
         <ClCompile Include="..\XBFXamlTypeWrapper.cpp"/>
         <ClCompile Include="..\MetadataAPI.cpp"/>

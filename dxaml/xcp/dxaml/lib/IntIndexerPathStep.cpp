@@ -147,6 +147,8 @@ IntIndexerPathStep::ReConnect(_In_ IInspectable *pSource)
     ctl::ComPtr<IInspectable> spInsp;
     ctl::ComPtr<xaml_data::ICollectionView> spSourceAsCV;
 
+    UpdateSourceVersion();
+
     // First disconnect from the current source
     Disconnect();
 
@@ -270,6 +272,8 @@ IntIndexerPathStep::InitializeFromSource(_In_ IInspectable *pRawSource)
     ctl::ComPtr<IInspectable> spSource;
     ctl::ComPtr<IInspectable> spWrapper;
     spSource.Attach(ValueWeakReference::get_value_as<IInspectable>(pRawSource));
+
+    UpdateSourceVersion();
 
     // Try to look for a vector in the source
     IFC(InitializeFromVector(spSource.Get(), &fInitialized));
@@ -528,6 +532,27 @@ Cleanup:
     return fReturn;
 }
 
+
+_Check_return_
+HRESULT
+IntIndexerPathStep::GetSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    ctl::ComPtr<IInspectable> spSource;
+    if (m_tpVector)
+    {
+        IFC_RETURN(m_tpVector.As(&spSource));
+    }
+    else if (m_tpVectorView)
+    {
+        IFC_RETURN(m_tpVectorView.As(&spSource));
+    }
+    else if (m_tpIndexer)
+    {
+        IFC_RETURN(m_tpIndexer->GetSource(&spSource));
+    }
+    *ppSource = spSource.Detach();
+    return S_OK;
+}
 
 _Check_return_
 HRESULT

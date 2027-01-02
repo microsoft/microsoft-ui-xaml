@@ -160,6 +160,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_StackPanel();
     _Check_return_ IActivationFactory* CreateActivationFactory_SymbolIcon();
     _Check_return_ IActivationFactory* CreateActivationFactory_TimePicker();
+    _Check_return_ IActivationFactory* CreateActivationFactory_Validation();
     _Check_return_ IActivationFactory* CreateActivationFactory_ItemIndexRange();
     _Check_return_ IActivationFactory* CreateActivationFactory_RelativeSource();
     _Check_return_ IActivationFactory* CreateActivationFactory_BringIntoViewOptions();
@@ -262,6 +263,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_FlyoutPresenter();
     _Check_return_ IActivationFactory* CreateActivationFactory_HyperlinkButton();
     _Check_return_ IActivationFactory* CreateActivationFactory_ItemsStackPanel();
+    _Check_return_ IActivationFactory* CreateActivationFactory_ValidationError();
     _Check_return_ IActivationFactory* CreateActivationFactory_XamlBindingHelper();
     _Check_return_ IActivationFactory* CreateActivationFactory_ElementFactoryRecycleArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_LinearGradientBrush();
@@ -408,6 +410,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_AnchorRequestedEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_FocusDisengagedEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_SwapChainBackgroundPanel();
+    _Check_return_ IActivationFactory* CreateActivationFactory_ValidationErrorEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_CalendarPanel();
     _Check_return_ IActivationFactory* CreateActivationFactory_CarouselPanel();
     _Check_return_ IActivationFactory* CreateActivationFactory_DockPatternIdentifiers();
@@ -821,6 +824,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.StackPanel"), &DirectUI::CreateActivationFactory_StackPanel)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.SymbolIcon"), &DirectUI::CreateActivationFactory_SymbolIcon)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.TimePicker"), &DirectUI::CreateActivationFactory_TimePicker)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Validation"), &DirectUI::CreateActivationFactory_Validation)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.ItemIndexRange"), &DirectUI::CreateActivationFactory_ItemIndexRange)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.RelativeSource"), &DirectUI::CreateActivationFactory_RelativeSource)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.BringIntoViewOptions"), &DirectUI::CreateActivationFactory_BringIntoViewOptions)
@@ -923,6 +927,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.FlyoutPresenter"), &DirectUI::CreateActivationFactory_FlyoutPresenter)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.HyperlinkButton"), &DirectUI::CreateActivationFactory_HyperlinkButton)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ItemsStackPanel"), &DirectUI::CreateActivationFactory_ItemsStackPanel)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ValidationError"), &DirectUI::CreateActivationFactory_ValidationError)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Markup.XamlBindingHelper"), &DirectUI::CreateActivationFactory_XamlBindingHelper)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ElementFactoryRecycleArgs"), &DirectUI::CreateActivationFactory_ElementFactoryRecycleArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.LinearGradientBrush"), &DirectUI::CreateActivationFactory_LinearGradientBrush)
@@ -1069,6 +1074,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.AnchorRequestedEventArgs"), &DirectUI::CreateActivationFactory_AnchorRequestedEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.FocusDisengagedEventArgs"), &DirectUI::CreateActivationFactory_FocusDisengagedEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.SwapChainBackgroundPanel"), &DirectUI::CreateActivationFactory_SwapChainBackgroundPanel)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs"), &DirectUI::CreateActivationFactory_ValidationErrorEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.CalendarPanel"), &DirectUI::CreateActivationFactory_CalendarPanel)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel"), &DirectUI::CreateActivationFactory_CarouselPanel)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.DockPatternIdentifiers"), &DirectUI::CreateActivationFactory_DockPatternIdentifiers)

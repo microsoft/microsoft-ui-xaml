@@ -1985,6 +1985,23 @@ _Check_return_ HRESULT UIElement::RemoveHandlerImpl(
     return S_OK;
 }
 
+bool UIElement::HasBindingValidationErrorHandlers()
+{
+    return GetEventSourceNoRef(KnownEventIndex::UIElement_BindingValidationError) != nullptr;
+}
+
+_Check_return_ HRESULT UIElement::RaiseBindingValidationError(_In_ xaml_controls::IValidationErrorEventArgs* args)
+{
+    if (HasBindingValidationErrorHandlers())
+    {
+        BindingValidationErrorEventSourceType* eventSource = nullptr;
+        IFC_RETURN(GetBindingValidationErrorEventSourceNoRef(&eventSource));
+        IFC_RETURN(eventSource->Raise(ctl::as_iinspectable(this), args));
+    }
+
+    return S_OK;
+}
+
 /*
 CErrorsChangedEventSource* UIElement::GetErrorsChangedEventSourceNoRef()
 {

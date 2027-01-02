@@ -71,7 +71,7 @@ namespace DirectUI
 
     public:
         // Factory methods.
-        IFACEMETHOD(CreateInstance)(_In_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance);
+        IFACEMETHOD(CreateInstance)(_In_opt_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance);
 
         // Static properties.
 
@@ -89,7 +89,7 @@ namespace DirectUI
 
 
     private:
-        _Check_return_ HRESULT CreateInstanceImpl(_In_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance);
+        _Check_return_ HRESULT CreateInstanceImpl(_In_opt_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance);
 
         // Customized static properties.
 
