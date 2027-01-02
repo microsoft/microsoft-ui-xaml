@@ -37,9 +37,9 @@ hstring PipsPagerAutomationPeer::GetNameCore()
 
     if (name.empty())
     {
-        if (const auto pipsPager = Owner().try_as<winrt::PipsPager>())
+        if (const auto pipsPager = GetImpl())
         {
-            name = SharedHelpers::TryGetStringRepresentationFromObject(pipsPager.GetValue(winrt::AutomationProperties::NameProperty()));
+            name = pipsPager->GetDefaultAutomationName();
         }
     }
 
