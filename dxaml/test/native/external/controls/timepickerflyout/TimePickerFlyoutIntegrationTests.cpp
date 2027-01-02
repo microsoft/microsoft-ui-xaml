@@ -233,11 +233,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::TimePickerFlyout^ timePickerFlyout = nullptr;
         xaml_controls::Button^ button = nullptr;
 
+        // This is the first test in a new app, and sometimes the page is never loaded, or the flyout is already closed when
+        // the Back button is pressed. Xaml closes the flyout when its window is deactivated or gets a new size, and it does
+        // not render while the window is hidden, so log these events.
+        auto windowActivatedRegistration = CreateSafeEventRegistration(xaml::Window, Activated);
+        auto windowSizeChangedRegistration = CreateSafeEventRegistration(xaml::Window, SizeChanged);
+        auto windowVisibilityChangedRegistration = CreateSafeEventRegistration(xaml::Window, VisibilityChanged);
+        RunOnUIThread([&]()
+        {
+            auto window = xaml::Window::Current;
+            LOG_OUTPUT(L"Window at the start: %.0fx%.0f, visible: %d", window->Bounds.Width, window->Bounds.Height, window->Visible);
+            windowActivatedRegistration.Attach(window, ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowActivatedEventArgs^>(
+                [](Platform::Object^, xaml::WindowActivatedEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"Window.Activated: %s", args->WindowActivationState.ToString()->Data());
+                }));
+            windowSizeChangedRegistration.Attach(window, ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowSizeChangedEventArgs^>(
+                [](Platform::Object^, xaml::WindowSizeChangedEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"Window.SizeChanged: %.0fx%.0f", args->Size.Width, args->Size.Height);
+                }));
+            windowVisibilityChangedRegistration.Attach(window, ref new wf::TypedEventHandler<Platform::Object^, xaml::WindowVisibilityChangedEventArgs^>(
+                [](Platform::Object^, xaml::WindowVisibilityChangedEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"Window.VisibilityChanged: %d", args->Visible);
+                }));
+        });
+
         SetupTimePickerFlyoutTest(button, timePickerFlyout);
 
         auto closedEvent = std::make_shared<Event>();
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::TimePickerFlyout, Closed);
-        closedRegistration.Attach(timePickerFlyout, [&](){ closedEvent->Set(); });
+        closedRegistration.Attach(timePickerFlyout, [closedEvent]()
+        {
+            LOG_OUTPUT(L"TimePickerFlyout.Closed");
+            closedEvent->Set();
+        });
 
         ShowTimePickerFlyout(timePickerFlyout, button);
 

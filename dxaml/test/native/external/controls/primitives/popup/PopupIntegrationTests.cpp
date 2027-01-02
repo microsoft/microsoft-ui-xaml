@@ -298,6 +298,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto popupAClosedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
         auto buttonAPointerEnteredEvent = std::make_shared<Event>();
         auto buttonAPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
+        auto rootPointerExitedEvent = std::make_shared<Event>();
+        auto rootPointerExitedReg = CreateSafeEventRegistration(xaml_controls::Grid, PointerExited);
         auto buttonBPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
 
         RunOnUIThread([&]()
@@ -305,6 +307,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto root = ref new xaml_controls::Grid();
             root->Width = 600;
             root->Height = 600;
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            root->VerticalAlignment = xaml::VerticalAlignment::Top;
             root->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
 
             buttonA = ref new xaml_controls::Button();
@@ -357,9 +361,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [popupAClosedEvent](Platform::Object^, Platform::Object^) { popupAClosedEvent->Set(); }));
             buttonAPointerEnteredReg.Attach(buttonA, ref new xaml_input::PointerEventHandler(
                 [buttonAPointerEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { buttonAPointerEnteredEvent->Set(); }));
+            rootPointerExitedReg.Attach(root, ref new xaml_input::PointerEventHandler(
+                [rootPointerExitedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { rootPointerExitedEvent->Set(); }));
 
             TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
 
+        // The first MoveMouse of a test also moves the mouse over the top left corner of the window and out to the taskbar.
+        // When the taskbar is slow, the PointerExited of that trip arrives after the mouse is already over buttonA. Xaml then
+        // forgets the pointer, so nothing is replayed when popupB opens, and popupA is never closed. So make the trip before
+        // the popups open, and wait for that PointerExited here.
+        TestServices::InputHelper->MoveMouse(wf::Point(500.0f, 400.0f));
+        rootPointerExitedEvent->WaitForDefault();
+        rootPointerExitedReg.Detach();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto root = TestServices::WindowHelper->WindowContent;
             for (auto& dummy : dummyPopups)
             {
                 dummy->XamlRoot = root->XamlRoot;
