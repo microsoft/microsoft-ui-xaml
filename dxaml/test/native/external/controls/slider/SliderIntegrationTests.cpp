@@ -17,6 +17,8 @@
 #include <CommonInputHelper.h>
 #include <TreeHelper.h>
 #include <WUCRenderingScopeGuard.h>
+#include <locale.h>
+#include <limits>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -83,6 +85,13 @@ namespace SliderIntegrationTestTypes
         auto textBlock = toolTip ? dynamic_cast<xaml_controls::TextBlock^>(toolTip->Content) : nullptr;
         return textBlock ? textBlock->Text : nullptr;
     }
+
+    // What a user changes in the Windows settings, such as the decimal separator, applies only to the user's own regional
+    // format. This returns the second locale if the first one is that format.
+    const wchar_t* AvoidUserFormat(const wchar_t* locale, const wchar_t* otherLocale)
+    {
+        return LocaleNameToLCID(locale, 0) == GetUserDefaultLCID() ? otherLocale : locale;
+    }
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Slider {
@@ -96,11 +105,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     bool SliderIntegrationTests::TestSetup()
     {
         test_infra::TestServices::WindowHelper->InitializeXaml();
+        // The thumb ToolTip follows the regional format of the UI thread. This one always has a '.', no user can change it.
+        RunOnUIThread([]() { VERIFY_IS_TRUE(!!SetThreadLocale(LOCALE_INVARIANT)); });
         return true;
     }
 
     bool SliderIntegrationTests::TestCleanup()
     {
+        RunOnUIThread([]() { SetThreadLocale(LOCALE_USER_DEFAULT); });
         test_infra::TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
@@ -1608,14 +1620,197 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto text = setAndReadText(formatCase.stepFrequency, formatCase.value);
             VERIFY_IS_NOT_NULL(text);
-            // The formatting uses the C runtime's decimal separator; compare the digits with a '.' separator.
-            std::wstring normalized(text->Data());
-            std::replace(normalized.begin(), normalized.end(), L',', L'.');
-            VERIFY_ARE_EQUAL(std::wstring(formatCase.expected), normalized);
+            VERIFY_ARE_EQUAL(std::wstring(formatCase.expected), std::wstring(text->Data()));
         }
 
         // Move focus away so that the thumb ToolTip does not stay open.
         ControlHelper::EnsureFocused(button);
+    }
+
+    void SliderIntegrationTests::VerifyThumbToolTipUsesDecimalSeparatorOfRegionalFormat()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" Width="200" Minimum="-2000" Maximum="2000" Value="1" StepFrequency="0.5" SmallChange="0.5" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The ToolTip takes over the Language of the thumb when it opens, so this closes it first.
+        auto openToolTip = [&](const wchar_t* regionalFormat, const wchar_t* language)
+        {
+            ControlHelper::EnsureFocused(button);
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(!!SetThreadLocale(LocaleNameToLCID(regionalFormat, 0)), regionalFormat);
+                slider->Language = ref new Platform::String(language);
+                slider->Focus(xaml::FocusState::Keyboard);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        auto readToolTip = [&]()
+        {
+            std::wstring text;
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+                auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+                auto toolTipText = SliderIntegrationTestTypes::GetThumbToolTipText(thumb);
+                text = toolTipText ? toolTipText->Data() : L"<no text>";
+                VERIFY_ARE_EQUAL(thumb->Language, toolTip->Language);
+            });
+            return text;
+        };
+
+        const wchar_t* const german = SliderIntegrationTestTypes::AvoidUserFormat(L"de-DE", L"de-AT");
+        const wchar_t* const english = SliderIntegrationTestTypes::AvoidUserFormat(L"en-US", L"en-GB");
+        const wchar_t* const persian = SliderIntegrationTestTypes::AvoidUserFormat(L"fa-IR", L"ps-AF");
+        const wchar_t* const pashto = SliderIntegrationTestTypes::AvoidUserFormat(L"ps-AF", L"km-KH");
+
+        LOG_OUTPUT(L"German format, steps of 0.5: the Right key moves the Slider from 1 to 1.5 and the thumb ToolTip shows it.");
+        openToolTip(german, german);
+        TestServices::KeyboardHelper->Right();
+        const std::wstring textAfterKey = readToolTip();
+        LOG_OUTPUT(L"ToolTip text '%s'", textAfterKey.c_str());
+
+        struct SeparatorCase
+        {
+            const wchar_t* regionalFormat;
+            const wchar_t* language;
+            double stepFrequency;
+            double value;
+            const wchar_t* expected;
+            const char* runtimeLocale = "C";
+            const wchar_t* thumbLanguage = nullptr;
+        };
+        const SeparatorCase cases[] = {
+            // An English app on a PC with German formats.
+            { german, english, 0.5, -1234.5, L"-1234,5" },
+            // Pashto always has its own digits: TextBlock replaces the '.' together with the digits when it draws the text.
+            { german, pashto, 0.5, 1.5, L"1.5" },
+            // The separator of the Persian format belongs to Persian digits.
+            { persian, english, 0.5, 2.5, L"2.5" },
+            { english, english, 0.5, 1.5, L"1.5" },
+            { english, english, 0.5, -1234.5, L"-1234.5" },
+            { english, english, 0.1, -0.04, L"0.0" },
+            // An app that gives the C runtime a locale with a ','.
+            { english, english, 0.5, 2.5, L"2.5", "de-DE" },
+            // A thumb with a Language of its own. The last case, because the thumb keeps it.
+            { german, english, 0.5, 1.5, L"1.5", "C", pashto },
+        };
+        // The C runtime that WinUI shares with the app. A debug build of the tests has another one.
+        const auto runtimeSetLocale = reinterpret_cast<decltype(&setlocale)>(GetProcAddress(GetModuleHandleW(L"ucrtbase.dll"), "setlocale"));
+        auto restoreRuntimeLocale = wil::scope_exit([runtimeSetLocale]() { runtimeSetLocale(LC_NUMERIC, "C"); });
+        std::vector<std::wstring> texts;
+        for (const auto& separatorCase : cases)
+        {
+            if (separatorCase.thumbLanguage)
+            {
+                RunOnUIThread([&]()
+                {
+                    TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb")->Language = ref new Platform::String(separatorCase.thumbLanguage);
+                });
+            }
+            openToolTip(separatorCase.regionalFormat, separatorCase.language);
+            VERIFY_IS_NOT_NULL(runtimeSetLocale(LC_NUMERIC, separatorCase.runtimeLocale));
+            RunOnUIThread([&]()
+            {
+                slider->StepFrequency = separatorCase.stepFrequency;
+                slider->Value = separatorCase.value;
+            });
+            texts.push_back(readToolTip());
+        }
+
+        // Move focus away before checking the texts, so that the thumb ToolTip does not stay open if a check fails.
+        ControlHelper::EnsureFocused(button);
+
+        VERIFY_ARE_EQUAL(std::wstring(L"1,5"), textAfterKey, L"The ToolTip at 1.5 in the German format");
+        for (size_t i = 0; i < ARRAYSIZE(cases); ++i)
+        {
+            VERIFY_ARE_EQUAL(std::wstring(cases[i].expected), texts[i],
+                WEX::Common::String().Format(L"Value %f, regional format %s, Language %s", cases[i].value, cases[i].regionalFormat, cases[i].language));
+        }
+    }
+
+    void SliderIntegrationTests::VerifyThumbToolTipShowsVeryLargeValues()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" Width="200" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        struct LargeValueCase
+        {
+            double value;
+            double stepFrequency;
+            const wchar_t* start;
+            size_t length;
+        };
+        const LargeValueCase cases[] = {
+            { 1E+32, 1, L"1000000000000000", 33 },
+            { 1E+26, 0.0001, L"1000000000000000", 32 }, // 27 digits, the '.' and 4 decimals
+            { (std::numeric_limits<double>::max)(), 1, L"1797693134862315", 309 },
+        };
+
+        LOG_OUTPUT(L"Open the thumb ToolTip. A text that is too long for its buffer would end the process.");
+        ControlHelper::EnsureFocused(button);
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        std::vector<std::wstring> texts;
+        for (const auto& largeValueCase : cases)
+        {
+            RunOnUIThread([&]()
+            {
+                slider->StepFrequency = largeValueCase.stepFrequency;
+                slider->Maximum = largeValueCase.value;
+                slider->Value = largeValueCase.value;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto text = SliderIntegrationTestTypes::GetThumbToolTipText(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+                texts.push_back(text ? text->Data() : L"<no text>");
+            });
+        }
+
+        // Move focus away before checking the texts, so that the thumb ToolTip does not stay open if a check fails.
+        ControlHelper::EnsureFocused(button);
+
+        for (size_t i = 0; i < ARRAYSIZE(cases); ++i)
+        {
+            const std::wstring start = cases[i].start;
+            const WEX::Common::String message = WEX::Common::String().Format(L"Value %g, StepFrequency %g", cases[i].value, cases[i].stepFrequency);
+            VERIFY_ARE_EQUAL(start, texts[i].substr(0, start.length()), message);
+            VERIFY_ARE_EQUAL(cases[i].length, texts[i].length(), message);
+        }
     }
 
     void SliderIntegrationTests::VerifyRetemplatedRightToLeftSlider()

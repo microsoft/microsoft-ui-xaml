@@ -137,6 +137,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that setting ThumbToolTipValueConverter after the template is applied replaces the default ToolTips of both thumbs and that the keyboard thumb ToolTip then shows the converter output, and that the default formatting shows as many decimals as StepFrequency (at most 4).")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyThumbToolTipUsesDecimalSeparatorOfRegionalFormat)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the default thumb ToolTip shows the value with the decimal separator of the user's regional format, also if the Slider's Language or the locale of the C runtime is another one, that English text stays as it is, and that the '.' stays if digits can be substituted for the regional format or the Language of the thumb.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyThumbToolTipShowsVeryLargeValues)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the default thumb ToolTip shows values that are longer than 31 characters, with and without decimals and up to the largest double, instead of ending the app.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyRetemplatedRightToLeftSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that re-templating a Slider uses the new template parts, rounds the stroke thickness of its FocusVisual{White,Black}{Horizontal,Vertical} rectangles, and that a right-to-left Slider in both orientations steps in the mirrored direction for the Left/Right keys (Up still increases a vertical one), sizes its decrease rectangle from the value and docks the keyboard thumb ToolTip next to the moved thumb.")
         END_TEST_METHOD()

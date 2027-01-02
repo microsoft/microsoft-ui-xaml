@@ -21,6 +21,7 @@
 #include "KeyRoutedEventArgs.g.h"
 #include "InputServices.h"
 #include <microsoft.ui.text.h>
+#include "LocalizedDecimalSeparator.h"
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -1892,6 +1893,8 @@ DefaultDisambiguationUIConverter::Convert(
     XUINT32 numPlacesPastDecimalPoint = 0;
     const wchar_t* szFormat = nullptr;
     DOUBLE roundedValue = 0;
+    wrl_wrappers::HString strLanguage;
+    wrl_wrappers::HString strValue;
 
     IFCPTR(returnValue);
     *returnValue = nullptr;
@@ -1943,10 +1946,24 @@ DefaultDisambiguationUIConverter::Convert(
 
     roundedValue = DoubleUtil::Round(originalValue, numPlacesPastDecimalPoint);
 
-    WCHAR szValue[32];
-    IFCEXPECT(swprintf_s(szValue, 32, szFormat, roundedValue) >= 0);
+    // Fits every double with 4 decimals. _swprintf_s_l ends the process if the text doesn't fit.
+    WCHAR szValue[_CVTBUFSIZE];
+    IFCEXPECT(_swprintf_s_l(szValue, ARRAYSIZE(szValue), szFormat, GetCLocale(), roundedValue) >= 0);
 
-    IFC(IValueBoxer::BoxValue(&spBox, wrl_wrappers::HStringReference(szValue, wcslen(szValue)).Get()));
+    if (spSlider && numPlacesPastDecimalPoint > 0)
+    {
+        ctl::ComPtr<Thumb> spThumb;
+
+        // The ToolTip takes over the Language of the thumb when it opens. A template can give the thumb another one than the Slider's.
+        IFC(spSlider.Cast<Slider>()->get_Thumb(&spThumb));
+        if (spThumb)
+        {
+            IFC(spThumb->get_Language(strLanguage.GetAddressOf()));
+        }
+    }
+
+    IFC(LocalizeDecimalSeparator(szValue, strLanguage.Get(), strValue.GetAddressOf()));
+    IFC(IValueBoxer::BoxValue(&spBox, strValue.Get()));
     IFC(spBox.MoveTo(returnValue));
 
 Cleanup:
