@@ -123,6 +123,13 @@ namespace RichTextServices
             // Gets paragraph properties with which line was formatted.
             const TextParagraphProperties* GetParagraphProperties() const;
 
+            // Gets the horizontal offset to add to a run drawn at the specified point, so that
+            // runs past the collapsing symbol make room for it.
+            XINT32 GetCollapsingSymbolDisplayOffset(
+                _In_ XUINT32 characterIndex,
+                _In_ XINT32 x
+                ) const;
+
         protected:
 
             // Destructor
@@ -167,6 +174,27 @@ namespace RichTextServices
 
             // Calculates line metrics from formatted line info.
             Result::Enum CalculateLineMetrics();
+
+            // Finds where the collapsing symbol goes among the kept text of a collapsed line.
+            Result::Enum PlaceCollapsingSymbol();
+
+            // Gets the width of the collapsing symbol (LS units).
+            XINT32 GetCollapsingSymbolWidth() const;
+
+            // Gets the distance of a character hit from the line start, as laid out without the collapsing symbol.
+            Result::Enum GetLsDistanceFromCharacterHit(
+                _In_ XINT32 characterIndex,
+                _In_ bool trailing,
+                _Out_ XINT32 *pDistance,
+                _Out_ bool *pFound
+                ) const;
+
+            // Returns true if the character or run at the specified index, with an edge at
+            // the specified distance, comes after the collapsing symbol along the line.
+            bool IsAfterCollapsingSymbol(
+                _In_ XUINT32 characterIndex,
+                _In_ XINT32 distance
+                ) const;
 
             // Creates line break if necessary depending on LS line ending data.
             Result::Enum CreateLineBreak(
@@ -239,6 +267,10 @@ namespace RichTextServices
                     HasMultiCharacterClusters = 0x00000002,
                         // TRUE iff the line has at least one group of more than one characters mapped onto any
                         // number of glyphs.
+                    CollapsingSymbolInside    = 0x00000004,
+                        // The collapsing symbol stands inside the kept text rather than at the line end.
+                    CollapsingSymbolBeforeNeighbor = 0x00000008,
+                        // The collapsing symbol comes before the kept text it stands next to.
                 };
             };
 
@@ -304,6 +336,12 @@ namespace RichTextServices
 
             TextCollapsingSymbol *m_pCollapsingSymbol;
                 // Symbol to be displayed when line is collapsed.
+
+            XUINT32 m_collapsingSymbolNeighborStart;
+                // First character of the kept text the collapsing symbol stands next to, if it stands inside.
+
+            XINT32 m_collapsingSymbolDistance;
+                // Distance of the collapsing symbol from the line start, in the layout of the kept text (LS units).
 
             RichTextServices::FlowDirection::Enum m_detectedParaFlowDirection;
             RichTextServices::FlowDirection::Enum m_paraFlowDirection;

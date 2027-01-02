@@ -112,6 +112,8 @@ LsTextLine::LsTextLine(
     m_viewportWidth = 0;
     m_flags = 0;
     m_pCollapsingSymbol = NULL;
+    m_collapsingSymbolNeighborStart = 0;
+    m_collapsingSymbolDistance = 0;
     m_pPreviousLineBreak = NULL;
 
     m_pTextFormatter = pTextFormatter;
@@ -219,6 +221,12 @@ Result::Enum LsTextLine::Arrange(
             {
                 objectPosition.x -= TextDpi::FromTextDpi(pSublineInfo[sublineCount-1].dupObj);
             }
+
+            // Objects past the collapsing symbol make room for it.
+            if (GetFlags(Flags::CollapsingSymbolInside) && IsAfterCollapsingSymbol(runPosition + m_startIndex, pSublineInfo[sublineCount-1].pointUvStartObj.u))
+            {
+                objectPosition.x += TextDpi::FromTextDpi(GetCollapsingSymbolWidth());
+            }
             // TH2 bug 5038422: Inline images overlap text in RichTextBlock in right-to-left languages.
             // When FlowDirection is not equal to detected content reading order,
             // we flipped the line alignment in ParagraphNode::CalculateLineOffset and updated the line offset,
@@ -304,12 +312,21 @@ Result::Enum LsTextLine::Draw(
     lsLineOrigin.x = TextDpi::ToTextDpi(originX);
     lsLineOrigin.y = TextDpi::ToTextDpi(originY);
 
+    if (GetFlags(Flags::CollapsingSymbolInside))
+    {
+        // The drawing callbacks move the runs past the collapsing symbol.
+        m_pTextFormatter->m_lsHostContext.pDisplayedLine = this;
+        m_pTextFormatter->m_lsHostContext.displayedLineOriginX = lsLineOrigin.x;
+    }
+
     IFCTEXT(ResultFromLSErr(LsDisplayLine(m_pLsLine, &lsLineOrigin, 1, &lsClipRect)));
 
     if (GetFlags(Flags::Collapsed) && (m_pCollapsingSymbol != NULL))
     {
         XPOINTF collapsingSymbolOrigin;
-        collapsingSymbolOrigin.x = origin.x + m_width - m_pCollapsingSymbol->GetWidth();
+        collapsingSymbolOrigin.x = origin.x + (GetFlags(Flags::CollapsingSymbolInside)
+            ? TextDpi::FromTextDpi(m_collapsingSymbolDistance)
+            : m_width - m_pCollapsingSymbol->GetWidth());
         collapsingSymbolOrigin.y = originY;
 
         IFCTEXT(m_pCollapsingSymbol->Draw(
@@ -321,6 +338,7 @@ Result::Enum LsTextLine::Draw(
 
 Cleanup:
     m_pTextFormatter->m_lsHostContext.pDrawingContext = NULL;
+    m_pTextFormatter->m_lsHostContext.pDisplayedLine = NULL;
 
     return txhr;
 }
@@ -429,7 +447,7 @@ Result::Enum LsTextLine::GetCharacterHitFromDistance(
         // The CharacterHit object at the specified distance from the beginning of the line.
     ) const
 {
-    // TODO: add logic to check collapsed area when collapsing is enabled.
+    // TODO: check the collapsed area when the collapsing symbol ends the line (one inside the line is handled below).
     Result::Enum txhr = Result::Success;
     ASSERT(pCharacterHit != NULL);
     pCharacterHit->firstCharacterIndex = m_startIndex;
@@ -441,6 +459,20 @@ Result::Enum LsTextLine::GetCharacterHitFromDistance(
     bool match = false;
 
     XINT32 hitTestDistance = TextDpi::ToTextDpi(distance);
+    if (GetFlags(Flags::CollapsingSymbolInside) && hitTestDistance > m_collapsingSymbolDistance)
+    {
+        const XINT32 symbolWidth = GetCollapsingSymbolWidth();
+        if (hitTestDistance >= m_collapsingSymbolDistance + symbolWidth)
+        {
+            // Past the collapsing symbol: the text there made room for it.
+            hitTestDistance -= symbolWidth;
+        }
+        else
+        {
+            // On the collapsing symbol: hit the edge of the kept text next to it.
+            hitTestDistance = m_collapsingSymbolDistance + (GetFlags(Flags::CollapsingSymbolBeforeNeighbor) ? 1 : -1);
+        }
+    }
     IFC_OOM_RTS(pSublineInfo = new LSQSUBINFO[m_depthQueryMax]);
     queryPoint.u = hitTestDistance;
 
@@ -539,11 +571,7 @@ Result::Enum LsTextLine::GetDistanceFromCharacterHit(
 {
     ASSERT(pDistance != NULL);
     Result::Enum txhr = Result::Success;
-    XINT32 hitTestDistance = 0;
     *pDistance = 0;
-    LONG sublineCount;
-    LSTEXTCELL lsTextCell = {0};
-    LSQSUBINFO* pSublineInfo = NULL;
 
     if (static_cast<XUINT32>(characterHit.firstCharacterIndex) >= (m_startIndex + m_length))
     {
@@ -552,42 +580,23 @@ Result::Enum LsTextLine::GetDistanceFromCharacterHit(
     }
     else
     {
-        IFC_OOM_RTS(pSublineInfo = new LSQSUBINFO[m_depthQueryMax]);
-
         // TODO: take collapsing into account.
-        XINT32 lscpCurrent = characterHit.firstCharacterIndex;
+        XINT32 hitTestDistance = 0;
+        bool found = false;
 
-        IFCTEXT(ResultFromLSErr(LsQueryLineCpPpoint(m_pLsLine,
-                                               lscpCurrent,
-                                               m_depthQueryMax,
-                                               pSublineInfo,
-                                              &sublineCount,
-                                              &lsTextCell
-                                              )));
-
-        if (lsTextCell.cpEndCell < lsTextCell.cpStartCell)
-        {
-            // Workaround for LS bug 1005 in cases of hyphenated words.
-            lsTextCell.cpEndCell = lsTextCell.cpStartCell;
-        }
-
-        if (sublineCount > 0)
-        {
-            IFCTEXT(GetDistanceInsideTextCell(lscpCurrent - lsTextCell.cpStartCell,
+        IFCTEXT(GetLsDistanceFromCharacterHit(characterHit.firstCharacterIndex,
                                           characterHit.trailingLength != 0,
-                                          pSublineInfo,
-                                          sublineCount,
-                                          lsTextCell,
-                                         &hitTestDistance
+                                         &hitTestDistance,
+                                         &found
                                          ));
 
-            hitTestDistance += lsTextCell.pointUvStartCell.u;
+        if (found)
+        {
             *pDistance = TextDpi::FromTextDpi(hitTestDistance);
         }
     }
 
 Cleanup:
-    delete [] pSublineInfo;
     return txhr;
 }
 
@@ -1027,6 +1036,26 @@ Result::Enum LsTextLine::GetTextBounds(
                                         || pFirstSublines[firstDepth - 1].lstflowSubline == lstflowWN)
                                         ? FlowDirection::RightToLeft
                                         : FlowDirection::LeftToRight;
+    }
+
+    if (GetFlags(Flags::CollapsingSymbolInside))
+    {
+        // Bounds past the collapsing symbol move to make room for it; bounds across it take it in.
+        const XFLOAT symbolDistance = TextDpi::FromTextDpi(m_collapsingSymbolDistance);
+        const XFLOAT symbolWidth = TextDpi::FromTextDpi(GetCollapsingSymbolWidth());
+        const XFLOAT tolerance = TextDpi::FromTextDpi(1);
+        for (XUINT32 i = 0; i < *pcBounds; i++)
+        {
+            XRECTF &rect = (*ppBounds)[i].rect;
+            if (rect.X >= symbolDistance - tolerance)
+            {
+                rect.X += symbolWidth;
+            }
+            else if (rect.X + rect.Width > symbolDistance + tolerance)
+            {
+                rect.Width += symbolWidth;
+            }
+        }
     }
 
 Cleanup:
@@ -1526,6 +1555,7 @@ Result::Enum LsTextLine::FormatCollapsed(
     // Adjust width to include collapsing symbol, collapsed line has no trailing whitespaces.
     if (m_pCollapsingSymbol)
     {
+        IFCTEXT(PlaceCollapsingSymbol());
         m_width += m_pCollapsingSymbol->GetWidth();
     }
     m_widthIncludingTrailingWhitespace = m_width;
@@ -1561,6 +1591,281 @@ Cleanup:
     }
 
     return txhr;
+}
+
+static bool HasResolvedBidiLevel(_In_ const LsRun *pLsRun)
+{
+    const TextRun *pTextRun = pLsRun->GetTextRun();
+    return pTextRun != NULL &&
+        (pTextRun->GetType() == TextRunType::Text || pTextRun->GetType() == TextRunType::Object);
+}
+
+//---------------------------------------------------------------------------
+//
+//  Member:
+//      LsTextLine::PlaceCollapsingSymbol
+//
+//  Synopsis:
+//      Finds where the collapsing symbol goes on a collapsed line: where the
+//      bidi algorithm orders the first character it replaces (looked up past
+//      the wrapped line's end, but not past a line break). If there is none,
+//      or it or the last kept character has the paragraph's level, the symbol
+//      ends the line. Otherwise it stands next to the last stretch of kept text
+//      at the lower of their levels or deeper, and the text past it makes room.
+//
+//---------------------------------------------------------------------------
+Result::Enum LsTextLine::PlaceCollapsingSymbol()
+{
+    Result::Enum txhr = Result::Success;
+    const XUINT8 paragraphLevel = (m_pTextStore->GetParagraphFlowDirection() == FlowDirection::RightToLeft) ? 1 : 0;
+    const XUINT32 cutIndex = static_cast<XUINT32>(m_lsLineInfo.cpLimToContinue);
+    XUINT8 lastKeptLevel = paragraphLevel;
+    XUINT8 replacedLevel = paragraphLevel;
+    bool hasKeptText = false;
+    bool hasReplacedText = false;
+
+    LsRun *pFirstLsRun = m_pTextStore->GetRunCache()->GetLsRun(m_startIndex, NULL);
+
+    for (LsRun *pLsRun = pFirstLsRun; pLsRun != NULL; pLsRun = pLsRun->GetNext())
+    {
+        const XUINT32 runStart = MAX(pLsRun->GetCharacterIndex(), m_startIndex);
+        const XUINT32 runEnd = pLsRun->GetCharacterIndex() + pLsRun->GetLength();
+        const TextRun *pTextRun = pLsRun->GetTextRun();
+        if (pTextRun != NULL &&
+            (pTextRun->GetType() == TextRunType::EndOfLine || pTextRun->GetType() == TextRunType::EndOfParagraph))
+        {
+            // A line break ends the line: what follows it doesn't decide where this line's symbol goes. Whether
+            // it is in the run cache depends on what was formatted before, so it mustn't be read either.
+            break;
+        }
+        if (runEnd <= runStart || !HasResolvedBidiLevel(pLsRun))
+        {
+            continue;
+        }
+        if (runStart < cutIndex)
+        {
+            lastKeptLevel = pLsRun->GetBidiLevel();
+            hasKeptText = true;
+        }
+        if (runEnd > cutIndex)
+        {
+            replacedLevel = pLsRun->GetBidiLevel();
+            hasReplacedText = true;
+            break;
+        }
+    }
+
+    const XUINT8 neighborLevel = MIN(lastKeptLevel, replacedLevel);
+    if (!hasKeptText || !hasReplacedText || neighborLevel <= paragraphLevel)
+    {
+        // The symbol ends the line.
+        goto Cleanup;
+    }
+
+    {
+        // The kept text the symbol stands next to: the last stretch of runs at neighborLevel or deeper. Each run
+        // has one level, so the leading edge of its first character and the trailing edge of its last give its extent.
+        XUINT32 neighborStart = m_startIndex;
+        XINT32 neighborMin = XINT32_MAX;
+        XINT32 neighborMax = XINT32_MIN;
+        for (LsRun *pLsRun = pFirstLsRun; pLsRun != NULL && pLsRun->GetCharacterIndex() < cutIndex; pLsRun = pLsRun->GetNext())
+        {
+            if (!HasResolvedBidiLevel(pLsRun))
+            {
+                continue;
+            }
+
+            const XUINT32 runStart = MAX(pLsRun->GetCharacterIndex(), m_startIndex);
+            const XUINT32 runEnd = MIN(pLsRun->GetCharacterIndex() + pLsRun->GetLength(), cutIndex);
+            if (pLsRun->GetBidiLevel() < neighborLevel)
+            {
+                // The stretch starts again after this run.
+                neighborStart = runEnd;
+                neighborMin = XINT32_MAX;
+                neighborMax = XINT32_MIN;
+                continue;
+            }
+            if (runEnd <= runStart)
+            {
+                continue;
+            }
+
+            for (XUINT32 edge = 0; edge < 2; edge++)
+            {
+                XINT32 distance = 0;
+                bool found = false;
+                IFCTEXT(GetLsDistanceFromCharacterHit(static_cast<XINT32>(edge == 0 ? runStart : runEnd - 1), edge != 0, &distance, &found));
+                if (found)
+                {
+                    neighborMin = MIN(neighborMin, distance);
+                    neighborMax = MAX(neighborMax, distance);
+                }
+            }
+        }
+
+        if (neighborMin > neighborMax)
+        {
+            goto Cleanup;
+        }
+
+        // Each level past the paragraph's reverses the order once more, so an odd difference
+        // puts the symbol before its neighbor along the line, an even one after it.
+        const bool isBeforeNeighbor = ((neighborLevel - paragraphLevel) & 1) != 0;
+        m_collapsingSymbolDistance = isBeforeNeighbor ? neighborMin : neighborMax;
+        m_collapsingSymbolNeighborStart = neighborStart;
+        SetFlags(Flags::CollapsingSymbolBeforeNeighbor, isBeforeNeighbor);
+
+        // A symbol right after the end of the kept text is where it has always been.
+        SetFlags(Flags::CollapsingSymbolInside, isBeforeNeighbor || (neighborMax < TextDpi::ToTextDpi(m_width)));
+    }
+
+Cleanup:
+    return txhr;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Member:
+//      LsTextLine::GetCollapsingSymbolWidth
+//
+//  Synopsis:
+//      Gets the width of the collapsing symbol, in LS units.
+//
+//---------------------------------------------------------------------------
+XINT32 LsTextLine::GetCollapsingSymbolWidth() const
+{
+    return TextDpi::ToTextDpi(m_pCollapsingSymbol->GetWidth());
+}
+
+//---------------------------------------------------------------------------
+//
+//  Member:
+//      LsTextLine::GetLsDistanceFromCharacterHit
+//
+//  Synopsis:
+//      Gets the distance of a character hit from the line start, in LS
+//      units, as Line Services laid the line out (without the collapsing
+//      symbol). pFound is false if LS has no text cell for the character.
+//
+//---------------------------------------------------------------------------
+Result::Enum LsTextLine::GetLsDistanceFromCharacterHit(
+    _In_ XINT32 characterIndex,
+        // The character whose edge is queried.
+    _In_ bool trailing,
+        // True for the trailing edge of the character.
+    _Out_ XINT32 *pDistance,
+        // Distance from the line start.
+    _Out_ bool *pFound
+        // True if the distance was found.
+    ) const
+{
+    Result::Enum txhr = Result::Success;
+    LONG sublineCount = 0;
+    LSTEXTCELL lsTextCell = {0};
+    LSQSUBINFO* pSublineInfo = NULL;
+
+    *pDistance = 0;
+    *pFound = false;
+
+    IFC_OOM_RTS(pSublineInfo = new LSQSUBINFO[m_depthQueryMax]);
+
+    IFCTEXT(ResultFromLSErr(LsQueryLineCpPpoint(m_pLsLine,
+                                           characterIndex,
+                                           m_depthQueryMax,
+                                           pSublineInfo,
+                                          &sublineCount,
+                                          &lsTextCell
+                                          )));
+
+    if (lsTextCell.cpEndCell < lsTextCell.cpStartCell)
+    {
+        // Workaround for LS bug 1005 in cases of hyphenated words.
+        lsTextCell.cpEndCell = lsTextCell.cpStartCell;
+    }
+
+    if (sublineCount > 0)
+    {
+        XINT32 distanceInCell = 0;
+        IFCTEXT(GetDistanceInsideTextCell(characterIndex - lsTextCell.cpStartCell,
+                                      trailing,
+                                      pSublineInfo,
+                                      sublineCount,
+                                      lsTextCell,
+                                     &distanceInCell
+                                     ));
+
+        *pDistance = distanceInCell + lsTextCell.pointUvStartCell.u;
+        *pFound = true;
+    }
+
+Cleanup:
+    delete [] pSublineInfo;
+    return txhr;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Member:
+//      LsTextLine::IsAfterCollapsingSymbol
+//
+//  Synopsis:
+//      Returns true if the character or run at characterIndex, which has an
+//      edge at the specified distance from the line start (as LS laid the
+//      line out), comes after the collapsing symbol along the line.
+//
+//---------------------------------------------------------------------------
+bool LsTextLine::IsAfterCollapsingSymbol(
+    _In_ XUINT32 characterIndex,
+        // First character of the character or run.
+    _In_ XINT32 distance
+        // Distance of one of its edges from the line start.
+    ) const
+{
+    ASSERT(GetFlags(Flags::CollapsingSymbolInside));
+    const bool isBeforeNeighbor = GetFlags(Flags::CollapsingSymbolBeforeNeighbor);
+
+    if (characterIndex >= m_collapsingSymbolNeighborStart && characterIndex < static_cast<XUINT32>(m_lsLineInfo.cpLimToContinue))
+    {
+        return isBeforeNeighbor;
+    }
+
+    // Other text touching the symbol is on the side away from its neighbor.
+    if (distance >= m_collapsingSymbolDistance - 1 && distance <= m_collapsingSymbolDistance + 1)
+    {
+        return !isBeforeNeighbor;
+    }
+
+    return distance > m_collapsingSymbolDistance;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Member:
+//      LsTextLine::GetCollapsingSymbolDisplayOffset
+//
+//  Synopsis:
+//      Gets the horizontal offset, in LS units, to add to a run that LS
+//      draws at x, so that runs past the collapsing symbol make room for it.
+//
+//---------------------------------------------------------------------------
+XINT32 LsTextLine::GetCollapsingSymbolDisplayOffset(
+    _In_ XUINT32 characterIndex,
+        // First character of the run.
+    _In_ XINT32 x
+        // Horizontal position at which LS draws the run.
+    ) const
+{
+    // A right-to-left line runs from its origin towards smaller x.
+    const XINT32 originX = m_pTextFormatter->m_lsHostContext.displayedLineOriginX;
+    const bool isRightToLeft = (m_pTextStore->GetParagraphFlowDirection() == FlowDirection::RightToLeft);
+    const XINT32 distance = isRightToLeft ? (originX - x) : (x - originX);
+
+    if (!IsAfterCollapsingSymbol(MAX(characterIndex, m_startIndex), distance))
+    {
+        return 0;
+    }
+
+    return isRightToLeft ? -GetCollapsingSymbolWidth() : GetCollapsingSymbolWidth();
 }
 
 //---------------------------------------------------------------------------

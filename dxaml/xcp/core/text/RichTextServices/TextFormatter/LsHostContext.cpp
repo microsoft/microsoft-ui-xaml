@@ -34,4 +34,6 @@ LsHostContext::LsHostContext(
     collapsedLine  = FALSE;
     useEmergencyBreaking = FALSE;
     clipLastWordOnLine = FALSE;
+    pDisplayedLine = NULL;
+    displayedLineOriginX = 0;
 }
