@@ -223,6 +223,122 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "The ellipsis flyout has the localized name of the ellipsis button instead of a technical name, keeps its PART_EllipsisFlyout AutomationId, and preserves a custom template name.")]
+        public void VerifyEllipsisFlyoutHasLocalizedName()
+        {
+            var items = new List<string>
+            {
+                "Root folder with a long name",
+                "Second level with a long name",
+                "Current",
+            };
+            BreadcrumbBar breadcrumb = null;
+
+            RunOnUI(() =>
+            {
+                breadcrumb = new BreadcrumbBar { Width = 220, ItemsSource = items };
+                Content = breadcrumb;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    if (ellipsis == null)
+                    {
+                        Verify.Fail("The ellipsis container was not found.");
+                        return;
+                    }
+                    Verify.AreEqual("More", FrameworkElementAutomationPeer.CreatePeerForElement(ellipsis).GetName(), "Precondition: the ellipsis button uses the localized 'More' resource.");
+                    InvokeItem(ellipsis);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    var repeater = FindOpenDropDownRepeater();
+                    Verify.IsNotNull(repeater, "The drop-down ItemsRepeater was not found.");
+                    var repeaterPeer = FrameworkElementAutomationPeer.CreatePeerForElement(repeater);
+                    Verify.IsNotNull(repeaterPeer, "The drop-down ItemsRepeater should have an AutomationPeer.");
+                    Verify.AreEqual("More", repeaterPeer.GetName(), "The drop-down ItemsRepeater AutomationPeer should report the localized 'More' name instead of EllipsisItemsRepeater.");
+
+                    DependencyObject element = repeater;
+                    while (element != null && !(element is FlyoutPresenter))
+                    {
+                        element = VisualTreeHelper.GetParent(element);
+                    }
+                    var presenter = element as FlyoutPresenter;
+                    if (presenter == null)
+                    {
+                        Verify.Fail("The presenter of the open ellipsis flyout was not found.");
+                        return;
+                    }
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
+                    Verify.AreEqual("More", peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
+                    Verify.AreEqual("PART_EllipsisFlyout", peer.GetAutomationId(), "The flyout should keep its existing PART_EllipsisFlyout AutomationId.");
+                });
+
+                RunOnUI(() => CloseOpenPopups());
+                IdleSynchronizer.Wait();
+
+                // A custom template that sets AutomationProperties.Name on PART_EllipsisFlyout must keep its own name.
+                RunOnUI(() =>
+                {
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    Verify.IsNotNull(ellipsis, "The ellipsis container was not found for custom template test.");
+                    ellipsis.Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                        "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
+                        "xmlns:controls='using:Microsoft.UI.Xaml.Controls' " +
+                        "TargetType='controls:BreadcrumbBarItem'>" +
+                        "<Grid x:Name='PART_LayoutRoot'>" +
+                        "<Grid.Resources>" +
+                        "<Flyout x:Name='PART_EllipsisFlyout' AutomationProperties.Name='Custom Overflow'/>" +
+                        "</Grid.Resources>" +
+                        "<Button x:Name='PART_ItemButton' Content='...'/>" +
+                        "</Grid></ControlTemplate>");
+                    ellipsis.ApplyTemplate();
+                    Content.UpdateLayout();
+                });
+
+                // Wait for the new template button's Loaded event to run InstantiateFlyout before opening the flyout.
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    Verify.IsNotNull(ellipsis, "The ellipsis container was not found after waiting for Loaded.");
+                    InvokeItem(ellipsis);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    DependencyObject element = FindOpenDropDownRepeater();
+                    while (element != null && !(element is FlyoutPresenter))
+                    {
+                        element = VisualTreeHelper.GetParent(element);
+                    }
+                    var presenter = element as FlyoutPresenter;
+                    Verify.IsNotNull(presenter, "The presenter of the custom-templated ellipsis flyout was not found.");
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
+                    Verify.AreEqual("Custom Overflow", peer.GetName(), "A custom template's AutomationProperties.Name on PART_EllipsisFlyout must be preserved.");
+                });
+            }
+            finally
+            {
+                RunOnUI(() => CloseOpenPopups());
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Invoking the ellipsis lists the hidden items nearest-first in its flyout, and opens an empty flyout without raising ItemClicked when nothing is hidden.")]
         public void VerifyEllipsisFlyoutListsHiddenItemsNearestFirst()
         {
