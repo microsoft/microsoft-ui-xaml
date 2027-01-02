@@ -17,6 +17,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\ColorPicker.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\ColorPickerSlider.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\ColorSpectrum.properties.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\ColorSpectrumTestHooks.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\SpectrumBrush.properties.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ColorChangedEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ColorHelpers.cpp" />
@@ -25,6 +26,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)ColorPickerSliderAutomationPeer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ColorSpectrum.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)ColorSpectrumAutomationPeer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)ColorSpectrumTestHooks.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)SpectrumBrush.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -35,6 +37,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)ColorPickerSliderAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ColorSpectrum.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ColorSpectrumAutomationPeer.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)ColorSpectrumTestHooks.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)SpectrumBrush.h" />
   </ItemGroup>
   <ItemGroup>
@@ -64,6 +67,7 @@
     <Midl Include="$(MSBuildThisFileDirectory)ColorPickerSliderAutomationPeer.idl" />
     <Midl Include="$(MSBuildThisFileDirectory)ColorSpectrum.idl" />
     <Midl Include="$(MSBuildThisFileDirectory)ColorSpectrumAutomationPeer.idl" />
+    <Midl Include="$(MSBuildThisFileDirectory)ColorSpectrumTestHooks.idl" />
     <Midl Include="$(MSBuildThisFileDirectory)SpectrumBrush.idl" />
   </ItemGroup>
   <ItemGroup>

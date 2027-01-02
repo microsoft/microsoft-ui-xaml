@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml.Shapes;
 using MUXControlsTestApp.Utilities;
 using Common;
 using SpectrumBrush = Microsoft.UI.Private.Controls.SpectrumBrush;
+using ColorSpectrumTestHooks = Microsoft.UI.Private.Controls.ColorSpectrumTestHooks;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -32,6 +33,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private const int AsyncTimeoutMs = 30000;
         private const int CheckerSize = 4;
+
+        // Scenario: map pointer positions to a synthetic colour map for a spectrum with a fractional size (258.4, whose map has
+        //     258 x 258 entries), with positions inside, on and beyond each edge.
+        // Expected: positions at or beyond the right and bottom edges select the last column and row, and never an entry of
+        //     the next row or past the end of the map; a map that is too small is ignored.
+        // Failure means: ColorSpectrum clamps against the unrounded size again, so dragging along the bottom edge reads out
+        //     of bounds and can crash the app (#8759).
+        [TestMethod]
+        public void VerifyFractionalSpectrumSizeSelectsLastValidSample()
+        {
+            foreach (var (size, pixels) in new[] { (258.4, 258), (258.6, 259), (258.0, 258) })
+            {
+                // Each entry holds its own column and row.
+                var map = new (int Column, int Row)[pixels * pixels];
+                for (int i = 0; i < map.Length; i++)
+                {
+                    map[i] = (i % pixels, i / pixels);
+                }
+
+                int last = pixels - 1;
+                VerifySample(map, size, 0, 0, 0, 0);
+                VerifySample(map, size, -5, -5, 0, 0);
+                VerifySample(map, size, 100, 7, 100, 7);
+                VerifySample(map, size, size, 7, last, 7);
+                VerifySample(map, size, 7, size, 7, last);
+                VerifySample(map, size, pixels, pixels, last, last);
+                VerifySample(map, size, size + 50, size + 50, last, last);
+
+                Verify.AreEqual(-1, ColorSpectrumTestHooks.GetHsvValueIndexAtPosition(7, 7, size, size, map.Length - 1), "A map that is too small is ignored");
+            }
+
+            Verify.AreEqual(-1, ColorSpectrumTestHooks.GetHsvValueIndexAtPosition(0, 0, 0, 0, 0), "An empty map is ignored");
+        }
+
+        private static void VerifySample((int Column, int Row)[] map, double size, double x, double y, int expectedColumn, int expectedRow)
+        {
+            int index = ColorSpectrumTestHooks.GetHsvValueIndexAtPosition(x, y, size, size, map.Length);
+            bool isInsideMap = index >= 0 && index < map.Length;
+            Verify.IsTrue(isInsideMap, $"Index {index} for ({x}, {y}) at size {size} is inside the map");
+            if (!isInsideMap)
+            {
+                // A failed Verify doesn't throw here. Skip the lookup, so the remaining cases still run.
+                return;
+            }
+
+            Verify.AreEqual(expectedColumn, map[index].Column, $"Column for ({x}, {y}) at size {size}");
+            Verify.AreEqual(expectedRow, map[index].Row, $"Row for ({x}, {y}) at size {size}");
+        }
 
         // Scenario: a ColorPicker whose template has an AlphaSlider but no AlphaSliderGradientBrush part, next to the same
         //     template with the gradient part. The colour changes from half-transparent red to opaque blue.

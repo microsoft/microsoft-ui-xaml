@@ -352,6 +352,27 @@ double IncrementAlphaChannel(
     return originalAlpha / 100;
 }
 
+std::optional<size_t> GetHsvValueIndexAtPosition(
+    double x,
+    double y,
+    double imageWidth,
+    double imageHeight,
+    size_t hsvValueCount)
+{
+    // The image size can be fractional (for example 258.4). Clamp against the rounded size: comparing against the
+    // unrounded size lets a coordinate equal the rounded size, which reads past the end of a row or of the whole map.
+    const int width = static_cast<int>(round(imageWidth));
+    const int height = static_cast<int>(round(imageHeight));
+    if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height > hsvValueCount)
+    {
+        return std::nullopt;
+    }
+
+    const int column = std::clamp(static_cast<int>(round(x)), 0, width - 1);
+    const int row = std::clamp(static_cast<int>(round(y)), 0, height - 1);
+    return static_cast<size_t>(row) * width + column;
+}
+
 void CreateCheckeredBackgroundAsync(
     int width,
     int height,
