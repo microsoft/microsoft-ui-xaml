@@ -96,5 +96,16 @@ _Check_return_ HRESULT IconSource::OnPropertyChanged2(_In_ const PropertyChanged
         }), m_createdIconElements.end());
     }
     
+    // The base class tells bindings about the change. Call it last: a binding can run app code that changes the property again,
+    // and the icons above must not get the older value after that.
+    // Custom properties are left out: DependencyObject::NotifyPropertyChanged tells bindings about them after this method.
+    // A Foreground that becomes null is left out: the binding would give an IconSourceElement's icon the app theme's default
+    // text color, which can be invisible there. The icon keeps its color instead.
+    const bool isForegroundRemoved = args.m_pDP->GetIndex() == KnownPropertyIndex::IconSource_Foreground && args.m_pNewValue->IsNullOrUnset();
+    if (!args.m_pDP->Is<CCustomDependencyProperty>() && !isForegroundRemoved)
+    {
+        IFC_RETURN(IconSourceGenerated::OnPropertyChanged2(args));
+    }
+
     return S_OK;
 }

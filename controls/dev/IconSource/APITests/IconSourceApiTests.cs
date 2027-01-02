@@ -8,6 +8,7 @@ using MUXControlsTestApp.Utilities;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.AnimatedVisuals;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -830,6 +831,157 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(inherited);
                 Verify.AreEqual(Microsoft.UI.Colors.Green, inherited.Color);
             });
+        }
+
+        // Scenario: Shows IconSourceElements with a symbol, font, bitmap and path source, then changes properties of each source.
+        // Expected: the icon inside each IconSourceElement has the new values.
+        // Failure means: IconSource doesn't tell bindings that its properties changed, so the element keeps showing the old icon.
+        [TestMethod]
+        public void IconSourceElementFollowsIconSourceProperties()
+        {
+            SymbolIconSource symbolSource = null;
+            FontIconSource fontSource = null;
+            BitmapIconSource bitmapSource = null;
+            PathIconSource pathSource = null;
+            StackPanel panel = null;
+            var newForeground = default(SolidColorBrush);
+            var newData = default(RectangleGeometry);
+
+            RunOnUIThread.Execute(() =>
+            {
+                symbolSource = new SymbolIconSource { Symbol = Symbol.Accept };
+                fontSource = new FontIconSource { Glyph = "\uE8FB", Foreground = new SolidColorBrush(Microsoft.UI.Colors.Red) };
+                bitmapSource = new BitmapIconSource { ShowAsMonochrome = true };
+                pathSource = new PathIconSource { Data = new RectangleGeometry() };
+
+                panel = new StackPanel();
+                foreach (var source in new IconSource[] { symbolSource, fontSource, bitmapSource, pathSource })
+                {
+                    panel.Children.Add(new IconSourceElement { IconSource = source });
+                }
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var symbolIcon = panel.Children[0].FindVisualChildByType<SymbolIcon>();
+                var fontIcon = panel.Children[1].FindVisualChildByType<FontIcon>();
+                var bitmapIcon = panel.Children[2].FindVisualChildByType<BitmapIcon>();
+                var pathIcon = panel.Children[3].FindVisualChildByType<PathIcon>();
+                Verify.AreEqual(Symbol.Accept, symbolIcon.Symbol);
+
+                newForeground = new SolidColorBrush(Microsoft.UI.Colors.Blue);
+                newData = new RectangleGeometry();
+                symbolSource.Symbol = Symbol.Cancel;
+                fontSource.Glyph = "\uE711";
+                fontSource.FontSize = 32;
+                fontSource.Foreground = newForeground;
+                bitmapSource.ShowAsMonochrome = false;
+                pathSource.Data = newData;
+
+                Verify.AreEqual(Symbol.Cancel, symbolIcon.Symbol);
+                Verify.AreEqual("\uE711", symbolIcon.FindVisualChildByType<TextBlock>().Text);
+                Verify.AreEqual("\uE711", fontIcon.Glyph);
+                Verify.AreEqual(32.0, fontIcon.FontSize);
+                Verify.AreEqual(newForeground, fontIcon.Foreground);
+                Verify.IsFalse(bitmapIcon.ShowAsMonochrome);
+                Verify.AreEqual(newData, pathIcon.Data);
+            });
+        }
+
+        // Scenario: Shows an IconSourceElement whose source has a red Foreground, clears that Foreground and then sets it to blue.
+        // Expected: the icon stays red after the clear and turns blue after the set.
+        // Failure means: clearing the source's Foreground gives the icon the app theme's default text color, which is invisible in
+        // an element of the other theme, or the icon no longer follows the source after a clear.
+        [TestMethod]
+        public void IconSourceElementKeepsForegroundWhenSourceClearsIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new FontIconSource { Glyph = "\uE8FB", Foreground = new SolidColorBrush(Microsoft.UI.Colors.Red) };
+                Content = new IconSourceElement { IconSource = source };
+                Content.UpdateLayout();
+                var fontIcon = Content.FindVisualChildByType<FontIcon>();
+
+                source.ClearValue(IconSource.ForegroundProperty);
+                Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)fontIcon.Foreground).Color);
+
+                source.Foreground = new SolidColorBrush(Microsoft.UI.Colors.Blue);
+                Verify.AreEqual(Microsoft.UI.Colors.Blue, ((SolidColorBrush)fontIcon.Foreground).Color);
+            });
+        }
+
+        // Scenario: An app's OneWay binding to SymbolIconSource.Symbol has a converter that answers Cancel by setting Home on the source.
+        // Expected: the converter runs, and the icons of CreateIconElement and IconSourceElement both show Home.
+        // Failure means: bindings to an IconSource are not updated, or IconSource tells them before it updates its created icons,
+        // which then get the older value last.
+        [TestMethod]
+        public void IconsMatchIconSourceWhenABindingChangesIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new SymbolIconSource { Symbol = Symbol.Accept };
+                var createdIcon = (SymbolIcon)source.CreateIconElement();
+                var element = new IconSourceElement { IconSource = source };
+                element.SetBinding(FrameworkElement.TagProperty, new Binding
+                {
+                    Source = source,
+                    Path = new PropertyPath("Symbol"),
+                    Converter = new CallbackConverter(value =>
+                    {
+                        if (Equals(value, Symbol.Cancel))
+                        {
+                            source.Symbol = Symbol.Home;
+                        }
+                    }),
+                });
+                Content = element;
+                Content.UpdateLayout();
+
+                source.Symbol = Symbol.Cancel;
+
+                Verify.AreEqual(Symbol.Home, source.Symbol);
+                Verify.AreEqual(Symbol.Home, createdIcon.Symbol);
+                Verify.AreEqual(Symbol.Home, element.FindVisualChildByType<SymbolIcon>().Symbol);
+            });
+        }
+
+        // Scenario: A OneWay binding to ImageIconSource.ImageSource, a custom property, while the ImageSource changes once.
+        // Expected: the binding's converter runs once.
+        // Failure means: IconSource and DependencyObject both tell bindings about the same change.
+        [TestMethod]
+        public void ImageIconSourceTellsBindingOnceAboutAChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                int conversions = 0;
+                var source = new ImageIconSource();
+                var target = new Border();
+                target.SetBinding(FrameworkElement.TagProperty, new Binding { Source = source, Path = new PropertyPath("ImageSource"), Converter = new CallbackConverter(_ => conversions++) });
+                Content = target;
+
+                conversions = 0;
+                source.ImageSource = new BitmapImage();
+                Verify.AreEqual(1, conversions);
+            });
+        }
+
+        private sealed class CallbackConverter : IValueConverter
+        {
+            private readonly Action<object> _onConvert;
+
+            public CallbackConverter(Action<object> onConvert) => _onConvert = onConvert;
+
+            public object Convert(object value, Type targetType, object parameter, string language)
+            {
+                _onConvert(value);
+                return value;
+            }
+
+            public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotImplementedException();
         }
 
         [TestMethod]
