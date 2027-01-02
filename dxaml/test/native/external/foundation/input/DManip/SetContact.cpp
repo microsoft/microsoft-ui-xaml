@@ -22,38 +22,6 @@ using namespace RuntimeFeatureBehavior;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Input { namespace DManip {
 
-        static void LogWindow(_In_z_ const wchar_t* name, _In_opt_ HWND window)
-        {
-            wchar_t className[128] = L"";
-            DWORD processId = 0;
-            if (window)
-            {
-                ::GetClassNameW(window, className, ARRAYSIZE(className));
-                ::GetWindowThreadProcessId(window, &processId);
-            }
-            LOG_OUTPUT(L"  %s: 0x%p, class '%s', process %u", name, window, className, processId);
-        }
-
-        static void LogLostClick(DWORD uiThreadId)
-        {
-            // The low bit is only a hint: 1 proves that Windows saw the button, but 0 proves nothing, because any other process
-            // that calls GetAsyncKeyState clears it.
-            const SHORT leftButton = ::GetAsyncKeyState(VK_LBUTTON);
-            POINT cursor = {};
-            ::GetCursorPos(&cursor);
-            GUITHREADINFO uiThread = { sizeof(uiThread) };
-            ::GetGUIThreadInfo(uiThreadId, &uiThread);
-
-            LOG_OUTPUT(L"The click did not arrive in test process %u.", ::GetCurrentProcessId());
-            LOG_OUTPUT(L"  Left button: pressed since the click %d (0 proves nothing), down now %d, swapped %d",
-                leftButton & 1, leftButton < 0 ? 1 : 0, ::GetSystemMetrics(SM_SWAPBUTTON));
-            LOG_OUTPUT(L"  Cursor: (%d, %d)", cursor.x, cursor.y);
-            LogWindow(L"Window at the cursor", ::WindowFromPoint(cursor));
-            LogWindow(L"Foreground window", ::GetForegroundWindow());
-            LogWindow(L"Active window of the UI thread", uiThread.hwndActive);
-            LogWindow(L"Capture window of the UI thread", uiThread.hwndCapture);
-        }
-
         bool SetContactTest::ClassSetup()
         {
             CommonTestSetupHelper::CommonTestClassSetup();
@@ -197,7 +165,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             ::Windows::Foundation::Size size(400, 400);
             TestServices::WindowHelper->SetWindowSizeOverride(size);
 
-            auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
             std::shared_ptr<Event> pointerPressedEvent = std::make_shared<Event>();
 
             Platform::String^ filename = GetResourcesPath() + L"SetContact.xaml";
@@ -213,6 +180,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 scrollViewer = safe_cast<ScrollViewer^>(root->FindName(L"myScrollViewer"));
             });
 
+            // Declared after everything that the handler uses by reference, so that a failed wait detaches the handler first.
+            auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
             pointerPressedRegistration.Attach(
                 rectangle,
                 ref new xaml_input::PointerEventHandler(
@@ -228,33 +197,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 pointerPressedEvent->Set();
             }));
 
-            // On Windows 10 1809 this click, the first of the process, sometimes never arrives although the mouse moves do.
-            // Log what the content receives and, if the click is lost, what Windows knows about it and where it could have gone.
-            DWORD uiThreadId = 0;
-            RunOnUIThread([&]()
+            // Let the mouse arrive before pressing the button. Right after the touch input of the previous test, the press can overtake
+            // the move. It then goes to the old position of the mouse, outside the rectangle, and PointerPressed is never raised.
+            auto mouseEnteredEvent = std::make_shared<Event>();
+            auto pointerEnteredRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerEntered);
+            pointerEnteredRegistration.Attach(
+                rectangle,
+                ref new xaml_input::PointerEventHandler(
+                [mouseEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
             {
-                uiThreadId = ::GetCurrentThreadId();
-                for (auto routedEvent : { UIElement::PointerPressedEvent, UIElement::PointerMovedEvent, UIElement::PointerReleasedEvent })
+                if (args->Pointer->PointerDeviceType == Microsoft::UI::Input::PointerDeviceType::Mouse)
                 {
-                    root->AddHandler(routedEvent, ref new xaml_input::PointerEventHandler(
-                        [](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
-                    {
-                        auto point = args->GetCurrentPoint(nullptr);
-                        LOG_OUTPUT(L"Pointer event: device type %d, position (%.0f, %.0f), update kind %d, left button %s",
-                            static_cast<int>(point->PointerDeviceType), point->Position.X, point->Position.Y,
-                            static_cast<int>(point->Properties->PointerUpdateKind),
-                            point->Properties->IsLeftButtonPressed ? L"down" : L"up");
-                    }), true /* handledEventsToo */);
+                    mouseEnteredEvent->Set();
                 }
-            });
-            ::GetAsyncKeyState(VK_LBUTTON); // Clears "pressed since the last call".
-            auto logLostClick = wil::scope_exit([&]()
-            {
-                if (!pointerPressedEvent->HasFired())
-                {
-                    LogLostClick(uiThreadId);
-                }
-            });
+            }));
+
+            LOG_OUTPUT(L"Waiting for the mouse to enter the rectangle.");
+            TestServices::InputHelper->MoveMouse(scrollViewer);
+            mouseEnteredEvent->WaitForDefault();
 
             TestServices::InputHelper->ClickMouseButton(MouseButton::Left, scrollViewer);
 
