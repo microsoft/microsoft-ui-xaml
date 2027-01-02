@@ -160,8 +160,8 @@ MenuFlyoutPresenter::CycleFocus(
     // at which point we update the m_iFocusedIndex and break out of the loop.
     while (0 <= index && index < static_cast<INT>(nCount))
     {
-        ctl::ComPtr<IInspectable> spItemAsIInspectable = NULL;
-        IFC_RETURN(spItems.Cast<ItemCollection>()->GetAt(index, &spItemAsIInspectable));
+        ctl::ComPtr<IInspectable> spItemAsIInspectable;
+        IFC_RETURN(GetResolvedItemAt(spItems.Cast<ItemCollection>(), static_cast<UINT>(index), &spItemAsIInspectable));
 
         bool isFocusable = false;
 
@@ -235,20 +235,146 @@ MenuFlyoutPresenter::HandleKeyDownLeftOrEscape()
 }
 
 IFACEMETHODIMP
+MenuFlyoutPresenter::GetContainerForItem(
+    _In_ IInspectable* pItem,
+    _In_opt_ xaml::IDependencyObject* pRecycledContainer,
+    _Outptr_ xaml::IDependencyObject** ppContainer)
+{
+    SetPtrValue(m_tpCurrentItem, pItem);
+    auto clearCurrentItem = wil::scope_exit([this]()
+    {
+        m_tpCurrentItem.Clear();
+    });
+
+    IFC_RETURN(ItemsControl::GetContainerForItem(pItem, pRecycledContainer, ppContainer));
+    return S_OK;
+}
+
+IFACEMETHODIMP
+MenuFlyoutPresenter::IsItemItsOwnContainerOverride(
+    _In_ IInspectable* item,
+    _Out_ BOOLEAN* returnValue)
+{
+    IFCPTR_RETURN(returnValue);
+    *returnValue = ctl::value_is<xaml_controls::IMenuFlyoutItemBase>(item) ? TRUE : FALSE;
+    return S_OK;
+}
+
+IFACEMETHODIMP
+MenuFlyoutPresenter::GetContainerForItemOverride(
+    _Outptr_ xaml::IDependencyObject** returnValue)
+{
+    IFCPTR_RETURN(returnValue);
+    *returnValue = nullptr;
+
+    ctl::ComPtr<IInspectable> spCurrentItem = m_tpCurrentItem.Get();
+
+    ctl::ComPtr<xaml::IDataTemplate> spItemTemplate;
+    IFC_RETURN(get_ItemTemplate(&spItemTemplate));
+
+    if (!spItemTemplate)
+    {
+        ctl::ComPtr<xaml_controls::IDataTemplateSelector> spItemTemplateSelector;
+        IFC_RETURN(get_ItemTemplateSelector(&spItemTemplateSelector));
+        if (spItemTemplateSelector)
+        {
+            IFC_RETURN(spItemTemplateSelector->SelectTemplateForItem(spCurrentItem.Get(), &spItemTemplate));
+            if (!spItemTemplate)
+            {
+                IFC_RETURN(spItemTemplateSelector->SelectTemplate(spCurrentItem.Get(), this, &spItemTemplate));
+            }
+        }
+    }
+
+    if (spItemTemplate)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spLoadedElement;
+        IFC_RETURN(spItemTemplate->LoadContent(&spLoadedElement));
+
+        if (!spLoadedElement || !ctl::is<xaml_controls::IMenuFlyoutItemBase>(spLoadedElement))
+        {
+            IFC_RETURN(E_INVALIDARG);
+        }
+
+        IFC_RETURN(spLoadedElement.MoveTo(returnValue));
+        return S_OK;
+    }
+
+    ctl::ComPtr<MenuFlyoutItem> spMenuFlyoutItem;
+    IFC_RETURN(ctl::make(&spMenuFlyoutItem));
+    spMenuFlyoutItem->SetIsDefaultGeneratedContainer(true);
+    IFC_RETURN(spMenuFlyoutItem.MoveTo(returnValue));
+    return S_OK;
+}
+
+IFACEMETHODIMP
+MenuFlyoutPresenter::CanRecycleContainer(
+    _In_ xaml::IDependencyObject* pContainer,
+    _Out_ BOOLEAN* pCanRecycleContainer)
+{
+    IFCPTR_RETURN(pCanRecycleContainer);
+    *pCanRecycleContainer = FALSE;
+    return S_OK;
+}
+
+IFACEMETHODIMP
 MenuFlyoutPresenter::PrepareContainerForItemOverride(
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
-    HRESULT hr = S_OK;
+    IFCPTR_RETURN(pElement);
+
+    ctl::ComPtr<xaml::IDependencyObject> spItemAsDO = ctl::query_interface_cast<xaml::IDependencyObject>(pItem);
+    const bool isGeneratedContainer = (spItemAsDO.Get() != pElement);
+    const bool isSeparator = ctl::is<xaml_controls::IMenuFlyoutSeparator>(pElement);
+
+    if (!isSeparator)
+    {
+        IFC_RETURN(MenuFlyoutPresenterGenerated::PrepareContainerForItemOverride(pElement, pItem));
+    }
+
     ctl::ComPtr<IMenuFlyoutItemBase> spMenuFlyoutItemBase;
+    IFC_RETURN(ctl::do_query_interface(spMenuFlyoutItemBase, pElement));
+    IFC_RETURN(spMenuFlyoutItemBase.Cast<MenuFlyoutItemBase>()->SetParentMenuFlyoutPresenter(this));
 
-    IFC(MenuFlyoutPresenterGenerated::PrepareContainerForItemOverride(pElement, pItem));
+    if (isGeneratedContainer)
+    {
+        ctl::ComPtr<xaml::IFrameworkElement> spElementAsFE;
+        if (SUCCEEDED(ctl::do_query_interface(spElementAsFE, pElement)) && spElementAsFE)
+        {
+            IFC_RETURN(spElementAsFE->put_DataContext(pItem));
+        }
 
-    IFC(ctl::do_query_interface(spMenuFlyoutItemBase, pElement));
-    IFC(spMenuFlyoutItemBase.Cast<MenuFlyoutItemBase>()->SetParentMenuFlyoutPresenter(this));
+        // ItemsControl::PrepareContainerForItemOverrideImpl returns early for non-ContentPresenter /
+        // non-ContentControl generated containers before calling ApplyItemContainerStyle, so apply
+        // ItemContainerStyle / ItemContainerStyleSelector here (skipping MenuFlyoutSeparator).
+        if (!isSeparator)
+        {
+            IFC_RETURN(ApplyItemContainerStyle(pElement, pItem));
+        }
 
-Cleanup:
-    RRETURN(hr);
+        if (pItem != nullptr)
+        {
+            ctl::ComPtr<xaml_controls::IMenuFlyoutItem> spMenuFlyoutItem = ctl::query_interface_cast<xaml_controls::IMenuFlyoutItem>(pElement);
+            if (spMenuFlyoutItem &&
+                spMenuFlyoutItem.Cast<MenuFlyoutItem>()->GetIsDefaultGeneratedContainer() &&
+                static_cast<DependencyObject*>(pElement)->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::MenuFlyoutItem_Text))
+            {
+                wrl_wrappers::HString strText;
+                IFC_RETURN(FrameworkElement::GetStringFromObject(pItem, strText.GetAddressOf()));
+                IFC_RETURN(spMenuFlyoutItem->put_Text(strText.Get()));
+            }
+        }
+    }
+
+    bool metadataChanged = false;
+    IFC_RETURN(UpdateContainerMetadata(spMenuFlyoutItemBase.Get(), &metadataChanged));
+    if (metadataChanged)
+    {
+        IFC_RETURN(UpdateSiblingVisualStates());
+    }
+
+    return S_OK;
 }
 
 IFACEMETHODIMP
@@ -256,16 +382,66 @@ MenuFlyoutPresenter::ClearContainerForItemOverride(
     _In_ xaml::IDependencyObject* pElement,
     _In_ IInspectable* pItem)
 {
-    HRESULT hr = S_OK;
+    IFCPTR_RETURN(pElement);
+
+    IFC_RETURN(MenuFlyoutPresenterGenerated::ClearContainerForItemOverride(pElement, pItem));
+
+    if (auto spSubItem = ctl::query_interface_cast<xaml_controls::IMenuFlyoutSubItem>(pElement))
+    {
+        IFC_RETURN(spSubItem.Cast<MenuFlyoutSubItem>()->CloseSubMenuForRemoval());
+    }
+    else if (auto spSplitItem = ctl::query_interface_cast<SplitMenuFlyoutItem>(pElement))
+    {
+        IFC_RETURN(spSplitItem->CloseSubMenuForRemoval());
+    }
+
     ctl::ComPtr<IMenuFlyoutItemBase> spMenuFlyoutItemBase;
+    IFC_RETURN(ctl::do_query_interface(spMenuFlyoutItemBase, pElement));
+    IFC_RETURN(spMenuFlyoutItemBase.Cast<MenuFlyoutItemBase>()->SetParentMenuFlyoutPresenter(nullptr));
 
-    IFC(MenuFlyoutPresenterGenerated::ClearContainerForItemOverride(pElement, pItem));
+    ctl::ComPtr<xaml::IDependencyObject> spItemAsDO = ctl::query_interface_cast<xaml::IDependencyObject>(pItem);
+    const bool isGeneratedForItem = (spItemAsDO.Get() != pElement);
+    ctl::ComPtr<xaml::IUIElement> spElementAsUIE = ctl::query_interface_cast<xaml::IUIElement>(pElement);
+    if (isGeneratedForItem && spElementAsUIE && spElementAsUIE.Cast<UIElement>()->GetIsGeneratedContainer())
+    {
+        IFC_RETURN(static_cast<DependencyObject*>(pElement)->ClearValue(
+            MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::FrameworkElement_DataContext)));
+        spElementAsUIE.Cast<UIElement>()->SetIsGeneratedContainer(false);
+    }
 
-    IFC(ctl::do_query_interface(spMenuFlyoutItemBase, pElement));
-    IFC(spMenuFlyoutItemBase.Cast<MenuFlyoutItemBase>()->SetParentMenuFlyoutPresenter(nullptr));
+    ctl::ComPtr<xaml_controls::IMenuFlyoutItem> spMenuFlyoutItem = ctl::query_interface_cast<xaml_controls::IMenuFlyoutItem>(pElement);
+    if (spMenuFlyoutItem)
+    {
+        spMenuFlyoutItem.Cast<MenuFlyoutItem>()->SetIsDefaultGeneratedContainer(false);
+    }
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutPresenter::CloseSubMenuForRemoval()
+{
+    ctl::ComPtr<IMenuPresenter> childSubPresenter;
+    IFC_RETURN(get_SubPresenter(&childSubPresenter));
+    if (childSubPresenter)
+    {
+        ctl::ComPtr<ISubMenuOwner> childOwner;
+        IFC_RETURN(childSubPresenter->get_Owner(&childOwner));
+        if (auto childSubItem = childOwner.AsOrNull<xaml_controls::IMenuFlyoutSubItem>())
+        {
+            IFC_RETURN(childSubItem.Cast<MenuFlyoutSubItem>()->CloseSubMenuForRemoval());
+        }
+        else if (auto childSplitItem = childOwner.AsOrNull<SplitMenuFlyoutItem>())
+        {
+            IFC_RETURN(childSplitItem->CloseSubMenuForRemoval());
+        }
+        else
+        {
+            IFC_RETURN(childSubPresenter->CloseSubMenu());
+        }
+    }
+
+    return S_OK;
 }
 
 // Get the parent MenuFlyout.
@@ -304,74 +480,149 @@ MenuFlyoutPresenter::OnItemsSourceChanged(
     m_containsToggleItems = false;
     m_containsIconItems = false;
     m_containsItemsWithKeyboardAcceleratorText = false;
+    m_tpCurrentItem.Clear();
 
     if (pNewValue)
     {
         ctl::ComPtr<wfc::IVector<xaml_controls::MenuFlyoutItemBase*>> spItems;
-        UINT nCount = 0;
-
         spItems = ctl::query_interface_cast<wfc::IVector<xaml_controls::MenuFlyoutItemBase*>>(pNewValue);
-        if (!spItems)
+
+        if (spItems)
         {
-            // MenuFlyoutPresenter could be used outside of MenuFlyout, but at this time
-            // we don't support that usage.  If a customer is using MenuFlyoutPresenter
-            // independently and uses an ItemsSource that is not an IVector<MenuFlyoutItemBase>,
-            // we throw E_INVALIDARG to indicate that this usage is invalid.
-            // If we decide to allow this usage, we need to override and implement
-            // IsItemItsOwnContainerOverride() and GetContainerForItemOverride().
-            //
-            // GetContainerForItemOverride() is tricky since MenuFlyoutPresenter supports 3 different
-            // kinds of children (MenuFlyoutSeparator, MenuFlyoutItem, ToggleMenuFlyoutItem),
-            // so we are punting on that scenario for now.
-            IFC_RETURN(E_INVALIDARG);
-        }
-
-        // MenuFlyoutItem's alignment changes based on the layout of other MenuFlyoutItems.
-        // This check looks through all MenuFlyoutItems in our items source and checks for
-        // ToggleMenuFlyoutItems and the presence of Icons, which can change the layout of
-        // all MenuFlyoutItems in the presenter.
-        IFC_RETURN(spItems->get_Size(&nCount));
-        for (UINT i = 0; i < nCount; ++i)
-        {
-            ctl::ComPtr<IMenuFlyoutItemBase> item;
-            ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem;
-            ctl::ComPtr<IMenuFlyoutSubItem> itemAsMenuSubItem;
-            ctl::ComPtr<IIconElement> iconElement;
-            wrl_wrappers::HString keyboardAcceleratorText;
-
-            IFC_RETURN(spItems->GetAt(i, &item));
-
-            // To prevent casting the same item more than we need to, each cast is conditional
-            // on the previous one failing. This way we only cast each item as many times as we
-            // need to.
-            itemAsMenuItem = item.AsOrNull<IMenuFlyoutItem>();
-            if (itemAsMenuItem)
+            // Fast path when ItemsSource is an IVector<MenuFlyoutItemBase> (including MenuFlyout.Items):
+            // inspect all items up front so MenuFlyoutItem alignment reflects toggles, icons, and accelerators.
+            // For arbitrary data-bound ItemsSource collections, UpdateContainerMetadata updates these flags
+            // as containers are realized in PrepareContainerForItemOverride.
+            UINT nCount = 0;
+            IFC_RETURN(spItems->get_Size(&nCount));
+            for (UINT i = 0; i < nCount; ++i)
             {
-                m_containsToggleItems = m_containsToggleItems || itemAsMenuItem.Cast<MenuFlyoutItem>()->HasToggle();
-
-                IFC_RETURN(itemAsMenuItem.Cast<MenuFlyoutItem>()->get_Icon(&iconElement));
-                m_containsIconItems = m_containsIconItems || iconElement;
-
-                IFC_RETURN(itemAsMenuItem.Cast<MenuFlyoutItem>()->get_KeyboardAcceleratorTextOverride(keyboardAcceleratorText.ReleaseAndGetAddressOf()));
-                m_containsItemsWithKeyboardAcceleratorText = m_containsItemsWithKeyboardAcceleratorText || !keyboardAcceleratorText.IsEmpty();
-            }
-            else
-            {
-                itemAsMenuSubItem = item.AsOrNull<IMenuFlyoutSubItem>();
-                if (itemAsMenuSubItem)
+                ctl::ComPtr<IMenuFlyoutItemBase> item;
+                bool ignoredChanged = false;
+                IFC_RETURN(spItems->GetAt(i, &item));
+                if (item)
                 {
-                    IFC_RETURN(itemAsMenuSubItem.Cast<MenuFlyoutSubItem>()->get_Icon(&iconElement));
-                    m_containsIconItems = m_containsIconItems || iconElement;
+                    IFC_RETURN(UpdateContainerMetadata(item.Get(), &ignoredChanged));
                 }
-            }
 
-            if (m_containsIconItems && m_containsToggleItems && m_containsItemsWithKeyboardAcceleratorText)
-            {
-                break;
+                if (m_containsIconItems && m_containsToggleItems && m_containsItemsWithKeyboardAcceleratorText)
+                {
+                    break;
+                }
             }
         }
 
         IFC_RETURN(UpdateTemplateSettings());
+    }
+
+    return S_OK;
+}
+
+IFACEMETHODIMP
+MenuFlyoutPresenter::OnItemsChanged(
+    _In_ IInspectable* e)
+{
+    IFC_RETURN(ItemsControlGenerated::OnItemsChanged(e));
+
+    m_iFocusedIndex = -1;
+    m_containsToggleItems = false;
+    m_containsIconItems = false;
+    m_containsItemsWithKeyboardAcceleratorText = false;
+
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> menuItems;
+    IFC_RETURN(get_Items(&menuItems));
+
+    UINT nCount = 0;
+    IFC_RETURN(menuItems.Cast<ItemCollection>()->get_Size(&nCount));
+    for (UINT i = 0; i < nCount; ++i)
+    {
+        ctl::ComPtr<IInspectable> spResolved;
+        IFC_RETURN(GetResolvedItemAt(menuItems.Cast<ItemCollection>(), i, &spResolved));
+        ctl::ComPtr<IMenuFlyoutItemBase> spItemBase = spResolved.AsOrNull<IMenuFlyoutItemBase>();
+
+        if (spItemBase)
+        {
+            bool ignoredChanged = false;
+            IFC_RETURN(UpdateContainerMetadata(spItemBase.Get(), &ignoredChanged));
+        }
+
+        if (m_containsIconItems && m_containsToggleItems && m_containsItemsWithKeyboardAcceleratorText)
+        {
+            break;
+        }
+    }
+
+    IFC_RETURN(UpdateSiblingVisualStates());
+    IFC_RETURN(UpdateTemplateSettings());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutPresenter::UpdateContainerMetadata(
+    _In_ xaml_controls::IMenuFlyoutItemBase* pItemBase,
+    _Out_ bool* pMetadataChanged)
+{
+    IFCPTR_RETURN(pItemBase);
+    IFCPTR_RETURN(pMetadataChanged);
+
+    const bool oldContainsToggleItems = m_containsToggleItems;
+    const bool oldContainsIconItems = m_containsIconItems;
+    const bool oldContainsItemsWithKeyboardAcceleratorText = m_containsItemsWithKeyboardAcceleratorText;
+
+    ctl::ComPtr<IMenuFlyoutItemBase> item(pItemBase);
+    ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem = item.AsOrNull<IMenuFlyoutItem>();
+    ctl::ComPtr<IIconElement> iconElement;
+    wrl_wrappers::HString keyboardAcceleratorText;
+
+    if (itemAsMenuItem)
+    {
+        m_containsToggleItems = m_containsToggleItems || itemAsMenuItem.Cast<MenuFlyoutItem>()->HasToggle();
+
+        IFC_RETURN(itemAsMenuItem.Cast<MenuFlyoutItem>()->get_Icon(&iconElement));
+        m_containsIconItems = m_containsIconItems || (iconElement != nullptr);
+
+        IFC_RETURN(itemAsMenuItem.Cast<MenuFlyoutItem>()->get_KeyboardAcceleratorTextOverride(keyboardAcceleratorText.ReleaseAndGetAddressOf()));
+        m_containsItemsWithKeyboardAcceleratorText = m_containsItemsWithKeyboardAcceleratorText || !keyboardAcceleratorText.IsEmpty();
+    }
+    else
+    {
+        ctl::ComPtr<IMenuFlyoutSubItem> itemAsMenuSubItem = item.AsOrNull<IMenuFlyoutSubItem>();
+        if (itemAsMenuSubItem)
+        {
+            IFC_RETURN(itemAsMenuSubItem.Cast<MenuFlyoutSubItem>()->get_Icon(&iconElement));
+            m_containsIconItems = m_containsIconItems || (iconElement != nullptr);
+        }
+    }
+
+    *pMetadataChanged =
+        (m_containsToggleItems != oldContainsToggleItems) ||
+        (m_containsIconItems != oldContainsIconItems) ||
+        (m_containsItemsWithKeyboardAcceleratorText != oldContainsItemsWithKeyboardAcceleratorText);
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutPresenter::UpdateSiblingVisualStates()
+{
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> menuItems;
+    IFC_RETURN(get_Items(&menuItems));
+
+    UINT nCount = 0;
+    IFC_RETURN(menuItems.Cast<ItemCollection>()->get_Size(&nCount));
+    for (UINT i = 0; i < nCount; ++i)
+    {
+        ctl::ComPtr<IDependencyObject> spContainer;
+        IFC_RETURN(ContainerFromIndex(i, &spContainer));
+        if (spContainer)
+        {
+            ctl::ComPtr<IMenuFlyoutItemBase> spItemBase = spContainer.AsOrNull<IMenuFlyoutItemBase>();
+            if (spItemBase)
+            {
+                IFC_RETURN(spItemBase.Cast<MenuFlyoutItemBase>()->UpdateVisualState(false /* useTransitions */));
+            }
+        }
     }
 
     return S_OK;
@@ -948,12 +1199,10 @@ MenuFlyoutPresenter::UpdateTemplateSettings()
     IFC_RETURN(menuItems.Cast<ItemCollection>()->get_Size(&nCount));
     for (UINT i = 0; i < nCount; ++i)
     {
-        ctl::ComPtr<IMenuFlyoutItemBase> item;
-        ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem;
+        ctl::ComPtr<IInspectable> spResolved;
+        IFC_RETURN(GetResolvedItemAt(menuItems.Cast<ItemCollection>(), i, &spResolved));
+        ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem = spResolved.AsOrNull<IMenuFlyoutItem>();
 
-        IFC_RETURN(menuItems.Cast<ItemCollection>()->GetAt(i, &item));
-
-        itemAsMenuItem = item.AsOrNull<IMenuFlyoutItem>();
         if (itemAsMenuItem)
         {
             wf::Size desiredSize = {};
@@ -971,12 +1220,10 @@ MenuFlyoutPresenter::UpdateTemplateSettings()
 
     for (UINT i = 0; i < nCount; ++i)
     {
-        ctl::ComPtr<IMenuFlyoutItemBase> item;
-        ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem;
+        ctl::ComPtr<IInspectable> spResolved;
+        IFC_RETURN(GetResolvedItemAt(menuItems.Cast<ItemCollection>(), i, &spResolved));
+        ctl::ComPtr<IMenuFlyoutItem> itemAsMenuItem = spResolved.AsOrNull<IMenuFlyoutItem>();
 
-        IFC_RETURN(menuItems.Cast<ItemCollection>()->GetAt(i, &item));
-
-        itemAsMenuItem = item.AsOrNull<IMenuFlyoutItem>();
         if (itemAsMenuItem)
         {
             IFC_RETURN(itemAsMenuItem.Cast<MenuFlyoutItem>()->UpdateTemplateSettings(maxItemKeyboardAcceleratorTextWidth));
@@ -1037,7 +1284,7 @@ MenuFlyoutPresenter::SetInitialFocus()
         if (focusedElement)
         {
             int focusedElementIndex = -1;
-            IFC_RETURN(IndexFromContainer(focusedElement.Get(), &focusedElementIndex));
+            IFC_RETURN(GetContainerIndexForElement(focusedElement.Get(), &focusedElementIndex));
             if (focusedElementIndex != -1)
             {
                 m_iFocusedIndex = focusedElementIndex;
@@ -1045,6 +1292,55 @@ MenuFlyoutPresenter::SetInitialFocus()
         }
     }
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutPresenter::GetContainerIndexForElement(
+    _In_ xaml::IDependencyObject* pElement,
+    _Out_ INT* pIndex)
+{
+    IFCPTR_RETURN(pIndex);
+    *pIndex = -1;
+
+    ctl::ComPtr<xaml::IDependencyObject> current(pElement);
+    while (current && !ctl::are_equal(this, current.Get()))
+    {
+        INT index = -1;
+        IFC_RETURN(IndexFromContainer(current.Get(), &index));
+        if (index != -1)
+        {
+            *pIndex = index;
+            break;
+        }
+
+        ctl::ComPtr<xaml::IDependencyObject> parent;
+        IFC_RETURN(VisualTreeHelper::GetParentStatic(current.Get(), &parent));
+        current = parent;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutPresenter::GetResolvedItemAt(
+    _In_ ItemCollection* pItems,
+    _In_ UINT index,
+    _Outptr_result_maybenull_ IInspectable** ppItem)
+{
+    IFCPTR_RETURN(ppItem);
+    *ppItem = nullptr;
+
+    ctl::ComPtr<IDependencyObject> spContainer;
+    IFC_RETURN(ContainerFromIndex(static_cast<INT>(index), &spContainer));
+    if (spContainer)
+    {
+        ctl::ComPtr<IInspectable> spAsInspectable = spContainer.AsOrNull<IInspectable>();
+        *ppItem = spAsInspectable.Detach();
+        return S_OK;
+    }
+
+    IFC_RETURN(pItems->GetAt(index, ppItem));
     return S_OK;
 }
 
@@ -1057,31 +1353,14 @@ MenuFlyoutPresenter::EnsureInitialFocusIndex()
 
         IFC_RETURN(GetFocusedElement(&focusedElement));
 
-        if (!ctl::are_equal(this, focusedElement.Get()))
+        if (focusedElement && !ctl::are_equal(this, focusedElement.Get()))
         {
-            UINT menuItemsCount = 0;
-            ctl::ComPtr<wfc::IObservableVector<IInspectable*>> menuItems;
-
-            IFC_RETURN(get_Items(&menuItems));
-            IFC_RETURN(menuItems.Cast<ItemCollection>()->get_Size(&menuItemsCount));
-
-            for (UINT i = 0; i < menuItemsCount; ++i)
+            INT focusedElementIndex = -1;
+            IFC_RETURN(GetContainerIndexForElement(focusedElement.Get(), &focusedElementIndex));
+            if (focusedElementIndex != -1)
             {
-                ctl::ComPtr<IInspectable> itemAsIInspectable;
-                ctl::ComPtr<MenuFlyoutItem> menuItem;
-
-                IFC_RETURN(menuItems.Cast<ItemCollection>()->GetAt(i, &itemAsIInspectable));
-
-                menuItem = itemAsIInspectable.AsOrNull<IMenuFlyoutItem>().Cast<MenuFlyoutItem>();
-
-                if (ctl::are_equal(menuItem.Get(), focusedElement.Get()))
-                {
-                    m_iFocusedIndex = i;
-                    break;
-                }
+                m_iFocusedIndex = focusedElementIndex;
             }
-
-            ASSERT(m_iFocusedIndex != -1);
         }
     }
 
@@ -1100,19 +1379,24 @@ _Check_return_ HRESULT MenuFlyoutPresenter::GetPositionInSetHelper(const ctl::Co
         ctl::ComPtr<wfc::IObservableVector<IInspectable*>> items;
         IFC_RETURN(presenter->get_Items(&items));
 
-        UINT indexOfItem = 0;
-        BOOLEAN found = FALSE;
-        IFC_RETURN(items.Cast<ItemCollection>()->IndexOf(item.Get(), &indexOfItem, &found));
-        if (found)
+        INT indexOfItem = -1;
+        ctl::ComPtr<IDependencyObject> itemAsDO = item.AsOrNull<IDependencyObject>();
+        if (itemAsDO)
+        {
+            IFC_RETURN(presenter->IndexFromContainer(itemAsDO.Get(), &indexOfItem));
+        }
+
+        if (indexOfItem >= 0)
         {
             // Iterate through the items preceding this item and subtract the number
             // of separators and collapsed items to get its position in the set.
-            INT positionInSet = static_cast<INT>(indexOfItem);
+            INT positionInSet = indexOfItem;
 
-            for (UINT i = 0; i < indexOfItem; ++i)
+            for (INT i = 0; i < indexOfItem; ++i)
             {
                 ctl::ComPtr<IInspectable> collectionItem;
-                IFC_RETURN(items.Cast<ItemCollection>()->GetAt(i, &collectionItem));
+                IFC_RETURN(presenter->GetResolvedItemAt(items.Cast<ItemCollection>(), static_cast<UINT>(i), &collectionItem));
+
                 if (collectionItem)
                 {
                     if (ctl::is<xaml_controls::IMenuFlyoutSeparator>(collectionItem))
@@ -1168,7 +1452,8 @@ _Check_return_ HRESULT MenuFlyoutPresenter::GetSizeOfSetHelper(const ctl::ComPtr
         for (UINT i = 0; i < itemsCount; ++i)
         {
             ctl::ComPtr<IInspectable> collectionItem;
-            IFC_RETURN(items.Cast<ItemCollection>()->GetAt(i, &collectionItem));
+            IFC_RETURN(presenter->GetResolvedItemAt(items.Cast<ItemCollection>(), i, &collectionItem));
+
             if (collectionItem)
             {
                 if (ctl::is<xaml_controls::IMenuFlyoutSeparator>(collectionItem))

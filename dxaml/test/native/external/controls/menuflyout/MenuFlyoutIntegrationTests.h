@@ -524,6 +524,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithStringsAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with string items, live observable vector updates, fallback to static Items, and reused generated container DataContext preservation.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with ItemTemplate and preservation of MenuFlyoutPresenterStyle ItemContainerStyle when unset.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemTemplateSelector)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with ItemTemplateSelector (including null fallback, templated separators excluded from UIA peers, and PositionInSet/SizeOfSet).")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemContainerStyleAndSelector)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemContainerStyle (skipping separators) and ItemContainerStyleSelector.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSubItemItemsSourceWithItemTemplateAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyoutSubItem.ItemsSource with ItemTemplate, live observable updates, and generated MenuFlyoutSubItem DataContext forwarding.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates removing an open generated MenuFlyoutSubItem closes its popup, UIA Invoke self-removal dismisses the flyout, SplitMenuFlyoutItem SecondaryButton focus survives append, and open-menu keyboard accelerators invoke data-bound items.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSubItemMixedItemsSourceOpenRecent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyoutSubItem.ItemsSource bound to a mixed collection of recent-file data items, MenuFlyoutSeparator, and a Clear Menu MenuFlyoutItem with dynamic updates.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSubMenuSelfRemovalAndSplitItemBinding)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates submenu item removing its own parent MenuFlyoutSubItem row dismisses the menu, and templated SplitMenuFlyoutItem forwards row DataContext and closes its submenu popup on removal.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         enum class InputMethod
         {

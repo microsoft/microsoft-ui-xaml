@@ -295,17 +295,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Late menu name", namedPeerName));
         VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Renamed menu", renamedPeerName));
 
-        LOG_OUTPUT(L"A standalone MenuFlyoutPresenter rejects an IVector<Object> ItemsSource and accepts MenuFlyout.Items.");
-        HRESULT invalidResult = S_OK;
+        LOG_OUTPUT(L"A standalone MenuFlyoutPresenter accepts an IVector<Object> ItemsSource as well as MenuFlyout.Items.");
+        HRESULT objectVectorResult = E_FAIL;
+        unsigned int objectVectorSize = 0;
         HRESULT validResult = E_FAIL;
         unsigned int validSize = 0;
         RunOnUIThread([&]()
         {
-            DisableErrorReportingScopeGuard disableErrorReporting;
-            auto rejecting = ref new xaml_controls::MenuFlyoutPresenter();
+            auto objectPresenter = ref new xaml_controls::MenuFlyoutPresenter();
             auto objects = ref new Platform::Collections::Vector<Platform::Object^>();
             objects->Append(MakeItem(L"C"));
-            invalidResult = InvokeAndGetResult([rejecting, objects]() { rejecting->ItemsSource = objects; });
+            objectVectorResult = InvokeAndGetResult([objectPresenter, objects]() { objectPresenter->ItemsSource = objects; });
+            objectVectorSize = objectPresenter->Items->Size;
 
             auto accepting = ref new xaml_controls::MenuFlyoutPresenter();
             auto source = ref new xaml_controls::MenuFlyout();
@@ -314,8 +315,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             validResult = InvokeAndGetResult([accepting, source]() { accepting->ItemsSource = source->Items; });
             validSize = accepting->Items->Size;
         });
-        LOG_OUTPUT(L"Invalid ItemsSource HRESULT 0x%08x", invalidResult);
-        VERIFY_ARE_EQUAL(E_INVALIDARG, invalidResult);
+        LOG_OUTPUT(L"IVector<Object> ItemsSource HRESULT 0x%08x", objectVectorResult);
+        VERIFY_ARE_EQUAL(S_OK, objectVectorResult);
+        VERIFY_ARE_EQUAL(1u, objectVectorSize);
         VERIFY_ARE_EQUAL(S_OK, validResult);
         VERIFY_ARE_EQUAL(2u, validSize);
     }
