@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
@@ -300,11 +301,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 rating.Value = 2;
                 Verify.AreEqual(2.0, rating.Value, "Value still works while ItemInfo is null");
 
-                // Going back to a RatingItemFontInfo before the control is loaded is not covered here. Per source the
-                // info type then stays "none" (RatingControl::OnItemInfoChanged only switches back to the font type once
-                // the template parts exist), so RatingControl::StampOutRatingItems stamps no items and then reads the
-                // first item of an empty panel when the template is applied. That crash is reported as a product concern
-                // in the pull request that adds this test.
                 rating.ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png"), UnsetImage = Bitmap("rating_unset.png") };
                 Content = rating;
                 Content.UpdateLayout();
@@ -323,6 +319,112 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
 
                 VerifyFilledItems(foreground.Cast<UIElement>().ToList(), 2, "Value 2");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Glyphs that are set after clearing ItemInfo on a RatingControl that has no template yet are shown when the control loads: those of a new RatingItemFontInfo, or after ClearValue the stars of the control's style.")]
+        public void CheckRatingItemInfoClearedThenFontInfoBeforeLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                rating.ItemInfo = null;
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "B", UnsetGlyph = "b" };
+                var styledRating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                styledRating.ClearValue(RatingControl.ItemInfoProperty);
+
+                var host = new StackPanel();
+                host.Children.Add(rating);
+                host.Children.Add(styledRating);
+                Content = host;
+                Content.UpdateLayout();
+
+                VerifyGlyphs(rating, "B", "b", "New info after null");
+                VerifyGlyphs(styledRating, "\uE735", "\uE734", "ClearValue");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A RatingItemFontInfo that replaces a RatingItemImageInfo on a RatingControl that has no template yet is used for the glyphs when the control loads.")]
+        public void CheckRatingImageInfoThenFontInfoBeforeLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png") } };
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" };
+                Content = rating;
+                Content.UpdateLayout();
+
+                VerifyGlyphs(rating, "A", "a", "Font info after image info");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Setting ItemInfo of a loaded RatingControl to null takes its items away. An ItemInfo that comes afterwards is shown: glyphs, images, or after ClearValue the stars of the control's style.")]
+        public void CheckRatingItemInfoClearedOnLoadedControl()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { ItemInfo = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" } };
+                Content = rating;
+                Content.UpdateLayout();
+
+                rating.ItemInfo = null;
+                VerifyNoItems(rating, "Null after a font info");
+
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "B", UnsetGlyph = "b" };
+                VerifyGlyphs(rating, "B", "b", "Font info after null");
+
+                rating.ItemInfo = null;
+                double widthWithoutItems = rating.Width;
+                const double expectedDefaultWidth = 112.0; // 5 * 16 DIP stars + 4 * 8 DIP spacings
+                VerifyClose(expectedDefaultWidth, widthWithoutItems, "Width without items matches default 5-star layout");
+                rating.ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png") };
+                Verify.AreEqual(DefaultMaxRating, ImageItems(rating, BackgroundPanelName).Count, "Background image count after null");
+                Verify.AreEqual(DefaultMaxRating, ImageItems(rating, ForegroundPanelName).Count, "Foreground image count after null");
+                VerifyClose(expectedDefaultWidth, rating.Width, "Width with images matches default 5-star layout");
+
+                rating.ItemInfo = null;
+                VerifyNoItems(rating, "Null after an image info");
+
+                rating.ClearValue(RatingControl.ItemInfoProperty);
+                VerifyGlyphs(rating, "\uE735", "\uE734", "ClearValue after null");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A RatingControl whose ItemInfo is bound to a value that isn't there yet loads without items. It works without them, also for UI Automation, and shows the glyphs when the value comes.")]
+        public void CheckRatingItemInfoBindingWithoutValueOnLoad()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl();
+                rating.SetBinding(RatingControl.ItemInfoProperty, new Binding());
+                Content = rating;
+                Content.UpdateLayout();
+                VerifyNoItems(rating, "No value yet");
+
+                // With items, each of these restyles, replaces or measures them.
+                rating.FontFamily = new FontFamily("Times New Roman");
+                rating.MaxRating = 1;
+                rating.Caption = "Cap";
+                Content.UpdateLayout();
+                rating.MaxRating = DefaultMaxRating;
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(rating);
+                var rangeValue = Require<IRangeValueProvider>(peer.GetPattern(PatternInterface.RangeValue), "IRangeValueProvider without items");
+                var value = Require<IValueProvider>(peer.GetPattern(PatternInterface.Value), "IValueProvider without items");
+                rangeValue.SetValue(3);
+                Verify.AreEqual(3.0, rangeValue.Value, "RangeValue after SetValue(3) without items");
+                string valueWithoutItems = value.Value;
+                VerifyNoItems(rating, "Still no value");
+
+                rating.DataContext = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" };
+                VerifyGlyphs(rating, "A", "a", "The value came");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 3, "Value 3");
+                Verify.AreEqual("Rating, 3 of 5", valueWithoutItems, "Value string without items");
+                Verify.AreEqual("Rating, 3 of 5", value.Value, "Value string with items");
             });
         }
 
@@ -580,6 +682,181 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        private class ValueChangingVisualStateManager : VisualStateManager
+        {
+            private readonly Action _onSetState;
+            private bool _applied;
+
+            public ValueChangingVisualStateManager(Action onSetState)
+            {
+                _onSetState = onSetState;
+            }
+
+            protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
+            {
+                if (!_applied && stateName == "Set")
+                {
+                    _applied = true;
+                    _onSetState();
+                }
+                return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Clearing ItemInfo from a glyph TextBlock's FontFamily callback stops the FontFamily update without crashing.")]
+        public void CheckRatingFontFamilyCallbackClearingItemInfoDoesNotCrash()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { Value = 3 };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var firstBackgroundGlyph = TextItems(rating, BackgroundPanelName)[0];
+                bool callbackFired = false;
+                firstBackgroundGlyph.RegisterPropertyChangedCallback(TextBlock.FontFamilyProperty, (sender, dp) =>
+                {
+                    callbackFired = true;
+                    rating.ItemInfo = null;
+                });
+
+                rating.FontFamily = new FontFamily("Times New Roman");
+
+                Verify.IsTrue(callbackFired, "FontFamily property-changed callback must have fired");
+                Verify.IsNull(rating.ItemInfo, "ItemInfo was cleared by the callback");
+                VerifyNoItems(rating, "Clearing ItemInfo during FontFamily update removes stamped items without crashing");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Changing Value from a custom VisualStateManager during an ItemInfo kind change is reflected in the final foreground item clips.")]
+        public void CheckRatingItemInfoKindChangePreservesVisualStateManagerValueChange()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { Value = 2 };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var templateRoot = Require<FrameworkElement>(VisualTreeHelper.GetChild(rating, 0), "RatingControl template root");
+                VisualStateManager.SetCustomVisualStateManager(templateRoot, new ValueChangingVisualStateManager(() => rating.Value = 4));
+
+                rating.ItemInfo = new RatingItemImageInfo
+                {
+                    Image = Bitmap("rating_set.png"),
+                    UnsetImage = Bitmap("rating_unset.png"),
+                };
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4.0, rating.Value, "Custom VisualStateManager updated Value to 4");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 4, "Final foreground clips reflect Value=4 set during stamping");
+
+                // Also isolate UpdateRatingItemsAppearance re-entrancy via Value (without OnItemInfoChanged's trailing refresh).
+                VisualStateManager.SetCustomVisualStateManager(templateRoot, new ValueChangingVisualStateManager(() => rating.Value = 5));
+                rating.Value = 1;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(5.0, rating.Value, "Custom VisualStateManager updated Value to 5 during Value change");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 5, "Outer superseded UpdateRatingItemsAppearance must not overwrite Value=5 clips with Value=1");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Changing Value from a foreground glyph TextBlock callback during CustomizeStackPanel aborts the superseded loop so remaining stars keep the newer state's glyph.")]
+        public void CheckRatingCustomizeStackPanelAbortsOnReentrantValueChange()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl
+                {
+                    PlaceholderValue = 3,
+                    Value = -1,
+                    ItemInfo = new RatingItemFontInfo
+                    {
+                        Glyph = "A",
+                        PlaceholderGlyph = "p",
+                        UnsetGlyph = "u",
+                    },
+                };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var foregroundGlyphs = TextItems(rating, ForegroundPanelName);
+                Verify.AreEqual(5, foregroundGlyphs.Count);
+                bool textCallbackFired = false;
+                foregroundGlyphs[0].RegisterPropertyChangedCallback(TextBlock.TextProperty, (sender, dp) =>
+                {
+                    if (!textCallbackFired)
+                    {
+                        textCallbackFired = true;
+                        rating.Value = -1;
+                    }
+                });
+
+                // Setting Value=2 transitions foreground glyphs from Placeholder ("p") to Set ("A");
+                // the callback on item 0 reverts Value=-1 (Placeholder), so the superseded outer loop
+                // must stop and leave all foreground items showing "p" with 3 filled clips.
+                rating.Value = 2;
+                Content.UpdateLayout();
+
+                Verify.IsTrue(textCallbackFired, "Foreground TextBlock.Text callback must have fired");
+                Verify.AreEqual(-1.0, rating.Value, "Callback reverted Value to -1");
+                foreach (var glyph in TextItems(rating, ForegroundPanelName))
+                {
+                    Verify.AreEqual("p", glyph.Text, "Superseded CustomizeStackPanel loop must not overwrite foreground glyphs with 'A'");
+                }
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 3, "PlaceholderValue=3 clips remain intact");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Setting RatingControlFontSizeForRendering to 80 with RatingItemImageInfo and no Caption refreshes stack-panel translations after sizing.")]
+        public void CheckRatingImageInfoWithLargeFontSizeRefreshesTranslationsAfterSizing()
+        {
+            RatingControl rating = null;
+            RunOnUI(() =>
+            {
+                rating = new RatingControl
+                {
+                    Value = 3,
+                    ItemInfo = new RatingItemImageInfo
+                    {
+                        Image = Bitmap("rating_set.png"),
+                        UnsetImage = Bitmap("rating_unset.png"),
+                    },
+                    Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                        "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='RatingControl'>" +
+                        "<Grid>" +
+                        "<StackPanel x:Name='RatingBackgroundStackPanel' Orientation='Horizontal'>" +
+                        "<StackPanel.RenderTransform><TransformGroup><ScaleTransform ScaleX='0.5' ScaleY='0.5'/>" +
+                        "<TranslateTransform x:Name='RatingBackgroundStackPanelTranslateTransform'/></TransformGroup></StackPanel.RenderTransform>" +
+                        "</StackPanel>" +
+                        "<StackPanel x:Name='RatingForegroundStackPanel' Orientation='Horizontal'>" +
+                        "<StackPanel.RenderTransform><TransformGroup><ScaleTransform ScaleX='0.5' ScaleY='0.5'/>" +
+                        "<TranslateTransform x:Name='RatingForegroundStackPanelTranslateTransform'/></TransformGroup></StackPanel.RenderTransform>" +
+                        "</StackPanel>" +
+                        "</Grid></ControlTemplate>"),
+                };
+                rating.Resources["RatingControlFontSizeForRendering"] = 80.0;
+                Content = rating;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyClose(80.0, rating.ActualHeight, "Control ActualHeight matches RatingControlFontSizeForRendering");
+                var bgPanel = Panel(rating, BackgroundPanelName);
+                var fgPanel = Panel(rating, ForegroundPanelName);
+                var bgTransform = ((TransformGroup)bgPanel.RenderTransform).Children.OfType<TranslateTransform>().First();
+                var fgTransform = ((TransformGroup)fgPanel.RenderTransform).Children.OfType<TranslateTransform>().First();
+                VerifyClose(20.0, bgTransform.Y, "Background TranslateTransform.Y is refreshed after sizing");
+                VerifyClose(20.0, fgTransform.Y, "Foreground TranslateTransform.Y is refreshed after sizing");
+            });
+        }
+
         private static T Require<T>(object value, string what) where T : class
         {
             var typed = value as T;
@@ -634,6 +911,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(expected, items[i].Text, what + ": item " + i);
             }
+        }
+
+        private static void VerifyGlyphs(RatingControl rating, string glyph, string unsetGlyph, string what)
+        {
+            VerifyTexts(TextItems(rating, BackgroundPanelName), unsetGlyph, what + ": background glyphs");
+            VerifyTexts(TextItems(rating, ForegroundPanelName), glyph, what + ": foreground glyphs");
+        }
+
+        private static void VerifyNoItems(RatingControl rating, string what)
+        {
+            Verify.AreEqual(0, Panel(rating, BackgroundPanelName).Children.Count, what + ": background item count");
+            Verify.AreEqual(0, Panel(rating, ForegroundPanelName).Children.Count, what + ": foreground item count");
         }
 
         // Re-queries the items after the change: every background and foreground glyph uses the font and keeps its glyph.

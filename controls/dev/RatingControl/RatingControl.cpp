@@ -105,6 +105,7 @@ void RatingControl::OnApplyTemplate()
     IsEnabledChanged({ this, &RatingControl::OnIsEnabledChanged });
     m_fontFamilyChangedToken.value = RegisterPropertyChangedCallback(
         winrt::Control::FontFamilyProperty(), { this, &RatingControl::OnFontFamilyChanged });
+    m_sizeChangedRevoker = SizeChanged(winrt::auto_revoke, { this, &RatingControl::OnSizeChanged });
 
     winrt::Compositor comp = winrt::CompositionTarget::GetCompositorForCurrentThread();
 
@@ -176,6 +177,8 @@ void RatingControl::StampOutRatingItems()
         return;
     }
 
+    const auto stampGeneration = ++m_stampGeneration;
+
     // Before anything else, we need to retrieve the scaled font size.
     // Note that this is NOT the font size multiplied by the font scale factor,
     // as large font sizes are scaled less than small font sizes.
@@ -193,10 +196,12 @@ void RatingControl::StampOutRatingItems()
         textBlock.Measure({ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() });
         m_scaledFontSizeForRendering = textBlock.DesiredSize().Width;
     }
-    else if (IsItemInfoPresentAndImageInfo())
+    else
     {
-        // If we're using images rather than glyphs, then there's no text scaling
-        // that will be happening.
+        EnsureResourcesLoaded();
+
+        // If we're using images rather than glyphs, or no items at all, then there's
+        // no text scaling that will be happening.
         m_scaledFontSizeForRendering = m_fontSizeForRendering;
     }
 
@@ -213,6 +218,11 @@ void RatingControl::StampOutRatingItems()
         PopulateStackPanelWithItems(L"BackgroundImageDefaultTemplate", m_backgroundStackPanel.get(), RatingControlStates::Unset);
     }
 
+    if (m_stampGeneration != stampGeneration)
+    {
+        return;
+    }
+
     // Foreground initialization:
     m_foregroundStackPanel.get().Children().Clear();
     if (IsItemInfoPresentAndFontInfo())
@@ -224,23 +234,15 @@ void RatingControl::StampOutRatingItems()
         PopulateStackPanelWithItems(L"ForegroundImageDefaultTemplate", m_foregroundStackPanel.get(), RatingControlStates::Set);
     }
 
-    // The scale transform and margin cause the stars to be positioned at the top of the RatingControl.
-    // We want them in the middle, so to achieve that, we'll additionally apply a y-transform that will
-    // put the center of the stars in the center of the RatingControl.
-    const auto yTranslation = (ActualHeight() - ActualRatingFontSize()) / 2;
-
-    if (auto backgroundStackPanelTranslateTransform = m_backgroundStackPanelTranslateTransform.get())
+    if (m_stampGeneration != stampGeneration)
     {
-        backgroundStackPanelTranslateTransform.Y(yTranslation);
+        return;
     }
 
-    if (auto foregroundStackPanelTranslateTransform = m_foregroundStackPanelTranslateTransform.get())
-    {
-        foregroundStackPanelTranslateTransform.Y(yTranslation);
-    }
+    UpdateStackPanelTranslations();
 
     // If we have at least one item, we'll use the first item of the foreground stack panel as a representative element to determine some values.
-    if (MaxRating() >= 1)
+    if (m_foregroundStackPanel.get().Children().Size() > 0)
     {
         const auto firstItem = m_foregroundStackPanel.get().Children().GetAt(0).as<winrt::UIElement>();
         firstItem.Measure({ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() });
@@ -283,6 +285,19 @@ void RatingControl::UpdateRatingItemsAppearance()
     if (m_foregroundStackPanel)
     {
         // TODO: MSFT 11521414 - complete disabled state functionality
+        const auto stampGeneration = m_stampGeneration;
+        const auto appearanceGeneration = ++m_appearanceGeneration;
+
+        auto applyState = [&](std::wstring_view stateName, RatingControlStates ratingState) -> bool
+        {
+            winrt::VisualStateManager::GoToState(*this, stateName, false);
+            if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration || !m_foregroundStackPanel)
+            {
+                return false;
+            }
+            CustomizeStackPanel(m_foregroundStackPanel.get(), ratingState);
+            return m_stampGeneration == stampGeneration && m_appearanceGeneration == appearanceGeneration && m_foregroundStackPanel;
+        };
 
         const double placeholderValue = PlaceholderValue();
         const double ratingValue = Value();
@@ -295,45 +310,40 @@ void RatingControl::UpdateRatingItemsAppearance()
             {
                 if (placeholderValue == -1)
                 {
-                    winrt::VisualStateManager::GoToState(*this, L"PointerOverPlaceholder", false);
-                    CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverPlaceholder);
+                    if (!applyState(L"PointerOverPlaceholder", RatingControlStates::PointerOverPlaceholder)) { return; }
                 }
                 else
                 {
-                    winrt::VisualStateManager::GoToState(*this, L"PointerOverUnselected", false);
                     // The API is locked, so we can't change this part to be consistent any more:
-                    CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverPlaceholder);
+                    if (!applyState(L"PointerOverUnselected", RatingControlStates::PointerOverPlaceholder)) { return; }
                 }
             }
             else
             {
-                winrt::VisualStateManager::GoToState(*this, L"PointerOverSet", false);
-                CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverSet);
+                if (!applyState(L"PointerOverSet", RatingControlStates::PointerOverSet)) { return; }
             }
         }
         else if (ratingValue > c_noValueSetSentinel)
         {
             value = ratingValue;
-            winrt::VisualStateManager::GoToState(*this, L"Set", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Set);
+            if (!applyState(L"Set", RatingControlStates::Set)) { return; }
         }
         else if (placeholderValue > c_noValueSetSentinel)
         {
             value = placeholderValue;
-            winrt::VisualStateManager::GoToState(*this, L"Placeholder", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Placeholder);
+            if (!applyState(L"Placeholder", RatingControlStates::Placeholder)) { return; }
         } // there's no "unset" state because the foreground items are simply cropped out
 
         if (!IsEnabled())
         {
             // TODO: MSFT 11521414 - complete disabled state functionality [merge this code block with ifs above]
-            winrt::VisualStateManager::GoToState(*this, L"Disabled", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Disabled);
+            if (!applyState(L"Disabled", RatingControlStates::Disabled)) { return; }
         }
 
-        unsigned int i = 0;
-        for (const auto& uiElement : m_foregroundStackPanel.get().Children())
+        const auto children = m_foregroundStackPanel.get().Children();
+        for (uint32_t i = 0; i < children.Size(); i++)
         {
+            const auto uiElement = children.GetAt(i);
             // Handle clips on stars
             float width = RenderingRatingFontSize();
             if (static_cast<double>(i) + 1 > value)
@@ -360,7 +370,10 @@ void RatingControl::UpdateRatingItemsAppearance()
             rg.Rect(rect);
             uiElement.as<winrt::UIElement>().Clip(rg);
 
-            i++;
+            if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration)
+            {
+                return;
+            }
         }
 
         ResetControlSize();
@@ -390,6 +403,34 @@ void RatingControl::ApplyScaleExpressionAnimation(const winrt::UIElement& uiElem
     uiElementVisual.CenterPoint(winrt::float3(c_scaleAnimationCenterPointXValue, c_scaleAnimationCenterPointYValue, 0.0f));
 }
 
+void RatingControl::UpdateStackPanelTranslations()
+{
+    if (!m_backgroundStackPanel || !m_foregroundStackPanel || m_scaledFontSizeForRendering < 0.0)
+    {
+        return;
+    }
+
+    // The scale transform and margin cause the stars to be positioned at the top of the RatingControl.
+    // We want them in the middle, so to achieve that, we'll additionally apply a y-transform that will
+    // put the center of the stars in the center of the RatingControl.
+    const auto yTranslation = (ActualHeight() - ActualRatingFontSize()) / 2;
+
+    if (auto backgroundStackPanelTranslateTransform = m_backgroundStackPanelTranslateTransform.get())
+    {
+        backgroundStackPanelTranslateTransform.Y(yTranslation);
+    }
+
+    if (auto foregroundStackPanelTranslateTransform = m_foregroundStackPanelTranslateTransform.get())
+    {
+        foregroundStackPanelTranslateTransform.Y(yTranslation);
+    }
+}
+
+void RatingControl::OnSizeChanged(const winrt::IInspectable& /*sender*/, const winrt::SizeChangedEventArgs& /*args*/)
+{
+    UpdateStackPanelTranslations();
+}
+
 void RatingControl::PopulateStackPanelWithItems(wstring_view templateName, const winrt::StackPanel& stackPanel, RatingControlStates state)
 {
     winrt::IInspectable lookup = winrt::Application::Current().Resources().Lookup(box_value(templateName));
@@ -397,25 +438,44 @@ void RatingControl::PopulateStackPanelWithItems(wstring_view templateName, const
 
     EnsureResourcesLoaded();
 
+    const auto stampGeneration = m_stampGeneration;
     for (int i = 0; i < MaxRating(); i++)
     {
         if (auto ui = dt.LoadContent().as<winrt::UIElement>())
         {
-            CustomizeRatingItem(ui, state);
+            if (!CustomizeRatingItem(ui, state) || m_stampGeneration != stampGeneration)
+            {
+                return;
+            }
             stackPanel.Children().Append(ui);
             ApplyScaleExpressionAnimation(ui, i);
         }
     }
 }
 
-void RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type)
+bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type, std::optional<uint64_t> appearanceGeneration)
 {
+    const auto stampGeneration = m_stampGeneration;
+    auto const isStale = [&]()
+    {
+        return m_stampGeneration != stampGeneration ||
+            (appearanceGeneration && m_appearanceGeneration != *appearanceGeneration);
+    };
+
     if (IsItemInfoPresentAndFontInfo())
     {
         if (auto textBlock = ui.as<winrt::TextBlock>())
         {
             textBlock.FontFamily(FontFamily());
+            if (isStale() || !IsItemInfoPresentAndFontInfo())
+            {
+                return false;
+            }
             textBlock.Text(GetAppropriateGlyph(type));
+            if (isStale() || !IsItemInfoPresentAndFontInfo())
+            {
+                return false;
+            }
             textBlock.FontSize(m_fontSizeForRendering);
         }
     }
@@ -424,6 +484,10 @@ void RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
         if (auto image = ui.as<winrt::Image>())
         {
             image.Source(GetAppropriateImageSource(type));
+            if (isStale() || !IsItemInfoPresentAndImageInfo())
+            {
+                return false;
+            }
             image.Width(m_fontSizeForRendering); // 
             image.Height(m_fontSizeForRendering); // MSFT #10030063 Replacing with Rating size DPs
         }
@@ -432,19 +496,28 @@ void RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
     {
         MUX_FAIL_FAST_MSG("Runtime error, ItemInfo property is null");
     }
+
+    return !isStale();
 }
 
 void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state)
 {
+    const auto stampGeneration = m_stampGeneration;
+    const auto appearanceGeneration = m_appearanceGeneration;
     const auto children = stackPanel.Children();
     // Keep the font's peer alive across the loop. Each item still reads FontFamily
     // so a re-entrant font change is respected.
     [[maybe_unused]] const auto fontFamilyPeer =
         IsItemInfoPresentAndFontInfo() && children.Size() > 1 ? FontFamily() : nullptr;
 
-    for (winrt::UIElement child : children)
+    for (uint32_t i = 0; i < children.Size(); i++)
     {
-        CustomizeRatingItem(child, state);
+        if (!CustomizeRatingItem(children.GetAt(i), state, appearanceGeneration) ||
+            m_stampGeneration != stampGeneration ||
+            m_appearanceGeneration != appearanceGeneration)
+        {
+            return;
+        }
     }
 }
 
@@ -709,24 +782,37 @@ void RatingControl::OnCaptionChanged(const winrt::DependencyPropertyChangedEvent
 
 void RatingControl::OnFontFamilyChanged(const winrt::DependencyObject& /*sender*/, const winrt::DependencyProperty& /*args*/)
 {
-    if (m_backgroundStackPanel) // We don't want to do this for the initial property set
+    const auto stampGeneration = m_stampGeneration;
+    if (m_backgroundStackPanel && m_foregroundStackPanel) // We don't want to do this for the initial property set
     {
-        for (int i = 0; i < MaxRating(); i++)
+        for (uint32_t i = 0; i < m_backgroundStackPanel.get().Children().Size(); i++)
         {
             // FUTURE: handle image rating items
             if (auto backgroundTB = m_backgroundStackPanel.get().Children().GetAt(i).try_as<winrt::TextBlock>())
             {
-                CustomizeRatingItem(backgroundTB, RatingControlStates::Unset);
+                if (!CustomizeRatingItem(backgroundTB, RatingControlStates::Unset) || m_stampGeneration != stampGeneration)
+                {
+                    return;
+                }
             }
 
-            if (auto foregroundTB = m_foregroundStackPanel.get().Children().GetAt(i).try_as<winrt::TextBlock>())
+            if (m_foregroundStackPanel && i < m_foregroundStackPanel.get().Children().Size())
             {
-                CustomizeRatingItem(foregroundTB, RatingControlStates::Set);
+                if (auto foregroundTB = m_foregroundStackPanel.get().Children().GetAt(i).try_as<winrt::TextBlock>())
+                {
+                    if (!CustomizeRatingItem(foregroundTB, RatingControlStates::Set) || m_stampGeneration != stampGeneration)
+                    {
+                        return;
+                    }
+                }
             }
         }
     }
 
-    UpdateRatingItemsAppearance();
+    if (m_stampGeneration == stampGeneration)
+    {
+        UpdateRatingItemsAppearance();
+    }
 }
 
 void RatingControl::OnInitialSetValueChanged(const winrt::DependencyPropertyChangedEventArgs& /*args*/)
@@ -751,10 +837,12 @@ void RatingControl::OnItemInfoChanged(const winrt::DependencyPropertyChangedEven
     if (!ItemInfo())
     {
         m_infoType = RatingInfoType::None;
+        StampOutRatingItems();
+        changedType = true;
     }
     else if (ItemInfo().try_as<winrt::RatingItemFontInfo>())
     {
-        if (m_infoType != RatingInfoType::Font && m_backgroundStackPanel /* prevent calling StampOutRatingItems() twice at initialisation */)
+        if (m_infoType != RatingInfoType::Font)
         {
             m_infoType = RatingInfoType::Font;
             StampOutRatingItems();
@@ -775,10 +863,20 @@ void RatingControl::OnItemInfoChanged(const winrt::DependencyPropertyChangedEven
     // Or if we just stamped them out
     if (m_backgroundStackPanel && !changedType)
     {
-        for (int i = 0; i < MaxRating(); i++)
+        const auto stampGeneration = m_stampGeneration;
+        for (uint32_t i = 0; i < m_backgroundStackPanel.get().Children().Size(); i++)
         {
-            CustomizeRatingItem(m_backgroundStackPanel.get().Children().GetAt(i), RatingControlStates::Unset);
-            CustomizeRatingItem(m_foregroundStackPanel.get().Children().GetAt(i), RatingControlStates::Set);
+            if (!CustomizeRatingItem(m_backgroundStackPanel.get().Children().GetAt(i), RatingControlStates::Unset) || m_stampGeneration != stampGeneration)
+            {
+                return;
+            }
+            if (m_foregroundStackPanel && i < m_foregroundStackPanel.get().Children().Size())
+            {
+                if (!CustomizeRatingItem(m_foregroundStackPanel.get().Children().GetAt(i), RatingControlStates::Set) || m_stampGeneration != stampGeneration)
+                {
+                    return;
+                }
+            }
         }
     }
 
@@ -863,7 +961,7 @@ void RatingControl::OnPointerEnteredBackgroundStackPanel(const winrt::IInspectab
 
         if (auto backgroundStackPanel = m_backgroundStackPanel.get())
         {
-            if (MaxRating() >= 1)
+            if (backgroundStackPanel.Children().Size() > 0)
             {
                 auto firstItem = backgroundStackPanel.Children().GetAt(0).as<winrt::UIElement>();
                 auto firstItemOffsetPoint = firstItem.TransformToVisual(backgroundStackPanel).TransformPoint({ 0, 0 });
@@ -921,7 +1019,7 @@ void RatingControl::OnPointerPressedBackgroundStackPanel(const winrt::IInspectab
 
 void RatingControl::OnPointerReleasedBackgroundStackPanel(const winrt::IInspectable& /*sender*/, const winrt::PointerRoutedEventArgs& args)
 {
-    if (!IsReadOnly())
+    if (!IsReadOnly() && m_backgroundStackPanel.get().Children().Size() > 0)
     {
         const auto point = args.GetCurrentPoint(m_backgroundStackPanel.get());
         const auto xPosition = point.Position().X;
@@ -1175,6 +1273,8 @@ void RatingControl::ExitGamepadEngagementMode()
 
 void RatingControl::RecycleEvents(bool useSafeGet)
 {
+    m_sizeChangedRevoker.revoke();
+
     if (auto backgroundStackPanel = m_backgroundStackPanel.safe_get(useSafeGet))
     {
         if (m_pointerCancelledToken.value)

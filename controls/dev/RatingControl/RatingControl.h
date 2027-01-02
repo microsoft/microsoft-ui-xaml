@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <optional>
 #include <RatingItemInfo.h>
 
 #include "RatingControl.g.h"
@@ -86,8 +87,10 @@ private:
     double CalculateActualRatingWidth();
     void ApplyScaleExpressionAnimation(const winrt::UIElement& uiElement, int starIndex);
     void PopulateStackPanelWithItems(wstring_view templateName, const winrt::StackPanel& stackPanel, RatingControlStates state);
-    void CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type);
+    bool CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type, std::optional<uint64_t> appearanceGeneration = std::nullopt);
     void CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state);
+    void UpdateStackPanelTranslations();
+    void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     inline bool IsItemInfoPresentAndFontInfo()
     {
         return m_infoType == RatingInfoType::Font;
@@ -146,7 +149,7 @@ private:
     double m_mousePercentage{ 0.0 };
     double m_firstItemOffset{ 0.0 };
 
-    RatingInfoType m_infoType{ RatingInfoType::Font };
+    RatingInfoType m_infoType{ RatingInfoType::None };
 
     // Holds the value of the Rating control at the moment of engagement,
     // used to handle cancel-disengagements where we reset the value.
@@ -163,6 +166,9 @@ private:
     winrt::event_token m_pointerReleasedToken{};
     winrt::event_token m_captionSizeChangedToken{};
     winrt::event_token m_fontFamilyChangedToken{};
+    winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker{};
+    uint64_t m_stampGeneration{ 0 };
+    uint64_t m_appearanceGeneration{ 0 };
 
     DispatcherHelper m_dispatcherHelper{ *this };
 
