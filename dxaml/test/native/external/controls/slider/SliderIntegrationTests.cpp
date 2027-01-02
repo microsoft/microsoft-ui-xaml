@@ -1807,4 +1807,118 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyHomeAndEndSynchronizeStaleIntermediateValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 0;
+            slider->Maximum = 100;
+            slider->Value = 100;
+            slider->Width = 200;
+
+            button = ref new xaml_controls::Button();
+            button->Content = L"Other";
+
+            panel->Children->Append(slider);
+            panel->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // At Value=Maximum with a stale lower IntermediateValue, pressing End must synchronize IntermediateValue to Maximum.
+        RunOnUIThread([&]()
+        {
+            slider->IntermediateValue = 25;
+            VERIFY_ARE_EQUAL(100.0, slider->Value);
+            VERIFY_ARE_EQUAL(25.0, slider->IntermediateValue);
+            VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(100.0, slider->Value);
+            VERIFY_ARE_EQUAL(100.0, slider->IntermediateValue);
+        });
+
+        // At Value=Minimum with a stale higher IntermediateValue, pressing Home must synchronize IntermediateValue to Minimum.
+        RunOnUIThread([&]()
+        {
+            slider->Value = 0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            slider->IntermediateValue = 75;
+            VERIFY_ARE_EQUAL(0.0, slider->Value);
+            VERIFY_ARE_EQUAL(75.0, slider->IntermediateValue);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Home();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.0, slider->Value);
+            VERIFY_ARE_EQUAL(0.0, slider->IntermediateValue);
+
+            // Arrow key at an endpoint also clears stale IntermediateValue.
+            slider->IntermediateValue = 60;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Left();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.0, slider->Value);
+            VERIFY_ARE_EQUAL(0.0, slider->IntermediateValue);
+        });
+
+        // If an app property-changed callback caps Value (e.g. at 80), pressing End must keep
+        // IntermediateValue synchronized to the capped Value (80), not the raw Maximum (100).
+        int64_t valueChangedToken = 0;
+        RunOnUIThread([&]()
+        {
+            valueChangedToken = slider->RegisterPropertyChangedCallback(
+                xaml_primitives::RangeBase::ValueProperty,
+                ref new xaml::DependencyPropertyChangedCallback(
+                    [](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                    {
+                        auto s = safe_cast<xaml_controls::Slider^>(sender);
+                        if (s->Value > 80.0)
+                        {
+                            s->Value = 80.0;
+                        }
+                    }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            slider->UnregisterPropertyChangedCallback(xaml_primitives::RangeBase::ValueProperty, valueChangedToken);
+            VERIFY_ARE_EQUAL(80.0, slider->Value);
+            VERIFY_ARE_EQUAL(80.0, slider->IntermediateValue);
+        });
+
+        ControlHelper::EnsureFocused(button);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

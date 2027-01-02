@@ -1787,6 +1787,11 @@ Slider::Step(
         IFC(GetClosestStep(stepDelta, newValue, &closestStep));
     }
     IFC(put_Value(closestStep));
+    {
+        DOUBLE currentValue = 0.0;
+        IFC(get_Value(&currentValue));
+        IFC(put_IntermediateValue(currentValue));
+    }
 
 Cleanup:
     RRETURN(hr);
