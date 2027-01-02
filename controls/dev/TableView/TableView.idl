@@ -1,7 +1,7 @@
 namespace MU_XC_NAMESPACE
 {
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum TableViewFrozenEdge
 {
@@ -9,7 +9,7 @@ enum TableViewFrozenEdge
     Leading = 1,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum TableViewSelectionMode
 {
@@ -17,7 +17,7 @@ enum TableViewSelectionMode
     Single = 1,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 [flags]
 enum TableViewHeadersVisibility
@@ -26,7 +26,7 @@ enum TableViewHeadersVisibility
     Column = 1,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum TableViewGridLinesVisibility
 {
@@ -36,7 +36,7 @@ enum TableViewGridLinesVisibility
     Vertical = 3,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum TableViewDensity
 {
@@ -45,7 +45,7 @@ enum TableViewDensity
     Comfortable = 2,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum TableViewSortCycle
 {
@@ -55,7 +55,7 @@ enum TableViewSortCycle
     DescendingAscendingNone = 3,
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 interface ITableViewSortComparer
 {
@@ -63,7 +63,7 @@ interface ITableViewSortComparer
     Int32 Compare(Object left, Object right);
 };
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 [contentproperty("Header")]
 [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
@@ -157,7 +157,7 @@ unsealed runtimeclass TableViewColumn : Microsoft.UI.Xaml.DependencyObject
     static Microsoft.UI.Xaml.DependencyProperty HeaderContextFlyoutProperty { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
 unsealed runtimeclass TableViewTemplateColumn : TableViewColumn
@@ -170,7 +170,7 @@ unsealed runtimeclass TableViewTemplateColumn : TableViewColumn
     static Microsoft.UI.Xaml.DependencyProperty CellTemplateProperty { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewSortingEventArgs
 {
@@ -179,7 +179,7 @@ runtimeclass TableViewSortingEventArgs
     Boolean Cancel;
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewSortedEventArgs
 {
@@ -187,7 +187,7 @@ runtimeclass TableViewSortedEventArgs
     SortDirection Direction { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewColumnReorderedEventArgs
 {
@@ -196,7 +196,7 @@ runtimeclass TableViewColumnReorderedEventArgs
     Int32 NewIndex { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewGroupExpandingEventArgs
 {
@@ -204,7 +204,7 @@ runtimeclass TableViewGroupExpandingEventArgs
     Object Group { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewGroupCollapsedEventArgs
 {
@@ -212,21 +212,21 @@ runtimeclass TableViewGroupCollapsedEventArgs
     Object Group { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewCellsPanel : Microsoft.UI.Xaml.Controls.Panel
 {
     TableViewCellsPanel();
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewColumnHeader : Microsoft.UI.Xaml.Controls.ContentControl
 {
     TableViewColumn Column { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewRow : Microsoft.UI.Xaml.Controls.Control
 {
@@ -245,7 +245,7 @@ unsealed runtimeclass TableViewRowTemplateSelector : Microsoft.UI.Xaml.Controls.
     TableViewRowTemplateSelector();
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 runtimeclass TableViewGroupInfo : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
 {
@@ -259,7 +259,7 @@ runtimeclass TableViewGroupInfo : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     Object Group { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 [MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
 unsealed runtimeclass TableViewGroupHeader : Microsoft.UI.Xaml.Controls.ContentControl
@@ -278,7 +278,7 @@ unsealed runtimeclass TableViewGroupHeader : Microsoft.UI.Xaml.Controls.ContentC
     static Microsoft.UI.Xaml.DependencyProperty IsExpandableProperty { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 [contentproperty("Columns")]
 unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
@@ -384,7 +384,7 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     static Microsoft.UI.Xaml.DependencyProperty CanUserReorderColumnsProperty { get; };
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
@@ -396,7 +396,7 @@ unsealed runtimeclass TableViewAutomationPeer
     TableViewAutomationPeer(MU_XC_NAMESPACE.TableView owner);
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewCellAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
@@ -406,7 +406,7 @@ unsealed runtimeclass TableViewCellAutomationPeer
     TableViewCellAutomationPeer(Microsoft.UI.Xaml.FrameworkElement owner);
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewColumnHeaderAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
@@ -415,7 +415,7 @@ unsealed runtimeclass TableViewColumnHeaderAutomationPeer
     TableViewColumnHeaderAutomationPeer(MU_XC_NAMESPACE.TableViewColumnHeader owner);
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewRowAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
@@ -424,7 +424,7 @@ unsealed runtimeclass TableViewRowAutomationPeer
     TableViewRowAutomationPeer(MU_XC_NAMESPACE.TableViewRow owner);
 }
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 unsealed runtimeclass TableViewGroupHeaderAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
